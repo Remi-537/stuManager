@@ -1,0 +1,48 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import { useUserStore } from '../stores/user'
+
+const routes = [
+  { path: '/login', component: () => import('../views/Login.vue') },
+  {
+    path: '/',
+    component: () => import('../views/Layout.vue'),
+    redirect: '/user',
+    children: [
+      { path: 'user', name: '用户管理', component: () => import('../views/UserManage.vue'), meta: { perm: 'system:user:list' } },
+      { path: 'role', name: '角色管理', component: () => import('../views/RoleManage.vue'), meta: { perm: 'system:role:list' } },
+      { path: 'menu', name: '菜单权限', component: () => import('../views/MenuManage.vue'), meta: { perm: 'system:role:assign' } },
+    ],
+  },
+]
+
+const router = createRouter({ history: createWebHashHistory(), routes })
+
+// 页面 → 所需权限（用于"没有权限时跳 到第一个能看的页面"）
+const PAGES = [
+  { path: '/user', perm: 'system:user:list' },
+  { path: '/role', perm: 'system:role:list' },
+  { path: '/menu', perm: 'system:role:assign' },
+]
+
+// 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）
+// 规则：永远返回一个【路由地址】或 true，绝不返回 false（false=取消导航=白屏！）
+router.beforeEach((to) => {
+  const store = useUserStore()
+  const firstAllowed = () => PAGES.find((p) => store.hasPerm(p.perm))?.path || null
+
+  // 未登录：只放行登录页
+  if (!store.isLogin) {
+    return to.path === '/login' ? true : '/login'
+  }
+  // 已登录访问登录页：去第一个能看的页面；一个权限都没有 → 留在登录页（页面会提示重新登录）
+  if (to.path === '/login') {
+    return firstAllowed() || true
+  }
+  // 已登录但没权限访问该页：跳到第一个能看的页面；全无权限 → 回登录页
+  if (to.meta?.perm && !store.hasPerm(to.meta.perm)) {
+    return firstAllowed() || '/login'
+  }
+  return true
+})
+
+export default router

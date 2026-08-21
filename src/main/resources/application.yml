@@ -5,7 +5,7 @@ server:
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:
   # token 名称（同时也是 cookie 名称）
-  token-name: satoken
+  token-name: apptoken
   # token 有效期（单位：秒） 默认30天，-1 代表永久有效
   timeout: 2592000
   # token 最低活跃频率（单位：秒），如果 token 超过此时间没有访问系统就会被冻结，默认-1 代表不限制，永不冻结
@@ -18,12 +18,23 @@ sa-token:
   token-style: uuid
   # 是否输出操作日志
   is-log: true
+  # ===== Cookie 模式：token 通过 Cookie 上下文传递 =====
+  # 登录成功后写入 Set-Cookie（浏览器自动保存并自动携带）
+  is-lasting-cookie: true
+  # 请求从 Cookie 读取 token
+  is-read-cookie: true
+  # 纯 Cookie 模式：不再从 Header / 请求体读 token（如需同时兼容请求头，把下面两项改回 true）
+  is-read-header: false
+  is-read-body: false
+  # 登录不写响应头 token（token 只在 Cookie 和登录响应体中）
+  is-write-header: false
 
 logging:
   level:
-    root: INFO
+    root: info
   file:
     path: logs/stuManagerLogs
+
 
 spring:
   datasource:
@@ -31,3 +42,11 @@ spring:
     username: root
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  configuration:
+    # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
+    map-underscore-to-camel-case: true
+    # 学习期：控制台打印 MyBatis 实际执行的 SQL 与参数（上线前删掉）
+    #log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

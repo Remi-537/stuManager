@@ -2,3 +2,5 @@
 /docs
 /logs
 /target
+frontend/dist
+frontend/node_modules
