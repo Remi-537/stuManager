@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysDictTypeMapper">
+
+<!--    ============================================================
+    【抄写指南】以下 7 条 SQL 全部按 SysUserMapper.xml 的风格写好。
+    使用方式（任选其一）：
+      ① 照着重敲一遍（推荐，练手）；
+      ② 把 &lt;!&ndash; 和  去掉直接生效（注意：每个语句块注释别开错）。
+    注意：<where> 会自动去掉多余的 AND/OR 前缀；
+          不要像 findById 旧写法那样在 <if> 里再写 WHERE（会变成 WHERE WHERE）。
+    ============================================================
+    -->
+
+    <!-- 分页查询：keyword 模糊匹配 编码/名称；有分页参数才拼 LIMIT -->
+    <select id="findByQuery" resultType="SysDictType">
+        SELECT id, dict_code, dict_name, status, remark, create_time FROM sys_dict_type
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (dict_code LIKE CONCAT ('%', #{keyword}, '%')
+                OR dict_name LIKE CONCAT ('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY id ASC
+        <if test="pageSize != null">
+            LIMIT #{offset}, #{pageSize}
+        </if>
+    </select>
+
+    <!-- 统计总数：条件必须与 findByQuery 完全一致 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM sys_dict_type
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (dict_code LIKE CONCAT('%', #{keyword}, '%')
+                    OR dict_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+
+
+    <!-- 按主键查询 -->
+    <select id="findById" resultType="SysDictType">
+        SELECT id, dict_code, dict_name, status, remark, create_time
+        FROM sys_dict_type
+        WHERE id = #{id}
+    </select>
+
+    <!-- 按编码查询：新增查重 / 编辑校验 -->
+    <select id="findByCode" resultType="SysDictType">
+        SELECT id, dict_code, dict_name, status, remark, create_time
+        FROM sys_dict_type
+        WHERE dict_code = #{dictCode}
+    </select>
+
+    <!-- 新增：useGeneratedKeys 把自增主键回填到实体 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_dict_type (dict_code, dict_name, status, remark, create_time)
+        VALUES (#{dictCode}, #{dictName}, #{status}, #{remark}, #{createTime})
+    </insert>
+
+    <!-- 编辑：SET 不含 dict_code（业务引用键不可变） -->
+    <update id="update">
+        UPDATE sys_dict_type
+        <set>
+            <if test="dictName != null and dictName != ''">
+                dict_name = #{dictName},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="remark != null and remark != ''">
+                remark = #{remark}
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除：由 Service 先检查"无关联数据" -->
+    <delete id="deleteById">
+        DELETE FROM sys_dict_type WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -20,6 +20,7 @@ http.interceptors.response.use(
     if (body.code === 401) {
       useUserStore().clear()
       router.push('/login')
+      return Promise.reject(new Error(body.msg || '未登录'))   // 提前返回：避免再弹一条错误提示
     }
     ElMessage.error(body.msg || '请求失败')
     return Promise.reject(new Error(body.msg || '请求失败'))

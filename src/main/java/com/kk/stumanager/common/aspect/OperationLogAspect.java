@@ -1,0 +1,162 @@
+package com.kk.stumanager.common.aspect;
+
+import cn.dev33.satoken.stp.StpUtil;
+import tools.jackson.databind.ObjectMapper;   // Boot 4：Jackson 3，包名是 tools.jackson.* 不再是 com.fasterxml.*
+import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.system.entity.SysOperLog;
+import com.kk.stumanager.module.system.mapper.SysOperLogMapper;
+import com.kk.stumanager.module.system.mapper.SysUserMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.aspectj.lang.annotation.Aspect;
+import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.multipart.MultipartFile;
+
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * 操作日志切面（第 8 课：AOP 第一个实战）
+ *
+ * <p>原理一句话：对标注了 @OperationLog 的 Controller 方法"织入环绕通知"——
+ * 方法执行前记录开始时间，执行后（无论成功失败）记录：谁、做了什么、参数、IP、耗时、结果。</p>
+ *
+ * <p>关键设计：日志落库失败【绝不】影响业务（finally 里 try-catch 吞掉）。</p>
+ */
+@Slf4j
+@Aspect
+@Component
+public class OperationLogAspect {
+
+    private final SysOperLogMapper sysOperLogMapper;   // 日志表写入
+    private final SysUserMapper sysUserMapper;         // 取操作人账号
+    private final ObjectMapper objectMapper;           // 参数转 JSON（Spring 已配置的实例）
+
+    public OperationLogAspect(SysOperLogMapper sysOperLogMapper,
+                              SysUserMapper sysUserMapper,
+                              ObjectMapper objectMapper) {
+        this.sysOperLogMapper = sysOperLogMapper;
+        this.sysUserMapper = sysUserMapper;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * 环绕通知 + @annotation 绑定：
+     * 被织入的方法必须标了 @OperationLog，且该注解实例直接注入到方法参数 operationLog
+     */
+    @Around("@annotation(operationLog)")
+    public Object around(ProceedingJoinPoint pjp, OperationLog operationLog) throws Throwable {
+        long start = System.currentTimeMillis();   // ① 开始计时
+        String errorMsg = null;                    // 成功时保持 null，失败时记原因
+        Object result = null;                      // 正常业务结果
+        try {
+            result = pjp.proceed();                // ② 放行目标方法（真正的业务在这里执行）
+            return result;
+        } catch (Throwable e) {
+            errorMsg = e.getMessage();             // ③ 捕获异常：记原因，但必须继续抛给上层处理
+            throw e;
+        } finally {
+            // ④ 无论成功失败都要落日志（finally 保证执行）
+            try {
+                saveLog(pjp, operationLog, errorMsg, start);
+            } catch (Exception ex) {
+                // ⑤ 日志写失败：只警告，绝不向上抛（不能让日志搞挂业务）
+                log.warn("操作日志写入失败: {}", ex.getMessage());
+            }
+        }
+    }
+
+    /** 组装并写入一条操作日志 */
+    private void saveLog(ProceedingJoinPoint pjp, OperationLog operationLog, String errorMsg, long start) {
+        SysOperLog logRow = new SysOperLog();
+        logRow.setUserId(currentUserId());                        // 谁：登录 ID（未登录=null）
+        logRow.setUsername(currentUsername(logRow.getUserId(), pjp.getArgs())); // 谁：账号（冗余存储）
+        logRow.setModule(operationLog.module());                  // 哪块业务
+        logRow.setAction(operationLog.action());                  // 干了啥
+        logRow.setMethod(pjp.getTarget().getClass().getSimpleName() + "." 
+                + pjp.getSignature().getName());                  // 哪个方法
+        logRow.setParams(toParamsJson(pjp.getArgs()));            // 参数摘要
+        logRow.setIp(currentIp());                                // 来自哪
+        logRow.setResult(errorMsg == null ? 1 : 0);               // 1成功 0失败
+        logRow.setErrorMsg(truncate(errorMsg, 500));              // 失败原因（截断）
+        logRow.setCostTime(System.currentTimeMillis() - start);   // 耗时
+        logRow.setCreateTime(LocalDateTime.now());
+        sysOperLogMapper.insert(logRow);
+    }
+
+    /** 当前登录用户 ID；未登录（如登录动作本身）返回 null */
+    private Long currentUserId() {
+        try {
+            return StpUtil.getLoginIdAsLong();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 操作人账号：先按 userId 查；查不到（未登录）就在参数里反射找 getUsername（登录接口的小技巧） */
+    private String currentUsername(Long userId, Object[] args) {
+        if (userId != null) {
+            var user = sysUserMapper.findByIdAny(userId);   // findByIdAny：不限软删状态
+            if (user != null) return user.getUsername();
+        }
+        for (Object arg : args) {
+            try {
+                var method = arg.getClass().getMethod("getUsername");
+                Object value = method.invoke(arg);
+                if (value != null) return value.toString();
+            } catch (Exception ignored) {
+                // 参数里没有 getUsername（大多数业务参数都没有），跳过即可
+            }
+        }
+        return null;
+    }
+
+    /** 参数转 JSON：跳过 Servlet 请求/响应/文件（无法序列化），其余用 Jackson 序列化并截断 */
+    private String toParamsJson(Object[] args) {
+        List<Object> list = Arrays.stream(args)
+                .filter(arg -> arg != null
+                        && !(arg instanceof ServletRequest)
+                        && !(arg instanceof ServletResponse)
+                        && !(arg instanceof MultipartFile))
+                .collect(Collectors.toList());
+        try {
+            String json = objectMapper.writeValueAsString(list);
+            // 🔴 安全红线：登录/注册入参含明文密码，落库前必须脱敏（把 "password":"xxx" 置为 ******）
+            return truncate(maskPassword(json), 2000);
+        } catch (Exception e) {
+            return "参数序列化失败: " + e.getMessage();
+        }
+    }
+
+    /** 脱敏：JSON 里所有 "password":"..." 替换为 "password":"******"（简单可靠，适用于字符串值密码） */
+    private String maskPassword(String json) {
+        if (json == null) return null;
+        return json.replaceAll("\\\"password\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\\\"password\\\":\\\"******\\\"");
+    }
+
+    /** 从请求上下文中拿当前请求，取 IP（必须通过 RequestContextHolder——切面拿不到 Controller 的 request 参数） */
+    private String currentIp() {
+        try {
+            var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+            if (attrs == null) return null;
+            return IPUtils.getClientIp(attrs.getRequest());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 截断工具：参数/错误信息不能把日志表字段撑爆 */
+    private String truncate(String text, int maxLen) {
+        if (text == null) return null;
+        return text.length() > maxLen ? text.substring(0, maxLen) : text;
+    }
+}

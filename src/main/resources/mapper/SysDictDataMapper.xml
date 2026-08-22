@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysDictDataMapper">
+
+    <!-- 删除类型前的安全检查：统计某类型下数据条数 -->
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(*) FROM sys_dict_data WHERE dict_code = #{dictCode}
+    </select>
+
+    <!-- 下拉接口：只取启用数据，sort 升序（前端下拉框数据源） -->
+    <select id="findByDictCode" resultType="SysDictData">
+        SELECT id, dict_code, dict_label, dict_value, sort, status, remark, create_time
+        FROM sys_dict_data
+        WHERE dict_code = #{dictCode} AND status = 0
+        ORDER BY sort ASC
+    </select>
+
+    <!-- 分页查询：dictCode 精确过滤 + keyword 模糊 label/value + LIMIT 分页 -->
+    <select id="findByQuery" resultType="SysDictData">
+        SELECT id, dict_code, dict_label, dict_value, sort, status, remark, create_time
+        FROM sys_dict_data
+        <where>
+            <if test="dictCode != null and dictCode != ''">
+                AND dict_code = #{dictCode}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (dict_label LIKE CONCAT('%', #{keyword}, '%')
+                     OR dict_value LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY dict_code ASC, sort ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件必须与 findByQuery 完全一致 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM sys_dict_data
+        <where>
+            <if test="dictCode != null and dictCode != ''">
+                AND dict_code = #{dictCode}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (dict_label LIKE CONCAT('%', #{keyword}, '%')
+                     OR dict_value LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <!-- 按主键查询 -->
+    <select id="findById" resultType="SysDictData">
+        SELECT id, dict_code, dict_label, dict_value, sort, status, remark, create_time
+        FROM sys_dict_data WHERE id = #{id}
+    </select>
+
+    <!-- 同编码下"值唯一"查重：新增前校验 -->
+    <select id="findByCodeAndValue" resultType="SysDictData">
+        SELECT id, dict_code, dict_label, dict_value, sort, status, remark, create_time
+        FROM sys_dict_data
+        WHERE dict_code = #{dictCode} AND dict_value = #{dictValue}
+    </select>
+
+    <!-- 新增：useGeneratedKeys 把自增主键回填到实体 id -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_dict_data (dict_code, dict_label, dict_value, sort, status, remark, create_time)
+        VALUES (#{dictCode}, #{dictLabel}, #{dictValue}, #{sort}, #{status}, #{remark}, #{createTime})
+    </insert>
+
+    <!-- 编辑：SET 不含 dictCode/dictValue（业务引用键不可变） -->
+    <update id="update">
+        UPDATE sys_dict_data
+        SET dict_label = #{dictLabel}, sort = #{sort}, status = #{status}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除：数据行无下游引用，直接物理删除 -->
+    <delete id="deleteById">
+        DELETE FROM sys_dict_data WHERE id = #{id}
+    </delete>
+
+</mapper>

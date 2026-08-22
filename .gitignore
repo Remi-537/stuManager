@@ -1,5 +1,9 @@
+# IDE
 /.idea
-/docs
+*.iml
+/out
+
+# 日志与构建产物
 /logs
 /target
 frontend/dist

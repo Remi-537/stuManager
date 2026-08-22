@@ -22,14 +22,16 @@ CREATE TABLE IF NOT EXISTS sys_role_menu (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色-菜单关联表';
 
 -- 初始菜单树（系统管理 -> 用户管理/角色管理 + 按钮级权限）
-INSERT IGNORE INTO sys_menu (parent_id, menu_name, menu_type, path, perms, sort) VALUES
-                                                                                     (0, '系统管理', 'D', '/system', NULL, 1),
-                                                                                     (1, '用户管理', 'C', '/system/user', 'system:user:list', 1),
-                                                                                     (1, '角色管理', 'C', '/system/role', 'system:role:list', 2),
-                                                                                     (2, '用户新增', 'F', NULL, 'system:user:add', 1),
-                                                                                     (2, '用户删除', 'F', NULL, 'system:user:delete', 2),
-                                                                                     (3, '角色新增', 'F', NULL, 'system:role:add', 1),
-                                                                                     (3, '角色删除', 'F', NULL, 'system:role:delete', 2);
+-- 注意：显式 id + INSERT IGNORE = 可重复执行（sys_menu 没有其它唯一键，不带 id 重跑会重复插入！）
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (1, 0, '系统管理', 'D', '/system', NULL, 1),
+    (2, 1, '用户管理', 'C', '/system/user', 'system:user:list', 1),
+    (3, 1, '角色管理', 'C', '/system/role', 'system:role:list', 2),
+    (4, 2, '用户新增', 'F', NULL, 'system:user:add', 1),
+    (5, 2, '用户删除', 'F', NULL, 'system:user:delete', 2),
+    (6, 3, '角色新增', 'F', NULL, 'system:role:add', 1),
+    (7, 3, '角色删除', 'F', NULL, 'system:role:delete', 2);
 
--- 管理员角色(id=1) 拥有全部菜单
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT 1, id FROM sys_menu;
+-- 管理员角色(id=1) 绑定全部菜单（显式绑定，同样可重复执行）
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
+    (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7);

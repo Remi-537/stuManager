@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysOperLogMapper">
+
+    <!-- 切面落库：单行插入，无回填需求 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_oper_log
+            (user_id, username, module, action, method, params, ip, result, error_msg, cost_time, create_time)
+        VALUES
+            (#{userId}, #{username}, #{module}, #{action}, #{method}, #{params}, #{ip},
+             #{result}, #{errorMsg}, #{costTime}, #{createTime})
+    </insert>
+
+    <select id="findByQuery" resultType="SysOperLog">
+        SELECT id, user_id, username, module, action, method, params, ip, result, error_msg, cost_time, create_time
+        FROM sys_oper_log
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (module LIKE CONCAT('%', #{keyword}, '%')
+                     OR action LIKE CONCAT('%', #{keyword}, '%')
+                     OR username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM sys_oper_log
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (module LIKE CONCAT('%', #{keyword}, '%')
+                     OR action LIKE CONCAT('%', #{keyword}, '%')
+                     OR username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+</mapper>

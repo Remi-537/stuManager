@@ -4,8 +4,8 @@
 ALTER TABLE sys_user
     ADD COLUMN deleted TINYINT NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1已删除' AFTER status;
 
--- 权限点：用户修改（编辑功能需要）
-INSERT IGNORE INTO sys_menu (parent_id, menu_name, menu_type, path, perms, sort) VALUES
-    (2, '用户修改', 'F', NULL, 'system:user:update', 4);
+-- 权限点：用户修改（编辑功能需要，显式 id=11，保证可重复执行）
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (11, 2, '用户修改', 'F', NULL, 'system:user:update', 4);
 -- 管理员(id=1)补挂新权限点
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id) SELECT 1, id FROM sys_menu WHERE perms = 'system:user:update';
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 11);

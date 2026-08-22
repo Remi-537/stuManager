@@ -5,6 +5,7 @@ import com.kk.stumanager.common.result.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -52,7 +53,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Result<Void> handleValid(MethodArgumentNotValidException e) {
         FieldError fieldError = e.getBindingResult().getFieldError();
-        String msg = fieldError == null ? "参数错误" : fieldError.getDefaultMessage();
+        if (fieldError == null) {
+            return Result.error(ErrorCode.BAD_REQUEST.getCode(), "参数错误");
+        }
+        // 类型绑定错误（pageNum=abc、offset= 空串等）：FieldError 的默认消息是内部实现细节，
+        // 如 "Failed to convert property value of type ..." —— 严禁原样返回前端，必须友好翻译
+        if (fieldError.getCode() != null && fieldError.getCode().startsWith("typeMismatch")) {
+            log.warn("参数类型错误: field={}", fieldError.getField());
+            return Result.error(ErrorCode.BAD_REQUEST.getCode(), "参数格式错误: " + fieldError.getField());
+        }
+        // 校验注解的错误：取我们写在注解里的友好 message
+        String msg = fieldError.getDefaultMessage();
         log.warn("参数校验失败: {}", msg);
         return Result.error(ErrorCode.BAD_REQUEST.getCode(), msg);
     }
@@ -85,6 +96,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public Result<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return Result.error(ErrorCode.BAD_REQUEST.getCode(), "参数类型错误: " + e.getName());
+    }
+
+    /**
+     * 查询参数绑到对象失败（如 ?offset= 空串、?pageNum=abc）：
+     * BindException 的原始信息是内部实现细节，严禁直接返回前端
+     */
+    @ExceptionHandler(BindException.class)
+    public Result<Void> handleBind(BindException e) {
+        FieldError fieldError = e.getBindingResult().getFieldError();
+        String field = fieldError == null ? "" : fieldError.getField();
+        log.warn("参数绑定失败: field={}", field);
+        return Result.error(ErrorCode.BAD_REQUEST.getCode(), "参数格式错误: " + field);
     }
 
     /**

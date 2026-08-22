@@ -34,5 +34,6 @@ public class SysUserQuery {
     private Integer pageSize;
 
     /** 内部计算字段：LIMIT 偏移量 = (pageNum-1)*pageSize，Service 填充，前端无需传 */
-    private long offset;
+    /** 内部计算字段：LIMIT 偏移量 = (pageNum-1)*pageSize，Service 填充（包装类型：空串绑成 null 不报错） */
+    private Long offset;
 }

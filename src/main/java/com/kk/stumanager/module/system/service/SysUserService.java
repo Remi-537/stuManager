@@ -14,11 +14,6 @@ import java.util.List;
  */
 public interface SysUserService {
 
-    List<SysUser> findAll();
-
-    /** 按条件查询用户列表（条件均可空 = 全量） */
-    List<SysUser> findByQuery(SysUserQuery query);
-
     /** 分页查询用户（条件均可空；返回 total + 当前页数据） */
     PageResult<SysUser> page(SysUserQuery query);
 

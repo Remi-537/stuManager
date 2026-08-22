@@ -1,0 +1,163 @@
+package com.kk.stumanager.module.system.service;
+
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.system.dto.SysUserLogin;
+import com.kk.stumanager.module.system.dto.SysUserQuery;
+import com.kk.stumanager.module.system.dto.SysUserRegister;
+import com.kk.stumanager.module.system.dto.SysUserUpdate;
+import com.kk.stumanager.module.system.entity.SysUser;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * 用户服务单元测试。
+ *
+ * <p>写法要点（学写测试从这里开始）：
+ * <ul>
+ *   <li>{@code @SpringBootTest}：拉起完整 Spring 容器（含数据库连接）——这叫"集成测试"；</li>
+ *   <li>{@code @Transactional}：每个测试方法结束后【自动回滚】，写入的测试数据不污染库；</li>
+ *   <li>测试三段式 AAA：Arrange（准备数据）→ Act（执行）→ Assert（断言）。</li>
+ * </ul>
+ */
+@SpringBootTest          // ① 启动整个 Spring 上下文，注入真实 Service + Mapper + 数据库
+@Transactional          // ② 方法级事务：结束即回滚，测试数据不留痕
+@DisplayName("用户服务测试")
+class SysUserServiceTest {
+
+    @Autowired
+    private SysUserService sysUserService;   // 注入被测对象
+
+    @Test
+    @DisplayName("注册-应默认学生身份并加密密码")
+    void register_shouldDefaultStudentAndEncodePassword() {
+        // ===== Arrange：准备唯一用户名（时间戳防撞已存在账号）=====
+        String username = "ut_reg_" + System.currentTimeMillis();
+        SysUserRegister dto = new SysUserRegister();
+        dto.setUsername(username);
+        dto.setPassword("123456");
+
+        // ===== Act：执行被测方法 =====
+        Long id = sysUserService.register(dto);
+
+        // ===== Assert：断言结果 =====
+        assertThat(id).isNotNull();                          // 注册成功返回主键
+        SysUser user = sysUserService.findByUsername(username);
+        assertThat(user.getUserType()).isEqualTo(2);         // 自助注册默认学生身份
+        assertThat(user.getPassword()).startsWith("$2a$");   // BCrypt 密文特征：$2a$ 开头
+        assertThat(user.getPassword()).isNotEqualTo("123456"); // 绝不存明文
+    }
+
+    @Test
+    @DisplayName("注册-重复账号应抛业务异常")
+    void register_duplicateUsername_shouldThrow() {
+        // Arrange：直接注册一个，再用同名注册一次
+        String username = "ut_dup_" + System.currentTimeMillis();
+        SysUserRegister dto = new SysUserRegister();
+        dto.setUsername(username);
+        dto.setPassword("123456");
+        sysUserService.register(dto);
+
+        // Act + Assert：assertThrows 断言"执行某操作必然抛某异常"
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sysUserService.register(dto));
+        assertThat(ex.getMessage()).contains("已存在");
+    }
+
+    @Test
+    @DisplayName("登录-密码比对正确，错误密码抛 401")
+    void login_shouldWorkWithRightPassword() {
+        // Arrange：造一个用户
+        String username = "ut_login_" + System.currentTimeMillis();
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername(username);
+        reg.setPassword("123456");
+        sysUserService.register(reg);
+
+        // 说明：login() 成功路径会调 StpUtil.login 写 Cookie，需要 Web 请求上下文；
+        //       测试直连 Service 没有请求，因此成功路径改为直接验证"密文可逆比对"（登录的核心逻辑）
+        SysUser user = sysUserService.findByUsername(username);
+        boolean matched = new BCryptPasswordEncoder().matches("123456", user.getPassword());
+        assertThat(matched).isTrue();   // BCrypt 校验通过 = 正确密码能登录
+
+        // Act + Assert：错误密码 → 业务异常（该异常在 StpUtil.login 之前抛出，无需 Web 上下文）
+        SysUserLogin bad = new SysUserLogin();
+        bad.setUsername(username);
+        bad.setPassword("wrong-password");
+        assertThrows(BusinessException.class, () -> sysUserService.login(bad));
+    }
+
+    @Test
+    @DisplayName("分页-默认只查未删除用户")
+    void page_shouldExcludeDeletedByDefault() {
+        // Arrange：注册一个新用户后软删
+        String username = "ut_del_" + System.currentTimeMillis();
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername(username);
+        reg.setPassword("123456");
+        Long id = sysUserService.register(reg);
+        sysUserService.deleteSoft(id);   // 进回收站
+
+        // Act：默认分页（deleted 未传）
+        PageResult<SysUser> page = sysUserService.page(new SysUserQuery());
+
+        // Assert：软删用户不在默认结果里
+        List<String> usernames = page.getRecords().stream().map(SysUser::getUsername).toList();
+        assertThat(usernames).doesNotContain(username);
+    }
+
+    @Test
+    @DisplayName("软删-用户不可登录，硬删要求先软删")
+    void deleteHard_shouldRequireSoftDeleteFirst() {
+        // Arrange
+        String username = "ut_hard_" + System.currentTimeMillis();
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername(username);
+        reg.setPassword("123456");
+        Long id = sysUserService.register(reg);
+
+        // Act + Assert：未软删直接硬删 → 必须拒绝
+        assertThrows(BusinessException.class, () -> sysUserService.deleteHard(id));
+
+        // 软删后：登录查询不到（findByUsername 排除已删）
+        sysUserService.deleteSoft(id);
+        assertThat(sysUserService.findByUsername(username)).isNull();
+
+        // 硬删成功（事务回滚，不会真删）
+        sysUserService.deleteHard(id);
+    }
+
+    @Test
+    @DisplayName("编辑-只覆盖提交字段")
+    void update_shouldOnlyApplySubmittedFields() {
+        // Arrange
+        String username = "ut_upd_" + System.currentTimeMillis();
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername(username);
+        reg.setPassword("123456");
+        reg.setRealName("原名");
+        Long id = sysUserService.register(reg);
+
+        // Act：只改姓名和电话
+        SysUserUpdate dto = new SysUserUpdate();
+        dto.setRealName("新名");
+        dto.setPhone("13800000000");
+        sysUserService.update(id, dto);
+
+        // Assert：姓名电话已改；身份/状态保持原值（未提交字段不被覆盖）
+        SysUser user = sysUserService.findById(id);
+        assertThat(user.getRealName()).isEqualTo("新名");
+        assertThat(user.getPhone()).isEqualTo("13800000000");
+        assertThat(user.getUserType()).isEqualTo(2);
+        assertThat(user.getStatus()).isZero();
+    }
+}
