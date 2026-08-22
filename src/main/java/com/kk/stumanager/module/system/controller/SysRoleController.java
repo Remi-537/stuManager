@@ -23,9 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 角色管理接口
+ * 系统维护/角色管理
  *
- * <p>提供角色列表、详情、新增、修改、删除等接口（需拥有对应权限）。</p>
+ * @module 学工管理系统
+ *
+ * <p>角色列表、详情、新增、修改、删除。</p>
  */
 @Slf4j
 @RestController
@@ -41,7 +43,9 @@ public class SysRoleController {
     /**
      * 查询所有角色
      *
-     * @return 统一返回体，data 为角色列表（按排序）
+     * <p>权限要求：需登录且拥有 system:role:list 权限。</p>
+     *
+     * @return 统一返回体，data 为 {@code SysRoleVO} 列表（按排序升序）
      * @apiNote GET /api/system/role/list（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
@@ -54,8 +58,10 @@ public class SysRoleController {
     /**
      * 按 ID 查询角色
      *
+     * <p>权限要求：需登录且拥有 system:role:list 权限。</p>
+     *
      * @param id 角色 ID
-     * @return 统一返回体，data 为角色信息；不存在时 code=404
+     * @return 统一返回体，data 为 {@code SysRoleVO}；角色不存在时 code=404
      * @apiNote GET /api/system/role/{id}（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
@@ -68,8 +74,11 @@ public class SysRoleController {
     /**
      * 新增角色
      *
-     * @param dto 角色入参（编码 + 名称）
-     * @return 统一返回体，data 为新角色 ID
+     * <p>权限要求：需登录且拥有 system:role:add 权限。</p>
+     *
+     * @param dto 角色入参：roleCode 编码（2~50位，唯一）、roleName 名称、
+     *            sort 排序（可空默认0）、status 状态（0正常/1停用，可空默认0）、remark 备注
+     * @return 统一返回体，data 为新角色 ID；编码已存在时 code=400
      * @apiNote POST /api/system/role（需登录且拥有 system:role:add 权限）
      */
     @SaCheckPermission("system:role:add")
@@ -83,9 +92,11 @@ public class SysRoleController {
     /**
      * 修改角色
      *
+     * <p>权限要求：需登录且拥有 system:role:update 权限。角色编码不可修改。</p>
+     *
      * @param id  角色 ID
-     * @param dto 角色入参（编码不可修改）
-     * @return 统一返回体
+     * @param dto 角色入参（仅名称/排序/状态/备注生效）
+     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
      * @apiNote PUT /api/system/role/{id}（需登录且拥有 system:role:update 权限）
      */
     @SaCheckPermission("system:role:update")
@@ -100,8 +111,10 @@ public class SysRoleController {
     /**
      * 删除角色
      *
+     * <p>权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联。</p>
+     *
      * @param id 角色 ID
-     * @return 统一返回体
+     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
      * @apiNote DELETE /api/system/role/{id}（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")

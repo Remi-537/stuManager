@@ -18,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 菜单权限接口
+ * 系统维护/菜单权限
  *
- * <p>提供菜单树、角色已分配菜单、覆盖式分配权限等接口（需拥有对应权限）。</p>
+ * @module 学工管理系统
+ *
+ * <p>菜单树查询、角色已分配菜单回显、覆盖式分配权限。</p>
  */
 @Slf4j
 @RestController
@@ -36,22 +38,25 @@ public class SysMenuController {
     /**
      * 获取菜单树
      *
-     * @return 菜单树列表
+     * <p>权限要求：需登录且拥有 system:role:assign 权限。</p>
+     *
+     * @return 统一返回体，data 为 {@code SysMenuVO} 树形列表（根节点 children 递归嵌套）
      * @apiNote GET /api/system/menu/tree（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/tree")
     public Result<List<SysMenuVO>> tree(HttpServletRequest request) {
         log.info("用户[{}] 请求[查询菜单树], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        // 实体不出网：树整体转 VO（children 递归转换）
         return Result.success(sysMenuService.tree().stream().map(SysMenuVO::from).toList());
     }
 
     /**
-     * 获取角色已分配的菜单ID集合
+     * 获取角色已分配的菜单 ID 集合
      *
-     * @param roleId 角色ID
-     * @return 菜单ID列表
+     * <p>权限要求：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。</p>
+     *
+     * @param roleId 角色 ID
+     * @return 统一返回体，data 为菜单 ID 列表（如 [1,2,4]）
      * @apiNote GET /api/system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
@@ -62,11 +67,13 @@ public class SysMenuController {
     }
 
     /**
-     * 覆盖式分配角色权限
+     * 覆盖式分配角色菜单权限
      *
-     * @param roleId  角色ID
-     * @param menuIds 菜单ID列表
-     * @return 操作结果
+     * <p>权限要求：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。</p>
+     *
+     * @param roleId  角色 ID
+     * @param menuIds 菜单 ID 列表（JSON 数组，非空）
+     * @return 统一返回体（data 恒为 null）；menuIds 为空时 code=400
      * @apiNote PUT /api/system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")

@@ -1,10 +1,10 @@
 package com.kk.stumanager.module.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
-import com.kk.stumanager.common.result.ErrorCode;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.kk.stumanager.common.annotation.OperationLog;
 import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -26,16 +26,19 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
 import java.util.List;
 
 /**
- * 系统参数接口
+ * 系统维护/参数管理
  *
- * <p>管理端点需权限点；公开读取端点仅要求登录（前端展示系统名称/默认页大小会调它）。</p>
+ * @module 学工管理系统
+ *
+ * <p>系统参数分页查询、详情、按 key 读取、新增、修改、删除。</p>
  */
 @Slf4j
-@Validated   // 让 @Min(1) 等路径参数校验生效
+@Validated
 @RestController
 @RequestMapping("/api/system/config")
 public class SysConfigController {
@@ -49,17 +52,17 @@ public class SysConfigController {
     /**
      * 分页查询系统参数
      *
-     * @param query 查询条件：keyword + 分页参数
-     * @return 统一返回体，data 为分页结果
-     * @apiNote GET /api/system/config/page（需拥有 system:config:list 权限）
+     * <p>权限要求：需登录且拥有 system:config:list 权限。</p>
+     *
+     * @param query 查询条件：keyword（参数键/值模糊）、pageNum（页码）、pageSize（每页条数）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysConfigVO} 列表
+     * @apiNote GET /api/system/config/page（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/page")
-    public Result<PageResult<SysConfigVO>> page(SysConfigQuery query, HttpServletRequest request) {
-        // 日志：谁 + 做了什么 + 从哪来（全项目日志规范）
+    public Result<PageResult<SysConfigVO>> page(@ModelAttribute SysConfigQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[分页查询系统参数 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
         PageResult<SysConfig> page = sysConfigService.page(query);
-        // 实体 -> VO：出网前必须经 VO（脱敏/裁剪的惯例，此处字段全公开但保持一致）
         List<SysConfigVO> records = page.getRecords().stream().map(SysConfigVO::from).toList();
         return Result.success(new PageResult<>(page.getTotal(), records));
     }
@@ -67,9 +70,11 @@ public class SysConfigController {
     /**
      * 按 ID 查询系统参数
      *
+     * <p>权限要求：需登录且拥有 system:config:list 权限。</p>
+     *
      * @param id 参数 ID
-     * @return 统一返回体
-     * @apiNote GET /api/system/config/{id}（需拥有 system:config:list 权限）
+     * @return 统一返回体，data 为 {@code SysConfigVO}；不存在时 code=404
+     * @apiNote GET /api/system/config/{id}（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/{id}")
@@ -79,10 +84,12 @@ public class SysConfigController {
     }
 
     /**
-     * 按参数键读取（公开：前端展示系统名称 / 默认页大小等）
+     * 按参数键读取参数值
+     *
+     * <p>权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。</p>
      *
      * @param configKey 参数键，如 system.name
-     * @return 统一返回体，data 为参数对象；不存在时 code=404
+     * @return 统一返回体，data 为 {@code SysConfigVO}；参数不存在时 code=404
      * @apiNote GET /api/system/config/value/{configKey}（需登录）
      */
     @SaCheckLogin
@@ -99,9 +106,11 @@ public class SysConfigController {
     /**
      * 新增系统参数
      *
-     * @param dto 参数入参（键 + 值）
-     * @return 统一返回体，data 为新参数 ID
-     * @apiNote POST /api/system/config（需拥有 system:config:add 权限）
+     * <p>权限要求：需登录且拥有 system:config:add 权限。</p>
+     *
+     * @param dto 参数入参：configKey 参数键（2~50位，唯一）、configValue 参数值、remark 备注
+     * @return 统一返回体，data 为新参数 ID；键已存在时 code=400
+     * @apiNote POST /api/system/config（需登录且拥有 system:config:add 权限）
      */
     @SaCheckPermission("system:config:add")
     @OperationLog(module = "系统参数", action = "新增参数")
@@ -114,10 +123,12 @@ public class SysConfigController {
     /**
      * 修改系统参数
      *
+     * <p>权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。</p>
+     *
      * @param id  参数 ID
-     * @param dto 参数入参（configKey 不可修改）
-     * @return 统一返回体
-     * @apiNote PUT /api/system/config/{id}（需拥有 system:config:update 权限）
+     * @param dto 参数入参（仅值/备注生效）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote PUT /api/system/config/{id}（需登录且拥有 system:config:update 权限）
      */
     @SaCheckPermission("system:config:update")
     @OperationLog(module = "系统参数", action = "修改参数")
@@ -131,9 +142,11 @@ public class SysConfigController {
     /**
      * 删除系统参数
      *
+     * <p>权限要求：需登录且拥有 system:config:delete 权限。</p>
+     *
      * @param id 参数 ID
-     * @return 统一返回体
-     * @apiNote DELETE /api/system/config/{id}（需拥有 system:config:delete 权限）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/system/config/{id}（需登录且拥有 system:config:delete 权限）
      */
     @SaCheckPermission("system:config:delete")
     @OperationLog(module = "系统参数", action = "删除参数")

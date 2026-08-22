@@ -22,11 +22,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
 import java.util.List;
 
 /**
- * 字典类型接口：分页查询、详情、新增、修改、删除（需对应权限）。
+ * 系统维护/字典管理/字典类型
+ *
+ * @module 学工管理系统
+ *
+ * <p>字典类型分页查询、详情、新增、修改、删除（删除前检查关联数据）。</p>
  */
 @Slf4j
 @RestController
@@ -42,80 +47,89 @@ public class SysDictTypeController {
     /**
      * 分页查询字典类型
      *
-     * @param query 查询条件：keyword + 分页参数
-     * @return 统一返回体，data 为分页结果（total + records）
-     * @apiNote GET /api/system/dict/type/page（需拥有 system:dict:list 权限）
+     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     *
+     * @param query 查询条件：keyword（类型编码/名称模糊）、pageNum（页码）、pageSize（每页条数）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictTypeVO} 列表
+     * @apiNote GET /api/system/dict/type/page（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/page")
-    public Result<PageResult<SysDictTypeVO>> page(SysDictTypeQuery query, HttpServletRequest request) {
-        // 日志三元组：谁 + 做了什么 + 从哪来
+    public Result<PageResult<SysDictTypeVO>> page(@ModelAttribute SysDictTypeQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[分页查询字典类型 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        PageResult<SysDictType> page = sysDictTypeService.page(query);                 // ① 业务分页查询
-        List<SysDictTypeVO> records = page.getRecords().stream()                       // ② 实体 → VO
-                .map(SysDictTypeVO::from).toList();                                     //    （出网必经 VO）
-        return Result.success(new PageResult<>(page.getTotal(), records));              // ③ 统一返回体
+        PageResult<SysDictType> page = sysDictTypeService.page(query);
+        List<SysDictTypeVO> records = page.getRecords().stream().map(SysDictTypeVO::from).toList();
+        return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
     /**
      * 按 ID 查询字典类型
      *
+     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     *
      * @param id 类型 ID
-     * @return 统一返回体，data 为类型信息；不存在时 code=404
-     * @apiNote GET /api/system/dict/type/{id}（需拥有 system:dict:list 权限）
+     * @return 统一返回体，data 为 {@code SysDictTypeVO}；不存在时 code=404
+     * @apiNote GET /api/system/dict/type/{id}（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/{id}")
     public Result<SysDictTypeVO> getById(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询字典类型详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        return Result.success(SysDictTypeVO.from(sysDictTypeService.findById(id)));    // 不存在时 Service 抛 404
+        return Result.success(SysDictTypeVO.from(sysDictTypeService.findById(id)));
     }
 
     /**
      * 新增字典类型
      *
-     * @param dto 类型入参（编码 + 名称）
-     * @return 统一返回体，data 为新类型 ID
-     * @apiNote POST /api/system/dict/type（需拥有 system:dict:add 权限）
+     * <p>权限要求：需登录且拥有 system:dict:add 权限。</p>
+     *
+     * @param dto 类型入参：dictCode 编码（2~50位，唯一）、dictName 名称、
+     *            status 状态（可空默认0）、remark 备注
+     * @return 统一返回体，data 为新类型 ID；编码已存在时 code=400
+     * @apiNote POST /api/system/dict/type（需登录且拥有 system:dict:add 权限）
      */
     @SaCheckPermission("system:dict:add")
     @OperationLog(module = "字典管理", action = "新增字典类型")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid SysDictTypeCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增字典类型 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getDictCode(), IPUtils.getClientIp(request));
-        return Result.success(sysDictTypeService.create(dto));                         // 查重/默认值都在 Service
+        return Result.success(sysDictTypeService.create(dto));
     }
 
     /**
      * 修改字典类型
      *
+     * <p>权限要求：需登录且拥有 system:dict:update 权限。类型编码不可修改。</p>
+     *
      * @param id  类型 ID
-     * @param dto 类型入参（编码不可修改）
-     * @return 统一返回体
-     * @apiNote PUT /api/system/dict/type/{id}（需拥有 system:dict:update 权限）
+     * @param dto 类型入参（仅名称/状态/备注生效）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote PUT /api/system/dict/type/{id}（需登录且拥有 system:dict:update 权限）
      */
     @SaCheckPermission("system:dict:update")
     @OperationLog(module = "字典管理", action = "修改字典类型")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid SysDictTypeCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改字典类型 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        sysDictTypeService.update(id, dto);                                            // 编码不可改（Service 内契约）
+        sysDictTypeService.update(id, dto);
         return Result.success();
     }
 
     /**
      * 删除字典类型
      *
+     * <p>权限要求：需登录且拥有 system:dict:delete 权限。该类型下存在字典数据时禁止删除（code=400）。</p>
+     *
      * @param id 类型 ID
-     * @return 统一返回体
-     * @apiNote DELETE /api/system/dict/type/{id}（需拥有 system:dict:delete 权限）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/system/dict/type/{id}（需登录且拥有 system:dict:delete 权限）
      */
     @SaCheckPermission("system:dict:delete")
     @OperationLog(module = "字典管理", action = "删除字典类型")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除字典类型 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        sysDictTypeService.delete(id);                                                 // 有数据的类型会被 Service 拒绝
+        sysDictTypeService.delete(id);
         return Result.success();
     }
 }

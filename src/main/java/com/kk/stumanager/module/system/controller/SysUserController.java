@@ -25,13 +25,16 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
 import java.util.List;
 
 /**
- * 用户管理接口
+ * 系统维护/用户管理
  *
- * <p>提供分页查询、详情、编辑、分配角色、软删除/批量删除、彻底删除等接口（需拥有对应权限）。</p>
+ * @module 学工管理系统
+ *
+ * <p>用户分页查询、详情、编辑、分配角色、软删/硬删（含批量）、回收站视图。</p>
  */
 @Slf4j
 @Validated
@@ -48,16 +51,18 @@ public class SysUserController {
     /**
      * 分页查询用户列表
      *
-     * @param query 查询条件：keyword、userType、status、deleted、pageNum、pageSize
-     * @return 统一返回体，data 为分页结果（total + records）
-     * @apiNote GET /api/demo/user/list?pageNum=1&pageSize=10&keyword=张&userType=2（需拥有 system:user:list 权限）
+     * <p>权限要求：需登录且拥有 system:user:list 权限。</p>
+     *
+     * @param query 查询条件：keyword（账号/姓名/学号工号模糊）、userType（1教师/2学生）、
+     *              status（0正常/1停用）、deleted（0正常/1已删除）、pageNum（页码）、pageSize（每页条数）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysUserVO} 列表（不含密码）
+     * @apiNote GET /api/demo/user/list?pageNum=1&pageSize=10&keyword=张&userType=2（需登录且拥有 system:user:list 权限）
      */
     @SaCheckPermission("system:user:list")
     @GetMapping("/user/list")
-    public Result<PageResult<SysUserVO>> list(SysUserQuery query, HttpServletRequest request) {
+    public Result<PageResult<SysUserVO>> list(@ModelAttribute SysUserQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询用户列表 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
         PageResult<SysUser> page = sysUserService.page(query);
-        // 分页数据转 VO 并补充角色（N+1：每页最多 pageSize 次角色查询，可接受）
         List<SysUserVO> records = page.getRecords().stream().map(user -> {
             SysUserVO vo = SysUserVO.from(user);
             vo.setRoles(sysUserService.findRoleCodes(user.getId()));
@@ -67,11 +72,13 @@ public class SysUserController {
     }
 
     /**
-     * 按 ID 查询用户
+     * 按 ID 查询用户详情
+     *
+     * <p>权限要求：需登录且拥有 system:user:list 权限。</p>
      *
      * @param id 用户 ID（路径参数，必须为正数）
-     * @return 统一返回体，data 为用户对象（不含密码字段）；用户不存在时 code=404
-     * @apiNote GET /api/demo/user/{id}（需拥有 system:user:list 权限）
+     * @return 统一返回体，data 为 {@code SysUserVO}（含角色，不含密码）；用户不存在时 code=404
+     * @apiNote GET /api/demo/user/{id}（需登录且拥有 system:user:list 权限）
      */
     @SaCheckPermission("system:user:list")
     @GetMapping("/user/{id}")
@@ -83,12 +90,15 @@ public class SysUserController {
     }
 
     /**
-     * 编辑用户（管理员）
+     * 编辑用户
+     *
+     * <p>权限要求：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。</p>
      *
      * @param id  用户 ID
-     * @param dto 可编辑字段：姓名/身份/业务编号/电话/邮箱/状态
-     * @return 统一返回体
-     * @apiNote PUT /api/demo/user/{id}（需拥有 system:user:update 权限）
+     * @param dto 可编辑字段：realName 姓名、userType 身份（1教师/2学生）、userNo 学号/工号、
+     *            phone 电话、email 邮箱、status 状态（0正常/1停用）
+     * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
+     * @apiNote PUT /api/demo/user/{id}（需登录且拥有 system:user:update 权限）
      */
     @SaCheckPermission("system:user:update")
     @OperationLog(module = "用户管理", action = "编辑用户")
@@ -100,11 +110,13 @@ public class SysUserController {
     }
 
     /**
-     * 软删除用户（回收站）
+     * 软删除用户（进回收站）
+     *
+     * <p>权限要求：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。</p>
      *
      * @param id 用户 ID
-     * @return 统一返回体
-     * @apiNote DELETE /api/demo/user/{id}（需拥有 system:user:delete 权限）
+     * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
+     * @apiNote DELETE /api/demo/user/{id}（需登录且拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
     @OperationLog(module = "用户管理", action = "删除用户")
@@ -119,9 +131,11 @@ public class SysUserController {
     /**
      * 彻底删除用户（仅限已软删用户）
      *
+     * <p>权限要求：需登录且拥有 system:user:delete 权限。必须先软删除，否则 code=400。</p>
+     *
      * @param id 用户 ID
-     * @return 统一返回体
-     * @apiNote DELETE /api/demo/user/{id}/hard（需拥有 system:user:delete 权限）
+     * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
+     * @apiNote DELETE /api/demo/user/{id}/hard（需登录且拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
     @OperationLog(module = "用户管理", action = "彻底删除用户")
@@ -136,9 +150,11 @@ public class SysUserController {
     /**
      * 批量软删除
      *
-     * @param ids 用户 ID 列表
-     * @return 统一返回体
-     * @apiNote DELETE /api/demo/user/batch（body 为 ID 数组，需拥有 system:user:delete 权限）
+     * <p>权限要求：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。</p>
+     *
+     * @param ids 用户 ID 列表（JSON 数组）
+     * @return 统一返回体（data 恒为 null）
+     * @apiNote DELETE /api/demo/user/batch（body 为 ID 数组，需登录且拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
     @OperationLog(module = "用户管理", action = "批量删除用户")
@@ -153,9 +169,11 @@ public class SysUserController {
     /**
      * 批量彻底删除（仅限已软删用户）
      *
-     * @param ids 用户 ID 列表
-     * @return 统一返回体
-     * @apiNote DELETE /api/demo/user/batch-hard（body 为 ID 数组，需拥有 system:user:delete 权限）
+     * <p>权限要求：需登录且拥有 system:user:delete 权限。要求全部处于已软删状态，否则 code=400。</p>
+     *
+     * @param ids 用户 ID 列表（JSON 数组）
+     * @return 统一返回体（data 恒为 null）
+     * @apiNote DELETE /api/demo/user/batch-hard（body 为 ID 数组，需登录且拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
     @OperationLog(module = "用户管理", action = "批量彻底删除用户")
@@ -170,10 +188,12 @@ public class SysUserController {
     /**
      * 为用户分配角色（覆盖式）
      *
+     * <p>权限要求：需登录且拥有 system:user:assign 权限。覆盖式：先清空旧角色再写入新角色。</p>
+     *
      * @param id      用户 ID
      * @param roleIds 角色 ID 列表（JSON 数组）
-     * @return 统一返回体
-     * @apiNote POST /api/demo/user/{id}/roles（需拥有 system:user:assign 权限）
+     * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
+     * @apiNote POST /api/demo/user/{id}/roles（需登录且拥有 system:user:assign 权限）
      */
     @SaCheckPermission("system:user:assign")
     @OperationLog(module = "用户管理", action = "分配角色")

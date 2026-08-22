@@ -25,17 +25,19 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
 import java.util.List;
 
 /**
- * 字典数据接口
+ * 系统维护/字典管理/字典数据
  *
- * <p>管理端点（增删改查）需对应权限点；
- * 下拉端点 options 仅要求登录——所有角色的表单下拉共用它。</p>
+ * @module 学工管理系统
+ *
+ * <p>字典数据分页查询、详情、新增、修改、删除；下拉接口（全员可用）。</p>
  */
 @Slf4j
-@Validated   // 开启 @Min(1) 等路径参数校验
+@Validated
 @RestController
 @RequestMapping("/api/system/dict/data")
 public class SysDictDataController {
@@ -49,26 +51,30 @@ public class SysDictDataController {
     /**
      * 分页查询字典数据
      *
-     * @param query 查询条件：dictCode + keyword + 分页参数
-     * @return 统一返回体，data 为分页结果
-     * @apiNote GET /api/system/dict/data/page?dictCode=gender（需拥有 system:dict:list 权限）
+     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     *
+     * @param query 查询条件：dictCode（所属类型编码，如 gender）、keyword（标签/值模糊）、
+     *              pageNum（页码）、pageSize（每页条数）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictDataVO} 列表
+     * @apiNote GET /api/system/dict/data/page?dictCode=gender（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/page")
-    public Result<PageResult<SysDictDataVO>> page(SysDictDataQuery query, HttpServletRequest request) {
+    public Result<PageResult<SysDictDataVO>> page(@ModelAttribute SysDictDataQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[分页查询字典数据 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        PageResult<SysDictData> page = sysDictDataService.page(query);                  // ① 业务分页查询
-        List<SysDictDataVO> records = page.getRecords().stream()                        // ② 实体 → VO
-                .map(SysDictDataVO::from).toList();
-        return Result.success(new PageResult<>(page.getTotal(), records));               // ③ 统一返回体
+        PageResult<SysDictData> page = sysDictDataService.page(query);
+        List<SysDictDataVO> records = page.getRecords().stream().map(SysDictDataVO::from).toList();
+        return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
     /**
      * 按 ID 查询字典数据
      *
+     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     *
      * @param id 数据 ID
-     * @return 统一返回体
-     * @apiNote GET /api/system/dict/data/{id}（需拥有 system:dict:list 权限）
+     * @return 统一返回体，data 为 {@code SysDictDataVO}；不存在时 code=404
+     * @apiNote GET /api/system/dict/data/{id}（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/{id}")
@@ -80,41 +86,48 @@ public class SysDictDataController {
     /**
      * 新增字典数据
      *
-     * @param dto 数据入参（编码 + 标签 + 值）
-     * @return 统一返回体，data 为新数据 ID
-     * @apiNote POST /api/system/dict/data（需拥有 system:dict:add 权限）
+     * <p>权限要求：需登录且拥有 system:dict:add 权限。</p>
+     *
+     * @param dto 数据入参：dictCode 所属类型编码、dictLabel 展示标签、dictValue 存储值（同类型下唯一）、
+     *            sort 排序（可空默认0）、status 状态（可空默认0）、remark 备注
+     * @return 统一返回体，data 为新数据 ID；同编码下值重复时 code=400
+     * @apiNote POST /api/system/dict/data（需登录且拥有 system:dict:add 权限）
      */
     @SaCheckPermission("system:dict:add")
     @OperationLog(module = "字典管理", action = "新增字典数据")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid SysDictDataCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增字典数据 {}//{}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getDictCode(), dto.getDictValue(), IPUtils.getClientIp(request));
-        return Result.success(sysDictDataService.create(dto));                          // 同编码值唯一查重在 Service
+        return Result.success(sysDictDataService.create(dto));
     }
 
     /**
      * 修改字典数据
      *
+     * <p>权限要求：需登录且拥有 system:dict:update 权限。dictCode/dictValue 为业务引用键，不可修改。</p>
+     *
      * @param id  数据 ID
-     * @param dto 数据入参（dictCode/dictValue 不可修改）
-     * @return 统一返回体
-     * @apiNote PUT /api/system/dict/data/{id}（需拥有 system:dict:update 权限）
+     * @param dto 数据入参（仅标签/排序/状态/备注生效）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote PUT /api/system/dict/data/{id}（需登录且拥有 system:dict:update 权限）
      */
     @SaCheckPermission("system:dict:update")
     @OperationLog(module = "字典管理", action = "修改字典数据")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable @Min(1) Long id, @RequestBody @Valid SysDictDataCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改字典数据 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        sysDictDataService.update(id, dto);                                              // dictValue 不可变（Service 契约）
+        sysDictDataService.update(id, dto);
         return Result.success();
     }
 
     /**
      * 删除字典数据
      *
+     * <p>权限要求：需登录且拥有 system:dict:delete 权限。</p>
+     *
      * @param id 数据 ID
-     * @return 统一返回体
-     * @apiNote DELETE /api/system/dict/data/{id}（需拥有 system:dict:delete 权限）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/system/dict/data/{id}（需登录且拥有 system:dict:delete 权限）
      */
     @SaCheckPermission("system:dict:delete")
     @OperationLog(module = "字典管理", action = "删除字典数据")
@@ -126,17 +139,19 @@ public class SysDictDataController {
     }
 
     /**
-     * 下拉接口（★ 所有模块的表单下拉共用：只要登录，不要权限）
+     * 字典下拉接口
      *
-     * @param dictCode 字典类型编码，如 gender
-     * @return 统一返回体，data 为 label/value 数组（按 sort 排序，仅启用项）
+     * <p>权限要求：仅需登录（全员可用，无权限点限制）。所有模块表单下拉框的数据源。</p>
+     *
+     * @param dictCode 字典类型编码，如 gender / leave_type
+     * @return 统一返回体，data 为 {@code SysDictDataVO} 列表（仅启用项，按 sort 升序，label/value 对）
      * @apiNote GET /api/system/dict/data/options/{dictCode}（需登录）
      */
-    @SaCheckLogin   // 只校验登录，不校验权限点——下拉是全员公用的基础设施
+    @SaCheckLogin
     @GetMapping("/options/{dictCode}")
     public Result<List<SysDictDataVO>> options(@PathVariable String dictCode, HttpServletRequest request) {
         log.info("用户[{}] 请求[下拉字典 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dictCode, IPUtils.getClientIp(request));
-        List<SysDictData> list = sysDictDataService.findByDictCode(dictCode);            // XML 已过滤 status=0 且 sort ASC
+        List<SysDictData> list = sysDictDataService.findByDictCode(dictCode);
         return Result.success(list.stream().map(SysDictDataVO::from).toList());
     }
 }
