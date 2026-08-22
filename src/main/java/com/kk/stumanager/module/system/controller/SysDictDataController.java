@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 字典数据接口。
+ * 字典数据接口
  *
  * <p>管理端点（增删改查）需对应权限点；
  * 下拉端点 options 仅要求登录——所有角色的表单下拉共用它。</p>
