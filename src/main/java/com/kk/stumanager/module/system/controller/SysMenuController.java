@@ -4,7 +4,6 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
-import com.kk.stumanager.module.system.entity.SysMenu;
 import com.kk.stumanager.module.system.service.SysMenuService;
 import com.kk.stumanager.module.system.vo.SysMenuVO;
 import jakarta.servlet.http.HttpServletRequest;
