@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysConfigMapper">
+
+    <!-- 分页查询：keyword 模糊匹配 key 或 value；有了 pageSize 才拼 LIMIT（无分页参数=全量） -->
+    <select id="findByQuery" resultType="SysConfig">
+        SELECT id, config_key, config_value, remark, create_time FROM sys_config
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (config_key LIKE CONCAT('%', #{keyword}, '%')
+                     OR config_value LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件必须与 findByQuery 完全一致（否则总数对不上） -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM sys_config
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (config_key LIKE CONCAT('%', #{keyword}, '%')
+                     OR config_value LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <select id="findById" resultType="SysConfig">
+        SELECT id, config_key, config_value, remark, create_time FROM sys_config WHERE id = #{id}
+    </select>
+
+    <!-- 按参数键查：唯一键命中 0 或 1 行 -->
+    <select id="findByKey" resultType="SysConfig">
+        SELECT id, config_key, config_value, remark, create_time FROM sys_config WHERE config_key = #{configKey}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_config (config_key, config_value, remark, create_time)
+        VALUES (#{configKey}, #{configValue}, #{remark}, #{createTime})
+    </insert>
+
+    <!-- 编辑：动态 SET 不含 config_key（键是引用键，不可变） -->
+    <update id="update">
+        UPDATE sys_config
+        <set>
+            <if test="configValue != null and configValue != ''">config_value = #{configValue},</if>
+            <if test="remark != null and remark != ''">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM sys_config WHERE id = #{id}
+    </delete>
+
+</mapper>

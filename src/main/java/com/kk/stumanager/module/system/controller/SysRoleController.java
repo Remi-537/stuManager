@@ -1,6 +1,7 @@
 package com.kk.stumanager.module.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.kk.stumanager.common.annotation.OperationLog;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -72,6 +73,7 @@ public class SysRoleController {
      * @apiNote POST /api/system/role（需登录且拥有 system:role:add 权限）
      */
     @SaCheckPermission("system:role:add")
+    @OperationLog(module = "角色管理", action = "新增角色")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid SysRoleCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增角色 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getRoleCode(), IPUtils.getClientIp(request));
@@ -87,6 +89,7 @@ public class SysRoleController {
      * @apiNote PUT /api/system/role/{id}（需登录且拥有 system:role:update 权限）
      */
     @SaCheckPermission("system:role:update")
+    @OperationLog(module = "角色管理", action = "修改角色")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid SysRoleCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改角色 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
@@ -102,6 +105,7 @@ public class SysRoleController {
      * @apiNote DELETE /api/system/role/{id}（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")
+    @OperationLog(module = "角色管理", action = "删除角色")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除角色 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));

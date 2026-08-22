@@ -6,6 +6,7 @@ import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.system.entity.SysMenu;
 import com.kk.stumanager.module.system.service.SysMenuService;
+import com.kk.stumanager.module.system.vo.SysMenuVO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,9 +42,10 @@ public class SysMenuController {
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/tree")
-    public Result<List<SysMenu>> tree(HttpServletRequest request) {
+    public Result<List<SysMenuVO>> tree(HttpServletRequest request) {
         log.info("用户[{}] 请求[查询菜单树], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        return Result.success(sysMenuService.tree());
+        // 实体不出网：树整体转 VO（children 递归转换）
+        return Result.success(sysMenuService.tree().stream().map(SysMenuVO::from).toList());
     }
 
     /**

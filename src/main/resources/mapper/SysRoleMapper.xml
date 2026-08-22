@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysRoleMapper">
+
+    <select id="findAll" resultType="SysRole">
+        SELECT id, role_code, role_name, sort, status, remark, create_time FROM sys_role ORDER BY sort ASC
+    </select>
+
+    <select id="findById" resultType="SysRole">
+        SELECT id, role_code, role_name, sort, status, remark, create_time FROM sys_role WHERE id = #{id}
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(*) FROM sys_role WHERE role_code = #{roleCode}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_role (role_code, role_name, sort, status, remark)
+        VALUES (#{roleCode}, #{roleName}, #{sort}, #{status}, #{remark})
+    </insert>
+
+    <!-- 编辑：动态 SET（编码不可改，不写进 <set>） -->
+    <update id="update">
+        UPDATE sys_role
+        <set>
+            <if test="roleName != null and roleName != ''">role_name = #{roleName},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null and remark != ''">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM sys_role WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteUserRoleByRoleId">
+        DELETE FROM sys_user_role WHERE role_id = #{roleId}
+    </delete>
+
+    <select id="findRolesByUserId" resultType="SysRole">
+        SELECT r.id, r.role_code, r.role_name, r.sort, r.status, r.remark, r.create_time
+        FROM sys_role r JOIN sys_user_role ur ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId} ORDER BY r.sort ASC
+    </select>
+
+</mapper>

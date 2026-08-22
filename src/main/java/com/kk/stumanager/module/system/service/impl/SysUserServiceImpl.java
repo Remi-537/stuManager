@@ -34,17 +34,9 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public List<SysUser> findAll() {
-        return sysUserMapper.findAll();
-    }
-
-    @Override
-    public List<SysUser> findByQuery(SysUserQuery query) {
-        return sysUserMapper.findByQuery(query);
-    }
-
-    @Override
     public PageResult<SysUser> page(SysUserQuery query) {
+        // 默认只查"正常"用户：软删用户必须显式传 deleted=1 才出现在回收站视图（防泄漏）
+        if (query.getDeleted() == null) query.setDeleted(0);
         // 分页参数默认值 + 偏移量计算（MySQL LIMIT offset, size）
         if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);

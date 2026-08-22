@@ -1,9 +1,5 @@
 package com.kk.stumanager.module.system.service.impl;
 
-// TODO: import 需要的类（SysMenuMapper / SysMenuService / BusinessException / SysMenu / List / Map / ArrayList）
-// @Service
-// 构造器注入 SysMenuMapper
-
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.module.system.entity.SysMenu;
 import com.kk.stumanager.module.system.mapper.SysMenuMapper;
@@ -19,24 +15,9 @@ import java.util.Map;
 /**
  * 菜单权限业务实现。
  *
- * <p>树组装算法（提示，你来实现）：
- * <pre>
- * Map<Long, SysMenu> map = 所有菜单转 Map（key=id）
- * List<SysMenu> roots = new ArrayList<>()
- * for (每个菜单 m) {
- *     if (m.parentId == 0) roots.add(m)
- *     else {
- *         SysMenu parent = map.get(m.parentId)
- *         if (parent != null) parent.getChildren().add(m)   // 挂到父节点
- *         else roots.add(m)                                  // 兜底：父不存在当根
- *     }
- * }
- * </pre>
- *
- * <p>assignMenus 提示（参照第 5 课 assignRoles 的模式）：
- * 1. @Transactional 包住
- * 2. menuIds 空校验（BusinessException("请至少选择一个菜单")）
- * 3. deleteByRoleId(roleId) → for 循环 insertRoleMenu(roleId, menuId)
+ * <p>树组装核心思路（内存拼树，O(n) 两遍循环）：
+ * 第一遍把全部菜单放进 Map（key=id）做"编号→对象"索引；
+ * 第二遍再走一次列表，逐个找爹挂到 children；parentId=0 的是根。</p>
  */
 @Service
 public class SysMenuServiceImpl implements SysMenuService {
@@ -49,19 +30,23 @@ public class SysMenuServiceImpl implements SysMenuService {
 
     @Override
     public List<SysMenu> tree() {
-        List<SysMenu> all = sysMenuMapper.findAll();
+        // —— 第一遍循环：建立 id → 菜单对象 的索引（之后 O(1) 找爹）——
+        List<SysMenu> all = sysMenuMapper.findAll();        // 查全量（扁平列表）
         Map<Long, SysMenu> map = new HashMap<>();
-        for (SysMenu m : all) { map.put(m.getId(), m); }
-        List<SysMenu> roots = new ArrayList<>();
         for (SysMenu m : all) {
-            if (m.getParentId() == 0L) {          // ① 填什么：判根的语义就是你注释里写的"parentId == 0"
-                roots.add(m);
+            map.put(m.getId(), m);                           // 同一对象引用：后续挂子节点会同步生效
+        }
+        // —— 第二遍循环：逐个挂树 ——
+        List<SysMenu> roots = new ArrayList<>();             // 根节点集合（最终返回它）
+        for (SysMenu m : all) {
+            if (m.getParentId() != null && m.getParentId() == 0L) {
+                roots.add(m);                                // parentId=0 → 是根
             } else {
-                SysMenu parent = map.get(m.getParentId()); // ② 从 map 里找爹
+                SysMenu parent = map.get(m.getParentId());   // 从索引找爹
                 if (parent != null) {
-                    parent.getChildren().add(m);              // ③ 挂到爹的 children 里
+                    parent.getChildren().add(m);             // 挂到爹的 children（对象引用，处处同步）
                 } else {
-                    roots.add(m);        // ④ 兜底：爹找不到（坏数据）→ 当根
+                    roots.add(m);                            // 兜底：爹不存在（坏数据）→ 当根处理
                 }
             }
         }
@@ -70,28 +55,28 @@ public class SysMenuServiceImpl implements SysMenuService {
 
     @Override
     public List<Long> findMenuIdsByRoleId(Long roleId) {
-        return sysMenuMapper.findMenuIdsByRoleId(roleId);
+        return sysMenuMapper.findMenuIdsByRoleId(roleId);    // 直接转发（授权回显）
     }
 
     @Override
-    @Transactional
+    @Transactional    // 两步写操作：清空 + 重插，必须原子
     public void assignMenus(Long roleId, List<Long> menuIds) {
-        // 如果menuIds为空
-        if(menuIds == null || menuIds.isEmpty()) {
-            throw new BusinessException("请至少选择一个菜单");
+        if (menuIds == null || menuIds.isEmpty()) {
+            throw new BusinessException("请至少选择一个菜单");   // 空勾选拒绝（防误清空）
         }
-        sysMenuMapper.deleteByRoleId(roleId);
-        for (Long menuId : menuIds) { sysMenuMapper.insertRoleMenu(roleId, menuId); }
+        sysMenuMapper.deleteByRoleId(roleId);                // 第一步：清空旧关联
+        for (Long menuId : menuIds) {
+            sysMenuMapper.insertRoleMenu(roleId, menuId);    // 第二步：逐条插入新关联
+        }
     }
 
     @Override
     public List<String> findPermsByUserId(Long userId) {
-        return sysMenuMapper.findPermsByUserId(userId);
+        return sysMenuMapper.findPermsByUserId(userId);      // 转发（StpInterface 数据源）
     }
 
     @Override
     public List<SysMenu> findMenusByRoleId(Long roleId) {
-        return sysMenuMapper.findMenusByRoleId(roleId);
+        return sysMenuMapper.findMenusByRoleId(roleId);      // 转发（角色详情）
     }
-    // TODO: 按上面注释实现 5 个方法（tree / findMenuIdsByRoleId / assignMenus / findPermsByUserId / findMenusByRoleId）
 }

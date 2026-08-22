@@ -1,5 +1,7 @@
 package com.kk.stumanager;
 
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.system.dto.SysUserQuery;
 import com.kk.stumanager.module.system.entity.SysUser;
 import com.kk.stumanager.module.system.service.SysUserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,22 +37,19 @@ class StuManagerApplicationTests {
     }
 
     @Test
-    @DisplayName("查询所有用户 - 应返回用户列表")
+    @DisplayName("分页查询用户 - 应返回用户列表")
     void getAllUserTest() {
-        // 执行
-        List<SysUser> allUser = sysUserService.findAll();
+        // 执行（findAll 已移除，改为分页查询）
+        SysUserQuery query = new SysUserQuery();
+        PageResult<SysUser> page = sysUserService.page(query);
 
         // 验证
-        assertNotNull(allUser, "返回结果不应为 null");
-        System.out.println("查询到用户数量: " + allUser.size());
+        assertNotNull(page.getRecords(), "返回结果不应为 null");
+        System.out.println("查询到用户数量: " + page.getTotal());
 
-        if (!allUser.isEmpty()) {
-            allUser.forEach(user -> {
-                assertNotNull(user.getId(), "用户 ID 不应为 null");
-                assertNotNull(user.getUsername(), "用户名不应为 null");
-            });
-        }
-
-        allUser.forEach(System.out::println);
+        page.getRecords().forEach(user -> {
+            assertNotNull(user.getId(), "用户 ID 不应为 null");
+            assertNotNull(user.getUsername(), "用户名不应为 null");
+        });
     }
 }

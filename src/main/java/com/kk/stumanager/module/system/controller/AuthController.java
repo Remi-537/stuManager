@@ -1,6 +1,7 @@
 package com.kk.stumanager.module.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckLogin;
+import com.kk.stumanager.common.annotation.OperationLog;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -45,6 +46,7 @@ public class AuthController {
      * @return 统一返回体，data 为新用户 ID
      * @apiNote POST /api/auth/register
      */
+    @OperationLog(module = "认证", action = "注册用户")
     @PostMapping("/register")
     public Result<Long> register(@RequestBody @Valid SysUserRegister dto) {
         log.info("注册新用户: {}", dto.getUsername());
@@ -61,6 +63,7 @@ public class AuthController {
      * @return 统一返回体，data 为当前用户信息（含角色与权限标识，不含密码与 token）
      * @apiNote POST /api/auth/login
      */
+    @OperationLog(module = "认证", action = "用户登录")
     @PostMapping("/login")
     public Result<SysUserVO> login(@RequestBody @Valid SysUserLogin dto, HttpServletRequest request) {
         String ip = IPUtils.getClientIp(request);
@@ -80,6 +83,8 @@ public class AuthController {
      * @return 统一返回体
      * @apiNote POST /api/auth/logout
      */
+    @OperationLog(module = "认证", action = "用户退出")
+    @SaCheckLogin
     @PostMapping("/logout")
     public Result<Void> logout(HttpServletRequest request) {
         String ip = IPUtils.getClientIp(request);

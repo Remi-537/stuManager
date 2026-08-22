@@ -1,6 +1,7 @@
 package com.kk.stumanager.module.system.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.kk.stumanager.common.annotation.OperationLog;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
@@ -90,6 +91,7 @@ public class SysUserController {
      * @apiNote PUT /api/demo/user/{id}（需拥有 system:user:update 权限）
      */
     @SaCheckPermission("system:user:update")
+    @OperationLog(module = "用户管理", action = "编辑用户")
     @PutMapping("/user/{id}")
     public Result<Void> update(@PathVariable @Min(1) Long id, @RequestBody @Valid SysUserUpdate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[编辑用户 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
@@ -105,6 +107,7 @@ public class SysUserController {
      * @apiNote DELETE /api/demo/user/{id}（需拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
+    @OperationLog(module = "用户管理", action = "删除用户")
     @DeleteMapping("/user/{id}")
     public Result<Void> deleteSoft(@PathVariable @Min(1) Long id, HttpServletRequest request) {
         checkNotSelf(id);
@@ -121,6 +124,7 @@ public class SysUserController {
      * @apiNote DELETE /api/demo/user/{id}/hard（需拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
+    @OperationLog(module = "用户管理", action = "彻底删除用户")
     @DeleteMapping("/user/{id}/hard")
     public Result<Void> deleteHard(@PathVariable @Min(1) Long id, HttpServletRequest request) {
         checkNotSelf(id);
@@ -137,6 +141,7 @@ public class SysUserController {
      * @apiNote DELETE /api/demo/user/batch（body 为 ID 数组，需拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
+    @OperationLog(module = "用户管理", action = "批量删除用户")
     @DeleteMapping("/user/batch")
     public Result<Void> deleteSoftBatch(@RequestBody List<Long> ids, HttpServletRequest request) {
         checkNotSelfAny(ids);
@@ -153,6 +158,7 @@ public class SysUserController {
      * @apiNote DELETE /api/demo/user/batch-hard（body 为 ID 数组，需拥有 system:user:delete 权限）
      */
     @SaCheckPermission("system:user:delete")
+    @OperationLog(module = "用户管理", action = "批量彻底删除用户")
     @DeleteMapping("/user/batch-hard")
     public Result<Void> deleteHardBatch(@RequestBody List<Long> ids, HttpServletRequest request) {
         checkNotSelfAny(ids);
@@ -170,6 +176,7 @@ public class SysUserController {
      * @apiNote POST /api/demo/user/{id}/roles（需拥有 system:user:assign 权限）
      */
     @SaCheckPermission("system:user:assign")
+    @OperationLog(module = "用户管理", action = "分配角色")
     @PostMapping("/user/{id}/roles")
     public Result<Void> assignRoles(@PathVariable @Min(1) Long id, @RequestBody List<Long> roleIds, HttpServletRequest request) {
         log.info("用户[{}] 请求[为用户 id={} 分配角色 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, roleIds, IPUtils.getClientIp(request));

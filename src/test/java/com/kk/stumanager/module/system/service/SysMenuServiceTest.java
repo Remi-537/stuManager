@@ -1,0 +1,70 @@
+package com.kk.stumanager.module.system.service;
+
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.module.system.entity.SysMenu;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * 菜单服务单元测试（树组装是本模块最值得测的逻辑）。
+ */
+@SpringBootTest
+@Transactional
+@DisplayName("菜单服务测试")
+class SysMenuServiceTest {
+
+    @Autowired
+    private SysMenuService sysMenuService;
+
+    @Test
+    @DisplayName("菜单树-根节点是系统管理且挂载了子菜单")
+    void tree_shouldReturnNestedTree() {
+        // Act：获取树
+        List<SysMenu> roots = sysMenuService.tree();
+
+        // Assert：根只有一个，是"系统管理"目录
+        assertThat(roots).hasSize(1);
+        SysMenu root = roots.get(0);
+        assertThat(root.getMenuName()).isEqualTo("系统管理");
+        // 根下面挂着 C 级菜单（用户管理/角色管理/字典管理/参数管理/日志管理）
+        assertThat(root.getChildren()).hasSizeGreaterThanOrEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("权限标识-管理员拥有 19 个权限点")
+    void findPermsByUserId_shouldReturnAdminPerms() {
+        List<String> perms = sysMenuService.findPermsByUserId(1L);
+        assertThat(perms).hasSize(19);                       // 5用户 + 5角色 + 4字典 + 4参数 + 1日志
+        assertThat(perms).contains("system:user:list", "system:operlog:list");
+    }
+
+    @Test
+    @DisplayName("角色菜单-管理员绑定 20 个菜单")
+    void findMenuIdsByRoleId_shouldReturnTwentyForAdmin() {
+        List<Long> ids = sysMenuService.findMenuIdsByRoleId(1L);
+        assertThat(ids).hasSize(20);
+    }
+
+    @Test
+    @DisplayName("分配菜单-覆盖式且拒绝空列表")
+    void assignMenus_shouldReplaceAndRejectEmpty() {
+        // Arrange：给辅导员角色(3)先配一套
+        sysMenuService.assignMenus(3L, List.of(3L, 6L, 7L));
+        assertThat(sysMenuService.findMenuIdsByRoleId(3L)).containsExactly(3L, 6L, 7L);
+
+        // Act：再覆盖成另一套
+        sysMenuService.assignMenus(3L, List.of(2L));
+        assertThat(sysMenuService.findMenuIdsByRoleId(3L)).containsExactly(2L);
+
+        // Assert：空列表必须拒绝
+        assertThrows(BusinessException.class, () -> sysMenuService.assignMenus(3L, List.of()));
+    }
+}

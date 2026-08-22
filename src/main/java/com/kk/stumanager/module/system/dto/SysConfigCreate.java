@@ -1,0 +1,24 @@
+package com.kk.stumanager.module.system.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+/**
+ * 系统参数新增/编辑入参（共用；编辑时 configKey 不可改——它是被引用的键）。
+ */
+@Data
+public class SysConfigCreate {
+
+    /** 参数键：必填，2~50 位；唯一 */
+    @NotBlank(message = "参数键不能为空")
+    @Size(min = 2, max = 50, message = "参数键长度需在 2~50 之间")
+    private String configKey;
+
+    /** 参数值：必填（空字符串也要显式传，不能 null） */
+    @NotBlank(message = "参数值不能为空")
+    private String configValue;
+
+    /** 备注：说明参数用途 */
+    private String remark;
+}
