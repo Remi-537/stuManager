@@ -193,7 +193,15 @@ async function handleBatchSoft() {
   if (!selectedIds.value.length) return
   await ElMessageBox.confirm(`确定批量删除选中的 ${selectedIds.value.length} 个用户吗？（进入回收站，可恢复前不可登录）`, '提示', { type: 'warning' })
   await batchDeleteUsers(selectedIds.value)
-  ElMessage.success('批量删除成功')
+  // 引导去回收站（同单个删除）
+  try {
+    await ElMessageBox.confirm('已移入回收站。是否前往回收站继续操作（可彻底删除）？', '提示', {
+      confirmButtonText: '前往回收站', cancelButtonText: '稍后再说', type: 'success',
+    })
+    query.deleted = 1
+  } catch (e) {
+    ElMessage.success('批量删除成功（已进入回收站）')
+  }
   loadUsers()
 }
 
@@ -240,7 +248,15 @@ async function handleEdit() {
 async function handleSoft(row) {
   await ElMessageBox.confirm(`确定删除用户「${row.realName || row.username}」吗？删除后不可登录。`, '提示', { type: 'warning' })
   await deleteUser(row.id)
-  ElMessage.success('删除成功（已进入回收站）')
+  // 引导去回收站：当前筛选是"正常"，已删行会从列表消失——不引导用户会"找不到人"
+  try {
+    await ElMessageBox.confirm('已移入回收站。是否前往回收站继续操作（可彻底删除）？', '提示', {
+      confirmButtonText: '前往回收站', cancelButtonText: '稍后再说', type: 'success',
+    })
+    query.deleted = 1   // 切换到"已删除"视图
+  } catch (e) {
+    ElMessage.success('删除成功（已进入回收站）')   // 用户选"稍后再说"
+  }
   loadUsers()
 }
 

@@ -19,6 +19,8 @@ http.interceptors.response.use(
     if (body.code === 200) return body.data
     if (body.code === 401) {
       useUserStore().clear()
+      // 弹出后端具体提示（如"你的账号已在别处登录，如非本人操作请及时修改密码"）再跳登录页
+      ElMessage.error(body.msg || '未登录或登录已过期')
       router.push('/login')
       return Promise.reject(new Error(body.msg || '未登录'))   // 提前返回：避免再弹一条错误提示
     }

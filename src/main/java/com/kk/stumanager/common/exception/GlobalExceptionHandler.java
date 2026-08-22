@@ -132,6 +132,11 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(NotLoginException.class)
     public Result<Void> handleNotLogin(NotLoginException e) {
+        // 区分"被顶下线"：is-concurrent=false 时，同账号新登录会使旧端会话失效，
+        // 旧端下一次请求抛 BE_REPLACED——此时必须提示"已在别处登录"，而非笼统的"登录过期"
+        if (NotLoginException.BE_REPLACED.equals(e.getType())) {
+            return Result.error(ErrorCode.UNAUTHORIZED.getCode(), "你的账号已在别处登录，如非本人操作请及时修改密码");
+        }
         return Result.error(ErrorCode.UNAUTHORIZED.getCode(), "未登录或登录已过期");
     }
 
