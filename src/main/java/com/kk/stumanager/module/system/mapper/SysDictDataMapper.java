@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 字典数据数据访问层（Mapper）。
  *
- * <p>SQL 全部在 resources/mapper/SysDictDataMapper.xml。</p>
+ * SQL 全部在 resources/mapper/SysDictDataMapper.xml。
  */
 @Mapper
 public interface SysDictDataMapper {

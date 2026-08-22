@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 系统参数业务实现。
  *
- * <p>行级注释风格：每个关键步骤都说明"为什么"。</p>
+ * 行级注释风格：每个关键步骤都说明"为什么"。
  */
 @Service
 public class SysConfigServiceImpl implements SysConfigService {

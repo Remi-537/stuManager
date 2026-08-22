@@ -23,7 +23,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>操作日志分页查询（只读数据）。日志由 AOP 切面自动写入。</p>
+ * 操作日志分页查询（只读数据）。日志由 AOP 切面自动写入。
  */
 @Slf4j
 @RestController
@@ -39,7 +39,7 @@ public class SysOperLogController {
     /**
      * 分页查询操作日志
      *
-     * <p>权限要求：需登录且拥有 system:operlog:list 权限。</p>
+     * 权限要求：需登录且拥有 system:operlog:list 权限。
      *
      * @param query 查询条件：keyword（模块/动作/操作人模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysOperLogVO} 列表

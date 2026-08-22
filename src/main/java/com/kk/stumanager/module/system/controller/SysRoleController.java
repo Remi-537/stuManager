@@ -27,7 +27,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>角色列表、详情、新增、修改、删除。</p>
+ * 角色列表、详情、新增、修改、删除。
  */
 @Slf4j
 @RestController
@@ -43,7 +43,7 @@ public class SysRoleController {
     /**
      * 查询所有角色
      *
-     * <p>权限要求：需登录且拥有 system:role:list 权限。</p>
+     * 权限要求：需登录且拥有 system:role:list 权限。
      *
      * @return 统一返回体，data 为 {@code SysRoleVO} 列表（按排序升序）
      * @apiNote GET /api/system/role/list（需登录且拥有 system:role:list 权限）
@@ -58,7 +58,7 @@ public class SysRoleController {
     /**
      * 按 ID 查询角色
      *
-     * <p>权限要求：需登录且拥有 system:role:list 权限。</p>
+     * 权限要求：需登录且拥有 system:role:list 权限。
      *
      * @param id 角色 ID
      * @return 统一返回体，data 为 {@code SysRoleVO}；角色不存在时 code=404
@@ -74,7 +74,7 @@ public class SysRoleController {
     /**
      * 新增角色
      *
-     * <p>权限要求：需登录且拥有 system:role:add 权限。</p>
+     * 权限要求：需登录且拥有 system:role:add 权限。
      *
      * @param dto 角色入参：roleCode 编码（2~50位，唯一）、roleName 名称、
      *            sort 排序（可空默认0）、status 状态（0正常/1停用，可空默认0）、remark 备注
@@ -92,7 +92,7 @@ public class SysRoleController {
     /**
      * 修改角色
      *
-     * <p>权限要求：需登录且拥有 system:role:update 权限。角色编码不可修改。</p>
+     * 权限要求：需登录且拥有 system:role:update 权限。角色编码不可修改。
      *
      * @param id  角色 ID
      * @param dto 角色入参（仅名称/排序/状态/备注生效）
@@ -111,7 +111,7 @@ public class SysRoleController {
     /**
      * 删除角色
      *
-     * <p>权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联。</p>
+     * 权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联。
      *
      * @param id 角色 ID
      * @return 统一返回体（data 恒为 null）；角色不存在时 code=404

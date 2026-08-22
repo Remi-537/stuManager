@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * 用户数据访问层（Mapper）。
  *
- * <p>SQL 已迁移至 resources/mapper/SysUserMapper.xml（SQL 与 Java 分离）。
- * 接口只保留方法签名：XML 的 id 与方法名一一对应，参数自动绑定。</p>
+ * SQL 已迁移至 resources/mapper/SysUserMapper.xml（SQL 与 Java 分离）。
+ * 接口只保留方法签名：XML 的 id 与方法名一一对应，参数自动绑定。
  */
 @Mapper
 public interface SysUserMapper {

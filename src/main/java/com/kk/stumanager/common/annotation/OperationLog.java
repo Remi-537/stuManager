@@ -8,7 +8,7 @@ import java.lang.annotation.Target;
 /**
  * 操作日志注解：标在 Controller 方法上，由 AOP 切面自动记录（第 8 课）。
  *
- * <p>知识点：</p>
+ * 知识点：
  * <ul>
  *   <li>{@link Target} METHOD：只能标方法；</li>
  *   <li>{@link Retention} RUNTIME：运行时可见——切面才能读到（源码/类级保留都不行）；</li>

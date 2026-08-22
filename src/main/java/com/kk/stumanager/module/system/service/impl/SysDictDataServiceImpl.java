@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * 字典数据业务实现。
  *
- * <p>三条业务规则：</p>
+ * 三条业务规则：
  * <ul>
  *   <li>新增：同编码下 dictValue 唯一（findByCodeAndValue 查重）；</li>
  *   <li>编辑：dictCode/dictValue 是业务引用键，不可改；</li>

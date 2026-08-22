@@ -3,14 +3,14 @@ package com.kk.stumanager.common.result;
 /**
  * 错误码枚举：把系统里散落的数字统一收编，禁止在业务代码里出现"魔法数字"。
  *
- * <p>本课知识点（枚举 enum）：
+ * 本课知识点（枚举 enum）：
  * <ul>
  *   <li>枚举是「有限个常量实例的类」：SUCCESS、BAD_REQUEST……都是 ErrorCode 类型的唯一实例；</li>
  *   <li>枚举可以有字段和构造器：code 是响应码，msg 是默认提示文案；</li>
  *   <li>用法示例：ErrorCode.SUCCESS.getCode()、ErrorCode.ERROR.getMsg()。</li>
  * </ul>
  *
- * <p>完整错误码分段规划见 docs/01-架构设计文档.md 第 6.2 节。
+ * 完整错误码分段规划见 docs/01-架构设计文档.md 第 6.2 节。
  */
 public enum ErrorCode {
 

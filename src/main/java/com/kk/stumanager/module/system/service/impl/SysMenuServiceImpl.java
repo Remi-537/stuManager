@@ -15,9 +15,9 @@ import java.util.Map;
 /**
  * 菜单权限业务实现。
  *
- * <p>树组装核心思路（内存拼树，O(n) 两遍循环）：
+ * 树组装核心思路（内存拼树，O(n) 两遍循环）：
  * 第一遍把全部菜单放进 Map（key=id）做"编号→对象"索引；
- * 第二遍再走一次列表，逐个找爹挂到 children；parentId=0 的是根。</p>
+ * 第二遍再走一次列表，逐个找爹挂到 children；parentId=0 的是根。
  */
 @Service
 public class SysMenuServiceImpl implements SysMenuService {

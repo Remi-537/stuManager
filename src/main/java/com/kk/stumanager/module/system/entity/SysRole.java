@@ -6,8 +6,8 @@ import java.time.LocalDateTime;
 
 /**
  * 角色实体：与 sys_role 表一一对应。
- * <p>RBAC 模型：用户 -> 角色 -> 权限。角色是权限的集合载体，
- * 5 个固定角色见 01 架构文档 8.1 节。</p>
+ * RBAC 模型：用户 -> 角色 -> 权限。角色是权限的集合载体，
+ * 5 个固定角色见 01 架构文档 8.1 节。
  */
 @Data
 public class SysRole {

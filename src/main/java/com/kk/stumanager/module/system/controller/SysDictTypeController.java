@@ -31,7 +31,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>字典类型分页查询、详情、新增、修改、删除（删除前检查关联数据）。</p>
+ * 字典类型分页查询、详情、新增、修改、删除（删除前检查关联数据）。
  */
 @Slf4j
 @RestController
@@ -47,7 +47,7 @@ public class SysDictTypeController {
     /**
      * 分页查询字典类型
      *
-     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param query 查询条件：keyword（类型编码/名称模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictTypeVO} 列表
@@ -65,7 +65,7 @@ public class SysDictTypeController {
     /**
      * 按 ID 查询字典类型
      *
-     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param id 类型 ID
      * @return 统一返回体，data 为 {@code SysDictTypeVO}；不存在时 code=404
@@ -81,7 +81,7 @@ public class SysDictTypeController {
     /**
      * 新增字典类型
      *
-     * <p>权限要求：需登录且拥有 system:dict:add 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:add 权限。
      *
      * @param dto 类型入参：dictCode 编码（2~50位，唯一）、dictName 名称、
      *            status 状态（可空默认0）、remark 备注
@@ -99,7 +99,7 @@ public class SysDictTypeController {
     /**
      * 修改字典类型
      *
-     * <p>权限要求：需登录且拥有 system:dict:update 权限。类型编码不可修改。</p>
+     * 权限要求：需登录且拥有 system:dict:update 权限。类型编码不可修改。
      *
      * @param id  类型 ID
      * @param dto 类型入参（仅名称/状态/备注生效）
@@ -118,7 +118,7 @@ public class SysDictTypeController {
     /**
      * 删除字典类型
      *
-     * <p>权限要求：需登录且拥有 system:dict:delete 权限。该类型下存在字典数据时禁止删除（code=400）。</p>
+     * 权限要求：需登录且拥有 system:dict:delete 权限。该类型下存在字典数据时禁止删除（code=400）。
      *
      * @param id 类型 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

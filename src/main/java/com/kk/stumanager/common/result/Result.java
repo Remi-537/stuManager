@@ -6,7 +6,7 @@ import lombok.Data;
  * 统一返回体：所有接口的返回值都包一层 Result，前端只认这一种结构：
  * <pre>{ "code": 200, "msg": "操作成功", "data": {...} }</pre>
  *
- * <p>本课知识点（泛型）：
+ * 本课知识点（泛型）：
  * <ul>
  *   <li>class Result&lt;T&gt;：T 是类型参数，使用时由编译器推断，
  *       例如 Result&lt;List&lt;SysUser&gt;&gt; 表示 data 是 List&lt;SysUser&gt;；</li>
@@ -17,7 +17,7 @@ import lombok.Data;
  *   <li>@Data 生成 getter/setter，Jackson 序列化时靠 getter 输出 code/msg/data 三个字段。</li>
  * </ul>
  *
- * <p>配套的全局异常处理器将在第 3 课加入，届时所有异常也会被统一包装成 Result。
+ * 配套的全局异常处理器将在第 3 课加入，届时所有异常也会被统一包装成 Result。
  */
 @Data
 public class Result<T> {

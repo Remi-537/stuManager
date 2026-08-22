@@ -7,7 +7,7 @@ import lombok.Getter;
  * 业务异常：Service 层遇到「业务规则不允许」的情况（账号重复、用户不存在、状态不允许操作等）时抛出，
  * 由全局异常处理器（GlobalExceptionHandler）统一转换成 Result 返回给前端。
  *
- * <p>本课知识点（Java 异常体系）：
+ * 本课知识点（Java 异常体系）：
  * <ul>
  *   <li>Throwable 下分两支：Error（系统级，程序不处理）与 Exception；
  *       Exception 又分 RuntimeException（运行时异常，编译期不强制处理）与受检异常（编译期强制 try-catch 或 throws）；</li>

@@ -27,10 +27,10 @@ import java.util.stream.Collectors;
 /**
  * 操作日志切面（第 8 课：AOP 第一个实战）
  *
- * <p>原理一句话：对标注了 @OperationLog 的 Controller 方法"织入环绕通知"——
- * 方法执行前记录开始时间，执行后（无论成功失败）记录：谁、做了什么、参数、IP、耗时、结果。</p>
+ * 原理一句话：对标注了 @OperationLog 的 Controller 方法"织入环绕通知"——
+ * 方法执行前记录开始时间，执行后（无论成功失败）记录：谁、做了什么、参数、IP、耗时、结果。
  *
- * <p>关键设计：日志落库失败【绝不】影响业务（finally 里 try-catch 吞掉）。</p>
+ * 关键设计：日志落库失败【绝不】影响业务（finally 里 try-catch 吞掉）。
  */
 @Slf4j
 @Aspect

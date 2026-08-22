@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 字典数据业务接口。
  *
- * <p>业务规则：</p>
+ * 业务规则：
  * <ul>
  *   <li>新增：同编码下 dictValue 唯一（findByCodeAndValue 查重）；</li>
  *   <li>编辑：dictCode/dictValue 不可改（业务引用键）；</li>

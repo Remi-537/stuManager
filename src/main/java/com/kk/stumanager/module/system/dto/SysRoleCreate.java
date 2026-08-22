@@ -6,7 +6,7 @@ import lombok.Data;
 
 /**
  * 角色新增/修改入参。
- * <p>注意：修改时 role_code 不允许变更（角色编码是身份标识，只增不改）。</p>
+ * 注意：修改时 role_code 不允许变更（角色编码是身份标识，只增不改）。
  */
 @Data
 public class SysRoleCreate {

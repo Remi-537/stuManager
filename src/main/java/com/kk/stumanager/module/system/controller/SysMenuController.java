@@ -22,7 +22,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>菜单树查询、角色已分配菜单回显、覆盖式分配权限。</p>
+ * 菜单树查询、角色已分配菜单回显、覆盖式分配权限。
  */
 @Slf4j
 @RestController
@@ -38,7 +38,7 @@ public class SysMenuController {
     /**
      * 获取菜单树
      *
-     * <p>权限要求：需登录且拥有 system:role:assign 权限。</p>
+     * 权限要求：需登录且拥有 system:role:assign 权限。
      *
      * @return 统一返回体，data 为 {@code SysMenuVO} 树形列表（根节点 children 递归嵌套）
      * @apiNote GET /api/system/menu/tree（需登录且拥有 system:role:assign 权限）
@@ -53,7 +53,7 @@ public class SysMenuController {
     /**
      * 获取角色已分配的菜单 ID 集合
      *
-     * <p>权限要求：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。</p>
+     * 权限要求：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。
      *
      * @param roleId 角色 ID
      * @return 统一返回体，data 为菜单 ID 列表（如 [1,2,4]）
@@ -69,7 +69,7 @@ public class SysMenuController {
     /**
      * 覆盖式分配角色菜单权限
      *
-     * <p>权限要求：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。</p>
+     * 权限要求：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。
      *
      * @param roleId  角色 ID
      * @param menuIds 菜单 ID 列表（JSON 数组，非空）

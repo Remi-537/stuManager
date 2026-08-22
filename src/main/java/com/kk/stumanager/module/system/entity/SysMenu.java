@@ -8,8 +8,8 @@ import java.util.List;
 /**
  * 菜单权限实体：与 sys_menu 表一一对应。
  *
- * <p>树形结构：parent_id 指向父节点，根节点 parent_id=0；
- * 类型三态：D 目录 / C 菜单 / F 按钮；perms 权限标识（模块:实体:动作）。</p>
+ * 树形结构：parent_id 指向父节点，根节点 parent_id=0；
+ * 类型三态：D 目录 / C 菜单 / F 按钮；perms 权限标识（模块:实体:动作）。
  */
 @Data
 public class SysMenu {

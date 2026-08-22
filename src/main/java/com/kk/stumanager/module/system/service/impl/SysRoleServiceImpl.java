@@ -14,10 +14,10 @@ import java.util.List;
 /**
  * 角色业务实现。
  *
- * <p>第 5 课知识点（事务 @Transactional）：
+ * 第 5 课知识点（事务 @Transactional）：
  * 删除角色需要两步——清理关联表 + 删角色本身。
  * 两步都是数据库写操作，要么都成功、要么都失败（否则会出现"角色没了但关联还在"的脏数据），
- * 所以用 @Transactional 包住：方法内任何一步抛异常，两步一起回滚。</p>
+ * 所以用 @Transactional 包住：方法内任何一步抛异常，两步一起回滚。
  */
 @Service
 public class SysRoleServiceImpl implements SysRoleService {

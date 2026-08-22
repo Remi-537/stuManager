@@ -162,10 +162,10 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 为用户分配角色（覆盖式分配）。
      *
-     * <p>第 5 课知识点（事务 @Transactional —— 项目第一次使用）：
+     * 第 5 课知识点（事务 @Transactional —— 项目第一次使用）：
      * "清空旧角色 + 插入新角色"是两步数据库写操作，
      * 必须原子执行：任何一步失败，两步一起回滚，
-     * 否则会出现"旧角色删了、新角色没插上"的数据不一致。</p>
+     * 否则会出现"旧角色删了、新角色没插上"的数据不一致。
      */
     @Override
     @Transactional

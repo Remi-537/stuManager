@@ -12,9 +12,9 @@ import java.util.List;
 /**
  * Sa-Token 权限数据源：告诉 Sa-Token「某个用户有哪些角色/权限」。
  *
- * <p>安全守卫（本课新增）：查询前先校验用户"活着"——
+ * 安全守卫（本课新增）：查询前先校验用户"活着"——
  * 被软删（deleted=1）或已物理删除的用户，角色与权限一律返回空集合。
- * 否则"软删前已登录"的用户会话仍能通过权限校验（关联表数据还在）。</p>
+ * 否则"软删前已登录"的用户会话仍能通过权限校验（关联表数据还在）。
  */
 @Component
 public class StpInterfaceImpl implements StpInterface {

@@ -34,7 +34,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>用户分页查询、详情、编辑、分配角色、软删/硬删（含批量）、回收站视图。</p>
+ * 用户分页查询、详情、编辑、分配角色、软删/硬删（含批量）、回收站视图。
  */
 @Slf4j
 @Validated
@@ -51,7 +51,7 @@ public class SysUserController {
     /**
      * 分页查询用户列表
      *
-     * <p>权限要求：需登录且拥有 system:user:list 权限。</p>
+     * 权限要求：需登录且拥有 system:user:list 权限。
      *
      * @param query 查询条件：keyword（账号/姓名/学号工号模糊）、userType（1教师/2学生）、
      *              status（0正常/1停用）、deleted（0正常/1已删除）、pageNum（页码）、pageSize（每页条数）
@@ -74,7 +74,7 @@ public class SysUserController {
     /**
      * 按 ID 查询用户详情
      *
-     * <p>权限要求：需登录且拥有 system:user:list 权限。</p>
+     * 权限要求：需登录且拥有 system:user:list 权限。
      *
      * @param id 用户 ID（路径参数，必须为正数）
      * @return 统一返回体，data 为 {@code SysUserVO}（含角色，不含密码）；用户不存在时 code=404
@@ -92,7 +92,7 @@ public class SysUserController {
     /**
      * 编辑用户
      *
-     * <p>权限要求：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。</p>
+     * 权限要求：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。
      *
      * @param id  用户 ID
      * @param dto 可编辑字段：realName 姓名、userType 身份（1教师/2学生）、userNo 学号/工号、
@@ -112,7 +112,7 @@ public class SysUserController {
     /**
      * 软删除用户（进回收站）
      *
-     * <p>权限要求：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。</p>
+     * 权限要求：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。
      *
      * @param id 用户 ID
      * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
@@ -131,7 +131,7 @@ public class SysUserController {
     /**
      * 彻底删除用户（仅限已软删用户）
      *
-     * <p>权限要求：需登录且拥有 system:user:delete 权限。必须先软删除，否则 code=400。</p>
+     * 权限要求：需登录且拥有 system:user:delete 权限。必须先软删除，否则 code=400。
      *
      * @param id 用户 ID
      * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
@@ -150,7 +150,7 @@ public class SysUserController {
     /**
      * 批量软删除
      *
-     * <p>权限要求：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。</p>
+     * 权限要求：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。
      *
      * @param ids 用户 ID 列表（JSON 数组）
      * @return 统一返回体（data 恒为 null）
@@ -169,7 +169,7 @@ public class SysUserController {
     /**
      * 批量彻底删除（仅限已软删用户）
      *
-     * <p>权限要求：需登录且拥有 system:user:delete 权限。要求全部处于已软删状态，否则 code=400。</p>
+     * 权限要求：需登录且拥有 system:user:delete 权限。要求全部处于已软删状态，否则 code=400。
      *
      * @param ids 用户 ID 列表（JSON 数组）
      * @return 统一返回体（data 恒为 null）
@@ -188,7 +188,7 @@ public class SysUserController {
     /**
      * 为用户分配角色（覆盖式）
      *
-     * <p>权限要求：需登录且拥有 system:user:assign 权限。覆盖式：先清空旧角色再写入新角色。</p>
+     * 权限要求：需登录且拥有 system:user:assign 权限。覆盖式：先清空旧角色再写入新角色。
      *
      * @param id      用户 ID
      * @param roleIds 角色 ID 列表（JSON 数组）

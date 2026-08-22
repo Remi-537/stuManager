@@ -9,8 +9,8 @@ import java.util.List;
 /**
  * 字典类型数据访问层（Mapper）。
  *
- * <p>SQL 全部在 resources/mapper/SysDictTypeMapper.xml：
- * XML 模式不用再跟注解里的引号转义搏斗，动态 SQL 用 &lt;where&gt;/&lt;if&gt;。</p>
+ * SQL 全部在 resources/mapper/SysDictTypeMapper.xml：
+ * XML 模式不用再跟注解里的引号转义搏斗，动态 SQL 用 &lt;where&gt;/&lt;if&gt;。
  */
 @Mapper
 public interface SysDictTypeMapper {

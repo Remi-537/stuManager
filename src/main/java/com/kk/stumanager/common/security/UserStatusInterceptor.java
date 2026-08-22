@@ -12,10 +12,10 @@ import org.springframework.web.servlet.HandlerInterceptor;
 /**
  * 用户状态拦截器：拦截"已登录但用户已被软删"的残留会话。
  *
- * <p>背景：Sa-Token 的登录态存在服务端会话里，与数据库无关——
+ * 背景：Sa-Token 的登录态存在服务端会话里，与数据库无关——
  * 管理员软删用户后，该用户"软删前已登录"的会话仍然有效，
  * 仅靠 @SaCheckPermission 拦不住 @SaCheckLogin 类端点（如字典下拉）。
- * 本拦截器在每个请求时兜底校验一次：用户已删 → 强制登出并抛 401。</p>
+ * 本拦截器在每个请求时兜底校验一次：用户已删 → 强制登出并抛 401。
  */
 @Component
 public class UserStatusInterceptor implements HandlerInterceptor {

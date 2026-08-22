@@ -35,7 +35,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>系统参数分页查询、详情、按 key 读取、新增、修改、删除。</p>
+ * 系统参数分页查询、详情、按 key 读取、新增、修改、删除。
  */
 @Slf4j
 @Validated
@@ -52,7 +52,7 @@ public class SysConfigController {
     /**
      * 分页查询系统参数
      *
-     * <p>权限要求：需登录且拥有 system:config:list 权限。</p>
+     * 权限要求：需登录且拥有 system:config:list 权限。
      *
      * @param query 查询条件：keyword（参数键/值模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysConfigVO} 列表
@@ -70,7 +70,7 @@ public class SysConfigController {
     /**
      * 按 ID 查询系统参数
      *
-     * <p>权限要求：需登录且拥有 system:config:list 权限。</p>
+     * 权限要求：需登录且拥有 system:config:list 权限。
      *
      * @param id 参数 ID
      * @return 统一返回体，data 为 {@code SysConfigVO}；不存在时 code=404
@@ -86,7 +86,7 @@ public class SysConfigController {
     /**
      * 按参数键读取参数值
      *
-     * <p>权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。</p>
+     * 权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。
      *
      * @param configKey 参数键，如 system.name
      * @return 统一返回体，data 为 {@code SysConfigVO}；参数不存在时 code=404
@@ -106,7 +106,7 @@ public class SysConfigController {
     /**
      * 新增系统参数
      *
-     * <p>权限要求：需登录且拥有 system:config:add 权限。</p>
+     * 权限要求：需登录且拥有 system:config:add 权限。
      *
      * @param dto 参数入参：configKey 参数键（2~50位，唯一）、configValue 参数值、remark 备注
      * @return 统一返回体，data 为新参数 ID；键已存在时 code=400
@@ -123,7 +123,7 @@ public class SysConfigController {
     /**
      * 修改系统参数
      *
-     * <p>权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。</p>
+     * 权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。
      *
      * @param id  参数 ID
      * @param dto 参数入参（仅值/备注生效）
@@ -142,7 +142,7 @@ public class SysConfigController {
     /**
      * 删除系统参数
      *
-     * <p>权限要求：需登录且拥有 system:config:delete 权限。</p>
+     * 权限要求：需登录且拥有 system:config:delete 权限。
      *
      * @param id 参数 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

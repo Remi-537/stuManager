@@ -8,7 +8,7 @@ import lombok.Data;
 /**
  * 注册入参（按约定放 dto 包，类名用动作词 Register）。
  *
- * <p>本课知识点（Bean Validation：JSR-380 规范 + Hibernate Validator 实现）：
+ * 本课知识点（Bean Validation：JSR-380 规范 + Hibernate Validator 实现）：
  * <ul>
  *   <li>@NotBlank：非空且去掉首尾空格后长度大于 0（专用于字符串）；</li>
  *   <li>@Size：字符串/集合的长度范围；</li>
@@ -17,7 +17,7 @@ import lombok.Data;
  *       失败抛 MethodArgumentNotValidException，由全局异常处理器翻译成 Result。</li>
  * </ul>
  *
- * <p>三个常用注解的区别（作业第 1 题）：
+ * 三个常用注解的区别（作业第 1 题）：
  * @NotNull 只判「非 null」；@NotEmpty 判「非 null 且长度不为 0」；
  * @NotBlank 判「非 null 且去掉首尾空格后长度不为 0」。
  */

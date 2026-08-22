@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 用户实体类：与 sys_user 表一一对应（第 2 课版，只有 6 个字段）。
  *
- * <p>本课知识点：
+ * 本课知识点：
  * <ul>
  *   <li>@Data：Lombok 注解，编译期为所有字段生成 getter/setter/toString/equals/hashCode，
  *       Jackson 把对象转 JSON 时靠的就是这些 getter；</li>

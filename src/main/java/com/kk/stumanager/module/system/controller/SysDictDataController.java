@@ -34,7 +34,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>字典数据分页查询、详情、新增、修改、删除；下拉接口（全员可用）。</p>
+ * 字典数据分页查询、详情、新增、修改、删除；下拉接口（全员可用）。
  */
 @Slf4j
 @Validated
@@ -51,7 +51,7 @@ public class SysDictDataController {
     /**
      * 分页查询字典数据
      *
-     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param query 查询条件：dictCode（所属类型编码，如 gender）、keyword（标签/值模糊）、
      *              pageNum（页码）、pageSize（每页条数）
@@ -70,7 +70,7 @@ public class SysDictDataController {
     /**
      * 按 ID 查询字典数据
      *
-     * <p>权限要求：需登录且拥有 system:dict:list 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param id 数据 ID
      * @return 统一返回体，data 为 {@code SysDictDataVO}；不存在时 code=404
@@ -86,7 +86,7 @@ public class SysDictDataController {
     /**
      * 新增字典数据
      *
-     * <p>权限要求：需登录且拥有 system:dict:add 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:add 权限。
      *
      * @param dto 数据入参：dictCode 所属类型编码、dictLabel 展示标签、dictValue 存储值（同类型下唯一）、
      *            sort 排序（可空默认0）、status 状态（可空默认0）、remark 备注
@@ -104,7 +104,7 @@ public class SysDictDataController {
     /**
      * 修改字典数据
      *
-     * <p>权限要求：需登录且拥有 system:dict:update 权限。dictCode/dictValue 为业务引用键，不可修改。</p>
+     * 权限要求：需登录且拥有 system:dict:update 权限。dictCode/dictValue 为业务引用键，不可修改。
      *
      * @param id  数据 ID
      * @param dto 数据入参（仅标签/排序/状态/备注生效）
@@ -123,7 +123,7 @@ public class SysDictDataController {
     /**
      * 删除字典数据
      *
-     * <p>权限要求：需登录且拥有 system:dict:delete 权限。</p>
+     * 权限要求：需登录且拥有 system:dict:delete 权限。
      *
      * @param id 数据 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -141,7 +141,7 @@ public class SysDictDataController {
     /**
      * 字典下拉接口
      *
-     * <p>权限要求：仅需登录（全员可用，无权限点限制）。所有模块表单下拉框的数据源。</p>
+     * 权限要求：仅需登录（全员可用，无权限点限制）。所有模块表单下拉框的数据源。
      *
      * @param dictCode 字典类型编码，如 gender / leave_type
      * @return 统一返回体，data 为 {@code SysDictDataVO} 列表（仅启用项，按 sort 升序，label/value 对）

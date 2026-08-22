@@ -5,7 +5,7 @@ import lombok.Data;
 /**
  * 用户列表查询条件（GET 查询参数自动绑定）。
  *
- * <p>第 7 课知识点：查询条件集合。
+ * 第 7 课知识点：查询条件集合。
  * <ul>
  *   <li>字段均可选：null = 不限制（MyBatis 动态 SQL 里用 &lt;if&gt; 判断拼不拼条件）；</li>
  *   <li>Spring MVC 自动把 ?keyword=xx&amp;userType=2 绑定到本对象字段；</li>

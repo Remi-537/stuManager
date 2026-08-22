@@ -21,7 +21,7 @@ import cn.dev33.satoken.exception.NotRoleException;
 /**
  * 全局异常处理器：把整个项目抛出的所有异常，统一翻译成 Result 结构返回给前端。
  *
- * <p>本课知识点：
+ * 本课知识点：
  * <ul>
  *   <li>@RestControllerAdvice = @ControllerAdvice + @ResponseBody：
  *       相当于给所有 Controller 织入一个「异常拦截切面」（AOP 思想的典型应用，
