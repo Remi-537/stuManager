@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.student.mapper.EduMajorMapper">
+
+    <!-- 联表查询列：LEFT JOIN 学院表带出 college_name（教师的 NULL 场景不适用，这里必有值） -->
+    <sql id="majorVoColumns">
+        m.id, m.major_code, m.major_name, m.college_id, m.sort, m.status, m.deleted, m.create_time,
+        c.college_name
+    </sql>
+
+    <!-- 分页查询：keyword 模糊 编码/名称；collegeId 精确过滤；deleted 条件式 -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.student.vo.EduMajorVO">
+        SELECT <include refid="majorVoColumns"/>
+        FROM edu_major m
+        LEFT JOIN edu_college c ON c.id = m.college_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (m.major_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR m.major_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null"> AND m.college_id = #{collegeId}</if>
+            <if test="deleted != null"> AND m.deleted = #{deleted}</if>
+        </where>
+        ORDER BY m.college_id ASC, m.sort ASC, m.id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件与 findByQuery 完全一致（不含 JOIN 也可，但保持一致更稳妥） -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM edu_major m
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (m.major_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR m.major_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null"> AND m.college_id = #{collegeId}</if>
+            <if test="deleted != null"> AND m.deleted = #{deleted}</if>
+        </where>
+    </select>
+
+    <!-- 按主键查询（JOIN 学院名，只查未删除） -->
+    <select id="findById" resultType="com.kk.stumanager.module.student.vo.EduMajorVO">
+        SELECT <include refid="majorVoColumns"/>
+        FROM edu_major m
+        LEFT JOIN edu_college c ON c.id = m.college_id
+        WHERE m.id = #{id} AND m.deleted = 0
+    </select>
+
+    <!-- 不限删除状态查询（彻底删除前的校验） -->
+    <select id="findByIdAny" resultType="EduMajor">
+        SELECT id, major_code, major_name, college_id, sort, status, deleted, create_time
+        FROM edu_major WHERE id = #{id}
+    </select>
+
+    <!-- 按编码查询（查重用） -->
+    <select id="findByCode" resultType="EduMajor">
+        SELECT id, major_code, major_name, college_id, sort, status, deleted, create_time
+        FROM edu_major WHERE major_code = #{majorCode}
+    </select>
+
+    <!-- 新增 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO edu_major (major_code, major_name, college_id, sort, status, deleted, create_time)
+        VALUES (#{majorCode}, #{majorName}, #{collegeId}, #{sort}, #{status}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：动态 SET 不含 major_code（引用键不可变）；college_id 可改（调整院系） -->
+    <update id="update">
+        UPDATE edu_major
+        <set>
+            <if test="majorName != null and majorName != ''">major_name = #{majorName},</if>
+            <if test="collegeId != null">college_id = #{collegeId},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删除 -->
+    <update id="softDeleteById">
+        UPDATE edu_major SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 彻底删除（仅限已软删） -->
+    <delete id="hardDeleteById">
+        DELETE FROM edu_major WHERE id = #{id}
+    </delete>
+
+</mapper>
