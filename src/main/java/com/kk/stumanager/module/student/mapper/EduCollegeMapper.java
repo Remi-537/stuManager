@@ -32,4 +32,10 @@ public interface EduCollegeMapper {
 
     /** 软删除：deleted 置 1 */
     int softDeleteById(Long id);
+
+    /** 不限删除状态查询（彻底删除前校验"是否已先软删"用） */
+    EduCollege findByIdAny(Long id);
+
+    /** 彻底删除：物理 DELETE（调用方保证已先软删） */
+    int hardDeleteById(Long id);
 }

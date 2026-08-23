@@ -24,4 +24,7 @@ public interface EduCollegeService {
 
     /** 软删除（deleted=1） */
     void delete(Long id);
+
+    /** 彻底删除（仅限已软删学院：先删后清，防误删） */
+    void deleteHard(Long id);
 }

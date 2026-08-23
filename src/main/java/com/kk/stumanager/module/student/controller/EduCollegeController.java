@@ -138,4 +138,22 @@ public class EduCollegeController {
         eduCollegeService.delete(id);
         return Result.success();
     }
+
+    /**
+     * 彻底删除学院（仅限已软删学院）
+     *
+     * 权限要求：需登录且拥有 system:college:delete 权限。必须先软删除，否则 code=400。
+     *
+     * @param id 学院 ID
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/edu/college/{id}/hard（需登录且拥有 system:college:delete 权限）
+     */
+    @SaCheckPermission("system:college:delete")
+    @OperationLog(module = "学院管理", action = "彻底删除学院")
+    @DeleteMapping("/{id}/hard")
+    public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[彻底删除学院 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        eduCollegeService.deleteHard(id);
+        return Result.success();
+    }
 }

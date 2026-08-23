@@ -65,4 +65,14 @@
         UPDATE edu_college SET deleted = 1 WHERE id = #{id}
     </update>
 
+    <!-- 不限删除状态查询（彻底删除前的校验：必须能看见已软删的行） -->
+    <select id="findByIdAny" resultType="EduCollege">
+        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE id = #{id}
+    </select>
+
+    <!-- 彻底删除：物理 DELETE（仅限已软删，回收站语义与 sys_user 一致） -->
+    <delete id="hardDeleteById">
+        DELETE FROM edu_college WHERE id = #{id}
+    </delete>
+
 </mapper>

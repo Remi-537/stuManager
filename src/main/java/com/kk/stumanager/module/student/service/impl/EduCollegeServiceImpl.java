@@ -36,7 +36,17 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         //   ④ long total = eduCollegeMapper.findCountByQuery(query);
         //      List<EduCollege> list = eduCollegeMapper.findByQuery(query);
         //      return new PageResult<>(total, list);
-        return null;
+        if (query.getPageNum() == null || query.getPageNum() < 1) {
+            query.setPageNum(1);
+        }
+        if (query.getPageSize() == null || query.getPageSize() < 1) {
+            query.setPageSize(10);
+        }
+        query.setDeleted(0);
+        query.setOffset((long)(query.getPageNum() - 1)* query.getPageSize());
+        long total = eduCollegeMapper.findCountByQuery(query);
+        List<EduCollege> list = eduCollegeMapper.findByQuery(query);
+        return new PageResult<>(total, list);
     }
 
     @Override
@@ -44,7 +54,11 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         // TODO-2: EduCollege college = eduCollegeMapper.findById(id);
         //       if (college == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
         //       return college;
-        return null;
+        EduCollege college = eduCollegeMapper.findById(id);
+        if (college == null){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在");
+        }
+        return college;
     }
 
     @Override
@@ -54,7 +68,22 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         //        → throw new BusinessException("学院编码已存在: " + dto.getCollegeCode())
         //   ② new EduCollege() 逐个 set（sort/status 空→0，createTime=now()）
         //   ③ eduCollegeMapper.insert(college); return college.getId();
-        return null;
+        if (eduCollegeMapper.findByCode(dto.getCollegeCode()) != null){
+            throw new BusinessException("学院编码已存在: " + dto.getCollegeCode());
+        }
+        EduCollege college = new EduCollege();
+        if (dto.getSort() == null){
+            college.setSort(0);
+        }
+        if (dto.getStatus() == null){
+            college.setStatus(0);
+        }
+        college.setCollegeCode(dto.getCollegeCode());
+        college.setCollegeName(dto.getCollegeName());
+        college.setCreateTime(LocalDateTime.now());
+        college.setDeleted(0);
+        eduCollegeMapper.insert(college);
+        return college.getId();
     }
 
     @Override
@@ -63,6 +92,11 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         //   ① EduCollege college = findById(id);   ← 404 兜底
         //   ② setCollegeName/setSort/setStatus（collegeCode 不改！）
         //   ③ eduCollegeMapper.update(college)
+        EduCollege college = findById(id);
+        college.setCollegeName(dto.getCollegeName());
+        college.setSort(dto.getSort());
+        college.setStatus(dto.getStatus());
+        eduCollegeMapper.update(college);
     }
 
     @Override
@@ -70,5 +104,22 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         // TODO-5 软删除：
         //   ① findById(id) 404 兜底
         //   ② eduCollegeMapper.softDeleteById(id)   ← XML 里是 UPDATE deleted=1
+        findById(id);
+        eduCollegeMapper.softDeleteById(id);
+    }
+
+    @Override
+    public void deleteHard(Long id) {
+        // ① 用 findByIdAny（不过滤 deleted）才能看见已软删的行
+        EduCollege college = eduCollegeMapper.findByIdAny(id);
+        if (college == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
+        }
+        // ② 安全阀：必须先软删才能硬删（回收站语义，与 sys_user 一致）
+        if (college.getDeleted() == null || college.getDeleted() != 1) {
+            throw new BusinessException("请先删除该学院，再执行彻底删除");
+        }
+        // ③ 物理删除
+        eduCollegeMapper.hardDeleteById(id);
     }
 }

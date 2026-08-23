@@ -17,6 +17,9 @@ public class EduCollegeQuery {
     /** 每页条数（可空，Service 默认 10） */
     private Integer pageSize;
 
+    /** 删除状态：0正常 1已删除（可空，Service 默认 0 = 只查未删除；回收站视图显式传 1） */
+    private Integer deleted;
+
     /** 内部计算字段：LIMIT 偏移量 = (pageNum-1)*pageSize（包装类型防空串报错） */
     private Long offset;
 }
