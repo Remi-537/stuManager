@@ -1,0 +1,139 @@
+package com.kk.stumanager.module.student.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.result.Result;
+import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.student.dto.EduCollegeCreate;
+import com.kk.stumanager.module.student.dto.EduCollegeQuery;
+import com.kk.stumanager.module.student.entity.EduCollege;
+import com.kk.stumanager.module.student.service.EduCollegeService;
+import com.kk.stumanager.module.student.vo.EduCollegeVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ModelAttribute;
+
+import java.util.List;
+
+/**
+ * 系统维护/学院管理
+ *
+ * @module 学工管理系统
+ *
+ * <p>学院分页查询、详情、新增、修改、删除（逻辑删除）。</p>
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/edu/college")
+public class EduCollegeController {
+
+    private final EduCollegeService eduCollegeService;
+
+    public EduCollegeController(EduCollegeService eduCollegeService) {
+        this.eduCollegeService = eduCollegeService;
+    }
+
+    /**
+     * 分页查询学院
+     *
+     * 权限要求：需登录且拥有 system:college:list 权限。
+     *
+     * @param query 查询条件：keyword（学院编码/名称模糊）、pageNum（页码）、pageSize（每页条数）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code EduCollegeVO} 列表
+     * @apiNote GET /api/edu/college/page?keyword=计算机（需登录且拥有 system:college:list 权限）
+     */
+    @SaCheckPermission("system:college:list")
+    @GetMapping("/page")
+    public Result<PageResult<EduCollegeVO>> page(@ModelAttribute EduCollegeQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[分页查询学院 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        // TODO-1: PageResult<EduCollege> page = eduCollegeService.page(query);
+        //       List<EduCollegeVO> records = page.getRecords().stream().map(EduCollegeVO::from).toList();
+        //       return Result.success(new PageResult<>(page.getTotal(), records));
+        return null;
+    }
+
+    /**
+     * 按 ID 查询学院
+     *
+     * 权限要求：需登录且拥有 system:college:list 权限。
+     *
+     * @param id 学院 ID
+     * @return 统一返回体，data 为 {@code EduCollegeVO}；不存在时 code=404
+     * @apiNote GET /api/edu/college/{id}（需登录且拥有 system:college:list 权限）
+     */
+    @SaCheckPermission("system:college:list")
+    @GetMapping("/{id}")
+    public Result<EduCollegeVO> getById(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询学院详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        // TODO-2: EduCollege college = eduCollegeService.getById(id);   ← IService 自带
+        //       if (college == null) return Result.error(404, "学院不存在: id=" + id);
+        //       return Result.success(EduCollegeVO.from(college));
+        return null;
+    }
+
+    /**
+     * 新增学院
+     *
+     * 权限要求：需登录且拥有 system:college:add 权限。
+     *
+     * @param dto 学院入参：collegeCode 编码（唯一）、collegeName 名称、sort 排序（可空）、status 状态（可空）
+     * @return 统一返回体，data 为新学院 ID；编码已存在时 code=400
+     * @apiNote POST /api/edu/college（需登录且拥有 system:college:add 权限）
+     */
+    @SaCheckPermission("system:college:add")
+    @OperationLog(module = "学院管理", action = "新增学院")
+    @PostMapping
+    public Result<Long> create(@RequestBody @Valid EduCollegeCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[新增学院 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getCollegeCode(), IPUtils.getClientIp(request));
+        // TODO-3: return Result.success(eduCollegeService.create(dto));
+        return null;
+    }
+
+    /**
+     * 修改学院
+     *
+     * 权限要求：需登录且拥有 system:college:update 权限。学院编码不可修改。
+     *
+     * @param id  学院 ID
+     * @param dto 学院入参（仅名称/排序/状态生效）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote PUT /api/edu/college/{id}（需登录且拥有 system:college:update 权限）
+     */
+    @SaCheckPermission("system:college:update")
+    @OperationLog(module = "学院管理", action = "修改学院")
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable Long id, @RequestBody @Valid EduCollegeCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[修改学院 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        // TODO-4: eduCollegeService.update(id, dto); return Result.success();
+        return null;
+    }
+
+    /**
+     * 删除学院（逻辑删除）
+     *
+     * 权限要求：需登录且拥有 system:college:delete 权限。@TableLogic 自动软删（deleted=1）。
+     *
+     * @param id 学院 ID
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/edu/college/{id}（需登录且拥有 system:college:delete 权限）
+     */
+    @SaCheckPermission("system:college:delete")
+    @OperationLog(module = "学院管理", action = "删除学院")
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[删除学院 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        // TODO-5: eduCollegeService.delete(id); return Result.success();
+        return null;
+    }
+}

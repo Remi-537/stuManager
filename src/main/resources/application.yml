@@ -48,7 +48,16 @@ mybatis-plus:
   # SQL 与 Java 分离：映射器 XML 的位置（classpath*: 允许 jar 内/多模块通配）
   mapper-locations: classpath*:mapper/**/*.xml
   # 别名包：XML 里 resultType 可直接写 SysUser（不用写全限定名）
-  type-aliases-package: com.kk.stumanager.module.system.entity
+  type-aliases-package: com.kk.stumanager.module.system.entity,com.kk.stumanager.module.student.entity
+  # 全局策略：逻辑删除与主键生成（第 9 课 MyBatis-Plus 入门）
+  global-config:
+    db-config:
+      # 逻辑删除：字段 deleted，已删=1 正常=0 —— 配了全局后 @TableLogic 可以省略
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      # 主键策略：数据库自增（实体上也可用 @TableId(type = IdType.AUTO) 单独指定）
+      id-type: auto
   configuration:
     # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
     map-underscore-to-camel-case: true

@@ -56,6 +56,13 @@
             <version>3.5.17</version>
         </dependency>
 
+        <!-- MP 3.5.9+ 把分页插件拆到独立包：Page 分页必须引入（否则 PaginationInnerInterceptor 找不到） -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <version>3.5.17</version>
+        </dependency>
+
         <!-- BCrypt 密码加密：只用 crypto 模块，不引入完整 Spring Security -->
         <dependency>
             <groupId>org.springframework.security</groupId>
