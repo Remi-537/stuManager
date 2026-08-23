@@ -1,16 +1,35 @@
 package com.kk.stumanager.module.student.mapper;
 
-import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.kk.stumanager.module.student.dto.EduCollegeQuery;
 import com.kk.stumanager.module.student.entity.EduCollege;
 import org.apache.ibatis.annotations.Mapper;
 
+import java.util.List;
+
 /**
- * 学院数据访问层（MyBatis-Plus 版）。
- *
- * 空接口！insert / selectById / selectList / selectList(wrapper) /
- * updateById / deleteById（@TableLogic 自动软删）/ selectPage 全部来自 BaseMapper。
- * 对比之前每个模块手写 7 条 SQL，这就是 MP 的价值。
+ * 学院数据访问层（手写 SQL 风格）。SQL 在 resources/mapper/EduCollegeMapper.xml。
  */
 @Mapper
-public interface EduCollegeMapper extends BaseMapper<EduCollege> {
+public interface EduCollegeMapper {
+
+    /** 分页查询（keyword 模糊 编码/名称；deleted 条件式，Service 默认 0） */
+    List<EduCollege> findByQuery(EduCollegeQuery query);
+
+    /** 同条件统计总数 */
+    long findCountByQuery(EduCollegeQuery query);
+
+    /** 按主键查询（只查未删除） */
+    EduCollege findById(Long id);
+
+    /** 按编码查询（新增查重/编辑校验；查全部含已删，防软删后同码重建） */
+    EduCollege findByCode(String collegeCode);
+
+    /** 新增（useGeneratedKeys 回填主键） */
+    int insert(EduCollege college);
+
+    /** 编辑（collegeCode 不可改） */
+    int update(EduCollege college);
+
+    /** 软删除：deleted 置 1 */
+    int softDeleteById(Long id);
 }

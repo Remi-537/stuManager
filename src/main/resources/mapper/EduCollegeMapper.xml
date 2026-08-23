@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.student.mapper.EduCollegeMapper">
+
+    <!-- 公共查询列片段 -->
+    <sql id="collegeColumns">
+        id, college_code, college_name, sort, status, deleted, create_time
+    </sql>
+
+    <!-- 分页查询：keyword 模糊 编码/名称；deleted 条件式（Service 默认 0）；有分页参数才拼 LIMIT -->
+    <select id="findByQuery" resultType="EduCollege">
+        SELECT <include refid="collegeColumns"/> FROM edu_college
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (college_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR college_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="deleted != null"> AND deleted = #{deleted}</if>
+        </where>
+        ORDER BY sort ASC, id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件与 findByQuery 完全一致 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM edu_college
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (college_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR college_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="deleted != null"> AND deleted = #{deleted}</if>
+        </where>
+    </select>
+
+    <!-- 按主键查询（只查未删除） -->
+    <select id="findById" resultType="EduCollege">
+        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 按编码查询（查重用：不过滤 deleted，防软删后同码重建） -->
+    <select id="findByCode" resultType="EduCollege">
+        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode}
+    </select>
+
+    <!-- 新增：useGeneratedKeys 把自增主键回填到实体 id -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO edu_college (college_code, college_name, sort, status, deleted, create_time)
+        VALUES (#{collegeCode}, #{collegeName}, #{sort}, #{status}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：动态 SET 不含 college_code（业务引用键不可变） -->
+    <update id="update">
+        UPDATE edu_college
+        <set>
+            <if test="collegeName != null and collegeName != ''">college_name = #{collegeName},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删除：逻辑删除（与 sys_user 同一套回收站语义） -->
+    <update id="softDeleteById">
+        UPDATE edu_college SET deleted = 1 WHERE id = #{id}
+    </update>
+
+</mapper>

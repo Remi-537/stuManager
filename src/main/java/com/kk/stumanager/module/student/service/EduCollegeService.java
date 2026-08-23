@@ -1,21 +1,20 @@
 package com.kk.stumanager.module.student.service;
 
-import com.baomidou.mybatisplus.spring.service.IService;   // MP 3.5.17：IService 已迁到 mybatis-plus-spring 包
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduCollegeCreate;
 import com.kk.stumanager.module.student.dto.EduCollegeQuery;
 import com.kk.stumanager.module.student.entity.EduCollege;
 
 /**
- * 学院业务接口。
- *
- * extends IService 后自带 getById/list/count/save/updateById/removeById/page 等 20+ 方法；
- * 下方是带业务规则的四个方法（查重/404/编码不可改）。
+ * 学院业务接口（手写 SQL 风格，与阶段一模块同套路）。
  */
-public interface EduCollegeService extends IService<EduCollege> {
+public interface EduCollegeService {
 
-    /** 分页查询（keyword 模糊 编码/名称） */
+    /** 分页查询（keyword 模糊 编码/名称，默认只查未删除） */
     PageResult<EduCollege> page(EduCollegeQuery query);
+
+    /** 按 ID 查询（不存在抛 404） */
+    EduCollege findById(Long id);
 
     /** 新增（编码查重），返回新学院 ID */
     Long create(EduCollegeCreate dto);
@@ -23,6 +22,6 @@ public interface EduCollegeService extends IService<EduCollege> {
     /** 编辑（collegeCode 不可改） */
     void update(Long id, EduCollegeCreate dto);
 
-    /** 删除（@TableLogic 自动软删） */
+    /** 软删除（deleted=1） */
     void delete(Long id);
 }
