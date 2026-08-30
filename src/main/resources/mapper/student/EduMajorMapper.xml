@@ -58,6 +58,11 @@
         FROM edu_major WHERE major_code = #{majorCode}
     </select>
 
+    <!-- 删除专业前的引用检查：统计该专业下班级数（引用保护链第 2 环） -->
+    <select id="countClassByMajorId" resultType="long">
+        SELECT COUNT(*) FROM edu_class WHERE major_id = #{majorId}
+    </select>
+
     <!-- 新增 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO edu_major (major_code, major_name, college_id, sort, status, deleted, create_time)

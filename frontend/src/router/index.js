@@ -11,7 +11,9 @@ const routes = [
       { path: 'user', name: '用户管理', component: () => import('../views/UserManage.vue'), meta: { perm: 'system:user:list' } },
       { path: 'role', name: '角色管理', component: () => import('../views/RoleManage.vue'), meta: { perm: 'system:role:list' } },
       { path: 'menu', name: '菜单权限', component: () => import('../views/MenuManage.vue'), meta: { perm: 'system:role:assign' } },
+      { path: 'college', name: '学院管理', component: () => import('../views/CollegeManage.vue'), meta: { perm: 'system:college:list' } },
       { path: 'major', name: '专业管理', component: () => import('../views/MajorManage.vue'), meta: { perm: 'system:major:list' } },
+      { path: 'class', name: '班级管理', component: () => import('../views/ClassManage.vue'), meta: { perm: 'system:class:list' } },
     ],
   },
 ]
@@ -23,7 +25,9 @@ const PAGES = [
   { path: '/user', perm: 'system:user:list' },
   { path: '/role', perm: 'system:role:list' },
   { path: '/menu', perm: 'system:role:assign' },
+  { path: '/college', perm: 'system:college:list' },
   { path: '/major', perm: 'system:major:list' },
+  { path: '/class', perm: 'system:class:list' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）

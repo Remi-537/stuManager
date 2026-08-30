@@ -7,8 +7,11 @@ Vue 3 + Vite + Element Plus + Pinia + Axios（按 01-架构设计文档 L92 约�
 | 页面 | 对接接口 |
 |---|---|
 | 登录 / 注册 | POST /api/auth/login、/api/auth/register |
-| 用户管理 | GET /api/demo/user/list、POST /api/demo/user/{id}/roles |
+| 用户管理 | GET /api/system/user/list、POST /api/system/user/{id}/roles |
 | 角色管理 | GET /api/system/role/list、POST、PUT /{id}、DELETE /{id} |
+| 学院管理 | GET /api/edu/college/page、POST、PUT /{id}、DELETE /{id} |
+| 专业管理 | GET /api/edu/major/page、POST、PUT /{id}、DELETE /{id} |
+| 班级管理 | GET /api/edu/class/page、POST、PUT /{id}、DELETE /{id} |
 | 菜单权限 | GET /api/system/menu/tree、GET/PUT /api/system/menu/role-menu/{roleId} |
 | 顶栏 | POST /api/auth/logout、GET /api/auth/me |
 

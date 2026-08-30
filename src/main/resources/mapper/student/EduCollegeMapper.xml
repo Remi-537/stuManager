@@ -43,6 +43,11 @@
         SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode}
     </select>
 
+    <!-- 删除学院前的引用检查：统计该学院下专业数（引用保护链第 1 环） -->
+    <select id="countMajorByCollegeId" resultType="long">
+        SELECT COUNT(*) FROM edu_major WHERE college_id = #{collegeId}
+    </select>
+
     <!-- 新增：useGeneratedKeys 把自增主键回填到实体 id -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO edu_college (college_code, college_name, sort, status, deleted, create_time)

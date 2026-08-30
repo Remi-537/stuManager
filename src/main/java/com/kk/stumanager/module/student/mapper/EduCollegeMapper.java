@@ -24,6 +24,9 @@ public interface EduCollegeMapper {
     /** 按编码查询（新增查重/编辑校验；查全部含已删，防软删后同码重建） */
     EduCollege findByCode(String collegeCode);
 
+    /** 统计某学院下的专业数（删除学院前的引用检查：有专业禁止删） */
+    long countMajorByCollegeId(Long collegeId);
+
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduCollege college);
 

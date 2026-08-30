@@ -120,6 +120,10 @@ public class EduMajorServiceImpl implements EduMajorService {
         if (major == null || major.getDeleted() == 1){
             throw new BusinessException(ErrorCode.NOT_FOUND, "资源不存在");
         }
+        // 引用保护链（作业 1）：专业下有班级时禁止删除，防孤儿数据
+        if (eduMajorMapper.countClassByMajorId(id) > 0) {
+            throw new BusinessException("该专业下存在班级，禁止删除");
+        }
         eduMajorMapper.softDeleteById(id);
     }
 
@@ -132,6 +136,10 @@ public class EduMajorServiceImpl implements EduMajorService {
         EduMajor major = eduMajorMapper.findByIdAny(id);
         if (major == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
+        }
+        // 引用保护链：同 delete，有班级禁止删
+        if (eduMajorMapper.countClassByMajorId(id) > 0) {
+            throw new BusinessException("该专业下存在班级，禁止删除");
         }
         // ② 物理删除（无需先软删；风险由前端弹窗二次确认兜底）
         eduMajorMapper.hardDeleteById(id);

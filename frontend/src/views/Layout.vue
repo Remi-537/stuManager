@@ -6,7 +6,9 @@
         <el-menu-item v-if="store.hasPerm('system:user:list')" index="/user">👤 用户管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:role:list')" index="/role">🛡️ 角色管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:role:assign')" index="/menu">📚 菜单权限</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
       </el-menu>
     </el-aside>
 

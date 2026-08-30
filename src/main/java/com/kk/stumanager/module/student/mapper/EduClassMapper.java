@@ -1,0 +1,45 @@
+package com.kk.stumanager.module.student.mapper;
+
+import com.kk.stumanager.module.student.dto.EduClassQuery;
+import com.kk.stumanager.module.student.entity.EduClass;
+import com.kk.stumanager.module.student.vo.EduClassVO;
+import org.apache.ibatis.annotations.Mapper;
+
+import java.util.List;
+
+/**
+ * 班级数据访问层（手写 SQL）。SQL 在 resources/mapper/student/EduClassMapper.xml。
+ *
+ * 分页/详情直接返回 VO：三表 JOIN 带出的 collegeName/majorName 实体装不下，
+ * 返回类型放宽到 VO 是联表查询的常见做法（与 EduMajorMapper 同理）。
+ */
+@Mapper
+public interface EduClassMapper {
+
+    /** 分页查询（keyword 模糊 + collegeId/majorId/grade 过滤 + 三表 JOIN 名称） */
+    List<EduClassVO> findByQuery(EduClassQuery query);
+
+    /** 同条件统计总数 */
+    long findCountByQuery(EduClassQuery query);
+
+    /** 按主键查询（三表 JOIN 名称，只查未删除） */
+    EduClassVO findById(Long id);
+
+    /** 不限删除状态查询（编辑/删除前校验用） */
+    EduClass findByIdAny(Long id);
+
+    /** 按编码查询（查重用，查全部含已删） */
+    EduClass findByCode(String classCode);
+
+    /** 新增（useGeneratedKeys 回填主键） */
+    int insert(EduClass eduClass);
+
+    /** 编辑（classCode 不可改；collegeId/majorId 可改=转专业/转学院） */
+    int update(EduClass eduClass);
+
+    /** 软删除 */
+    int softDeleteById(Long id);
+
+    /** 彻底删除（物理 DELETE） */
+    int hardDeleteById(Long id);
+}

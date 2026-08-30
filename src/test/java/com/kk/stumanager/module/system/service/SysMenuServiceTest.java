@@ -39,18 +39,18 @@ class SysMenuServiceTest {
     }
 
     @Test
-    @DisplayName("权限标识-管理员拥有 27 个权限点")
+    @DisplayName("权限标识-管理员拥有 31 个权限点")
     void findPermsByUserId_shouldReturnAdminPerms() {
         List<String> perms = sysMenuService.findPermsByUserId(1L);
-        assertThat(perms).hasSize(27);   // 5用户 + 5角色 + 4字典 + 4参数 + 1日志 + 4学院 + 4专业
-        assertThat(perms).contains("system:user:list", "system:operlog:list", "system:college:list", "system:major:list");
+        assertThat(perms).hasSize(31);   // 5用户 + 5角色 + 4字典 + 4参数 + 1日志 + 4学院 + 4专业 + 4班级
+        assertThat(perms).contains("system:user:list", "system:operlog:list", "system:college:list", "system:major:list", "system:class:list");
     }
 
     @Test
-    @DisplayName("角色菜单-管理员绑定 28 个菜单")
+    @DisplayName("角色菜单-管理员绑定 32 个菜单")
     void findMenuIdsByRoleId_shouldReturnAllForAdmin() {
         List<Long> ids = sysMenuService.findMenuIdsByRoleId(1L);
-        assertThat(ids).hasSize(28);   // 20 个系统维护 + 4 个学院管理 + 4 个专业管理
+        assertThat(ids).hasSize(32);   // 20 个系统维护 + 4 学院 + 4 专业 + 4 班级
     }
 
     @Test

@@ -1,6 +1,6 @@
 <template>
   <el-card shadow="never">
-    <!-- 查询条件：GET /api/demo/user/list?keyword=&userType=&deleted=&pageNum=&pageSize= -->
+    <!-- 查询条件：GET /api/system/user/list?keyword=&userType=&deleted=&pageNum=&pageSize= -->
     <el-form inline class="toolbar">
       <el-form-item label="关键字">
         <el-input v-model="query.keyword" placeholder="账号/姓名/学号工号" clearable style="width: 200px"
@@ -73,7 +73,7 @@
                    :total="total" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
                    :page-sizes="[10, 20, 50]" @current-change="loadUsers" @size-change="loadUsers" />
 
-    <!-- 用户详情：GET /api/demo/user/{id} -->
+    <!-- 用户详情：GET /api/system/user/{id} -->
     <el-dialog v-model="detailVisible" title="用户详情" width="520px">
       <el-descriptions :column="1" border v-if="detail">
         <el-descriptions-item label="学号/工号">{{ detail.userNo || '-' }}</el-descriptions-item>
@@ -88,7 +88,7 @@
       </el-descriptions>
     </el-dialog>
 
-    <!-- 编辑用户：PUT /api/demo/user/{id} -->
+    <!-- 编辑用户：PUT /api/system/user/{id} -->
     <el-dialog v-model="editVisible" :title="`编辑用户 - ${editForm.realName || editForm.username}`" width="460px">
       <el-form ref="editFormRef" :model="editForm" label-position="top">
         <el-form-item label="姓名">
@@ -122,7 +122,7 @@
       </template>
     </el-dialog>
 
-    <!-- 分配角色：POST /api/demo/user/{id}/roles -->
+    <!-- 分配角色：POST /api/system/user/{id}/roles -->
     <el-dialog v-model="assignVisible" :title="`分配角色 - ${current?.realName || current?.username}`" width="480px">
       <el-checkbox-group v-model="selectedRoleIds">
         <el-checkbox v-for="r in roles" :key="r.id" :value="r.id" class="role-item">

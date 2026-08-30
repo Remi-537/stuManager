@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.student.mapper.EduClassMapper">
+
+    <!-- 三表联查列（本课新知识点：两级 LEFT JOIN 带出两个名称）：
+         班级 → 学院（college_name）、班级 → 专业（major_name） -->
+    <sql id="classVoColumns">
+        c.id, c.class_code, c.class_name, c.grade, c.college_id, c.major_id, c.sort, c.status, c.deleted, c.create_time,
+        co.college_name, m.major_name
+    </sql>
+
+    <!-- 分页查询：keyword 模糊 编码/名称；collegeId / majorId / grade 精确过滤；deleted 条件式 -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+        SELECT <include refid="classVoColumns"/>
+        FROM edu_class c
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (c.class_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR c.class_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+            <if test="majorId != null"> AND c.major_id = #{majorId}</if>
+            <if test="grade != null and grade != ''"> AND c.grade = #{grade}</if>
+            <if test="deleted != null"> AND c.deleted = #{deleted}</if>
+        </where>
+        ORDER BY c.college_id ASC, c.major_id ASC, c.sort ASC, c.id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件必须与 findByQuery 完全一致，否则 total 对不上 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM edu_class c
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (c.class_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR c.class_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+            <if test="majorId != null"> AND c.major_id = #{majorId}</if>
+            <if test="grade != null and grade != ''"> AND c.grade = #{grade}</if>
+            <if test="deleted != null"> AND c.deleted = #{deleted}</if>
+        </where>
+    </select>
+
+    <!-- 按主键查询（两级 JOIN 带名称，只查未删除） -->
+    <select id="findById" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+        SELECT <include refid="classVoColumns"/>
+        FROM edu_class c
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        WHERE c.id = #{id} AND c.deleted = 0
+    </select>
+
+    <!-- 不限删除状态查询（编辑/删除前校验用，返回实体） -->
+    <select id="findByIdAny" resultType="EduClass">
+        SELECT id, class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time
+        FROM edu_class WHERE id = #{id}
+    </select>
+
+    <!-- 按编码查询（查重用，含已删——防软删后同码重建） -->
+    <select id="findByCode" resultType="EduClass">
+        SELECT id, class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time
+        FROM edu_class WHERE class_code = #{classCode}
+    </select>
+
+    <!-- 新增（deleted 恒为 0） -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO edu_class (class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time)
+        VALUES (#{classCode}, #{className}, #{grade}, #{collegeId}, #{majorId}, #{sort}, #{status}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：动态 SET 不含 class_code（引用键不可变）；college_id / major_id 可改（转专业/转学院场景） -->
+    <update id="update">
+        UPDATE edu_class
+        <set>
+            <if test="className != null and className != ''">class_name = #{className},</if>
+            <if test="grade != null and grade != ''">grade = #{grade},</if>
+            <if test="collegeId != null">college_id = #{collegeId},</if>
+            <if test="majorId != null">major_id = #{majorId},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删除 -->
+    <update id="softDeleteById">
+        UPDATE edu_class SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 彻底删除（口径见 EduClassServiceImpl TODO-6 注释） -->
+    <delete id="hardDeleteById">
+        DELETE FROM edu_class WHERE id = #{id}
+    </delete>
+
+</mapper>

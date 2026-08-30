@@ -123,7 +123,7 @@ public class EduCollegeController {
     /**
      * 删除学院（逻辑删除）
      *
-     * 权限要求：需登录且拥有 system:college:delete 权限。@TableLogic 自动软删（deleted=1）。
+     * 权限要求：需登录且拥有 system:college:delete 权限。手写 SQL 软删（deleted=1）；学院下存在专业时 code=400。
      *
      * @param id 学院 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -140,9 +140,9 @@ public class EduCollegeController {
     }
 
     /**
-     * 彻底删除学院（仅限已软删学院）
+     * 彻底删除学院（物理删除，无需先软删除）
      *
-     * 权限要求：需登录且拥有 system:college:delete 权限。必须先软删除，否则 code=400。
+     * 权限要求：需登录且拥有 system:college:delete 权限。操作不可恢复，前端需弹窗二次确认；学院下存在专业时 code=400。
      *
      * @param id 学院 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

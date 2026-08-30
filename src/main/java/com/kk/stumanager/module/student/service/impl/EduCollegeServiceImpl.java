@@ -103,23 +103,26 @@ public class EduCollegeServiceImpl implements EduCollegeService {
     public void delete(Long id) {
         // TODO-5 软删除：
         //   ① findById(id) 404 兜底
-        //   ② eduCollegeMapper.softDeleteById(id)   ← XML 里是 UPDATE deleted=1
+        //   ② 引用保护链（作业 1）：学院下有专业时禁止删除
+        //   ③ eduCollegeMapper.softDeleteById(id)   ← XML 里是 UPDATE deleted=1
         findById(id);
+        if (eduCollegeMapper.countMajorByCollegeId(id) > 0) {
+            throw new BusinessException("该学院下存在专业，禁止删除");
+        }
         eduCollegeMapper.softDeleteById(id);
     }
 
     @Override
     public void deleteHard(Long id) {
-        // ① 用 findByIdAny（不过滤 deleted）才能看见已软删的行
+        // 口径已统一（作业 2）：三模块均改为「无需先软删，直接物理删除」，风险由前端弹窗二次确认兜底
         EduCollege college = eduCollegeMapper.findByIdAny(id);
         if (college == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
         }
-        // ② 安全阀：必须先软删才能硬删（回收站语义，与 sys_user 一致）
-        if (college.getDeleted() == null || college.getDeleted() != 1) {
-            throw new BusinessException("请先删除该学院，再执行彻底删除");
+        // 引用保护链：同 delete，有专业禁止删
+        if (eduCollegeMapper.countMajorByCollegeId(id) > 0) {
+            throw new BusinessException("该学院下存在专业，禁止删除");
         }
-        // ③ 物理删除
         eduCollegeMapper.hardDeleteById(id);
     }
 }
