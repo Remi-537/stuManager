@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 学院实体：与 edu_college 表一一对应（手写 SQL 风格，与阶段一实体同套路）。
  *
- * 注意：不使用 MyBatis-Plus 注解——SQL 全部手写在 resources/mapper/EduCollegeMapper.xml，
+ * 注意：不使用 MyBatis-Plus 注解——SQL 全部手写在 resources/mapper/student/EduCollegeMapper.xml，
  * 逻辑删除由 XML 里的 deleted 条件手写控制。
  */
 @Data

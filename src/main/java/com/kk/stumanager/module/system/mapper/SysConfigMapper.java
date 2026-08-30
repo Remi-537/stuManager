@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 系统参数数据访问层。SQL 在 resources/mapper/SysConfigMapper.xml。
+ * 系统参数数据访问层。SQL 在 resources/mapper/system/SysConfigMapper.xml。
  */
 @Mapper
 public interface SysConfigMapper {

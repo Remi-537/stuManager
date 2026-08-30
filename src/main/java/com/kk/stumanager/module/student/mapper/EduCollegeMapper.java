@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * 学院数据访问层（手写 SQL 风格）。SQL 在 resources/mapper/EduCollegeMapper.xml。
+ * 学院数据访问层（手写 SQL 风格）。SQL 在 resources/mapper/student/EduCollegeMapper.xml。
  */
 @Mapper
 public interface EduCollegeMapper {

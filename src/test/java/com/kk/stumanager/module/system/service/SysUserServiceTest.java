@@ -116,8 +116,8 @@ class SysUserServiceTest {
     }
 
     @Test
-    @DisplayName("软删-用户不可登录，硬删要求先软删")
-    void deleteHard_shouldRequireSoftDeleteFirst() {
+    @DisplayName("软删-用户不可登录，硬删无需先软删")
+    void deleteHard_shouldWorkWithoutSoftDeleteFirst() {
         // Arrange
         String username = "ut_hard_" + System.currentTimeMillis();
         SysUserRegister reg = new SysUserRegister();
@@ -125,15 +125,21 @@ class SysUserServiceTest {
         reg.setPassword("123456");
         Long id = sysUserService.register(reg);
 
-        // Act + Assert：未软删直接硬删 → 必须拒绝
-        assertThrows(BusinessException.class, () -> sysUserService.deleteHard(id));
-
-        // 软删后：登录查询不到（findByUsername 排除已删）
-        sysUserService.deleteSoft(id);
+        // Act + Assert：未软删直接硬删 → 允许（物理删除，无需先软删）
+        sysUserService.deleteHard(id);
         assertThat(sysUserService.findByUsername(username)).isNull();
 
-        // 硬删成功（事务回滚，不会真删）
-        sysUserService.deleteHard(id);
+        // 软删场景：登录查询不到（findByUsername 排除已删）
+        String username2 = "ut_soft_" + System.currentTimeMillis();
+        SysUserRegister reg2 = new SysUserRegister();
+        reg2.setUsername(username2);
+        reg2.setPassword("123456");
+        Long id2 = sysUserService.register(reg2);
+        sysUserService.deleteSoft(id2);
+        assertThat(sysUserService.findByUsername(username2)).isNull();
+
+        // 软删后也可硬删成功
+        sysUserService.deleteHard(id2);
     }
 
     @Test

@@ -6,14 +6,19 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * 角色数据访问层（Mapper）。SQL 在 resources/mapper/SysRoleMapper.xml。
+ * 角色数据访问层（Mapper）。SQL 在 resources/mapper/system/SysRoleMapper.xml。
  */
 @Mapper
 public interface SysRoleMapper {
 
+    /** 查询全部未删除角色（列表/分配角色下拉用） */
     List<SysRole> findAll();
 
+    /** 按主键查询（只查未删除） */
     SysRole findById(Long id);
+
+    /** 按主键查询（不限删除状态，彻底删除校验用） */
+    SysRole findByIdAny(Long id);
 
     int countByCode(String roleCode);
 
@@ -21,6 +26,10 @@ public interface SysRoleMapper {
 
     int update(SysRole role);
 
+    /** 软删除（deleted=1） */
+    int softDeleteById(Long id);
+
+    /** 物理删除（彻底删除用） */
     int deleteById(Long id);
 
     int deleteUserRoleByRoleId(Long roleId);

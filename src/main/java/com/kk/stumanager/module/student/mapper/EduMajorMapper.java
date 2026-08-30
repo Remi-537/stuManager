@@ -8,7 +8,7 @@ import com.kk.stumanager.module.student.entity.EduMajor;
 import java.util.List;
 
 /**
- * 专业数据访问层（手写 SQL）。SQL 在 resources/mapper/EduMajorMapper.xml。
+ * 专业数据访问层（手写 SQL）。SQL 在 resources/mapper/student/EduMajorMapper.xml。
  *
  * 注意：分页查询直接返回 VO（含 JOIN 带出的 collegeName）——联表查询时
  * 实体装不下"别的表的字段"，返回类型放宽到 VO 是常见做法。

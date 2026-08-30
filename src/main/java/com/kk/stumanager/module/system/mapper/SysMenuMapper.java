@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 菜单权限数据访问层（Mapper）。SQL 在 resources/mapper/SysMenuMapper.xml。
+ * 菜单权限数据访问层（Mapper）。SQL 在 resources/mapper/system/SysMenuMapper.xml。
  */
 @Mapper
 public interface SysMenuMapper {

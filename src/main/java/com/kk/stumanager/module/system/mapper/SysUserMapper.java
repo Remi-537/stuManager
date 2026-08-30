@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 用户数据访问层（Mapper）。
  *
- * SQL 已迁移至 resources/mapper/SysUserMapper.xml（SQL 与 Java 分离）。
+ * SQL 已迁移至 resources/mapper/system/SysUserMapper.xml（SQL 与 Java 分离，XML 按模块分目录）。
  * 接口只保留方法签名：XML 的 id 与方法名一一对应，参数自动绑定。
  */
 @Mapper
@@ -51,14 +51,11 @@ public interface SysUserMapper {
     /** 批量软删除 */
     int softDeleteByIds(@Param("ids") List<Long> ids);
 
-    /** 彻底删除（物理删除，调用方保证已先软删） */
+    /** 彻底删除（物理删除，无需先软删） */
     int hardDeleteById(Long id);
 
     /** 批量彻底删除 */
     int hardDeleteByIds(@Param("ids") List<Long> ids);
-
-    /** 统计集合中未删除的用户数（批量硬删安全检查） */
-    long countActiveByIds(@Param("ids") List<Long> ids);
 
     // ===== 用户-角色关联 =====
 

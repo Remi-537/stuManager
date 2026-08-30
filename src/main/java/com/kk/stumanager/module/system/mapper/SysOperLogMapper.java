@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import java.util.List;
 
 /**
- * 操作日志数据访问层。SQL 在 resources/mapper/SysOperLogMapper.xml。
+ * 操作日志数据访问层。SQL 在 resources/mapper/system/SysOperLogMapper.xml。
  */
 @Mapper
 public interface SysOperLogMapper {

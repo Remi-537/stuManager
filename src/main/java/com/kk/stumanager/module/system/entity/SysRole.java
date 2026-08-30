@@ -27,6 +27,9 @@ public class SysRole {
     /** 状态：0 正常，1 停用 */
     private Integer status;
 
+    /** 逻辑删除：0 正常，1 已删除 */
+    private Integer deleted;
+
     /** 备注 */
     private String remark;
 

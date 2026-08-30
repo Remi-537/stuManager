@@ -81,10 +81,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (user == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "用户不存在: id=" + id);
         }
-        if (user.getDeleted() == null || user.getDeleted() != 1) {
-            throw new BusinessException("请先删除该用户，再执行彻底删除");
-        }
-        // 两步：先清理角色关联，再物理删除（事务包住）
+        // 无需先软删，直接物理删除；两步：先清理角色关联，再物理删除（事务包住）
         sysUserMapper.deleteUserRoles(id);
         sysUserMapper.hardDeleteById(id);
     }
@@ -95,10 +92,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (ids == null || ids.isEmpty()) {
             throw new BusinessException("请至少选择一个用户");
         }
-        // 安全阀：批量彻底删除要求全部处于"已软删"状态
-        if (sysUserMapper.countActiveByIds(ids) > 0) {
-            throw new BusinessException("存在未删除的用户，请先删除后再彻底删除");
-        }
+        // 无需先软删，批量物理删除（事务包住）
         sysUserMapper.deleteUserRolesByIds(ids);
         sysUserMapper.hardDeleteByIds(ids);
     }

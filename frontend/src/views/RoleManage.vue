@@ -17,11 +17,12 @@
         </template>
       </el-table-column>
       <el-table-column prop="remark" label="备注" />
-      <el-table-column label="操作" width="220">
+      <el-table-column label="操作" width="260">
         <template #default="{ row }">
           <el-button v-if="store.hasPerm('system:role:update')" link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button v-if="store.hasPerm('system:role:assign')" link type="warning" @click="openAssignMenu(row)">分配菜单</el-button>
           <el-button v-if="store.hasPerm('system:role:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button v-if="store.hasPerm('system:role:delete')" link type="danger" @click="handleHardDelete(row)">彻底删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -76,7 +77,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listRoles, createRole, updateRole, deleteRole } from '../api/role'
+import { listRoles, createRole, updateRole, deleteRole, hardDeleteRole } from '../api/role'
 import { getMenuTree, getRoleMenuIds, assignRoleMenus } from '../api/menu'
 import { useUserStore } from '../stores/user'
 
@@ -140,10 +141,19 @@ async function handleSubmit() {
   }
 }
 
+// ===== 删除（软删除：权限立即失效，列表自动过滤） =====
 async function handleDelete(row) {
-  await ElMessageBox.confirm(`确定删除角色「${row.roleName}」吗？删除后其用户将失去该角色权限。`, '警告', { type: 'warning' })
+  await ElMessageBox.confirm(`确定删除角色「${row.roleName}」吗？删除后其用户将立即失去该角色权限。`, '警告', { type: 'warning' })
   await deleteRole(row.id)
   ElMessage.success('删除成功')
+  loadRoles()
+}
+
+// ===== 彻底删除（物理删除，无需先软删；弹窗二次确认兜底不可恢复风险） =====
+async function handleHardDelete(row) {
+  await ElMessageBox.confirm(`彻底删除角色「${row.roleName}」？数据将被物理删除，此操作不可恢复！`, '警告', { type: 'error' })
+  await hardDeleteRole(row.id)
+  ElMessage.success('彻底删除成功')
   loadRoles()
 }
 

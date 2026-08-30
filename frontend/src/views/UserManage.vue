@@ -57,13 +57,13 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
+      <el-table-column label="操作" width="310" fixed="right">
         <template #default="{ row }">
           <el-button v-if="store.hasPerm('system:user:list')" link type="info" @click="openDetail(row)">详情</el-button>
           <el-button v-if="store.hasPerm('system:user:update') && row.deleted !== 1" link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button v-if="store.hasPerm('system:user:assign') && row.deleted !== 1" link type="warning" @click="openAssign(row)">分配角色</el-button>
           <el-button v-if="store.hasPerm('system:user:delete') && row.deleted !== 1" link type="danger" @click="handleSoft(row)">删除</el-button>
-          <el-button v-if="store.hasPerm('system:user:delete') && row.deleted === 1" link type="danger" @click="handleHard(row)">彻底删除</el-button>
+          <el-button v-if="store.hasPerm('system:user:delete')" link type="danger" @click="handleHard(row)">彻底删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -207,7 +207,7 @@ async function handleBatchSoft() {
 
 async function handleBatchHard() {
   if (!selectedIds.value.length) return
-  await ElMessageBox.confirm(`彻底删除 ${selectedIds.value.length} 个用户？此操作不可恢复！（仅已进入回收站的用户可彻底删除）`, '警告', { type: 'error' })
+  await ElMessageBox.confirm(`彻底删除 ${selectedIds.value.length} 个用户？数据将被物理删除，此操作不可恢复！`, '警告', { type: 'error' })
   await batchHardDeleteUsers(selectedIds.value)
   ElMessage.success('批量彻底删除成功')
   loadUsers()

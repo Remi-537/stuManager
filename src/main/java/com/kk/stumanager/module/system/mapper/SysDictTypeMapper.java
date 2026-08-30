@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 字典类型数据访问层（Mapper）。
  *
- * SQL 全部在 resources/mapper/SysDictTypeMapper.xml：
+ * SQL 全部在 resources/mapper/system/SysDictTypeMapper.xml：
  * XML 模式不用再跟注解里的引号转义搏斗，动态 SQL 用 &lt;where&gt;/&lt;if&gt;。
  */
 @Mapper

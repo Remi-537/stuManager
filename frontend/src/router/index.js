@@ -11,6 +11,7 @@ const routes = [
       { path: 'user', name: '用户管理', component: () => import('../views/UserManage.vue'), meta: { perm: 'system:user:list' } },
       { path: 'role', name: '角色管理', component: () => import('../views/RoleManage.vue'), meta: { perm: 'system:role:list' } },
       { path: 'menu', name: '菜单权限', component: () => import('../views/MenuManage.vue'), meta: { perm: 'system:role:assign' } },
+      { path: 'major', name: '专业管理', component: () => import('../views/MajorManage.vue'), meta: { perm: 'system:major:list' } },
     ],
   },
 ]
@@ -22,6 +23,7 @@ const PAGES = [
   { path: '/user', perm: 'system:user:list' },
   { path: '/role', perm: 'system:role:list' },
   { path: '/menu', perm: 'system:role:assign' },
+  { path: '/major', perm: 'system:major:list' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）

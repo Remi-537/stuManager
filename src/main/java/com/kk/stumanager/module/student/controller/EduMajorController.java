@@ -57,7 +57,7 @@ public class EduMajorController {
     public Result<PageResult<EduMajorVO>> page(@ModelAttribute EduMajorQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[分页查询专业 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
         // TODO-1: return Result.success(eduMajorService.page(query));
-        return null;
+        return Result.success(eduMajorService.page(query));
     }
 
     /**
@@ -74,7 +74,7 @@ public class EduMajorController {
     public Result<EduMajorVO> getById(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询专业详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         // TODO-2: return Result.success(eduMajorService.findById(id));
-        return null;
+        return Result.success(eduMajorService.findById(id));
     }
 
     /**
@@ -92,7 +92,7 @@ public class EduMajorController {
     public Result<Long> create(@RequestBody @Valid EduMajorCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增专业 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getMajorCode(), IPUtils.getClientIp(request));
         // TODO-3: return Result.success(eduMajorService.create(dto));
-        return null;
+        return Result.success(eduMajorService.create(dto));
     }
 
     /**
@@ -111,7 +111,7 @@ public class EduMajorController {
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid EduMajorCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         // TODO-4: eduMajorService.update(id, dto); return Result.success();
-        return null;
+        eduMajorService.update(id, dto); return Result.success();
     }
 
     /**
@@ -129,13 +129,14 @@ public class EduMajorController {
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         // TODO-5: eduMajorService.delete(id); return Result.success();
-        return null;
+        eduMajorService.delete(id);
+        return Result.success();
     }
 
     /**
-     * 彻底删除专业（仅限已软删专业）
+     * 彻底删除专业（物理删除，无需先软删除）
      *
-     * 权限要求：需登录且拥有 system:major:delete 权限。必须先软删除，否则 code=400。
+     * 权限要求：需登录且拥有 system:major:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
      * @param id 专业 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -147,6 +148,7 @@ public class EduMajorController {
     public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[彻底删除专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         // TODO-6: eduMajorService.deleteHard(id); return Result.success();
-        return null;
+        eduMajorService.deleteHard(id);
+        return Result.success();
     }
 }

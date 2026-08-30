@@ -129,9 +129,9 @@ public class SysUserController {
     }
 
     /**
-     * 彻底删除用户（仅限已软删用户）
+     * 彻底删除用户（物理删除，无需先软删除）
      *
-     * 权限要求：需登录且拥有 system:user:delete 权限。必须先软删除，否则 code=400。
+     * 权限要求：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
      * @param id 用户 ID
      * @return 统一返回体（data 恒为 null）；用户不存在时 code=404
@@ -167,9 +167,9 @@ public class SysUserController {
     }
 
     /**
-     * 批量彻底删除（仅限已软删用户）
+     * 批量彻底删除（物理删除，无需先软删除）
      *
-     * 权限要求：需登录且拥有 system:user:delete 权限。要求全部处于已软删状态，否则 code=400。
+     * 权限要求：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
      * @param ids 用户 ID 列表（JSON 数组）
      * @return 统一返回体（data 恒为 null）

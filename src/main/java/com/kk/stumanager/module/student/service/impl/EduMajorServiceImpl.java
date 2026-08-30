@@ -5,6 +5,7 @@ import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduMajorCreate;
 import com.kk.stumanager.module.student.dto.EduMajorQuery;
+import com.kk.stumanager.module.student.entity.EduCollege;
 import com.kk.stumanager.module.student.entity.EduMajor;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
@@ -40,7 +41,18 @@ public class EduMajorServiceImpl implements EduMajorService {
         //   ② query.setDeleted(0)
         //   ③ query.setOffset(...)
         //   ④ total = findCountByQuery + list = findByQuery（VO 列表）→ new PageResult<>(total, list)
-        return null;
+        if (query.getPageNum() == null || query.getPageNum() < 1 ){
+            query.setPageNum(1);
+        }
+        if (query.getPageSize() == null || query.getPageSize() < 1){
+            query.setPageSize(10);
+        }
+        query.setDeleted(0);
+        query.setOffset(((long) (query.getPageNum() - 1) * query.getPageSize()));
+
+        long total = eduMajorMapper.findCountByQuery(query);
+        List<EduMajorVO> list = eduMajorMapper.findByQuery(query);
+        return new PageResult<>(total, list);
     }
 
     @Override
@@ -48,7 +60,9 @@ public class EduMajorServiceImpl implements EduMajorService {
         // TODO-2: EduMajorVO vo = eduMajorMapper.findById(id);
         //       if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
         //       return vo;
-        return null;
+        EduMajorVO vo = eduMajorMapper.findById(id);
+        if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
+        return vo;
     }
 
     @Override
@@ -59,7 +73,22 @@ public class EduMajorServiceImpl implements EduMajorService {
         //        → throw new BusinessException("所属学院不存在: collegeId=" + ...)
         //   ③ new EduMajor() 逐个 set（sort/status 空→0，createTime=now()）
         //   ④ insert 后 return major.getId()
-        return null;
+        if (eduMajorMapper.findByCode(dto.getMajorCode()) != null){
+            throw new BusinessException("专业已存在: " + dto.getMajorCode());
+        }
+        if(eduCollegeMapper.findById(dto.getCollegeId()) == null){
+            throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
+        }
+        EduMajor major = new EduMajor();
+        // sort/status：空→默认 0，非空→取入参（避免实体字段漏赋值后插 NULL）
+        major.setSort(dto.getSort() == null ? 0 : dto.getSort());
+        major.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
+        major.setCollegeId(dto.getCollegeId());
+        major.setMajorCode(dto.getMajorCode());
+        major.setMajorName(dto.getMajorName());
+        major.setCreateTime(LocalDateTime.now());
+        eduMajorMapper.insert(major);
+        return major.getId();
     }
 
     @Override
@@ -70,18 +99,41 @@ public class EduMajorServiceImpl implements EduMajorService {
         //   ② 学院校验同 create（若传了 collegeId）
         //   ③ setMajorName/setCollegeId/setSort/setStatus（majorCode 不改！）
         //   ④ eduMajorMapper.update(major)
+        EduMajor major = eduMajorMapper.findByIdAny(id);
+        if (major == null || major.getDeleted() == 1){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在");
+        }
+        if(eduCollegeMapper.findById(dto.getCollegeId()) == null){
+            throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
+        }
+        major.setMajorName(dto.getMajorName());
+        major.setCollegeId(dto.getCollegeId());
+        major.setSort(dto.getSort());
+        major.setStatus(dto.getStatus());
+        eduMajorMapper.update(major);
     }
 
     @Override
     public void delete(Long id) {
         // TODO-5: ① findByIdAny(id) null 或已删 → 404；② eduMajorMapper.softDeleteById(id)
+        EduMajor major = eduMajorMapper.findByIdAny(id);
+        if (major == null || major.getDeleted() == 1){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "资源不存在");
+        }
+        eduMajorMapper.softDeleteById(id);
     }
 
     @Override
     public void deleteHard(Long id) {
         // TODO-6（照 EduCollegeServiceImpl.deleteHard）：
         //   ① findByIdAny → null → 404
-        //   ② deleted != 1 → throw "请先删除该专业，再执行彻底删除"
-        //   ③ hardDeleteById(id)
+        //   ② hardDeleteById(id)
+        // ① 用 findByIdAny（不过滤 deleted）：无论是否软删，都允许直接彻底删除
+        EduMajor major = eduMajorMapper.findByIdAny(id);
+        if (major == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
+        }
+        // ② 物理删除（无需先软删；风险由前端弹窗二次确认兜底）
+        eduMajorMapper.hardDeleteById(id);
     }
 }

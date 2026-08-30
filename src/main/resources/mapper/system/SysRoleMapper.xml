@@ -3,11 +3,19 @@
 <mapper namespace="com.kk.stumanager.module.system.mapper.SysRoleMapper">
 
     <select id="findAll" resultType="SysRole">
-        SELECT id, role_code, role_name, sort, status, remark, create_time FROM sys_role ORDER BY sort ASC
+        SELECT id, role_code, role_name, sort, status, deleted, remark, create_time
+        FROM sys_role WHERE deleted = 0 ORDER BY sort ASC
     </select>
 
     <select id="findById" resultType="SysRole">
-        SELECT id, role_code, role_name, sort, status, remark, create_time FROM sys_role WHERE id = #{id}
+        SELECT id, role_code, role_name, sort, status, deleted, remark, create_time
+        FROM sys_role WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 不限删除状态查询（彻底删除前的存在性校验用） -->
+    <select id="findByIdAny" resultType="SysRole">
+        SELECT id, role_code, role_name, sort, status, deleted, remark, create_time
+        FROM sys_role WHERE id = #{id}
     </select>
 
     <select id="countByCode" resultType="int">
@@ -31,6 +39,12 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 软删除：deleted=1（列表/权限聚合自动过滤） -->
+    <update id="softDeleteById">
+        UPDATE sys_role SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 彻底删除（物理 DELETE） -->
     <delete id="deleteById">
         DELETE FROM sys_role WHERE id = #{id}
     </delete>
@@ -39,10 +53,11 @@
         DELETE FROM sys_user_role WHERE role_id = #{roleId}
     </delete>
 
+    <!-- 用户拥有角色：过滤软删角色（软删后权限立即失效） -->
     <select id="findRolesByUserId" resultType="SysRole">
-        SELECT r.id, r.role_code, r.role_name, r.sort, r.status, r.remark, r.create_time
+        SELECT r.id, r.role_code, r.role_name, r.sort, r.status, r.deleted, r.remark, r.create_time
         FROM sys_role r JOIN sys_user_role ur ON r.id = ur.role_id
-        WHERE ur.user_id = #{userId} ORDER BY r.sort ASC
+        WHERE ur.user_id = #{userId} AND r.deleted = 0 ORDER BY r.sort ASC
     </select>
 
 </mapper>

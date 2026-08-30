@@ -15,9 +15,12 @@ import java.util.List;
  * 角色业务实现。
  *
  * 第 5 课知识点（事务 @Transactional）：
- * 删除角色需要两步——清理关联表 + 删角色本身。
+ * 彻底删除角色需要两步——清理关联表 + 物理删角色本身。
  * 两步都是数据库写操作，要么都成功、要么都失败（否则会出现"角色没了但关联还在"的脏数据），
  * 所以用 @Transactional 包住：方法内任何一步抛异常，两步一起回滚。
+ *
+ * 删除分两级（与用户/专业模块一致）：
+ * delete=软删（deleted=1，权限聚合自动过滤）；deleteHard=物理删除（清关联+删行，事务包住）。
  */
 @Service
 public class SysRoleServiceImpl implements SysRoleService {
@@ -70,12 +73,23 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
-    @Transactional
     public void delete(Long id) {
-        findById(id); // 不存在直接抛 404
+        findById(id); // 不存在/已软删直接抛 404
+        // 软删除：deleted=1（列表、权限聚合等查询自动过滤；关联保留，可恢复）
+        sysRoleMapper.softDeleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public void deleteHard(Long id) {
+        // 用 findByIdAny（不限删除状态）：无论是否软删，都允许直接彻底删除
+        SysRole role = sysRoleMapper.findByIdAny(id);
+        if (role == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "角色不存在: id=" + id);
+        }
         // 第一步：清理用户-角色关联（防止孤儿数据）
         sysRoleMapper.deleteUserRoleByRoleId(id);
-        // 第二步：删除角色
+        // 第二步：物理删除角色（事务包住，两步同生共死）
         sysRoleMapper.deleteById(id);
     }
 

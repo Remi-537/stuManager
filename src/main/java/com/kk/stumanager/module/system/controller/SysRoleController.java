@@ -27,7 +27,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * 角色列表、详情、新增、修改、删除。
+ * 角色列表、详情、新增、修改、删除（软删除）、彻底删除。
  */
 @Slf4j
 @RestController
@@ -109,9 +109,9 @@ public class SysRoleController {
     }
 
     /**
-     * 删除角色
+     * 删除角色（软删除）
      *
-     * 权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联。
+     * 权限要求：需登录且拥有 system:role:delete 权限。软删后角色的权限立即失效（权限聚合过滤已删角色）。
      *
      * @param id 角色 ID
      * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
@@ -123,6 +123,24 @@ public class SysRoleController {
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除角色 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         sysRoleService.delete(id);
+        return Result.success();
+    }
+
+    /**
+     * 彻底删除角色（物理删除，无需先软删除）
+     *
+     * 权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联；操作不可恢复，前端需弹窗二次确认。
+     *
+     * @param id 角色 ID
+     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
+     * @apiNote DELETE /api/system/role/{id}/hard（需登录且拥有 system:role:delete 权限）
+     */
+    @SaCheckPermission("system:role:delete")
+    @OperationLog(module = "角色管理", action = "彻底删除角色")
+    @DeleteMapping("/{id}/hard")
+    public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[彻底删除角色 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        sysRoleService.deleteHard(id);
         return Result.success();
     }
 }
