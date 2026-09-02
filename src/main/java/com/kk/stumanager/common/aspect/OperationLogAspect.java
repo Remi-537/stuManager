@@ -5,8 +5,8 @@ import tools.jackson.databind.ObjectMapper;   // Boot 4：Jackson 3，包名是 
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.system.entity.SysOperLog;
-import com.kk.stumanager.module.system.mapper.SysOperLogMapper;
 import com.kk.stumanager.module.system.mapper.SysUserMapper;
+import com.kk.stumanager.module.system.service.SysOperLogService;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -37,14 +37,14 @@ import java.util.stream.Collectors;
 @Component
 public class OperationLogAspect {
 
-    private final SysOperLogMapper sysOperLogMapper;   // 日志表写入
+    private final SysOperLogService sysOperLogService;   // 日志落库（整改 #14：REQUIRES_NEW 独立事务，与业务事务隔离）
     private final SysUserMapper sysUserMapper;         // 取操作人账号
     private final ObjectMapper objectMapper;           // 参数转 JSON（Spring 已配置的实例）
 
-    public OperationLogAspect(SysOperLogMapper sysOperLogMapper,
+    public OperationLogAspect(SysOperLogService sysOperLogService,
                               SysUserMapper sysUserMapper,
                               ObjectMapper objectMapper) {
-        this.sysOperLogMapper = sysOperLogMapper;
+        this.sysOperLogService = sysOperLogService;
         this.sysUserMapper = sysUserMapper;
         this.objectMapper = objectMapper;
     }
@@ -90,7 +90,8 @@ public class OperationLogAspect {
         logRow.setErrorMsg(truncate(errorMsg, 500));              // 失败原因（截断）
         logRow.setCostTime(System.currentTimeMillis() - start);   // 耗时
         logRow.setCreateTime(LocalDateTime.now());
-        sysOperLogMapper.insert(logRow);
+        // 整改 #14：经 Service 落库（REQUIRES_NEW 独立事务）——业务回滚不影响日志，日志失败也不连累业务
+        sysOperLogService.saveLog(logRow);
     }
 
     /** 当前登录用户 ID；未登录（如登录动作本身）返回 null */

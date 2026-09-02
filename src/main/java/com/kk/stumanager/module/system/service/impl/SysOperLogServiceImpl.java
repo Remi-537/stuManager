@@ -6,6 +6,8 @@ import com.kk.stumanager.module.system.entity.SysOperLog;
 import com.kk.stumanager.module.system.mapper.SysOperLogMapper;
 import com.kk.stumanager.module.system.service.SysOperLogService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -31,5 +33,15 @@ public class SysOperLogServiceImpl implements SysOperLogService {
         long total = sysOperLogMapper.findCountByQuery(query);
         List<SysOperLog> list = sysOperLogMapper.findByQuery(query);
         return new PageResult<>(total, list);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveLog(SysOperLog logRow) {
+        // 整改 #14：REQUIRES_NEW 挂起当前事务、独立开启新事务提交日志。
+        // 效果：① 业务回滚时失败日志依然保留（审计不丢）；
+        //      ② 日志插入失败只回滚日志事务，异常抛给切面的 catch 吞掉，业务事务不受影响。
+        // 注意：REQUIRES_NEW 依赖 Spring 代理——必须跨 bean 调用（Aspect → 本 Service），同类自调用无效。
+        sysOperLogMapper.insert(logRow);
     }
 }
