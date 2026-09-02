@@ -182,6 +182,18 @@ class StuStudentExcelTest {
     }
 
     @Test
+    @DisplayName("校验-已存在学号入错误明细（整改 #12：校验与导入同规则）")
+    void check_shouldReportExistingStudentNo() {
+        String no1 = uniqueNo();
+        // 先正式导入一行，让学号在库里真实存在
+        stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(List.of(row(no1, "张三", "SE2401")))));
+        // 再用同文件做 dry-run：必须报"已存在"，而不是"校验通过"
+        StuStudentImportResult r = stuStudentService.checkImport(new ByteArrayInputStream(buildExcel(List.of(row(no1, "李四", "SE2401")))));
+        assertThat(r.getFail()).isEqualTo(1);
+        assertThat(r.getErrors().get(0).getReason()).contains("学号已存在");
+    }
+
+    @Test
     @DisplayName("导出-含刚导入的学生且字段翻译成文案")
     void export_shouldContainStudentWithTranslatedFields() {
         String no1 = uniqueNo();

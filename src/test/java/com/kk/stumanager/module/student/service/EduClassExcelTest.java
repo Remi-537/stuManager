@@ -146,6 +146,18 @@ class EduClassExcelTest {
     }
 
     @Test
+    @DisplayName("校验-已存在班级编码入错误明细（整改 #12：校验与导入同规则）")
+    void check_shouldReportExistingClassCode() {
+        String code = uniqueCode();
+        // 先正式导入一行，让编码在库里真实存在
+        eduClassService.importExcel(new ByteArrayInputStream(buildExcel(List.of(row(code, "测试班1", "CS", "SE")))));
+        // 再用同文件做 dry-run：必须报"已存在"，而不是"校验通过"
+        EduClassImportResult r = eduClassService.checkImport(new ByteArrayInputStream(buildExcel(List.of(row(code, "测试班2", "CS", "SE")))));
+        assertThat(r.getFail()).isEqualTo(1);
+        assertThat(r.getErrors().get(0).getReason()).contains("班级编码已存在");
+    }
+
+    @Test
     @DisplayName("导出-含刚导入的班级且状态翻译成文案")
     void export_shouldContainImportedClassWithTranslatedFields() {
         String code = uniqueCode();

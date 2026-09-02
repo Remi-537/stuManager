@@ -8,6 +8,7 @@ import com.kk.stumanager.module.student.dto.EduClassImport;
 import com.kk.stumanager.module.student.dto.EduClassImportResult;
 import com.kk.stumanager.module.student.entity.EduCollege;
 import com.kk.stumanager.module.student.entity.EduMajor;
+import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
 import com.kk.stumanager.module.student.service.EduClassService;
@@ -29,6 +30,7 @@ import java.util.Set;
 public class EduClassImportListener extends AnalysisEventListener<EduClassImport> {
 
     private final EduClassService eduClassService;       // 逐行建档（持有的是代理对象，事务生效）
+    private final EduClassMapper eduClassMapper;         // dry-run 班级编码查重（整改 #12）
     private final EduCollegeMapper eduCollegeMapper;     // dry-run 校验学院编码
     private final EduMajorMapper eduMajorMapper;         // dry-run 校验专业编码 + 一致性
     private final boolean dryRun;                        // true = 只校验不建档
@@ -40,9 +42,10 @@ public class EduClassImportListener extends AnalysisEventListener<EduClassImport
     @Getter
     private final EduClassImportResult result = new EduClassImportResult();
 
-    public EduClassImportListener(EduClassService eduClassService, EduCollegeMapper eduCollegeMapper,
-                                  EduMajorMapper eduMajorMapper, boolean dryRun) {
+    public EduClassImportListener(EduClassService eduClassService, EduClassMapper eduClassMapper,
+                                  EduCollegeMapper eduCollegeMapper, EduMajorMapper eduMajorMapper, boolean dryRun) {
         this.eduClassService = eduClassService;
+        this.eduClassMapper = eduClassMapper;
         this.eduCollegeMapper = eduCollegeMapper;
         this.eduMajorMapper = eduMajorMapper;
         this.dryRun = dryRun;
@@ -94,6 +97,11 @@ public class EduClassImportListener extends AnalysisEventListener<EduClassImport
             EduMajor major = eduMajorMapper.findByCode(row.getMajorCode().trim());
             if (major == null || major.getDeleted() == 1) {
                 fail(excelRowNum, row, "专业不存在: " + row.getMajorCode().trim());
+                return;
+            }
+            // 班级编码查重（整改 #12：dry-run 与正式导入同一套规则——已存在的编码必须出现在校验报告里）
+            if (eduClassMapper.findByCode(code) != null) {
+                fail(excelRowNum, row, "班级编码已存在: " + code);
                 return;
             }
             // ★一致性：专业必须属于所选学院（Long 比较值必须用 equals，不能用 ==）

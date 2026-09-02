@@ -252,7 +252,7 @@ public class EduClassServiceImpl implements EduClassService {
     public EduClassImportResult importExcel(InputStream inputStream) {
         // ★★ 本方法【故意不加 @Transactional】：批量导入要「逐行容错」——
         // 每行的建档在监听器里走 create()（自带 @Transactional），一行一个事务、一行一提交。
-        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduCollegeMapper, eduMajorMapper, false);
+        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduClassMapper, eduCollegeMapper, eduMajorMapper, false);
         try {
             // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
             EasyExcel.read(inputStream, EduClassImport.class, listener)
@@ -275,7 +275,7 @@ public class EduClassServiceImpl implements EduClassService {
     @Override
     public EduClassImportResult checkImport(InputStream inputStream) {
         // dry-run 校验：与正式导入同一套监听器、同一套校验规则，只是不落库（导入前先"体检"）
-        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduCollegeMapper, eduMajorMapper, true);
+        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduClassMapper, eduCollegeMapper, eduMajorMapper, true);
         try {
             EasyExcel.read(inputStream, EduClassImport.class, listener).sheet().headRowNumber(1).doRead();
         } catch (Exception e) {

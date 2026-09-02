@@ -45,6 +45,11 @@ sa-token:
   is-read-body: false
   # 登录不写响应头 token（token 只在 Cookie 和登录响应体中）
   is-write-header: false
+  # ===== Cookie 安全属性（整改 #2：防 XSS 窃取与跨站请求伪造） =====
+  cookie:
+    http-only: true    # JS 读不到 Cookie，防 XSS 窃取登录态
+    same-site: lax     # 跨站请求不携带 Cookie，防大多数 CSRF
+    # secure: true     # 生产 HTTPS 部署时再开启
 
 logging:
   level:

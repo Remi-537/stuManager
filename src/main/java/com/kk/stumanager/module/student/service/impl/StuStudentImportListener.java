@@ -9,6 +9,7 @@ import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.entity.EduClass;
 import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.system.service.SysUserService;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -38,6 +39,7 @@ import java.util.Set;
 public class StuStudentImportListener extends AnalysisEventListener<StuStudentImport> {
 
     private final StuStudentService stuStudentService;   // 逐行建档（持有的是代理对象，事务生效）
+    private final SysUserService sysUserService;         // dry-run 学号查重（整改 #12：跨模块走 Service 接口）
     private final EduClassMapper eduClassMapper;         // dry-run 校验班级编码用
     private final boolean dryRun;                        // true = 只校验不建档（导入前体检）
     private final Set<String> seenStudentNos = new HashSet<>();   // 文件内学号去重
@@ -48,8 +50,10 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     @Getter
     private final StuStudentImportResult result = new StuStudentImportResult();   // 本次导入的结果集
 
-    public StuStudentImportListener(StuStudentService stuStudentService, EduClassMapper eduClassMapper, boolean dryRun) {
+    public StuStudentImportListener(StuStudentService stuStudentService, SysUserService sysUserService,
+                                    EduClassMapper eduClassMapper, boolean dryRun) {
         this.stuStudentService = stuStudentService;
+        this.sysUserService = sysUserService;
         this.eduClassMapper = eduClassMapper;
         this.dryRun = dryRun;
     }
@@ -97,6 +101,12 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             EduClass c = eduClassMapper.findByCode(row.getClassCode().trim());
             if (c == null || c.getDeleted() == 1) {
                 fail(excelRowNum, row, "班级不存在: " + row.getClassCode().trim());
+                return;
+            }
+            // 学号查重（整改 #12：dry-run 与正式导入同一套规则——已存在的学号必须出现在校验报告里，
+            // 否则"校验通过、导入失败"会让用户改两遍文件）
+            if (sysUserService.findByUsername(no) != null) {
+                fail(excelRowNum, row, "学号已存在: " + no);
                 return;
             }
             result.setSuccess(result.getSuccess() + 1);   // 校验通过行数
