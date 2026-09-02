@@ -117,7 +117,7 @@ public class EduClassController {
     /**
      * 删除班级（软删除）
      *
-     * 权限要求：需登录且拥有 system:class:delete 权限。
+     * 权限要求：需登录且拥有 system:class:delete 权限。班级下存在未删除的学生时 code=400（返回学生名单）。
      *
      * @param id 班级 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

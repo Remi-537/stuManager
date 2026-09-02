@@ -4,6 +4,7 @@ import com.kk.stumanager.module.student.dto.EduClassQuery;
 import com.kk.stumanager.module.student.entity.EduClass;
 import com.kk.stumanager.module.student.vo.EduClassVO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -36,6 +37,9 @@ public interface EduClassMapper {
 
     /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删，第 9 课加） */
     List<String> findStudentNamesByClassId(Long classId);
+
+    /** 专业跨院移动时同步其下班级的 college_id（评审修复：防班级与专业所属学院失配） */
+    int updateCollegeIdByMajorId(@Param("majorId") Long majorId, @Param("collegeId") Long collegeId);
 
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduClass eduClass);

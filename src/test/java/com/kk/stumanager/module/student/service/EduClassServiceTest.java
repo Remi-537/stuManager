@@ -4,6 +4,7 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduClassCreate;
 import com.kk.stumanager.module.student.dto.EduClassQuery;
+import com.kk.stumanager.module.student.dto.EduMajorCreate;
 import com.kk.stumanager.module.student.vo.EduClassVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ class EduClassServiceTest {
 
     @Autowired
     private EduClassService eduClassService;
+    @Autowired
+    private EduMajorService eduMajorService;   // 软删专业回归用例用
 
     /** 快捷构造入参：collegeId=1（计算机学院，种子）、majorId=1（软件工程，种子，属于学院 1） */
     private EduClassCreate dto(String code) {
@@ -99,6 +102,55 @@ class EduClassServiceTest {
         d.setMajorId(999999L);
         BusinessException ex = assertThrows(BusinessException.class, () -> eduClassService.create(d));
         assertThat(ex.getMessage()).contains("专业不存在");
+    }
+
+    @Test
+    @DisplayName("新增-专业已软删拒绝（评审修复：软删状态不得作为有效引用）")
+    void create_shouldRejectSoftDeletedMajor() {
+        // 建一个测试专业并软删（该专业下无班级，允许软删）
+        EduMajorCreate mc = new EduMajorCreate();
+        mc.setMajorCode("UTM" + System.currentTimeMillis() % 100000000);
+        mc.setMajorName("已软删测试专业");
+        mc.setCollegeId(1L);
+        Long majorId = eduMajorService.create(mc);
+        eduMajorService.delete(majorId);
+
+        EduClassCreate d = dto("UT" + System.currentTimeMillis());
+        d.setMajorId(majorId);
+        BusinessException ex = assertThrows(BusinessException.class, () -> eduClassService.create(d));
+        assertThat(ex.getMessage()).contains("专业不存在");
+    }
+
+    @Test
+    @DisplayName("新增-辅导员必须是辅导员角色（评审修复）")
+    void create_shouldRejectNonCounselor() {
+        EduClassCreate d = dto("UT" + System.currentTimeMillis());
+        d.setCounselorId(1L);   // admin 没有 counselor 角色
+        BusinessException ex = assertThrows(BusinessException.class, () -> eduClassService.create(d));
+        assertThat(ex.getMessage()).contains("不是辅导员");
+    }
+
+    @Test
+    @DisplayName("专业跨院移动-班级学院联动（评审修复）")
+    void majorMove_shouldSyncClassCollege() {
+        // 建一个外国语学院(2)的专业 + 挂一个班
+        EduMajorCreate mc = new EduMajorCreate();
+        mc.setMajorCode("UTM" + System.currentTimeMillis() % 100000000);
+        mc.setMajorName("联动测试专业");
+        mc.setCollegeId(2L);
+        Long majorId = eduMajorService.create(mc);
+        EduClassCreate cc = dto("UTC" + System.currentTimeMillis() % 100000000);
+        cc.setCollegeId(2L);
+        cc.setMajorId(majorId);
+        Long classId = eduClassService.create(cc);
+
+        // 专业移到计算机学院(1)
+        mc.setMajorName("联动测试专业");
+        mc.setCollegeId(1L);
+        eduMajorService.update(majorId, mc);
+
+        // 班级的 college_id 必须跟着变
+        assertThat(eduClassService.findById(classId).getCollegeId()).isEqualTo(1L);
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.kk.stumanager.module.student.entity.EduCollege;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.service.EduCollegeService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -93,6 +94,7 @@ public class EduCollegeServiceImpl implements EduCollegeService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         // ① findById 自带 404 兜底（不存在或已软删都会拦截）
         findById(id);
@@ -107,6 +109,7 @@ public class EduCollegeServiceImpl implements EduCollegeService {
     }
 
     @Override
+    @Transactional
     public void deleteHard(Long id) {
         // ① 用 findByIdAny（不过滤 deleted）：无论是否软删，都允许直接彻底删除
         EduCollege college = eduCollegeMapper.findByIdAny(id);

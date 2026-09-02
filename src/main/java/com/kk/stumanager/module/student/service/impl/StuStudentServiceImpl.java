@@ -17,6 +17,7 @@ import com.kk.stumanager.module.system.dto.SysUserUpdate;
 import com.kk.stumanager.module.system.entity.SysRole;
 import com.kk.stumanager.module.system.service.SysRoleService;
 import com.kk.stumanager.module.system.service.SysUserService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ② 分页参数兜底 + 只查未删除 + 算偏移量
         if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2：pageSize 上限 100，防超大分页拖库）
         query.setDeleted(0);
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         // ③ 先查总数再查当前页（XML 五表 JOIN 一次带全展示字段，避免 N+1）
@@ -93,7 +95,13 @@ public class StuStudentServiceImpl implements StuStudentService {
         reg.setUsername(dto.getStudentNo());
         reg.setPassword("123456");   // 初始密码（生产环境应发随机初始密码并强制首登修改）
         reg.setRealName(dto.getName());
-        Long userId = sysUserService.register(reg);
+        Long userId;
+        try {
+            userId = sysUserService.register(reg);
+        } catch (DuplicateKeyException e) {
+            // 并发同号建档：预检查双双通过后撞 uk_username，把数据库异常翻译成业务 400（评审修复）
+            throw new BusinessException("学号已存在: " + dto.getStudentNo());
+        }
         // ③ 回填业务编号（学号唯一主权在 sys_user.user_no，档案表不重复存学号——素材 3.3）
         SysUserUpdate upd = new SysUserUpdate();
         upd.setUserNo(dto.getStudentNo());
@@ -105,9 +113,15 @@ public class StuStudentServiceImpl implements StuStudentService {
                 .findFirst()
                 .orElseThrow(() -> new BusinessException("学生角色未初始化，无法建档"));
         sysUserService.assignRoles(userId, List.of(studentRoleId));
-        // ⑤ 班级存在性校验（可空=未分班；逻辑外键的应用层校验）
-        if (dto.getClassId() != null && eduClassMapper.findByIdAny(dto.getClassId()) == null) {
-            throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+        // ⑤ 班级存在性校验（可空=未分班；逻辑外键的应用层校验。
+        //    注意：必须排除已软删的班级——findByIdAny 不过滤 deleted，要再查 deleted 标记）
+        if (dto.getClassId() != null) {
+            EduClass c = eduClassMapper.findByIdAny(dto.getClassId());
+            if (c == null || c.getDeleted() == 1) {
+                throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+            }
+            // 数据权限复核（写路径）：只能把学生建到自己范围内的班级（评审修复：防辅导员把学生建到别人班）
+            assertClassInScope(dto.getClassId());
         }
         // ⑥ 组装档案实体并落库（gender/status 空→默认 0）
         StuStudent s = new StuStudent();
@@ -134,9 +148,14 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(vo.getUserId(), vo.getClassId());
-        // ② 班级存在性校验（若传了 classId，转班目标必须存在）
-        if (dto.getClassId() != null && eduClassMapper.findByIdAny(dto.getClassId()) == null) {
-            throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+        // ② 班级存在性校验（若传了 classId，转班目标必须存在且未被软删）
+        if (dto.getClassId() != null) {
+            EduClass c = eduClassMapper.findByIdAny(dto.getClassId());
+            if (c == null || c.getDeleted() == 1) {
+                throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+            }
+            // 数据权限复核（写路径）：转班目标必须在自己范围内（评审修复：防把学生转出本院/本班）
+            assertClassInScope(dto.getClassId());
         }
         // ③ 「基于查出的实体改造」：只覆盖可改字段；userId 是引用键，故意不 set
         StuStudent s = stuStudentMapper.findByIdAny(id);
@@ -153,26 +172,43 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setDormRoom(dto.getDormRoom());
         // ④ 动态 UPDATE：XML 的 <set> 跳过 null 字段，保持原值
         stuStudentMapper.update(s);
+        // ⑤ 姓名同步（评审修复）：档案改名时联动登录账号 real_name，防两处姓名漂移
+        if (!vo.getName().equals(dto.getName())) {
+            SysUserUpdate nameUpd = new SysUserUpdate();
+            nameUpd.setRealName(dto.getName());
+            sysUserService.update(s.getUserId(), nameUpd);
+        }
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         // ① 404 兜底 + 数据权限复核（不能删别人范围的学生）
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(vo.getUserId(), vo.getClassId());
-        // ② 软删只是 UPDATE deleted=1，档案保留（审计要求）
+        // ② 软删档案 + 停用账号（评审修复：档案软删后账号必须同步停用，防"已删学生"仍可登录）
         stuStudentMapper.softDeleteById(id);
+        SysUserUpdate disable = new SysUserUpdate();
+        disable.setStatus(1);
+        sysUserService.update(vo.getUserId(), disable);
     }
 
     @Override
+    @Transactional
     public void deleteHard(Long id) {
         // ① 用 findByIdAny（不过滤 deleted）+ 数据权限复核
         StuStudent s = stuStudentMapper.findByIdAny(id);
         if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(s.getUserId(), s.getClassId());
-        // ② 物理 DELETE，不可恢复（口径统一：前端弹窗二次确认兜底）
+        // ② 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
+        //    且学号被 uk_username/uk_user_no 唯一索引占用，必须一并删除才能复用）
         stuStudentMapper.hardDeleteById(id);
+        try {
+            sysUserService.deleteHard(s.getUserId());   // 内部连带清理用户-角色关联
+        } catch (BusinessException ignored) {
+            // 账号可能已在用户管理里被先删掉，目标状态已达成，跳过即可
+        }
     }
 
     // ===== 数据权限第一版（架构文档 8.3：先手动拼条件，学会「为什么」） =====
@@ -191,7 +227,14 @@ public class StuStudentServiceImpl implements StuStudentService {
         }
         if (roles.contains("secretary")) {
             // 书记：本院 = 自己归属的学院（sys_user.college_id，管理员在用户编辑里维护）
-            query.setCollegeId(sysUserService.findById(uid).getCollegeId());
+            Long collegeId = sysUserService.findById(uid).getCollegeId();
+            if (collegeId == null) {
+                // 未配置归属学院 → 不设过滤会看到全部学生（collegeId=null 在 XML 里等于"不过滤"），
+                // 复用空 classIds 的早退逻辑：任何学生都看不到（防"空范围=全范围"漏洞）
+                query.setClassIds(List.of());
+                return;
+            }
+            query.setCollegeId(collegeId);
             return;
         }
         // 学生 / 学生管理员 / 其他角色：本人档案（最安全的默认值）
@@ -226,5 +269,30 @@ public class StuStudentServiceImpl implements StuStudentService {
     private static String maskIdCard(String idCard) {
         if (idCard == null || idCard.length() < 8) return idCard;
         return idCard.substring(0, 4) + "********" + idCard.substring(idCard.length() - 4);
+    }
+
+    /** 数据权限复核（写路径，评审修复）：目标班级必须落在操作者的数据范围内 */
+    private void assertClassInScope(Long classId) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) {
+            return;   // 管理员可操作任意班级
+        }
+        if (roles.contains("counselor")) {
+            // 辅导员只能把学生建到/转到自己带的班（classId 为空=未分班，也不允许）
+            if (classId != null && eduClassMapper.findIdsByCounselorId(uid).contains(classId)) return;
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能操作自己班级的学生");
+        }
+        if (roles.contains("secretary")) {
+            // 书记只能操作本院班级的学生
+            Long myCollege = sysUserService.findById(uid).getCollegeId();
+            if (classId != null) {
+                EduClass c = eduClassMapper.findByIdAny(classId);
+                if (c != null && myCollege != null && myCollege.equals(c.getCollegeId())) return;
+            }
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能操作本院的学生");
+        }
+        // 学生等其他角色：无建档/转班权限（权限注解已拦，这里兜底）
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该班级的学生");
     }
 }

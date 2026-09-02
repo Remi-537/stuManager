@@ -15,6 +15,7 @@ import com.kk.stumanager.module.student.service.EduClassService;
 import com.kk.stumanager.module.student.vo.EduClassVO;
 import com.kk.stumanager.module.system.service.SysUserService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -85,9 +86,10 @@ public class EduClassServiceImpl implements EduClassService {
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
-        // ③ 专业存在性校验：用 findByIdAny 拿到专业实体，下一步还要读它的 collegeId
+        // ③ 专业存在性校验：用 findByIdAny 拿到专业实体，下一步还要读它的 collegeId。
+        //    注意：必须排除已软删的专业（findByIdAny 不过滤 deleted，要再查 deleted 标记）
         EduMajor major = eduMajorMapper.findByIdAny(dto.getMajorId());
-        if (major == null) {
+        if (major == null || major.getDeleted() == 1) {
             throw new BusinessException("所属专业不存在: majorId=" + dto.getMajorId());
         }
         // ④ ★一致性校验：专业必须属于所选学院。
@@ -101,6 +103,10 @@ public class EduClassServiceImpl implements EduClassService {
                 sysUserService.findById(dto.getCounselorId());   // 查不到会抛 404，翻译成业务话术
             } catch (BusinessException e) {
                 throw new BusinessException("辅导员不存在: counselorId=" + dto.getCounselorId());
+            }
+            // 身份校验（评审修复）：被指定者必须具有辅导员角色，防把学生/书记误设为辅导员
+            if (!sysUserService.findRoleCodes(dto.getCounselorId()).contains("counselor")) {
+                throw new BusinessException("该用户不是辅导员");
             }
         }
         // ⑥ 组装实体：new 一个空对象逐个 set，数据库列一个都不漏
@@ -134,7 +140,7 @@ public class EduClassServiceImpl implements EduClassService {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
         EduMajor major = eduMajorMapper.findByIdAny(dto.getMajorId());
-        if (major == null) {
+        if (major == null || major.getDeleted() == 1) {
             throw new BusinessException("所属专业不存在: majorId=" + dto.getMajorId());
         }
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
@@ -161,6 +167,7 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         // ① 软删前先确认行存在且未被删（重复删除 → 404 而不是静默成功）
         EduClass eduClass = eduClassMapper.findByIdAny(id);
@@ -180,6 +187,7 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    @Transactional
     public void deleteHard(Long id) {
         // ① 物理删除前先确认行存在（不管删除状态，已软删的也允许彻底删除）
         EduClass eduClass = eduClassMapper.findByIdAny(id);

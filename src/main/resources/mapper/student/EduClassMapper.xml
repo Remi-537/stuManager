@@ -77,6 +77,11 @@
         SELECT s.name FROM stu_student s WHERE s.class_id = #{classId} AND s.deleted = 0 ORDER BY s.id
     </select>
 
+    <!-- 专业跨院移动时同步班级的 college_id（评审修复：班级与专业"所属学院"保持一致） -->
+    <update id="updateCollegeIdByMajorId">
+        UPDATE edu_class SET college_id = #{collegeId} WHERE major_id = #{majorId}
+    </update>
+
     <!-- 新增（deleted 恒为 0） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO edu_class (class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time)

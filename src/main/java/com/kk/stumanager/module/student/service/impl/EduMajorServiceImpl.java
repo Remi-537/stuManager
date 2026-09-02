@@ -6,11 +6,13 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduMajorCreate;
 import com.kk.stumanager.module.student.dto.EduMajorQuery;
 import com.kk.stumanager.module.student.entity.EduMajor;
+import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
 import com.kk.stumanager.module.student.service.EduMajorService;
 import com.kk.stumanager.module.student.vo.EduMajorVO;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -28,10 +30,13 @@ public class EduMajorServiceImpl implements EduMajorService {
 
     private final EduMajorMapper eduMajorMapper;
     private final EduCollegeMapper eduCollegeMapper;   // 学院存在性校验用
+    private final EduClassMapper eduClassMapper;       // 跨院移动时联动其下班级（评审修复）
 
-    public EduMajorServiceImpl(EduMajorMapper eduMajorMapper, EduCollegeMapper eduCollegeMapper) {
+    public EduMajorServiceImpl(EduMajorMapper eduMajorMapper, EduCollegeMapper eduCollegeMapper,
+                               EduClassMapper eduClassMapper) {
         this.eduMajorMapper = eduMajorMapper;
         this.eduCollegeMapper = eduCollegeMapper;
+        this.eduClassMapper = eduClassMapper;
     }
 
     @Override
@@ -87,6 +92,7 @@ public class EduMajorServiceImpl implements EduMajorService {
     }
 
     @Override
+    @Transactional
     public void update(Long id, EduMajorCreate dto) {
         // ① 「基于查出来的实体改造」：findByIdAny 不过滤 deleted，能看见已软删的行
         EduMajor major = eduMajorMapper.findByIdAny(id);
@@ -98,6 +104,7 @@ public class EduMajorServiceImpl implements EduMajorService {
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
+        Long oldCollegeId = major.getCollegeId();   // 记住旧学院，判断是否跨院移动
         // ③ 只覆盖允许修改的字段；majorCode 是引用键，故意不 set（编辑契约：编码不可变）
         major.setMajorName(dto.getMajorName());
         major.setCollegeId(dto.getCollegeId());
@@ -105,9 +112,15 @@ public class EduMajorServiceImpl implements EduMajorService {
         major.setStatus(dto.getStatus());
         // ④ 动态 UPDATE：XML 的 <set> 会跳过 null 字段，保持数据库原值不变
         eduMajorMapper.update(major);
+        // ⑤ 跨院联动（评审修复）：专业换学院时，其下班级的 college_id 必须同步，
+        //    否则班级「所属学院」与专业「所属学院」失配（列表按旧院过滤、详情却显示新专业）
+        if (oldCollegeId != null && !oldCollegeId.equals(dto.getCollegeId())) {
+            eduClassMapper.updateCollegeIdByMajorId(id, dto.getCollegeId());
+        }
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
         // ① 软删前先确认行存在且未被删
         EduMajor major = eduMajorMapper.findByIdAny(id);
@@ -125,6 +138,7 @@ public class EduMajorServiceImpl implements EduMajorService {
     }
 
     @Override
+    @Transactional
     public void deleteHard(Long id) {
         // ① 用 findByIdAny（不过滤 deleted）：无论是否软删，都允许直接彻底删除
         EduMajor major = eduMajorMapper.findByIdAny(id);

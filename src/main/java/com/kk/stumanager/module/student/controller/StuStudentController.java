@@ -132,6 +132,7 @@ public class StuStudentController {
      * 彻底删除学生（物理删除）
      *
      * 权限要求：需登录且拥有 system:student:delete 权限。操作不可恢复，前端需弹窗二次确认。越权时 code=403。
+     * 说明：只删除档案；登录账号（sys_user）生命周期独立，需在用户管理里另行删除。
      *
      * @param id 档案 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

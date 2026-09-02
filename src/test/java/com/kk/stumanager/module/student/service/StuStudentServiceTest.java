@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -156,6 +157,26 @@ class StuStudentServiceTest {
     }
 
     @Test
+    @DisplayName("建档-班级已软删拒绝（评审修复：软删状态不得作为有效引用）")
+    void create_shouldRejectSoftDeletedClass() {
+        // 建一个测试班并软删（软删前该班不能有学生）
+        String code = uniqueNo();
+        EduClassCreate cc = new EduClassCreate();
+        cc.setClassCode(code.substring(0, Math.min(code.length(), 20)));
+        cc.setClassName("已软删测试班");
+        cc.setGrade("2025");
+        cc.setCollegeId(1L);
+        cc.setMajorId(1L);
+        Long classId = eduClassService.create(cc);
+        eduClassService.delete(classId);
+
+        StuStudentCreate d = dto(uniqueNo());
+        d.setClassId(classId);
+        BusinessException ex = assertThrows(BusinessException.class, () -> stuStudentService.create(d));
+        assertThat(ex.getMessage()).contains("班级不存在");
+    }
+
+    @Test
     @DisplayName("详情-身份证脱敏输出")
     void findById_shouldMaskIdCard() {
         Long sid = stuStudentService.create(dto(uniqueNo()));
@@ -251,6 +272,18 @@ class StuStudentServiceTest {
     }
 
     @Test
+    @DisplayName("数据权限-书记未配置学院时看不到任何学生（评审修复：空范围≠全范围）")
+    void scope_secretary_withoutCollege_shouldSeeNothing() {
+        Long secretaryId = createAccount("secretary", 1, null);   // 不设 collegeId
+        stuStudentService.create(dto(uniqueNo()));                // 库里有学生，但他一个都不能看
+
+        StpUtil.logout();
+        StpUtil.login(secretaryId);
+        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        assertThat(page.getTotal()).isZero();
+    }
+
+    @Test
     @DisplayName("越权-学生不能编辑别人的档案")
     void update_shouldForbidOutOfScope() {
         String noA = uniqueNo(), noB = uniqueNo();
@@ -263,7 +296,7 @@ class StuStudentServiceTest {
         assertThrows(BusinessException.class, () -> stuStudentService.update(sidB, dto(noB)));
     }
 
-    // ===== 软删 =====
+    // ===== 软删 / 硬删 =====
 
     @Test
     @DisplayName("软删-删除后详情 404")
@@ -271,5 +304,58 @@ class StuStudentServiceTest {
         Long sid = stuStudentService.create(dto(uniqueNo()));
         stuStudentService.delete(sid);
         assertThrows(BusinessException.class, () -> stuStudentService.findById(sid));
+    }
+
+    @Test
+    @DisplayName("软删-账号同步停用（评审修复）")
+    void delete_shouldDisableAccount() {
+        String no = uniqueNo();
+        Long sid = stuStudentService.create(dto(no));
+        stuStudentService.delete(sid);
+        SysUser account = sysUserService.findByUsername(no);
+        assertThat(account.getStatus()).isEqualTo(1);   // 已删学生不可再登录
+    }
+
+    @Test
+    @DisplayName("硬删-账号连带清理（评审修复：学号可复用）")
+    void deleteHard_shouldRemoveAccount() {
+        String no = uniqueNo();
+        Long sid = stuStudentService.create(dto(no));
+        stuStudentService.deleteHard(sid);
+        assertThat(sysUserService.findByUsername(no)).isNull();   // 账号物理删除
+    }
+
+    @Test
+    @DisplayName("建档-中途失败整体回滚（评审修复：无孤儿账号）")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)   // 挂起测试外层事务：让内层事务独立开启并真实回滚，否则同事务内看不到回滚效果
+    void create_shouldRollbackOnFailure() {
+        String no = uniqueNo();
+        StuStudentCreate d = dto(no);
+        d.setClassId(999999L);   // 班级校验发生在注册之后 → 验证注册被回滚
+        assertThrows(BusinessException.class, () -> stuStudentService.create(d));
+        assertThat(sysUserService.findByUsername(no)).isNull();   // 账号必须不存在
+    }
+
+    @Test
+    @DisplayName("写权限-辅导员不能把学生建到别班（评审修复）")
+    void create_shouldForbidOutOfScopeClass() {
+        Long counselorId = createAccount("counselor", 1, null);
+        // 给他带一个新班（否则任何班级都不在他的范围）
+        String code = uniqueNo();
+        EduClassCreate cc = new EduClassCreate();
+        cc.setClassCode(code.substring(0, Math.min(code.length(), 20)));
+        cc.setClassName("辅导员测试班");
+        cc.setGrade("2025");
+        cc.setCollegeId(1L);
+        cc.setMajorId(1L);
+        cc.setCounselorId(counselorId);
+        eduClassService.create(cc);
+
+        StpUtil.logout();
+        StpUtil.login(counselorId);
+        // 目标班级 1（种子班）不是他带的班 → 403
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> stuStudentService.create(dto(uniqueNo())));   // dto() 默认 classId=1
+        assertThat(ex.getMessage()).contains("只能操作自己班级");
     }
 }
