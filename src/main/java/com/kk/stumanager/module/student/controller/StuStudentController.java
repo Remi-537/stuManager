@@ -177,7 +177,7 @@ public class StuStudentController {
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
         // TODO-1: 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
         //         return Result.success(stuStudentService.importExcel(file.getInputStream()));
-        return null; // TODO 占位：填完后删除本行
+        return Result.success(stuStudentService.importExcel(file.getInputStream()));
     }
 
     /**
@@ -193,15 +193,16 @@ public class StuStudentController {
     public void export(@ModelAttribute StuStudentQuery query, HttpServletRequest request, HttpServletResponse response) throws IOException {
         log.info("用户[{}] 请求[导出花名册 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
         // 注意：文件下载直接写响应流，方法返回类型是 void（不是 Result）——浏览器收到的是 xlsx 文件本身
-
-        // TODO-2: List<StuStudentExport> rows = stuStudentService.buildExportRows(query);
-        // TODO-3: 设置三个响应头：
-        //         ① response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        //         ② response.setCharacterEncoding("utf-8");
-        //         ③ 中文文件名用 RFC 5987 写法（直接拼中文会乱码）：
-        //            String fileName = URLEncoder.encode("学生花名册.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
-        //            response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
-        // TODO-4: EasyExcel 直接写响应流（不落盘生成临时文件）：
-        //         EasyExcel.write(response.getOutputStream(), StuStudentExport.class).sheet("花名册").doWrite(rows);
+        List<StuStudentExport> rows = stuStudentService.buildExportRows(query);
+        // ① 响应头 1：告诉浏览器"这是 Excel 文件"（MIME 类型）
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        // ② 响应头 2：Content-Disposition=attachment 触发"下载"而不是"打开"；
+        //    filename*=utf-8'' 是 RFC 5987 规范的中文文件名写法（直接拼中文会乱码）；
+        //    URLEncoder 把中文转成 %E5%AD%A6... 形式，再把 + 换回 %20
+        String fileName = URLEncoder.encode("学生花名册.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        // ③ EasyExcel 直接把数据写进响应输出流（不落盘生成临时文件，写完浏览器就开始下载）
+        EasyExcel.write(response.getOutputStream(), StuStudentExport.class).sheet("花名册").doWrite(rows);
     }
 }

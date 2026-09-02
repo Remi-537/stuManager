@@ -22,9 +22,6 @@ import lombok.extern.slf4j.Slf4j;
  *   ① 每次导入都要一个【全新的结果集】（result 不能跨导入复用），new 出来最干净；
  *   ② 事务照样生效——它持有的 stuStudentService 引用是从 ServiceImpl 传来的【代理对象】，
  *      跨对象调用代理方法，@Transactional 正常拦截（同类自调用才会绕过代理）。
- *
- * 你的任务：按 TODO-1~7 补全（完整答案：教程文档第 10 课第 7 步）。
- * 顺序提示：先写 invoke（TODO-1~4），它依赖 fail()（TODO-5）；最后写 doAfterAllAnalysed 和 getResult。
  */
 @Slf4j
 public class StuStudentImportListener extends AnalysisEventListener<StuStudentImport> {
@@ -39,48 +36,59 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     /** EasyExcel 每读到一个数据行调用一次（本课的"每行一个事务"就发生在这里面） */
     @Override
     public void invoke(StuStudentImport row, AnalysisContext context) {
-        // TODO-1 计算 Excel 实际行号并计数：
-        //        int excelRowNum = context.readRowHolder().getRowIndex() + 2;   ← 数据行下标从 0 数、表头占第 1 行
-        //        result.setTotal(result.getTotal() + 1);
+        // Excel 实际行号 = 数据行下标 + 2（表头占第 1 行、下标从 0 数），错误明细里用给人看的行号
+        int excelRowNum = context.readRowHolder().getRowIndex() + 2;
+        result.setTotal(result.getTotal() + 1);   // 来一行计一行
 
-        // TODO-2 手动基础校验（重点知识三：@Valid 只在 Controller 边界生效，这里必须手验）：
-        //        学号 null 或 isBlank() → fail(excelRowNum, row, "学号不能为空"); return;
-        //        姓名 null 或 isBlank() → fail(excelRowNum, row, "姓名不能为空"); return;
-        //        班级编码 null 或 isBlank() → fail(excelRowNum, row, "班级编码不能为空"); return;
-        //        （记住：校验失败后必须 return，不能继续往下走）
+        // ① 手动基础校验：导入不经过 Controller，DTO 的 @NotBlank 不会生效，
+        //    这里必须自己补——学号/姓名/班级编码是建档的硬前提
+        if (row.getStudentNo() == null || row.getStudentNo().isBlank()) {
+            fail(excelRowNum, row, "学号不能为空");
+            return;
+        }
+        if (row.getName() == null || row.getName().isBlank()) {
+            fail(excelRowNum, row, "姓名不能为空");
+            return;
+        }
+        if (row.getClassCode() == null || row.getClassCode().isBlank()) {
+            fail(excelRowNum, row, "班级编码不能为空");
+            return;
+        }
 
-        // TODO-3 行模型 → 业务 DTO（trim 去掉手滑空格；性别/年份/电话允许为空）：
-        //        StuStudentCreate dto = new StuStudentCreate();
-        //        dto.setStudentNo(row.getStudentNo().trim());
-        //        dto.setName(row.getName().trim());
-        //        dto.setGender(row.getGender());
-        //        dto.setClassCode(row.getClassCode().trim());   ← 编码交给 Service 解析成班级 id
-        //        dto.setEnrollYear(row.getEnrollYear());
-        //        dto.setPhone(row.getPhone());
+        // ② 行模型 → 业务 DTO（trim 去掉用户 Excel 里手滑打的空格；性别/年份/电话允许为空）
+        StuStudentCreate dto = new StuStudentCreate();
+        dto.setStudentNo(row.getStudentNo().trim());
+        dto.setName(row.getName().trim());
+        dto.setGender(row.getGender());
+        dto.setClassCode(row.getClassCode().trim());   // 编码交给 Service 解析成班级 id
+        dto.setEnrollYear(row.getEnrollYear());
+        dto.setPhone(row.getPhone());
 
-        // TODO-4 逐行建档（重点知识二：逐行容错）：
-        //        try {
-        //            stuStudentService.create(dto);              ← create 自带 @Transactional，一行一个事务
-        //            result.setSuccess(result.getSuccess() + 1);
-        //        } catch (BusinessException e) {
-        //            fail(excelRowNum, row, e.getMessage());     ← e.getMessage() 就是业务话术，直接进错误明细
-        //        }
+        // ③ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
+        //    create() 自带 @Transactional → 这一行要么全部成功提交、要么全部回滚
+        try {
+            stuStudentService.create(dto);
+            result.setSuccess(result.getSuccess() + 1);
+        } catch (BusinessException e) {
+            // e.getMessage() 就是业务校验的话术（"学号已存在"、"班级不存在"…），直接进错误明细
+            fail(excelRowNum, row, e.getMessage());
+        }
     }
 
-    // TODO-5: 记一行失败：
-    //        private void fail(int rowNum, StuStudentImport row, String reason) {
-    //            result.setFail(result.getFail() + 1);          ← 失败数 +1
-    //            result.addError(rowNum, row.getStudentNo(), reason);   ← 明细 +1 条
-    //        }
+    /** 记一行失败：失败数 +1，错误明细 +1 条 */
+    private void fail(int rowNum, StuStudentImport row, String reason) {
+        result.setFail(result.getFail() + 1);
+        result.addError(rowNum, row.getStudentNo(), reason);
+    }
 
-    /** 全部行读完后回调（EasyExcel 的 ReadListener 接口要求必须实现；收尾逻辑写在这里） */
+    /** 全部行读完后回调：收尾逻辑写这里（比如发站内信通知导入完成——后续课的作业） */
     @Override
     public void doAfterAllAnalysed(AnalysisContext context) {
-        // TODO-6: log.info("导入完成：共 {} 行，成功 {} 行，失败 {} 行", result.getTotal(), result.getSuccess(), result.getFail());
+        log.info("导入完成：共 {} 行，成功 {} 行，失败 {} 行", result.getTotal(), result.getSuccess(), result.getFail());
     }
 
-    // TODO-7: 给 Service 取结果用：
-    //        public StuStudentImportResult getResult() {
-    //            return result;
-    //        }
+    /** 给 Service 取结果用 */
+    public StuStudentImportResult getResult() {
+        return result;
+    }
 }

@@ -6,6 +6,7 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentImport;
 import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.entity.EduClass;
@@ -20,6 +21,9 @@ import com.kk.stumanager.module.system.dto.SysUserUpdate;
 import com.kk.stumanager.module.system.entity.SysRole;
 import com.kk.stumanager.module.system.service.SysRoleService;
 import com.kk.stumanager.module.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +42,7 @@ import java.util.List;
  * ② 建档 = 跨模块事务双写：建登录账号（system 模块）+ 写档案（student 模块），
  *    任一步失败整体回滚（@Transactional 的传播默认 REQUIRED，内层服务加入外层事务）。
  */
+@Slf4j
 @Service
 public class StuStudentServiceImpl implements StuStudentService {
 
@@ -45,6 +50,14 @@ public class StuStudentServiceImpl implements StuStudentService {
     private final EduClassMapper eduClassMapper;       // 班级存在性校验 + 辅导员「本班」范围
     private final SysUserService sysUserService;       // 跨模块只走 Service 接口（模块边界规则）
     private final SysRoleService sysRoleService;       // 建档时找「学生」角色
+
+    /**
+     * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
+     * 而 this 是原始对象、会绕过代理（动态代理知识点）。@Lazy 打破构造阶段的自引用循环。
+     */
+    @Lazy
+    @Autowired
+    private StuStudentService stuStudentService;
 
     public StuStudentServiceImpl(StuStudentMapper stuStudentMapper, EduClassMapper eduClassMapper,
                                  SysUserService sysUserService, SysRoleService sysRoleService) {
@@ -309,7 +322,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该班级的学生");
     }
 
-    // ===== 第 10 课：Excel 导入导出（方法壳已代建，按 TODO 填写，完整答案：教程文档第 10 课第 8 步） =====
+    // ===== 第 10 课：Excel 导入导出 =====
 
     @Override
     public StuStudentImportResult importExcel(InputStream inputStream) {
@@ -317,43 +330,79 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
         // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
         // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
-
-        // TODO-1: 每次导入都要一份全新结果集 → new StuStudentImportListener(stuStudentService)
-        //         （传入的 stuStudentService 是代理对象，监听器里跨对象调用它，事务才能生效）
-        // TODO-2: try 里调用 EasyExcel 链式 API：
-        //         EasyExcel.read(inputStream, StuStudentImport.class, listener)
-        //                 .sheet()          ← 默认读第一个 sheet
-        //                 .headRowNumber(1) ← 第 1 行是表头，数据从第 2 行开始
-        //                 .doRead();        ← 真正开读：内部逐行回调 listener.invoke
-        // TODO-3: catch (Exception e) { log.error("Excel 读取失败", e);
-        //                                throw new BusinessException("Excel 读取失败，请检查文件格式"); }
-        //         （Excel 损坏/格式不对会抛底层异常——翻译成业务话术，堆栈只进日志）
-        // TODO-4: return listener.getResult();
-        return null; // TODO 占位：填完后删除本行
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService);
+        try {
+            // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
+            EasyExcel.read(inputStream, StuStudentImport.class, listener)
+                    .sheet()          // 默认读第一个 sheet
+                    .headRowNumber(1) // 第 1 行是表头，数据从第 2 行开始
+                    .doRead();        // 真正开读：内部会逐行回调 listener.invoke
+        } catch (Exception e) {
+            // Excel 文件损坏/格式不对会抛底层异常——翻译成业务话术，堆栈只进日志
+            log.error("Excel 读取失败", e);
+            throw new BusinessException("Excel 读取失败，请检查文件格式");
+        }
+        StuStudentImportResult result = listener.getResult();
+        // 0 行守卫：空文件/格式不对的文件 EasyExcel 不会抛异常，只会静默解析出 0 行——
+        // 不给用户"成功"的错觉，翻译成业务提示
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有数据或文件格式不正确");
+        }
+        return result;
     }
 
     @Override
     public List<StuStudentExport> buildExportRows(StuStudentQuery query) {
         // ★★ 重点知识四：导出与查询同一把尺子——辅导员导出的花名册只能含本班。
         // 任何"出数据的口子"（列表/详情/导出/统计）都必须过 applyScope，漏一个就是数据泄露。
-
-        // TODO-1: applyScope(query);  ← 数据权限过滤
-        // TODO-2: 辅导员没带班 → return List.of();（空 classIds 时返回空列表，与分页同逻辑）
-        // TODO-3: 导出是全量不分页：query.setDeleted(0); 再把 pageNum/pageSize/offset 全部置 null
-        //         （XML 里 pageSize 为 null 就不拼 LIMIT → 查全部）
-        // TODO-4: List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
-        // TODO-5: return list.stream().map(this::toExportRow).toList();  ← VO → 导出行模型
-        return null; // TODO 占位：填完后删除本行
+        applyScope(query);
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return List.of();   // 辅导员没带班 → 空花名册
+        }
+        // 导出是全量，不分页：把分页参数清空（XML 里 pageSize 为 null 就不拼 LIMIT，查全部）
+        query.setDeleted(0);
+        query.setPageNum(null);
+        query.setPageSize(null);
+        query.setOffset(null);
+        List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
+        // VO → 导出行模型：这一步做「编码 → 文案」翻译（性别 1→男、状态 0→在读）
+        return list.stream().map(this::toExportRow).toList();
     }
 
-    // TODO-6: VO → 导出行：private StuStudentExport toExportRow(StuStudentVO vo)
-    //         —— new StuStudentExport() 后逐个 set：userNo/name/className/collegeName/majorName/enrollYear/phone
-    //         和两个翻译：setGenderText(genderText(vo.getGender())); setStatusText(statusText(vo.getStatus()));
+    /** VO → 导出行：翻译编码为中文文案（Excel 是给人看的，不是给程序看的） */
+    private StuStudentExport toExportRow(StuStudentVO vo) {
+        StuStudentExport row = new StuStudentExport();
+        row.setUserNo(vo.getUserNo());
+        row.setName(vo.getName());
+        row.setGenderText(genderText(vo.getGender()));
+        row.setClassName(vo.getClassName());
+        row.setCollegeName(vo.getCollegeName());
+        row.setMajorName(vo.getMajorName());
+        row.setEnrollYear(vo.getEnrollYear());
+        row.setStatusText(statusText(vo.getStatus()));
+        row.setPhone(vo.getPhone());
+        return row;
+    }
 
-    // TODO-7: 性别编码→文案：private static String genderText(Integer gender)
-    //         —— null → "未知"；switch 表达式（重点知识五）：case 1 -> "男"; case 2 -> "女"; default -> "未知";
-    //         注意 switch 表达式没有 break 也不会"穿透"，箭头右边直接写返回值
+    /** 性别编码 → 文案。switch 表达式（重点知识五）：箭头 + 直接返回值，不需要 break，也不会"穿透" */
+    private static String genderText(Integer gender) {
+        if (gender == null) return "未知";
+        return switch (gender) {
+            case 1 -> "男";
+            case 2 -> "女";
+            default -> "未知";
+        };
+    }
 
-    // TODO-8: 学籍状态编码→文案：private static String statusText(Integer status)
-    //         —— null → "在读"；case 1 -> "休学"; case 2 -> "退学"; case 3 -> "毕业"; case 4 -> "入伍保留学籍"; default -> "在读";
+    /** 学籍状态编码 → 文案 */
+    private static String statusText(Integer status) {
+        if (status == null) return "在读";
+        return switch (status) {
+            case 1 -> "休学";
+            case 2 -> "退学";
+            case 3 -> "毕业";
+            case 4 -> "入伍保留学籍";
+            default -> "在读";
+        };
+    }
 }

@@ -15,7 +15,6 @@ import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.vo.StuStudentExport;
 import com.kk.stumanager.module.system.service.SysUserService;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -35,9 +35,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * 测试思路：不依赖真实 Excel 文件——用 EasyExcel.write 在【内存里】生成一个 xlsx 字节数组，
  * 再交给 importExcel 读回来，形成「写→读」闭环，顺带验证了行模型的正反两个方向。
- *
- * 你的任务：按 TODO-1~4 补全（完整答案：教程文档第 10 课第 10 步）。
- * 注意：TODO-3/4 的用例目前会【故意失败】（fail 占位）——填完才算过关。
  */
 @SpringBootTest
 @Transactional
@@ -80,39 +77,73 @@ class StuStudentExcelTest {
         @Override public Object redirect(String url) { return null; }
     }
 
-    // ===== 工具方法（照教程第 10 步写） =====
+    // ===== 工具方法 =====
 
-    // TODO-1: 快捷造一行好行：private StuStudentImport row(String studentNo, String name, String classCode)
-    //         —— new StuStudentImport() 后 set：studentNo/name/gender(1)/classCode/enrollYear("2025")，return 对象
+    /** 快捷造一行好行（班级编码 SE2401 是种子班：计算机学院/软件工程） */
+    private StuStudentImport row(String studentNo, String name, String classCode) {
+        StuStudentImport r = new StuStudentImport();
+        r.setStudentNo(studentNo);
+        r.setName(name);
+        r.setGender(1);
+        r.setClassCode(classCode);
+        r.setEnrollYear("2025");
+        return r;
+    }
 
-    // TODO-2: 内存生成 xlsx：private byte[] buildExcel(List<StuStudentImport> rows)
-    //         —— ByteArrayOutputStream out = new ByteArrayOutputStream();
-    //            EasyExcel.write(out, StuStudentImport.class).sheet("学生导入").doWrite(rows);
-    //            return out.toByteArray();
-    //         知识点：把"字节数组"当文件用——new ByteArrayInputStream(buildExcel(rows)) 就是"上传的文件流"
+    /** 内存生成 xlsx 字节数组（EasyExcel 写方向）——new ByteArrayInputStream(它) 就是"上传的文件流" */
+    private byte[] buildExcel(List<StuStudentImport> rows) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        EasyExcel.write(out, StuStudentImport.class).sheet("学生导入").doWrite(rows);
+        return out.toByteArray();
+    }
 
     // ===== 测试用例 =====
 
     @Test
     @DisplayName("导入-好行建档、坏行记入错误明细且互不影响")
     void import_shouldSucceedGoodRowsAndCollectErrors() {
-        // TODO-3: ① 造 3 行：好行(uniqueNo(),"张三","SE2401")、坏行1("","李四","SE2401")、坏行2(uniqueNo(),"王五","NOTEXIST")
-        //         ② StuStudentImportResult r = stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
-        //         ③ 断言：total=3、success=1、fail=2、errors 有 2 条；
-        //            错误1原因含"学号不能为空"、错误2原因含"班级不存在"
-        //         ④ 好行的账号建出来了：sysUserService.findByUsername(no1) 非 null
-        //         ⑤ 坏行的账号绝不能残留：坏行2 的学号查无账号（逐行事务回滚验证）
-        Assertions.fail("TODO-3 待填写：照教程文档第 10 课第 10 步抄写");
+        String no1 = uniqueNo();
+        List<StuStudentImport> rows = new ArrayList<>();
+        rows.add(row(no1, "张三", "SE2401"));          // 好行：应建档成功
+        rows.add(row("", "李四", "SE2401"));            // 坏行 1：学号空 → 手动校验拦下
+        rows.add(row(uniqueNo(), "王五", "NOTEXIST"));  // 坏行 2：班级编码不存在 → 业务校验拦下
+
+        StuStudentImportResult r = stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
+
+        assertThat(r.getTotal()).isEqualTo(3);
+        assertThat(r.getSuccess()).isEqualTo(1);
+        assertThat(r.getFail()).isEqualTo(2);
+        assertThat(r.getErrors()).hasSize(2);
+        assertThat(r.getErrors().get(0).getReason()).contains("学号不能为空");
+        assertThat(r.getErrors().get(1).getReason()).contains("班级不存在");
+        // 好行的账号已建出来；坏行的账号绝不能残留（逐行事务回滚验证）
+        assertThat(sysUserService.findByUsername(no1)).isNotNull();
+        assertThat(sysUserService.findByUsername("NOTEXIST")).isNull();
+    }
+
+    @Test
+    @DisplayName("导入-空文件拒绝（0 行守卫）")
+    void import_shouldRejectEmptyFile() {
+        // 只有表头、没有数据行的"空 Excel"——EasyExcel 不会抛异常，必须靠 0 行守卫拦截
+        byte[] empty = buildExcel(List.of());
+        com.kk.stumanager.common.exception.BusinessException ex =
+                org.junit.jupiter.api.Assertions.assertThrows(
+                        com.kk.stumanager.common.exception.BusinessException.class,
+                        () -> stuStudentService.importExcel(new ByteArrayInputStream(empty)));
+        assertThat(ex.getMessage()).contains("没有数据");
     }
 
     @Test
     @DisplayName("导出-含刚导入的学生且字段翻译成文案")
     void export_shouldContainStudentWithTranslatedFields() {
-        // TODO-4: ① 导入一行好行（用 TODO-1/2 的工具方法）
-        //         ② List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
-        //         ③ 断言 list 中存在该学号，且 genderText="男"（编码1→文案）、statusText="在读"（编码0→文案）、
-        //            className="2024级软件工程1班"（种子班联查）
-        //         提示：assertThat(list).anyMatch(e -> e.getUserNo().equals(no1) && "男".equals(e.getGenderText()) ...);
-        Assertions.fail("TODO-4 待填写：照教程文档第 10 课第 10 步抄写");
+        String no1 = uniqueNo();
+        List<StuStudentImport> rows = List.of(row(no1, "张三", "SE2401"));
+        stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
+
+        List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
+        assertThat(list).anyMatch(e -> e.getUserNo().equals(no1)
+                && "男".equals(e.getGenderText())          // 编码 1 → 文案"男"
+                && "在读".equals(e.getStatusText())        // 编码 0 → 文案"在读"
+                && "2024级软件工程1班".equals(e.getClassName()));   // 种子班联查名称
     }
 }
