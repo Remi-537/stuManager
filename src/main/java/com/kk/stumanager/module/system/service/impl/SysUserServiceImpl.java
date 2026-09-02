@@ -40,6 +40,7 @@ public class SysUserServiceImpl implements SysUserService {
         // 分页参数默认值 + 偏移量计算（MySQL LIMIT offset, size）
         if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         long total = sysUserMapper.findCountByQuery(query);
         List<SysUser> records = sysUserMapper.findByQuery(query);

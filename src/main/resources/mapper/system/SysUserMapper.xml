@@ -99,11 +99,11 @@
 
     <!-- ===== 用户-角色关联 ===== -->
 
-    <!-- 用户角色编码：过滤软删角色（角色软删后立即失效） -->
+    <!-- 用户角色编码：过滤软删与停用角色（角色软删/停用后立即失效，整改 #3） -->
     <select id="findRoleCodesByUserId" resultType="string">
         SELECT r.role_code FROM sys_role r
         JOIN sys_user_role ur ON r.id = ur.role_id
-        WHERE ur.user_id = #{userId} AND r.deleted = 0
+        WHERE ur.user_id = #{userId} AND r.deleted = 0 AND r.status = 0
     </select>
 
     <delete id="deleteUserRoles">

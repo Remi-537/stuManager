@@ -75,6 +75,7 @@ public class EduClassServiceImpl implements EduClassService {
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         // ② 默认只查未删除的数据（软删的班级不进普通列表）
         query.setDeleted(0);
         // ③ 算偏移量：第 2 页从第 10 条开始；(long) 强转防止两个 int 相乘溢出
@@ -131,18 +132,8 @@ public class EduClassServiceImpl implements EduClassService {
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
             throw new BusinessException("所选专业不属于该学院");
         }
-        // ⑤ 辅导员存在性校验（第 9 课增补；跨模块调用 system 的 Service——模块间只走接口）
-        if (dto.getCounselorId() != null) {
-            try {
-                sysUserService.findById(dto.getCounselorId());   // 查不到会抛 404，翻译成业务话术
-            } catch (BusinessException e) {
-                throw new BusinessException("辅导员不存在: counselorId=" + dto.getCounselorId());
-            }
-            // 身份校验（评审修复）：被指定者必须具有辅导员角色，防把学生/书记误设为辅导员
-            if (!sysUserService.findRoleCodes(dto.getCounselorId()).contains("counselor")) {
-                throw new BusinessException("该用户不是辅导员");
-            }
-        }
+        // ⑤ 辅导员校验（整改 #10：抽公共方法，新增/编辑同一套规则——存在性 + 辅导员角色）
+        validateCounselor(dto.getCounselorId());
         // ⑥ 组装实体：new 一个空对象逐个 set，数据库列一个都不漏
         EduClass eduClass = new EduClass();
         eduClass.setClassCode(dto.getClassCode());
@@ -180,14 +171,8 @@ public class EduClassServiceImpl implements EduClassService {
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
             throw new BusinessException("所选专业不属于该学院");
         }
-        // ③ 辅导员存在性校验（若传了 counselorId，调整辅导员时目标用户必须存在）
-        if (dto.getCounselorId() != null) {
-            try {
-                sysUserService.findById(dto.getCounselorId());
-            } catch (BusinessException e) {
-                throw new BusinessException("辅导员不存在: counselorId=" + dto.getCounselorId());
-            }
-        }
+        // ③ 辅导员校验（整改 #10：编辑与新增同一套规则——目标用户必须存在且具有辅导员角色）
+        validateCounselor(dto.getCounselorId());
         // ④ 只覆盖允许修改的字段；classCode 是业务引用键，故意不 set（编辑契约：编码不可变）
         eduClass.setClassName(dto.getClassName());
         eduClass.setGrade(dto.getGrade());
@@ -242,6 +227,23 @@ public class EduClassServiceImpl implements EduClassService {
     private static String preview(List<String> names) {
         String joined = names.stream().limit(5).collect(Collectors.joining("、"));
         return names.size() > 5 ? joined + " 等" : joined;
+    }
+
+    /**
+     * 辅导员校验（整改 #10：新增/编辑共用）：
+     * ① 存在性——目标用户必须存在（跨模块调用 system 的 Service，模块间只走接口）；
+     * ② 身份——必须具有 counselor 角色，防把学生/书记/管理员误设为辅导员（数据权限「本班」的来源）。
+     */
+    private void validateCounselor(Long counselorId) {
+        if (counselorId == null) return;   // 未指定辅导员：跳过（解除辅导员的清空能力见整改 #11）
+        try {
+            sysUserService.findById(counselorId);   // 查不到会抛 404，翻译成业务话术
+        } catch (BusinessException e) {
+            throw new BusinessException("辅导员不存在: counselorId=" + counselorId);
+        }
+        if (!sysUserService.findRoleCodes(counselorId).contains("counselor")) {
+            throw new BusinessException("该用户不是辅导员");
+        }
     }
 
     // ===== 第 10 课作业 4：Excel 导入导出 =====

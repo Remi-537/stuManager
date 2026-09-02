@@ -30,6 +30,10 @@ public class SysUserVO {
     private String email;
 
     private Integer status;
+
+    /** 逻辑删除：0正常 1已删除（整改 #8：前端回收站视图与按钮显隐依赖此字段） */
+    private Integer deleted;
+
     private LocalDateTime createTime;
 
     /** 角色编码集合（列表/登录/当前用户接口都会填充） */

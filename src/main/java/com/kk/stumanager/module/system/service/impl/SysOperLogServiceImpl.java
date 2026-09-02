@@ -26,6 +26,7 @@ public class SysOperLogServiceImpl implements SysOperLogService {
         // 分页三步走：默认值 → offset → 总数+列表
         if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         long total = sysOperLogMapper.findCountByQuery(query);
         List<SysOperLog> list = sysOperLogMapper.findByQuery(query);

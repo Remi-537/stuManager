@@ -131,6 +131,17 @@ class EduClassServiceTest {
     }
 
     @Test
+    @DisplayName("编辑-非辅导员角色不能设为辅导员（整改 #10：编辑与新增同一套规则）")
+    void update_shouldRejectNonCounselor() {
+        String code = "UT" + System.currentTimeMillis();
+        Long id = eduClassService.create(dto(code));
+        EduClassCreate upd = dto(code);
+        upd.setCounselorId(1L);   // admin 没有 counselor 角色
+        BusinessException ex = assertThrows(BusinessException.class, () -> eduClassService.update(id, upd));
+        assertThat(ex.getMessage()).contains("不是辅导员");
+    }
+
+    @Test
     @DisplayName("专业跨院移动-班级学院联动（评审修复）")
     void majorMove_shouldSyncClassCollege() {
         // 建一个外国语学院(2)的专业 + 挂一个班

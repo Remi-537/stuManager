@@ -1,6 +1,8 @@
 package com.kk.stumanager.module.system.service;
 
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.module.system.dto.SysRoleCreate;
+import com.kk.stumanager.module.system.dto.SysUserRegister;
 import com.kk.stumanager.module.system.entity.SysMenu;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,10 @@ class SysMenuServiceTest {
 
     @Autowired
     private SysMenuService sysMenuService;
+    @Autowired
+    private SysRoleService sysRoleService;   // 整改 #3 停用角色用例
+    @Autowired
+    private SysUserService sysUserService;   // 整改 #3 停用角色用例
 
     @Test
     @DisplayName("菜单树-根节点是系统管理且挂载了子菜单")
@@ -66,5 +72,29 @@ class SysMenuServiceTest {
 
         // Assert：空列表必须拒绝
         assertThrows(BusinessException.class, () -> sysMenuService.assignMenus(3L, List.of()));
+    }
+
+    @Test
+    @DisplayName("权限聚合-停用角色即时失效（整改 #3）")
+    void perms_shouldExcludeDisabledRole() {
+        // Arrange：建测试角色并分配菜单 34（system:student:add），绑定到测试用户
+        SysRoleCreate rc = new SysRoleCreate();
+        rc.setRoleCode("ut_dis_" + System.currentTimeMillis());
+        rc.setRoleName("停用测试角色");
+        Long roleId = sysRoleService.create(rc);
+        sysMenuService.assignMenus(roleId, List.of(34L));
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername("ut_dis_" + System.currentTimeMillis());
+        reg.setPassword("123456");
+        Long uid = sysUserService.register(reg);
+        sysUserService.assignRoles(uid, List.of(roleId));
+        // Act/Assert：正常状态 → 权限可见
+        assertThat(sysMenuService.findPermsByUserId(uid)).contains("system:student:add");
+        // 停用角色（status=1）→ 权限立即消失
+        SysRoleCreate upd = new SysRoleCreate();
+        upd.setRoleName("停用测试角色");
+        upd.setStatus(1);
+        sysRoleService.update(roleId, upd);
+        assertThat(sysMenuService.findPermsByUserId(uid)).doesNotContain("system:student:add");
     }
 }

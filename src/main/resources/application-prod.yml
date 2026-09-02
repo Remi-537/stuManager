@@ -42,5 +42,5 @@ mybatis-plus:
   configuration:
     # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
     map-underscore-to-camel-case: true
-    # 学习期：控制台打印 MyBatis 实际执行的 SQL 与参数（上线前删掉）
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 生产环境【不】开启 SQL 打印（整改 #13：SQL 与参数可能泄露手机号/身份证号等敏感信息；
+    # 需要排查时临时开或改日志级别，dev 环境保留 StdOutImpl 供学习）

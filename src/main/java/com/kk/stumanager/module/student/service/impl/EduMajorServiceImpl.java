@@ -48,6 +48,7 @@ public class EduMajorServiceImpl implements EduMajorService {
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         // ② 默认只查未删除的数据
         query.setDeleted(0);
         // ③ 算偏移量；(long) 强转防止两个 int 相乘溢出

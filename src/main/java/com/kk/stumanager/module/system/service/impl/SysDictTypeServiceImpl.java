@@ -38,6 +38,7 @@ public class SysDictTypeServiceImpl implements SysDictTypeService {
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);                          // ② 每页默认 10
         }
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());  // ③ LIMIT 偏移量
         long total = sysDictTypeMapper.findCountByQuery(query);    // 先数总数（分页组件要）
         List<SysDictType> list = sysDictTypeMapper.findByQuery(query);  // 再取当前页

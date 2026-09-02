@@ -46,6 +46,12 @@ public class UserStatusInterceptor implements HandlerInterceptor {
             StpUtil.logout();
             throw new NotLoginException("账号已注销，请重新登录", NotLoginException.NOT_TOKEN, null);
         }
-        return true;   // ④ 正常用户放行
+        // ④ 用户停用（整改 #3）：同样注销会话——"停用"必须即时生效，不能让旧会话继续用
+        boolean disabled = user.getStatus() != null && user.getStatus() == 1;
+        if (disabled) {
+            StpUtil.logout();
+            throw new NotLoginException("账号已停用，请联系管理员", NotLoginException.NOT_TOKEN, null);
+        }
+        return true;   // ⑤ 正常用户放行
     }
 }

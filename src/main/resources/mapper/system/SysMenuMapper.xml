@@ -7,12 +7,12 @@
         FROM sys_menu ORDER BY parent_id ASC, sort ASC
     </select>
 
-    <!-- 用户权限码聚合：过滤软删角色（角色软删后其菜单权限立即失效） -->
+    <!-- 用户权限码聚合：过滤软删与停用角色（角色软删/停用后其菜单权限立即失效，整改 #3） -->
     <select id="findPermsByUserId" resultType="string">
         SELECT DISTINCT m.perms FROM sys_menu m
         JOIN sys_role_menu rm ON m.id = rm.menu_id
         JOIN sys_user_role ur ON rm.role_id = ur.role_id
-        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 0
         WHERE ur.user_id = #{userId} AND m.perms IS NOT NULL AND m.perms != ''
     </select>
 

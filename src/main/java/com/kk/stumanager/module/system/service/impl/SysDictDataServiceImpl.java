@@ -42,6 +42,7 @@ public class SysDictDataServiceImpl implements SysDictDataService {
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         long total = sysDictDataMapper.findCountByQuery(query);
         List<SysDictData> list = sysDictDataMapper.findByQuery(query);

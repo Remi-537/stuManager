@@ -38,6 +38,7 @@ public class SysConfigServiceImpl implements SysConfigService {
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2，整改 #15）
         // ② 偏移量：MySQL LIMIT 的 offset = (页码-1) * 每页条数（long 防乘法溢出）
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         // ③ 先数总数，再取当前页（两个 SQL 条件必须一致——XML 里已保证）
