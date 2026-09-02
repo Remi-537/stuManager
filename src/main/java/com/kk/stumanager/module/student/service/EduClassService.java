@@ -2,8 +2,13 @@ package com.kk.stumanager.module.student.service;
 
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduClassCreate;
+import com.kk.stumanager.module.student.dto.EduClassImportResult;
 import com.kk.stumanager.module.student.dto.EduClassQuery;
+import com.kk.stumanager.module.student.vo.EduClassExport;
 import com.kk.stumanager.module.student.vo.EduClassVO;
+
+import java.io.InputStream;
+import java.util.List;
 
 /**
  * 班级业务接口（手写 SQL 风格）。
@@ -31,4 +36,15 @@ public interface EduClassService {
 
     /** 彻底删除（三模块口径统一：直接物理删除，前端弹窗二次确认兜底） */
     void deleteHard(Long id);
+
+    // ===== 第 10 课作业 4：Excel 导入导出 =====
+
+    /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
+    EduClassImportResult importExcel(InputStream inputStream);
+
+    /** 导入前校验（dry-run）：只体检不建档，返回校验结果（错误行可回写成 Excel 报告） */
+    EduClassImportResult checkImport(InputStream inputStream);
+
+    /** 导出数据准备：按查询条件转换成导出行模型（班级无数据权限，不需要 applyScope） */
+    List<EduClassExport> buildExportRows(EduClassQuery query);
 }

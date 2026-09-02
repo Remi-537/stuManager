@@ -1,22 +1,31 @@
 package com.kk.stumanager.module.student.service.impl;
 
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduClassCreate;
+import com.kk.stumanager.module.student.dto.EduClassImport;
+import com.kk.stumanager.module.student.dto.EduClassImportResult;
 import com.kk.stumanager.module.student.dto.EduClassQuery;
 import com.kk.stumanager.module.student.entity.EduClass;
+import com.kk.stumanager.module.student.entity.EduCollege;
 import com.kk.stumanager.module.student.entity.EduMajor;
 import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
 import com.kk.stumanager.module.student.mapper.StuStudentMapper;
 import com.kk.stumanager.module.student.service.EduClassService;
+import com.kk.stumanager.module.student.vo.EduClassExport;
 import com.kk.stumanager.module.student.vo.EduClassVO;
 import com.kk.stumanager.module.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,6 +36,7 @@ import java.util.stream.Collectors;
  * 第 8 课知识点：① 一致性校验（专业必须属于学院）；② 三表 JOIN。
  * 第 9 课增补：① 辅导员字段（counselor_id，数据权限「本班」的来源）；② 删除前检查学生引用（第三环闸门）。
  */
+@Slf4j
 @Service
 public class EduClassServiceImpl implements EduClassService {
 
@@ -35,6 +45,14 @@ public class EduClassServiceImpl implements EduClassService {
     private final EduMajorMapper eduMajorMapper;       // 专业存在性 + 一致性校验
     private final StuStudentMapper stuStudentMapper;   // 删除班级前检查学生引用（第 9 课）
     private final SysUserService sysUserService;       // 辅导员存在性校验（跨模块只走 Service 接口）
+
+    /**
+     * 自注入的【代理对象】（第 10 课作业 4 骨架已代建）：导入监听器要跨对象调用 create() 才能让
+     * @Transactional 生效，而 this 是原始对象、会绕过代理。@Lazy 打破构造阶段的自引用循环。
+     */
+    @Lazy
+    @Autowired
+    private EduClassService eduClassService;
 
     public EduClassServiceImpl(EduClassMapper eduClassMapper,
                                EduCollegeMapper eduCollegeMapper,
@@ -78,6 +96,22 @@ public class EduClassServiceImpl implements EduClassService {
 
     @Override
     public Long create(EduClassCreate dto) {
+        // ④.5 编码解析（第 10 课作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。
+        //      findByCode 不过滤 deleted——软删的也不能作为目标（下面的存在性校验会再验一次，双保险）
+        if (dto.getCollegeId() == null && dto.getCollegeCode() != null) {
+            EduCollege byCode = eduCollegeMapper.findByCode(dto.getCollegeCode().trim());
+            if (byCode == null || byCode.getDeleted() == 1) {
+                throw new BusinessException("学院不存在: " + dto.getCollegeCode());
+            }
+            dto.setCollegeId(byCode.getId());
+        }
+        if (dto.getMajorId() == null && dto.getMajorCode() != null) {
+            EduMajor byCode = eduMajorMapper.findByCode(dto.getMajorCode().trim());
+            if (byCode == null || byCode.getDeleted() == 1) {
+                throw new BusinessException("专业不存在: " + dto.getMajorCode());
+            }
+            dto.setMajorId(byCode.getId());
+        }
         // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建造成混淆）
         if (eduClassMapper.findByCode(dto.getClassCode()) != null) {
             throw new BusinessException("班级编码已存在: " + dto.getClassCode());
@@ -208,5 +242,83 @@ public class EduClassServiceImpl implements EduClassService {
     private static String preview(List<String> names) {
         String joined = names.stream().limit(5).collect(Collectors.joining("、"));
         return names.size() > 5 ? joined + " 等" : joined;
+    }
+
+    // ===== 第 10 课作业 4：Excel 导入导出 =====
+
+    @Override
+    public EduClassImportResult importExcel(InputStream inputStream) {
+        // ★★ 本方法【故意不加 @Transactional】：批量导入要「逐行容错」——
+        // 每行的建档在监听器里走 create()（自带 @Transactional），一行一个事务、一行一提交。
+        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduCollegeMapper, eduMajorMapper, false);
+        try {
+            // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
+            EasyExcel.read(inputStream, EduClassImport.class, listener)
+                    .sheet()          // 默认读第一个 sheet
+                    .headRowNumber(1) // 第 1 行是表头，数据从第 2 行开始
+                    .doRead();        // 内部逐行回调 listener.invoke
+        } catch (Exception e) {
+            // Excel 损坏/格式不对会抛底层异常——翻译成业务话术，堆栈只进日志
+            log.error("Excel 读取失败", e);
+            throw new BusinessException("Excel 读取失败，请检查文件格式");
+        }
+        EduClassImportResult result = listener.getResult();
+        // 0 行守卫：空文件/格式不对的文件 EasyExcel 不会抛异常，只会静默解析出 0 行
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有数据或文件格式不正确");
+        }
+        return result;
+    }
+
+    @Override
+    public EduClassImportResult checkImport(InputStream inputStream) {
+        // dry-run 校验：与正式导入同一套监听器、同一套校验规则，只是不落库（导入前先"体检"）
+        EduClassImportListener listener = new EduClassImportListener(eduClassService, eduCollegeMapper, eduMajorMapper, true);
+        try {
+            EasyExcel.read(inputStream, EduClassImport.class, listener).sheet().headRowNumber(1).doRead();
+        } catch (Exception e) {
+            log.error("Excel 校验失败", e);
+            throw new BusinessException("Excel 读取失败，请检查文件格式");
+        }
+        EduClassImportResult result = listener.getResult();
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有数据或文件格式不正确");
+        }
+        return result;
+    }
+
+    @Override
+    public List<EduClassExport> buildExportRows(EduClassQuery query) {
+        // 与学生的差异：班级没有数据权限，【不需要 applyScope】；导出是全量，不分页
+        query.setDeleted(0);
+        query.setPageNum(null);   // 清空分页参数 → XML 不拼 LIMIT → 查全部
+        query.setPageSize(null);
+        query.setOffset(null);
+        List<EduClassVO> list = eduClassMapper.findByQuery(query);
+        // VO → 导出行模型：这一步做「编码 → 文案」翻译（状态 0/1 → 正常/停用）
+        return list.stream().map(this::toExportRow).toList();
+    }
+
+    /** VO → 导出行：翻译编码为中文文案（Excel 是给人看的） */
+    private EduClassExport toExportRow(EduClassVO vo) {
+        EduClassExport row = new EduClassExport();
+        row.setClassCode(vo.getClassCode());
+        row.setClassName(vo.getClassName());
+        row.setGrade(vo.getGrade());
+        row.setCollegeName(vo.getCollegeName());
+        row.setMajorName(vo.getMajorName());
+        row.setCounselorName(vo.getCounselorName());   // VO 里 JOIN 已带出，直接拷
+        row.setStatusText(statusText(vo.getStatus()));
+        row.setSort(vo.getSort());
+        return row;
+    }
+
+    /** 状态编码 → 文案：0 正常 / 1 停用（switch 表达式：箭头 + 直接返回值，不需要 break） */
+    private static String statusText(Integer status) {
+        if (status == null) return "正常";
+        return switch (status) {
+            case 1 -> "停用";
+            default -> "正常";
+        };
     }
 }

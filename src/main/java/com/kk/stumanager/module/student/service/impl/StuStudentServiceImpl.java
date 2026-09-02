@@ -330,7 +330,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
         // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
         // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
-        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService);
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, eduClassMapper, false);
         try {
             // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
             EasyExcel.read(inputStream, StuStudentImport.class, listener)
@@ -345,6 +345,28 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentImportResult result = listener.getResult();
         // 0 行守卫：空文件/格式不对的文件 EasyExcel 不会抛异常，只会静默解析出 0 行——
         // 不给用户"成功"的错觉，翻译成业务提示
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有数据或文件格式不正确");
+        }
+        return result;
+    }
+
+    @Override
+    public StuStudentImportResult checkImport(InputStream inputStream) {
+        // dry-run 校验（第 10.5 课）：与正式导入同一套监听器、同一套校验规则，只是不落库。
+        // 用途：导入前先"体检"——把错误行回写成 Excel 报告（Controller 负责写文件），
+        // 用户照着报告改完再正式导入，避免"导完才发现一堆错误"。
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, eduClassMapper, true);
+        try {
+            EasyExcel.read(inputStream, StuStudentImport.class, listener)
+                    .sheet()
+                    .headRowNumber(1)
+                    .doRead();
+        } catch (Exception e) {
+            log.error("Excel 校验失败", e);
+            throw new BusinessException("Excel 读取失败，请检查文件格式");
+        }
+        StuStudentImportResult result = listener.getResult();
         if (result.getTotal() == 0) {
             throw new BusinessException("Excel 中没有数据或文件格式不正确");
         }

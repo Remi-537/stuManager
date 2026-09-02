@@ -79,14 +79,21 @@ class StuStudentExcelTest {
 
     // ===== 工具方法 =====
 
-    /** 快捷造一行好行（班级编码 SE2401 是种子班：计算机学院/软件工程） */
+    /** 快捷造一行好行（班级编码 SE2401 是种子班：计算机学院/软件工程；性别默认 "1"） */
     private StuStudentImport row(String studentNo, String name, String classCode) {
         StuStudentImport r = new StuStudentImport();
         r.setStudentNo(studentNo);
         r.setName(name);
-        r.setGender(1);
+        r.setGender("1");
         r.setClassCode(classCode);
         r.setEnrollYear("2025");
+        return r;
+    }
+
+    /** 快捷造一行（可指定性别文本：男/女/0/1/2，第 10.5 课兼容测试用） */
+    private StuStudentImport row(String studentNo, String name, String gender, String classCode) {
+        StuStudentImport r = row(studentNo, name, classCode);
+        r.setGender(gender);
         return r;
     }
 
@@ -131,6 +138,47 @@ class StuStudentExcelTest {
                         com.kk.stumanager.common.exception.BusinessException.class,
                         () -> stuStudentService.importExcel(new ByteArrayInputStream(empty)));
         assertThat(ex.getMessage()).contains("没有数据");
+    }
+
+    @Test
+    @DisplayName("导入-性别中文兼容（第 10.5 课）")
+    void import_shouldAcceptChineseGender() {
+        String no1 = uniqueNo();
+        List<StuStudentImport> rows = List.of(row(no1, "张三", "男", "SE2401"));
+        StuStudentImportResult r = stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
+        assertThat(r.getSuccess()).isEqualTo(1);
+        // 翻译验证："男" → 编码 1 → 导出文案"男"
+        List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
+        assertThat(list).anyMatch(e -> e.getUserNo().equals(no1) && "男".equals(e.getGenderText()));
+    }
+
+    @Test
+    @DisplayName("导入-文件内重复学号只处理第一行（第 10.5 课：幂等第一道闸）")
+    void import_shouldDedupWithinFile() {
+        String no1 = uniqueNo();
+        List<StuStudentImport> rows = List.of(
+                row(no1, "张三", "SE2401"),
+                row(no1, "李四", "SE2401"));   // 同一学号第二次出现 → 文件内去重拦下
+        StuStudentImportResult r = stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
+        assertThat(r.getSuccess()).isEqualTo(1);
+        assertThat(r.getFail()).isEqualTo(1);
+        assertThat(r.getErrors().get(0).getReason()).contains("文件内学号重复");
+    }
+
+    @Test
+    @DisplayName("校验-干跑不建档且错误入明细（第 10.5 课）")
+    void check_shouldNotPersistAndCollectErrors() {
+        String no1 = uniqueNo();
+        List<StuStudentImport> rows = List.of(
+                row(no1, "张三", "SE2401"),                 // 校验应通过
+                row(uniqueNo(), "王五", "NOTEXIST"));        // 班级编码不存在 → 入错误明细
+        StuStudentImportResult r = stuStudentService.checkImport(new ByteArrayInputStream(buildExcel(rows)));
+        assertThat(r.getTotal()).isEqualTo(2);
+        assertThat(r.getSuccess()).isEqualTo(1);
+        assertThat(r.getFail()).isEqualTo(1);
+        assertThat(r.getErrors().get(0).getReason()).contains("班级不存在");
+        // dry-run 不落库：好行的账号也不能存在
+        assertThat(sysUserService.findByUsername(no1)).isNull();
     }
 
     @Test

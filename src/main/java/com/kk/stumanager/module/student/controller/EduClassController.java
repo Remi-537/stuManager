@@ -2,15 +2,20 @@ package com.kk.stumanager.module.student.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.student.dto.EduClassCreate;
+import com.kk.stumanager.module.student.dto.EduClassImport;
+import com.kk.stumanager.module.student.dto.EduClassImportResult;
 import com.kk.stumanager.module.student.dto.EduClassQuery;
 import com.kk.stumanager.module.student.service.EduClassService;
+import com.kk.stumanager.module.student.vo.EduClassExport;
 import com.kk.stumanager.module.student.vo.EduClassVO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,7 +26,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * 系统维护/班级管理
@@ -148,5 +160,104 @@ public class EduClassController {
         log.info("用户[{}] 请求[彻底删除班级 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         eduClassService.deleteHard(id);
         return Result.success();
+    }
+
+    // ===== 第 10 课作业 4：Excel 导入导出 =====
+
+    /**
+     * 批量导入班级（Excel）
+     *
+     * 权限要求：需登录且拥有 system:class:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
+     *
+     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @return 统一返回体，data 为 {@code EduClassImportResult}（total/success/fail/errors）
+     * @apiNote POST /api/edu/class/import（需登录且拥有 system:class:add 权限）
+     */
+    @SaCheckPermission("system:class:add")
+    @OperationLog(module = "班级管理", action = "批量导入")
+    @PostMapping("/import")
+    public Result<EduClassImportResult> importExcel(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[批量导入班级 文件={} 大小={}B], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        // 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
+        return Result.success(eduClassService.importExcel(file.getInputStream()));
+    }
+
+    /**
+     * 导入前校验（dry-run）：不建档，返回「导入校验报告.xlsx」下载
+     *
+     * 权限要求：需登录且拥有 system:class:add 权限。
+     *
+     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @apiNote POST /api/edu/class/import/check（需登录且拥有 system:class:add 权限）
+     */
+    @SaCheckPermission("system:class:add")
+    @PostMapping("/import/check")
+    public void checkImport(@RequestParam("file") MultipartFile file, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[班级导入前校验 文件={} 大小={}B], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        EduClassImportResult result = eduClassService.checkImport(file.getInputStream());
+        List<EduClassImportResult.ImportError> errors = result.getErrors();
+        if (errors.isEmpty()) {
+            // 全部通过：报告里放一行提示（借用 ImportError 的行号/编码/原因三列表达）
+            EduClassImportResult.ImportError ok = new EduClassImportResult.ImportError();
+            ok.setRowNum(0);
+            ok.setClassCode("-");
+            ok.setReason("全部校验通过（共 " + result.getTotal() + " 行）");
+            errors = List.of(ok);
+        }
+        // 响应头 + 文件名（与导出同一套 RFC 5987 中文文件名写法）
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("导入校验报告.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        // 错误明细直接写进响应流（ImportError 上的 @ExcelProperty 定义了表头）
+        EasyExcel.write(response.getOutputStream(), EduClassImportResult.ImportError.class).sheet("校验报告").doWrite(errors);
+    }
+
+    /**
+     * 下载导入模板
+     *
+     * 权限要求：需登录且拥有 system:class:add 权限。
+     *
+     * @apiNote GET /api/edu/class/import-template（需登录且拥有 system:class:add 权限）
+     */
+    @SaCheckPermission("system:class:add")
+    @GetMapping("/import-template")
+    public void downloadTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[下载班级导入模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        // 一行示例数据：用户照着这行的格式填（学院编码 CS=计算机学院、专业编码 SE=软件工程）
+        EduClassImport sample = new EduClassImport();
+        sample.setClassCode("SE2401");
+        sample.setClassName("2024级软件工程1班");
+        sample.setGrade("2024");
+        sample.setCollegeCode("CS");
+        sample.setMajorCode("SE");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("班级导入模板.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), EduClassImport.class).sheet("班级导入").doWrite(List.of(sample));
+    }
+
+    /**
+     * 导出班级（Excel 文件下载）
+     *
+     * 权限要求：需登录且拥有 system:class:list 权限。班级无数据权限（不做范围过滤）。
+     *
+     * @param query 查询条件：keyword、collegeId、majorId、grade（导出忽略分页参数，全量导出）
+     * @apiNote GET /api/edu/class/export?collegeId=1（需登录且拥有 system:class:list 权限）
+     */
+    @SaCheckPermission("system:class:list")
+    @GetMapping("/export")
+    public void export(@ModelAttribute EduClassQuery query, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出班级 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        // 文件下载直接写响应流，方法返回类型是 void（不是 Result）
+        List<EduClassExport> rows = eduClassService.buildExportRows(query);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("班级信息.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), EduClassExport.class).sheet("班级信息").doWrite(rows);
     }
 }

@@ -6,8 +6,14 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
 import com.kk.stumanager.module.student.dto.StuStudentImport;
 import com.kk.stumanager.module.student.dto.StuStudentImportResult;
+import com.kk.stumanager.module.student.entity.EduClass;
+import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.service.StuStudentService;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 导入监听器（第 10 课 ★核心文件）：EasyExcel 每读到一行数据就回调一次 {@link #invoke}。
@@ -22,15 +28,30 @@ import lombok.extern.slf4j.Slf4j;
  *   ① 每次导入都要一个【全新的结果集】（result 不能跨导入复用），new 出来最干净；
  *   ② 事务照样生效——它持有的 stuStudentService 引用是从 ServiceImpl 传来的【代理对象】，
  *      跨对象调用代理方法，@Transactional 正常拦截（同类自调用才会绕过代理）。
+ *
+ * 第 10.5 课增强：
+ *   ① dryRun 校验模式：只体检不建档（导入前先跑一遍，把错误行回写成 Excel 报告）；
+ *   ② 性别中文兼容："男/女/0/1/2" 翻译成编码；
+ *   ③ 文件内重复学号去重：同一学号只处理第一行（幂等防重第一道闸）。
  */
 @Slf4j
 public class StuStudentImportListener extends AnalysisEventListener<StuStudentImport> {
 
     private final StuStudentService stuStudentService;   // 逐行建档（持有的是代理对象，事务生效）
+    private final EduClassMapper eduClassMapper;         // dry-run 校验班级编码用
+    private final boolean dryRun;                        // true = 只校验不建档（导入前体检）
+    private final Set<String> seenStudentNos = new HashSet<>();   // 文件内学号去重
+    /**
+     * -- GETTER --
+     * 给 Service 取结果用
+     */
+    @Getter
     private final StuStudentImportResult result = new StuStudentImportResult();   // 本次导入的结果集
 
-    public StuStudentImportListener(StuStudentService stuStudentService) {
+    public StuStudentImportListener(StuStudentService stuStudentService, EduClassMapper eduClassMapper, boolean dryRun) {
         this.stuStudentService = stuStudentService;
+        this.eduClassMapper = eduClassMapper;
+        this.dryRun = dryRun;
     }
 
     /** EasyExcel 每读到一个数据行调用一次（本课的"每行一个事务"就发生在这里面） */
@@ -55,16 +76,43 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             return;
         }
 
-        // ② 行模型 → 业务 DTO（trim 去掉用户 Excel 里手滑打的空格；性别/年份/电话允许为空）
+        // ①.5 文件内去重（第 10.5 课）：同一学号出现多次只处理第一行，
+        //      后续行报错——否则第二次 create 会撞唯一键，报"学号已存在"反而误导用户
+        String no = row.getStudentNo().trim();
+        if (!seenStudentNos.add(no)) {
+            fail(excelRowNum, row, "文件内学号重复: " + no);
+            return;
+        }
+
+        // ①.6 性别翻译（第 10.5 课）：支持 男/女/0/1/2；非法值拦下行
+        Integer gender = translateGender(row.getGender());
+        if (row.getGender() != null && !row.getGender().isBlank() && gender == null) {
+            fail(excelRowNum, row, "性别只能填 男/女/0/1/2");
+            return;
+        }
+
+        // ② dry-run 校验模式（第 10.5 课）：只体检不建档——
+        //    班级编码能查到且未软删就算通过；真正的建档交给正式导入
+        if (dryRun) {
+            EduClass c = eduClassMapper.findByCode(row.getClassCode().trim());
+            if (c == null || c.getDeleted() == 1) {
+                fail(excelRowNum, row, "班级不存在: " + row.getClassCode().trim());
+                return;
+            }
+            result.setSuccess(result.getSuccess() + 1);   // 校验通过行数
+            return;
+        }
+
+        // ③ 行模型 → 业务 DTO（trim 去掉用户 Excel 里手滑打的空格；年份/电话允许为空）
         StuStudentCreate dto = new StuStudentCreate();
-        dto.setStudentNo(row.getStudentNo().trim());
+        dto.setStudentNo(no);
         dto.setName(row.getName().trim());
-        dto.setGender(row.getGender());
+        dto.setGender(gender);
         dto.setClassCode(row.getClassCode().trim());   // 编码交给 Service 解析成班级 id
         dto.setEnrollYear(row.getEnrollYear());
         dto.setPhone(row.getPhone());
 
-        // ③ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
+        // ④ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
         //    create() 自带 @Transactional → 这一行要么全部成功提交、要么全部回滚
         try {
             stuStudentService.create(dto);
@@ -81,14 +129,20 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         result.addError(rowNum, row.getStudentNo(), reason);
     }
 
+    /** 性别文本 → 编码：男→1 女→2 0→0；null/空白 → null（可空）；非法值 → null（由调用方报错） */
+    private static Integer translateGender(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String s = raw.trim();
+        if ("男".equals(s) || "1".equals(s)) return 1;
+        if ("女".equals(s) || "2".equals(s)) return 2;
+        if ("0".equals(s)) return 0;
+        return null;
+    }
+
     /** 全部行读完后回调：收尾逻辑写这里（比如发站内信通知导入完成——后续课的作业） */
     @Override
     public void doAfterAllAnalysed(AnalysisContext context) {
         log.info("导入完成：共 {} 行，成功 {} 行，失败 {} 行", result.getTotal(), result.getSuccess(), result.getFail());
     }
 
-    /** 给 Service 取结果用 */
-    public StuStudentImportResult getResult() {
-        return result;
-    }
 }

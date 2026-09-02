@@ -36,10 +36,13 @@ public interface StuStudentService {
     /** 彻底删除（物理 DELETE） */
     void deleteHard(Long id);
 
-    // ===== 第 10 课：Excel 导入导出（签名已代建，实现见 ServiceImpl 的 TODO） =====
+    // ===== 第 10 课：Excel 导入导出 =====
 
     /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
     StuStudentImportResult importExcel(InputStream inputStream);
+
+    /** 导入前校验（dry-run，第 10.5 课）：只体检不建档，返回校验结果（错误行可回写成 Excel 报告） */
+    StuStudentImportResult checkImport(InputStream inputStream);
 
     /** 导出数据准备：按数据权限范围查询并转换成导出行模型（文件写出在 Controller 做——Service 不碰 HTTP） */
     List<StuStudentExport> buildExportRows(StuStudentQuery query);

@@ -8,6 +8,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentImport;
 import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.service.StuStudentService;
@@ -158,7 +159,7 @@ public class StuStudentController {
         return Result.success();
     }
 
-    // ===== 第 10 课：Excel 导入导出（方法壳已代建，按 TODO 填写，完整答案：教程文档第 10 课第 9 步） =====
+    // ===== 第 10 课：Excel 导入导出 =====
 
     /**
      * 批量导入学生（Excel）
@@ -175,9 +176,68 @@ public class StuStudentController {
     public Result<StuStudentImportResult> importExcel(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws IOException {
         log.info("用户[{}] 请求[批量导入学生 文件={} 大小={}B], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
-        // TODO-1: 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
-        //         return Result.success(stuStudentService.importExcel(file.getInputStream()));
+        // 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
         return Result.success(stuStudentService.importExcel(file.getInputStream()));
+    }
+
+    /**
+     * 导入前校验（dry-run，第 10.5 课）：不建档，返回「导入校验报告.xlsx」下载
+     *
+     * 权限要求：需登录且拥有 system:student:add 权限。
+     * 报告内容：有错误时每行 = 行号/学号/失败原因；全部通过时单行"全部校验通过（共 N 行）"。
+     * 用法：先校验拿报告 → 照报告改 Excel → 再正式 POST /import。
+     *
+     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @apiNote POST /api/student/import/check（需登录且拥有 system:student:add 权限）
+     */
+    @SaCheckPermission("system:student:add")
+    @PostMapping("/import/check")
+    public void checkImport(@RequestParam("file") MultipartFile file, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导入前校验 文件={} 大小={}B], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        StuStudentImportResult result = stuStudentService.checkImport(file.getInputStream());
+        List<StuStudentImportResult.ImportError> errors = result.getErrors();
+        if (errors.isEmpty()) {
+            // 全部通过：报告里放一行提示（借用 ImportError 的行号/学号/原因三列表达）
+            StuStudentImportResult.ImportError ok = new StuStudentImportResult.ImportError();
+            ok.setRowNum(0);
+            ok.setStudentNo("-");
+            ok.setReason("全部校验通过（共 " + result.getTotal() + " 行）");
+            errors = List.of(ok);
+        }
+        // 响应头 + 文件名（与导出同一套 RFC 5987 中文文件名写法）
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("导入校验报告.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        // 错误明细直接写进响应流（ImportError 上的 @ExcelProperty 定义了表头）
+        EasyExcel.write(response.getOutputStream(), StuStudentImportResult.ImportError.class).sheet("校验报告").doWrite(errors);
+    }
+
+    /**
+     * 下载导入模板（第 10.5 课）：表头 + 一行示例数据，用户照着填
+     *
+     * 权限要求：需登录且拥有 system:student:add 权限。
+     *
+     * @apiNote GET /api/student/import-template（需登录且拥有 system:student:add 权限）
+     */
+    @SaCheckPermission("system:student:add")
+    @GetMapping("/import-template")
+    public void downloadTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[下载导入模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        // 一行示例数据：用户照着这行的格式填（性别填"男/女"或数字都行——监听器已兼容）
+        StuStudentImport sample = new StuStudentImport();
+        sample.setStudentNo("20240001");
+        sample.setName("张三");
+        sample.setGender("男");
+        sample.setClassCode("SE2401");
+        sample.setEnrollYear("2024");
+        sample.setPhone("13800000000");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("学生导入模板.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        EasyExcel.write(response.getOutputStream(), StuStudentImport.class).sheet("学生导入").doWrite(List.of(sample));
     }
 
     /**

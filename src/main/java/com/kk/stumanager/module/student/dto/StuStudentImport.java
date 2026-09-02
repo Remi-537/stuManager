@@ -9,35 +9,38 @@ import lombok.Data;
  * EasyExcel 读文件时，按 @ExcelProperty 的 index 把每一列的值塞进对应字段，
  * 然后把这个对象交给监听器（StuStudentImportListener）——你不需要写任何"解析单元格"的代码。
  *
- * 字段类型跟着 Excel 列的内容走：数字列（性别 0/1/2）→ Integer；文本列 → String。
- * 列错位（第 3 列填了"男"而不是数字）时 EasyExcel 会当数据转换异常处理，不算致命错误。
+ * @ExcelProperty(value = "学号", index = 0) 两个属性的分工：
+ *   value = 写方向（生成模板/导出）时的表头名；index = 读方向绑定第几列（从 0 开始数）。
+ *
+ * 性别列是 String 而不是 Integer（第 10.5 课增强）：兼容 "男/女" 中文和 "0/1/2" 数字，
+ * 翻译成编码的动作放在监听器里——行模型只负责搬运，不负责理解。
  */
 @Data
 public class StuStudentImport {
 
-    /** 学号（必填）。@ExcelProperty(index = 0)：绑定 Excel 第 1 列——index 从 0 开始数 */
-    @ExcelProperty(index = 0)
+    /** 学号（必填）。Excel 第 1 列 */
+    @ExcelProperty(value = "学号", index = 0)
     private String studentNo;
 
     /** 姓名（必填）。第 2 列 */
-    @ExcelProperty(index = 1)
+    @ExcelProperty(value = "姓名", index = 1)
     private String name;
 
-    /** 性别：0未知 1男 2女。第 3 列（数字） */
-    @ExcelProperty(index = 2)
-    private Integer gender;
+    /** 性别：支持 男/女/0/1/2（监听器翻译成 1男/2女/0未知）。第 3 列 */
+    @ExcelProperty(value = "性别", index = 2)
+    private String gender;
 
     /** 班级编码（必填，如 SE2401）。第 4 列。
      *  为什么填编码而不是班级 id？① 人看得懂、Excel 好维护；② 出错信息能直接引用原值。
      *  Service 层负责把编码解析成 id（见 StuStudentServiceImpl.create 的班级解析）。 */
-    @ExcelProperty(index = 3)
+    @ExcelProperty(value = "班级编码", index = 3)
     private String classCode;
 
     /** 入学年份，如 2024。第 5 列 */
-    @ExcelProperty(index = 4)
+    @ExcelProperty(value = "入学年份", index = 4)
     private String enrollYear;
 
     /** 联系电话。第 6 列 */
-    @ExcelProperty(index = 5)
+    @ExcelProperty(value = "联系电话", index = 5)
     private String phone;
 }

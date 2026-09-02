@@ -36,6 +36,14 @@ public class EduClassCreate {
     @NotNull(message = "所属专业不能为空")
     private Long majorId;
 
+    /** 学院编码（第 10 课作业 4 加：Excel 导入按编码找学院；与 collegeId 二选一，collegeId 优先） */
+    @Size(max = 20, message = "学院编码最长 20 位")
+    private String collegeCode;
+
+    /** 专业编码（第 10 课作业 4 加：Excel 导入按编码找专业；与 majorId 二选一，majorId 优先） */
+    @Size(max = 20, message = "专业编码最长 20 位")
+    private String majorCode;
+
     /** 辅导员 ID（可空；Service 校验用户存在。数据权限「本班」的来源，第 9 课增补） */
     private Long counselorId;
 

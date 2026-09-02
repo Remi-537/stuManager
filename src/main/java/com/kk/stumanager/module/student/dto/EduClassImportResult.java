@@ -1,0 +1,44 @@
+package com.kk.stumanager.module.student.dto;
+
+import com.alibaba.excel.annotation.ExcelProperty;
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 班级导入结果（照抄 StuStudentImportResult，第 10 课作业 4）。
+ */
+@Data
+public class EduClassImportResult {
+
+    private int total;
+    private int success;
+    private int fail;
+
+    private List<ImportError> errors = new ArrayList<>();
+
+    public void addError(int rowNum, String classCode, String reason) {
+        EduClassImportResult.ImportError e = new EduClassImportResult.ImportError();
+        e.setRowNum(rowNum);
+        e.setClassCode(classCode);
+        e.setReason(reason);
+        this.errors.add(e);
+    }
+
+
+    /**
+     * 一行导入错误（@ExcelProperty 是写方向表头：dry-run 校验报告直接写出用）。
+     */
+    @Data
+    public static class ImportError {
+        @ExcelProperty("行号")
+        private int rowNum;        // 出错的是 Excel 第几行（表头算第 1 行，数据从第 2 行起）
+
+        @ExcelProperty("班级编码")
+        private String classCode;  // 该行学号（学号本身错了就原样返回，方便用户定位）
+
+        @ExcelProperty("失败原因")
+        private String reason;     // 失败原因（业务校验抛出的 message）
+    }
+}
