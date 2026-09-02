@@ -3,8 +3,6 @@ package com.kk.stumanager.module.system.mapper;
 import com.kk.stumanager.module.system.dto.SysConfigQuery;
 import com.kk.stumanager.module.system.entity.SysConfig;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Param;
-
 import java.util.List;
 
 /**

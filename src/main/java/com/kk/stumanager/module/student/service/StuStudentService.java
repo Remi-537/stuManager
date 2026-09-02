@@ -2,8 +2,13 @@ package com.kk.stumanager.module.student.service;
 
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
+import com.kk.stumanager.module.student.vo.StuStudentExport;
 import com.kk.stumanager.module.student.vo.StuStudentVO;
+
+import java.io.InputStream;
+import java.util.List;
 
 /**
  * 学生档案业务接口（第 9 课：数据权限第一版 + 跨模块事务建档）。
@@ -30,4 +35,12 @@ public interface StuStudentService {
 
     /** 彻底删除（物理 DELETE） */
     void deleteHard(Long id);
+
+    // ===== 第 10 课：Excel 导入导出（签名已代建，实现见 ServiceImpl 的 TODO） =====
+
+    /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
+    StuStudentImportResult importExcel(InputStream inputStream);
+
+    /** 导出数据准备：按数据权限范围查询并转换成导出行模型（文件写出在 Controller 做——Service 不碰 HTTP） */
+    List<StuStudentExport> buildExportRows(StuStudentQuery query);
 }

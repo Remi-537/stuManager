@@ -51,6 +51,10 @@ public class StuStudentCreate {
     /** 所在班级 ID（可空=未分班；Service 校验班级存在） */
     private Long classId;
 
+    /** 所在班级编码（第 10 课加：Excel 导入按编码找班；与 classId 二选一，classId 优先） */
+    @Size(max = 20, message = "班级编码最长 20 位")
+    private String classCode;
+
     /** 入学年份，如 2024 */
     @Size(max = 10, message = "入学年份最长 10 个字符")
     private String enrollYear;

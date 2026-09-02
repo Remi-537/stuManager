@@ -1,6 +1,6 @@
 server:
   # 端口
-  port: 8080
+  port: 8089
 
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:
@@ -17,7 +17,7 @@ sa-token:
   # token 风格（默认可取值：uuid、simple-uuid、random-32、random-64、random-128、tik）
   token-style: uuid
   # 是否输出操作日志
-  is-log: true
+  is-log: false
 
 logging:
   level:
@@ -31,6 +31,11 @@ spring:
     username: root
     password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
 
 # MyBatis-Plus 配置
 mybatis-plus:

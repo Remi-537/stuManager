@@ -105,6 +105,22 @@
             <artifactId>slf4j-api</artifactId>
             <version>2.0.18</version>
         </dependency>
+
+        <!-- EasyExcel：Excel 批量导入导出（第 10 课）。
+     底层是 Apache POI，但 EasyExcel 做流式读写：读一行处理一行，百万行也不吃内存。
+     版本以 Maven Central 最新 4.x 为准（4.0.3 已验证可用）。
+     判断"该不该加依赖"的流程：这个能力 Java 标准库有没有？没有 → 有没有知名开源库？有 → 加。 -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>easyexcel</artifactId>
+            <version>4.0.3</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.ulisesbocchio</groupId>
+            <artifactId>jasypt-spring-boot-starter</artifactId>
+            <version>3.0.5</version>
+        </dependency>
     </dependencies>
 
 

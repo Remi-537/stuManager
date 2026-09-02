@@ -2,15 +2,19 @@ package com.kk.stumanager.module.student.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.StuStudentExport;
 import com.kk.stumanager.module.student.vo.StuStudentVO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,7 +25,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * 学生信息/学生档案
@@ -145,5 +156,52 @@ public class StuStudentController {
         log.info("用户[{}] 请求[彻底删除学生 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         stuStudentService.deleteHard(id);
         return Result.success();
+    }
+
+    // ===== 第 10 课：Excel 导入导出（方法壳已代建，按 TODO 填写，完整答案：教程文档第 10 课第 9 步） =====
+
+    /**
+     * 批量导入学生（Excel）
+     *
+     * 权限要求：需登录且拥有 system:student:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
+     *
+     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @return 统一返回体，data 为 {@code StuStudentImportResult}（total/success/fail/errors）
+     * @apiNote POST /api/student/import（需登录且拥有 system:student:add 权限）
+     */
+    @SaCheckPermission("system:student:add")
+    @OperationLog(module = "学生档案", action = "批量导入")
+    @PostMapping("/import")
+    public Result<StuStudentImportResult> importExcel(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[批量导入学生 文件={} 大小={}B], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        // TODO-1: 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
+        //         return Result.success(stuStudentService.importExcel(file.getInputStream()));
+        return null; // TODO 占位：填完后删除本行
+    }
+
+    /**
+     * 导出花名册（Excel 文件下载）
+     *
+     * 权限要求：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。
+     *
+     * @param query 查询条件：classId、collegeId、keyword、status（导出忽略分页参数，全量导出）
+     * @apiNote GET /api/student/export?classId=1（需登录且拥有 system:student:list 权限）
+     */
+    @SaCheckPermission("system:student:list")
+    @GetMapping("/export")
+    public void export(@ModelAttribute StuStudentQuery query, HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出花名册 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        // 注意：文件下载直接写响应流，方法返回类型是 void（不是 Result）——浏览器收到的是 xlsx 文件本身
+
+        // TODO-2: List<StuStudentExport> rows = stuStudentService.buildExportRows(query);
+        // TODO-3: 设置三个响应头：
+        //         ① response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        //         ② response.setCharacterEncoding("utf-8");
+        //         ③ 中文文件名用 RFC 5987 写法（直接拼中文会乱码）：
+        //            String fileName = URLEncoder.encode("学生花名册.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        //            response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
+        // TODO-4: EasyExcel 直接写响应流（不落盘生成临时文件）：
+        //         EasyExcel.write(response.getOutputStream(), StuStudentExport.class).sheet("花名册").doWrite(rows);
     }
 }

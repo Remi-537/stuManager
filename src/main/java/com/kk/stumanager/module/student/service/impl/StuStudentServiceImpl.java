@@ -1,16 +1,19 @@
 package com.kk.stumanager.module.student.service.impl;
 
+import com.alibaba.excel.EasyExcel;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.entity.EduClass;
 import com.kk.stumanager.module.student.entity.StuStudent;
 import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.mapper.StuStudentMapper;
 import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.StuStudentExport;
 import com.kk.stumanager.module.student.vo.StuStudentVO;
 import com.kk.stumanager.module.system.dto.SysUserRegister;
 import com.kk.stumanager.module.system.dto.SysUserUpdate;
@@ -21,6 +24,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -113,6 +117,15 @@ public class StuStudentServiceImpl implements StuStudentService {
                 .findFirst()
                 .orElseThrow(() -> new BusinessException("学生角色未初始化，无法建档"));
         sysUserService.assignRoles(userId, List.of(studentRoleId));
+        // ④.5 班级解析（第 10 课骨架已代建）：Excel 导入按「班级编码」找班，前端建档按「班级 id」找班，两种入参都支持。
+        //      findByCode 不过滤 deleted——软删的班级也不能作为目标（下面的 ⑤ 会再验一次，双保险）
+        if (dto.getClassId() == null && dto.getClassCode() != null) {
+            EduClass byCode = eduClassMapper.findByCode(dto.getClassCode().trim());
+            if (byCode == null || byCode.getDeleted() == 1) {
+                throw new BusinessException("班级不存在: " + dto.getClassCode());
+            }
+            dto.setClassId(byCode.getId());   // 解析成功后，后面统一走 classId 的校验链路
+        }
         // ⑤ 班级存在性校验（可空=未分班；逻辑外键的应用层校验。
         //    注意：必须排除已软删的班级——findByIdAny 不过滤 deleted，要再查 deleted 标记）
         if (dto.getClassId() != null) {
@@ -295,4 +308,52 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 学生等其他角色：无建档/转班权限（权限注解已拦，这里兜底）
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该班级的学生");
     }
+
+    // ===== 第 10 课：Excel 导入导出（方法壳已代建，按 TODO 填写，完整答案：教程文档第 10 课第 8 步） =====
+
+    @Override
+    public StuStudentImportResult importExcel(InputStream inputStream) {
+        // ★★ 重点知识二：本方法【故意不加 @Transactional】。
+        // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
+        // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
+        // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
+
+        // TODO-1: 每次导入都要一份全新结果集 → new StuStudentImportListener(stuStudentService)
+        //         （传入的 stuStudentService 是代理对象，监听器里跨对象调用它，事务才能生效）
+        // TODO-2: try 里调用 EasyExcel 链式 API：
+        //         EasyExcel.read(inputStream, StuStudentImport.class, listener)
+        //                 .sheet()          ← 默认读第一个 sheet
+        //                 .headRowNumber(1) ← 第 1 行是表头，数据从第 2 行开始
+        //                 .doRead();        ← 真正开读：内部逐行回调 listener.invoke
+        // TODO-3: catch (Exception e) { log.error("Excel 读取失败", e);
+        //                                throw new BusinessException("Excel 读取失败，请检查文件格式"); }
+        //         （Excel 损坏/格式不对会抛底层异常——翻译成业务话术，堆栈只进日志）
+        // TODO-4: return listener.getResult();
+        return null; // TODO 占位：填完后删除本行
+    }
+
+    @Override
+    public List<StuStudentExport> buildExportRows(StuStudentQuery query) {
+        // ★★ 重点知识四：导出与查询同一把尺子——辅导员导出的花名册只能含本班。
+        // 任何"出数据的口子"（列表/详情/导出/统计）都必须过 applyScope，漏一个就是数据泄露。
+
+        // TODO-1: applyScope(query);  ← 数据权限过滤
+        // TODO-2: 辅导员没带班 → return List.of();（空 classIds 时返回空列表，与分页同逻辑）
+        // TODO-3: 导出是全量不分页：query.setDeleted(0); 再把 pageNum/pageSize/offset 全部置 null
+        //         （XML 里 pageSize 为 null 就不拼 LIMIT → 查全部）
+        // TODO-4: List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
+        // TODO-5: return list.stream().map(this::toExportRow).toList();  ← VO → 导出行模型
+        return null; // TODO 占位：填完后删除本行
+    }
+
+    // TODO-6: VO → 导出行：private StuStudentExport toExportRow(StuStudentVO vo)
+    //         —— new StuStudentExport() 后逐个 set：userNo/name/className/collegeName/majorName/enrollYear/phone
+    //         和两个翻译：setGenderText(genderText(vo.getGender())); setStatusText(statusText(vo.getStatus()));
+
+    // TODO-7: 性别编码→文案：private static String genderText(Integer gender)
+    //         —— null → "未知"；switch 表达式（重点知识五）：case 1 -> "男"; case 2 -> "女"; default -> "未知";
+    //         注意 switch 表达式没有 break 也不会"穿透"，箭头右边直接写返回值
+
+    // TODO-8: 学籍状态编码→文案：private static String statusText(Integer status)
+    //         —— null → "在读"；case 1 -> "休学"; case 2 -> "退学"; case 3 -> "毕业"; case 4 -> "入伍保留学籍"; default -> "在读";
 }
