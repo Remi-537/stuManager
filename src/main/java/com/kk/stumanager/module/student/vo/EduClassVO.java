@@ -28,6 +28,12 @@ public class EduClassVO {
     /** 所属专业名称（JOIN edu_major 带出） */
     private String majorName;
 
+    /** 辅导员 ID（第 9 课增补） */
+    private Long counselorId;
+
+    /** 辅导员姓名（JOIN sys_user 带出） */
+    private String counselorName;
+
     private Integer sort;
     private Integer status;
     private LocalDateTime createTime;

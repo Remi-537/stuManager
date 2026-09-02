@@ -31,6 +31,10 @@ public class SysUserUpdate {
     @Size(max = 50, message = "业务编号最长 50 个字符")
     private String userNo;
 
+    /** 所属学院 ID（教师/管理岗归属；书记「本院」数据权限的依据，第 9 课增补） */
+    @Min(value = 1, message = "学院ID必须为正数")
+    private Long collegeId;
+
     /** 联系电话 */
     @Size(max = 20, message = "电话最长 20 个字符")
     private String phone;

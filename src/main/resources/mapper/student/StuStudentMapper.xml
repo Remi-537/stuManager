@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.student.mapper.StuStudentMapper">
+
+    <!-- 五表联查列（第 9 课新知识点：档案→账号→班级→学院→专业 一条 SQL 全带出，避免 N+1） -->
+    <sql id="studentVoColumns">
+        s.id, s.user_id, s.name, s.gender, s.birth_date, s.id_card, s.phone, s.native_place,
+        s.class_id, s.enroll_year, s.status, s.dorm_building, s.dorm_room, s.deleted, s.create_time,
+        u.username, u.user_no,
+        c.class_name, c.college_id, co.college_name, c.major_id, m.major_name
+    </sql>
+
+    <!-- 分页查询：keyword 模糊 姓名/学号/账号；classIds 为辅导员「本班」范围（IN） -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.student.vo.StuStudentVO">
+        SELECT <include refid="studentVoColumns"/>
+        FROM stu_student s
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.user_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="classId != null"> AND s.class_id = #{classId}</if>
+            <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+            <if test="status != null"> AND s.status = #{status}</if>
+            <if test="userId != null"> AND s.user_id = #{userId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="deleted != null"> AND s.deleted = #{deleted}</if>
+        </where>
+        ORDER BY s.id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 统计总数：条件与 findByQuery 完全一致 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM stu_student s
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.user_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="classId != null"> AND s.class_id = #{classId}</if>
+            <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+            <if test="status != null"> AND s.status = #{status}</if>
+            <if test="userId != null"> AND s.user_id = #{userId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="deleted != null"> AND s.deleted = #{deleted}</if>
+        </where>
+    </select>
+
+    <!-- 按主键查询（五表 JOIN，只查未删除） -->
+    <select id="findById" resultType="com.kk.stumanager.module.student.vo.StuStudentVO">
+        SELECT <include refid="studentVoColumns"/>
+        FROM stu_student s
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        WHERE s.id = #{id} AND s.deleted = 0
+    </select>
+
+    <!-- 不限删除状态查询（编辑/删除前校验用，返回实体） -->
+    <select id="findByIdAny" resultType="StuStudent">
+        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
+               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
+        FROM stu_student WHERE id = #{id}
+    </select>
+
+    <!-- 按账号 ID 查档案（学生「本人」数据权限用） -->
+    <select id="findByUserId" resultType="StuStudent">
+        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
+               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
+        FROM stu_student WHERE user_id = #{userId} AND deleted = 0
+    </select>
+
+    <!-- 删除班级前的引用检查：该班级下未删学生姓名（阻止删除并提示名单） -->
+    <select id="findStudentNamesByClassId" resultType="string">
+        SELECT name FROM stu_student WHERE class_id = #{classId} AND deleted = 0 ORDER BY id
+    </select>
+
+    <!-- 新增（deleted 恒为 0） -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO stu_student (user_id, name, gender, birth_date, id_card, phone, native_place,
+                                 class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time)
+        VALUES (#{userId}, #{name}, #{gender}, #{birthDate}, #{idCard}, #{phone}, #{nativePlace},
+                #{classId}, #{enrollYear}, #{status}, #{dormBuilding}, #{dormRoom}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：动态 SET 不含 user_id（引用键不可变）；class_id 可改（转班） -->
+    <update id="update">
+        UPDATE stu_student
+        <set>
+            <if test="name != null and name != ''">name = #{name},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
+            <if test="idCard != null and idCard != ''">id_card = #{idCard},</if>
+            <if test="phone != null and phone != ''">phone = #{phone},</if>
+            <if test="nativePlace != null and nativePlace != ''">native_place = #{nativePlace},</if>
+            <if test="classId != null">class_id = #{classId},</if>
+            <if test="enrollYear != null and enrollYear != ''">enroll_year = #{enrollYear},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="dormBuilding != null and dormBuilding != ''">dorm_building = #{dormBuilding},</if>
+            <if test="dormRoom != null and dormRoom != ''">dorm_room = #{dormRoom},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删除 -->
+    <update id="softDeleteById">
+        UPDATE stu_student SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 彻底删除（物理 DELETE） -->
+    <delete id="hardDeleteById">
+        DELETE FROM stu_student WHERE id = #{id}
+    </delete>
+
+</mapper>

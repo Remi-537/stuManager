@@ -5,7 +5,7 @@
 
     <!-- 公共查询列片段（<sql>+<include> 可被多处复用） -->
     <sql id="userColumns">
-        id, username, password, real_name, status, user_type, user_no, phone, email, deleted, create_time
+        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, deleted, create_time
     </sql>
 
     <select id="findAll" resultType="SysUser">
@@ -60,8 +60,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO sys_user (username, password, real_name, status, user_type, user_no, phone, email, create_time)
-        VALUES (#{username}, #{password}, #{realName}, #{status}, #{userType}, #{userNo}, #{phone}, #{email}, #{createTime})
+        INSERT INTO sys_user (username, password, real_name, status, user_type, user_no, college_id, phone, email, create_time)
+        VALUES (#{username}, #{password}, #{realName}, #{status}, #{userType}, #{userNo}, #{collegeId}, #{phone}, #{email}, #{createTime})
     </insert>
 
     <!-- 编辑：动态 SET（<set> 自动处理逗号；字符串判 != null and != ''，数值只判 != null） -->
@@ -71,6 +71,7 @@
             <if test="realName != null and realName != ''">real_name = #{realName},</if>
             <if test="userType != null">user_type = #{userType},</if>
             <if test="userNo != null and userNo != ''">user_no = #{userNo},</if>
+            <if test="collegeId != null">college_id = #{collegeId},</if>
             <if test="phone != null and phone != ''">phone = #{phone},</if>
             <if test="email != null and email != ''">email = #{email},</if>
             <if test="status != null">status = #{status},</if>

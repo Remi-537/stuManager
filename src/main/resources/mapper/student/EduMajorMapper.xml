@@ -58,9 +58,9 @@
         FROM edu_major WHERE major_code = #{majorCode}
     </select>
 
-    <!-- 删除专业前的引用检查：统计该专业下班级数（引用保护链第 2 环） -->
-    <select id="countClassByMajorId" resultType="long">
-        SELECT COUNT(*) FROM edu_class WHERE major_id = #{majorId}
+    <!-- 删除专业前的引用检查：该专业下未删除的班级名（阻止删除并提示名单；已软删的不算业务关联） -->
+    <select id="findClassNamesByMajorId" resultType="string">
+        SELECT class_name FROM edu_class WHERE major_id = #{majorId} AND deleted = 0 ORDER BY id
     </select>
 
     <!-- 新增 -->

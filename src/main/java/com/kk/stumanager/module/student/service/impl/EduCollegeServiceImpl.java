@@ -12,11 +12,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
- * 学院业务实现（手写 SQL 风格——与阶段一模块同套路）。
- *
- * 你的任务：实现 5 个方法（TODO-1~5），照抄 SysConfigServiceImpl / SysDictTypeServiceImpl。
+ * 学院业务实现（手写 SQL 风格——与阶段一模块同套路，单表样板）。
  */
 @Service
 public class EduCollegeServiceImpl implements EduCollegeService {
@@ -29,21 +28,18 @@ public class EduCollegeServiceImpl implements EduCollegeService {
 
     @Override
     public PageResult<EduCollege> page(EduCollegeQuery query) {
-        // TODO-1 分页三步走：
-        //   ① 默认值：pageNum<1→1、pageSize<1→10
-        //   ② query.setDeleted(0)（默认只查未删除；回收站视图显式传 1）
-        //   ③ query.setOffset((long)(pageNum-1)*pageSize)
-        //   ④ long total = eduCollegeMapper.findCountByQuery(query);
-        //      List<EduCollege> list = eduCollegeMapper.findByQuery(query);
-        //      return new PageResult<>(total, list);
+        // ① 分页参数兜底：页码/页大小为空或小于 1 时给默认值
         if (query.getPageNum() == null || query.getPageNum() < 1) {
             query.setPageNum(1);
         }
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        // ② 默认只查未删除的数据（回收站视图由 Controller 显式传 deleted=1）
         query.setDeleted(0);
-        query.setOffset((long)(query.getPageNum() - 1)* query.getPageSize());
+        // ③ 算偏移量；(long) 强转防止两个 int 相乘溢出
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // ④ 先查总数再查当前页：total 给前端分页条用，list 给表格用
         long total = eduCollegeMapper.findCountByQuery(query);
         List<EduCollege> list = eduCollegeMapper.findByQuery(query);
         return new PageResult<>(total, list);
@@ -51,11 +47,10 @@ public class EduCollegeServiceImpl implements EduCollegeService {
 
     @Override
     public EduCollege findById(Long id) {
-        // TODO-2: EduCollege college = eduCollegeMapper.findById(id);
-        //       if (college == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
-        //       return college;
+        // 单表按主键查（只查未删除），查不到返回 null
         EduCollege college = eduCollegeMapper.findById(id);
-        if (college == null){
+        // 查不到 → 抛业务异常，由全局异常处理器统一转成 {code:404}
+        if (college == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在");
         }
         return college;
@@ -63,66 +58,74 @@ public class EduCollegeServiceImpl implements EduCollegeService {
 
     @Override
     public Long create(EduCollegeCreate dto) {
-        // TODO-3 新增：
-        //   ① 编码查重：eduCollegeMapper.findByCode(dto.getCollegeCode()) != null
-        //        → throw new BusinessException("学院编码已存在: " + dto.getCollegeCode())
-        //   ② new EduCollege() 逐个 set（sort/status 空→0，createTime=now()）
-        //   ③ eduCollegeMapper.insert(college); return college.getId();
-        if (eduCollegeMapper.findByCode(dto.getCollegeCode()) != null){
+        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建）
+        if (eduCollegeMapper.findByCode(dto.getCollegeCode()) != null) {
             throw new BusinessException("学院编码已存在: " + dto.getCollegeCode());
         }
+        // ② 组装实体：new 一个空对象逐个 set
         EduCollege college = new EduCollege();
-        if (dto.getSort() == null){
+        // sort/status 可选字段：空→默认 0
+        if (dto.getSort() == null) {
             college.setSort(0);
         }
-        if (dto.getStatus() == null){
+        if (dto.getStatus() == null) {
             college.setStatus(0);
         }
         college.setCollegeCode(dto.getCollegeCode());
         college.setCollegeName(dto.getCollegeName());
-        college.setCreateTime(LocalDateTime.now());
-        college.setDeleted(0);
+        college.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成
+        college.setDeleted(0);                        // 新数据恒为未删除
+        // ③ 落库：useGeneratedKeys 回填自增主键后返回给前端
         eduCollegeMapper.insert(college);
         return college.getId();
     }
 
     @Override
     public void update(Long id, EduCollegeCreate dto) {
-        // TODO-4 编辑（基于实体改造）：
-        //   ① EduCollege college = findById(id);   ← 404 兜底
-        //   ② setCollegeName/setSort/setStatus（collegeCode 不改！）
-        //   ③ eduCollegeMapper.update(college)
+        // ① 「基于查出来的实体改造」：findById 自带 404 兜底
         EduCollege college = findById(id);
+        // ② 只覆盖允许修改的字段；collegeCode 是引用键，故意不 set（编辑契约：编码不可变）
         college.setCollegeName(dto.getCollegeName());
         college.setSort(dto.getSort());
         college.setStatus(dto.getStatus());
+        // ③ 动态 UPDATE：XML 的 <set> 会跳过 null 字段，保持数据库原值不变
         eduCollegeMapper.update(college);
     }
 
     @Override
     public void delete(Long id) {
-        // TODO-5 软删除：
-        //   ① findById(id) 404 兜底
-        //   ② 引用保护链（作业 1）：学院下有专业时禁止删除
-        //   ③ eduCollegeMapper.softDeleteById(id)   ← XML 里是 UPDATE deleted=1
+        // ① findById 自带 404 兜底（不存在或已软删都会拦截）
         findById(id);
-        if (eduCollegeMapper.countMajorByCollegeId(id) > 0) {
-            throw new BusinessException("该学院下存在专业，禁止删除");
+        // ② 引用保护链：学院下存在未删除的专业时拒绝，并把名单提示给用户（防孤儿数据）
+        List<String> majorNames = eduCollegeMapper.findMajorNamesByCollegeId(id);
+        if (!majorNames.isEmpty()) {
+            throw new BusinessException("该学院下存在 " + majorNames.size() + " 个专业："
+                    + preview(majorNames) + "，请先删除或转移这些专业");
         }
+        // ③ 软删只是 UPDATE deleted=1，数据还在库里（可恢复，符合审计要求）
         eduCollegeMapper.softDeleteById(id);
     }
 
     @Override
     public void deleteHard(Long id) {
-        // 口径已统一（作业 2）：三模块均改为「无需先软删，直接物理删除」，风险由前端弹窗二次确认兜底
+        // ① 用 findByIdAny（不过滤 deleted）：无论是否软删，都允许直接彻底删除
         EduCollege college = eduCollegeMapper.findByIdAny(id);
         if (college == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
         }
-        // 引用保护链：同 delete，有专业禁止删
-        if (eduCollegeMapper.countMajorByCollegeId(id) > 0) {
-            throw new BusinessException("该学院下存在专业，禁止删除");
+        // ② 引用保护链：同 delete，有未删专业禁止删
+        List<String> majorNames = eduCollegeMapper.findMajorNamesByCollegeId(id);
+        if (!majorNames.isEmpty()) {
+            throw new BusinessException("该学院下存在 " + majorNames.size() + " 个专业："
+                    + preview(majorNames) + "，请先删除或转移这些专业");
         }
+        // ③ 物理 DELETE，不可恢复；口径与专业/班级统一：前端弹窗二次确认兜底
         eduCollegeMapper.hardDeleteById(id);
+    }
+
+    /** 名单预览：最多显示 5 个名称，超出部分用「等」省略 */
+    private static String preview(List<String> names) {
+        String joined = names.stream().limit(5).collect(Collectors.joining("、"));
+        return names.size() > 5 ? joined + " 等" : joined;
     }
 }

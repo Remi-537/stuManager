@@ -36,6 +36,9 @@ public class SysUser {
     /** 业务编号：学生=学号，教师/管理岗=工号（全局唯一） */
     private String userNo;
 
+    /** 所属学院 ID（教师/管理岗归属；书记「本院」数据权限的来源，第 9 课增补） */
+    private Long collegeId;
+
     /** 联系电话 */
     private String phone;
 

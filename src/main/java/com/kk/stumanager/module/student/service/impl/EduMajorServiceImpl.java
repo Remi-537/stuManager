@@ -5,7 +5,6 @@ import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.EduMajorCreate;
 import com.kk.stumanager.module.student.dto.EduMajorQuery;
-import com.kk.stumanager.module.student.entity.EduCollege;
 import com.kk.stumanager.module.student.entity.EduMajor;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
@@ -15,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 专业业务实现（手写 SQL 风格）。
@@ -36,20 +36,18 @@ public class EduMajorServiceImpl implements EduMajorService {
 
     @Override
     public PageResult<EduMajorVO> page(EduMajorQuery query) {
-        // TODO-1 分页三步走（照 EduCollegeServiceImpl.page）：
-        //   ① pageNum/pageSize 默认 1/10
-        //   ② query.setDeleted(0)
-        //   ③ query.setOffset(...)
-        //   ④ total = findCountByQuery + list = findByQuery（VO 列表）→ new PageResult<>(total, list)
-        if (query.getPageNum() == null || query.getPageNum() < 1 ){
+        // ① 分页参数兜底：页码/页大小为空或小于 1 时给默认值
+        if (query.getPageNum() == null || query.getPageNum() < 1) {
             query.setPageNum(1);
         }
-        if (query.getPageSize() == null || query.getPageSize() < 1){
+        if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        // ② 默认只查未删除的数据
         query.setDeleted(0);
-        query.setOffset(((long) (query.getPageNum() - 1) * query.getPageSize()));
-
+        // ③ 算偏移量；(long) 强转防止两个 int 相乘溢出
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // ④ 先查总数再查当前页（VO 列表，XML 里 LEFT JOIN 带出 collegeName）
         long total = eduMajorMapper.findCountByQuery(query);
         List<EduMajorVO> list = eduMajorMapper.findByQuery(query);
         return new PageResult<>(total, list);
@@ -57,91 +55,95 @@ public class EduMajorServiceImpl implements EduMajorService {
 
     @Override
     public EduMajorVO findById(Long id) {
-        // TODO-2: EduMajorVO vo = eduMajorMapper.findById(id);
-        //       if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
-        //       return vo;
+        // XML 里是 JOIN 学院名后按主键查（只查未删除），查不到返回 null
         EduMajorVO vo = eduMajorMapper.findById(id);
+        // 查不到 → 抛业务异常，由全局异常处理器统一转成 {code:404}
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
         return vo;
     }
 
     @Override
     public Long create(EduMajorCreate dto) {
-        // TODO-3 新增：
-        //   ① 编码查重：eduMajorMapper.findByCode(...) != null → "专业编码已存在: ..."
-        //   ② 学院校验（本模块新知识点）：eduCollegeMapper.findById(dto.getCollegeId()) == null
-        //        → throw new BusinessException("所属学院不存在: collegeId=" + ...)
-        //   ③ new EduMajor() 逐个 set（sort/status 空→0，createTime=now()）
-        //   ④ insert 后 return major.getId()
-        if (eduMajorMapper.findByCode(dto.getMajorCode()) != null){
+        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建）
+        if (eduMajorMapper.findByCode(dto.getMajorCode()) != null) {
             throw new BusinessException("专业已存在: " + dto.getMajorCode());
         }
-        if(eduCollegeMapper.findById(dto.getCollegeId()) == null){
+        // ② 学院存在性校验（逻辑外键的应用层校验）
+        if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
+        // ③ 组装实体：new 一个空对象逐个 set
         EduMajor major = new EduMajor();
-        // sort/status：空→默认 0，非空→取入参（避免实体字段漏赋值后插 NULL）
+        // sort/status 可选字段：空→默认 0，非空→取入参（避免实体字段漏赋值后插 NULL）
         major.setSort(dto.getSort() == null ? 0 : dto.getSort());
         major.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         major.setCollegeId(dto.getCollegeId());
         major.setMajorCode(dto.getMajorCode());
         major.setMajorName(dto.getMajorName());
-        major.setCreateTime(LocalDateTime.now());
+        major.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成
+        // ④ 落库：useGeneratedKeys 回填自增主键后返回给前端
         eduMajorMapper.insert(major);
         return major.getId();
     }
 
     @Override
     public void update(Long id, EduMajorCreate dto) {
-        // TODO-4 编辑（基于实体改造）：
-        //   ① EduMajor major = eduMajorMapper.findByIdAny(id); 若 null 或 deleted=1 → 404
-        //      （注意：findById 返回 VO 不是实体，这里用 findByIdAny 拿实体改造）
-        //   ② 学院校验同 create（若传了 collegeId）
-        //   ③ setMajorName/setCollegeId/setSort/setStatus（majorCode 不改！）
-        //   ④ eduMajorMapper.update(major)
+        // ① 「基于查出来的实体改造」：findByIdAny 不过滤 deleted，能看见已软删的行
         EduMajor major = eduMajorMapper.findByIdAny(id);
-        if (major == null || major.getDeleted() == 1){
+        // 不存在或已软删 → 404
+        if (major == null || major.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在");
         }
-        if(eduCollegeMapper.findById(dto.getCollegeId()) == null){
+        // ② 学院存在性校验同 create（若传了 collegeId 调整院系，目标学院必须存在）
+        if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
+        // ③ 只覆盖允许修改的字段；majorCode 是引用键，故意不 set（编辑契约：编码不可变）
         major.setMajorName(dto.getMajorName());
         major.setCollegeId(dto.getCollegeId());
         major.setSort(dto.getSort());
         major.setStatus(dto.getStatus());
+        // ④ 动态 UPDATE：XML 的 <set> 会跳过 null 字段，保持数据库原值不变
         eduMajorMapper.update(major);
     }
 
     @Override
     public void delete(Long id) {
-        // TODO-5: ① findByIdAny(id) null 或已删 → 404；② eduMajorMapper.softDeleteById(id)
+        // ① 软删前先确认行存在且未被删
         EduMajor major = eduMajorMapper.findByIdAny(id);
-        if (major == null || major.getDeleted() == 1){
+        if (major == null || major.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资源不存在");
         }
-        // 引用保护链（作业 1）：专业下有班级时禁止删除，防孤儿数据
-        if (eduMajorMapper.countClassByMajorId(id) > 0) {
-            throw new BusinessException("该专业下存在班级，禁止删除");
+        // ② 引用保护链：专业下存在未删除的班级时拒绝，并把名单提示给用户（防孤儿数据）
+        List<String> classNames = eduMajorMapper.findClassNamesByMajorId(id);
+        if (!classNames.isEmpty()) {
+            throw new BusinessException("该专业下存在 " + classNames.size() + " 个班级："
+                    + preview(classNames) + "，请先删除或转移这些班级");
         }
+        // ③ 软删只是 UPDATE deleted=1，数据还在库里
         eduMajorMapper.softDeleteById(id);
     }
 
     @Override
     public void deleteHard(Long id) {
-        // TODO-6（照 EduCollegeServiceImpl.deleteHard）：
-        //   ① findByIdAny → null → 404
-        //   ② hardDeleteById(id)
         // ① 用 findByIdAny（不过滤 deleted）：无论是否软删，都允许直接彻底删除
         EduMajor major = eduMajorMapper.findByIdAny(id);
         if (major == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
         }
-        // 引用保护链：同 delete，有班级禁止删
-        if (eduMajorMapper.countClassByMajorId(id) > 0) {
-            throw new BusinessException("该专业下存在班级，禁止删除");
+        // ② 引用保护链：同 delete，有未删班级禁止删
+        List<String> classNames = eduMajorMapper.findClassNamesByMajorId(id);
+        if (!classNames.isEmpty()) {
+            throw new BusinessException("该专业下存在 " + classNames.size() + " 个班级："
+                    + preview(classNames) + "，请先删除或转移这些班级");
         }
-        // ② 物理删除（无需先软删；风险由前端弹窗二次确认兜底）
+        // ③ 物理 DELETE，不可恢复（无需先软删；风险由前端弹窗二次确认兜底）
         eduMajorMapper.hardDeleteById(id);
+    }
+
+    /** 名单预览：最多显示 5 个名称，超出部分用「等」省略 */
+    private static String preview(List<String> names) {
+        String joined = names.stream().limit(5).collect(Collectors.joining("、"));
+        return names.size() > 5 ? joined + " 等" : joined;
     }
 }

@@ -1,0 +1,148 @@
+package com.kk.stumanager.module.student.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.result.Result;
+import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentQuery;
+import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.StuStudentVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 学生信息/学生档案
+ *
+ * @module 学工管理系统
+ *
+ * <p>学生分页查询（按角色自动附加数据范围）、详情（越权 403）、建档（跨模块事务双写）、编辑、软删/硬删。</p>
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/student")
+public class StuStudentController {
+
+    private final StuStudentService stuStudentService;
+
+    public StuStudentController(StuStudentService stuStudentService) {
+        this.stuStudentService = stuStudentService;
+    }
+
+    /**
+     * 分页查询学生
+     *
+     * 权限要求：需登录且拥有 system:student:list 权限。
+     * 数据范围：admin 全部 / 书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
+     *
+     * @param query 查询条件：keyword（姓名/学号/账号模糊）、classId、collegeId、status、pageNum、pageSize
+     * @return 统一返回体，data 为分页结果：records 含账号+班级链信息，身份证已脱敏
+     * @apiNote GET /api/student/page?classId=1&keyword=张（需登录且拥有 system:student:list 权限）
+     */
+    @SaCheckPermission("system:student:list")
+    @GetMapping("/page")
+    public Result<PageResult<StuStudentVO>> page(@ModelAttribute StuStudentQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[分页查询学生 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.page(query));
+    }
+
+    /**
+     * 按 ID 查询学生详情
+     *
+     * 权限要求：需登录且拥有 system:student:list 权限。越权访问（学生查别人）时 code=403。
+     *
+     * @param id 档案 ID
+     * @return 统一返回体，data 为 {@code StuStudentVO}（身份证已脱敏）；不存在时 code=404
+     * @apiNote GET /api/student/{id}（需登录且拥有 system:student:list 权限；数据范围同分页）
+     */
+    @SaCheckPermission("system:student:list")
+    @GetMapping("/{id}")
+    public Result<StuStudentVO> getById(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询学生详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.findById(id));
+    }
+
+    /**
+     * 建档（新增学生：自动创建登录账号 + 学生角色 + 档案）
+     *
+     * 权限要求：需登录且拥有 system:student:add 权限。
+     *
+     * @param dto 建档入参：studentNo 学号（同时作为登录账号，初始密码 123456）、name 姓名、classId 班级等
+     * @return 统一返回体，data 为新档案 ID；学号重复/班级不存在时 code=400
+     * @apiNote POST /api/student（需登录且拥有 system:student:add 权限）
+     */
+    @SaCheckPermission("system:student:add")
+    @OperationLog(module = "学生档案", action = "建档")
+    @PostMapping
+    public Result<Long> create(@RequestBody @Valid StuStudentCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[建档 学号={}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getStudentNo(), IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.create(dto));
+    }
+
+    /**
+     * 编辑学生档案
+     *
+     * 权限要求：需登录且拥有 system:student:update 权限。学号/账号不可修改，class_id 可改（转班）。越权时 code=403。
+     *
+     * @param id  档案 ID
+     * @param dto 编辑入参（学号仅作占位，不生效）
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote PUT /api/student/{id}（需登录且拥有 system:student:update 权限；数据范围同分页）
+     */
+    @SaCheckPermission("system:student:update")
+    @OperationLog(module = "学生档案", action = "编辑学生")
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable Long id, @RequestBody @Valid StuStudentCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[编辑学生 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        stuStudentService.update(id, dto);
+        return Result.success();
+    }
+
+    /**
+     * 删除学生（软删除）
+     *
+     * 权限要求：需登录且拥有 system:student:delete 权限。越权时 code=403。
+     *
+     * @param id 档案 ID
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/student/{id}（需登录且拥有 system:student:delete 权限；数据范围同分页）
+     */
+    @SaCheckPermission("system:student:delete")
+    @OperationLog(module = "学生档案", action = "删除学生")
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[删除学生 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        stuStudentService.delete(id);
+        return Result.success();
+    }
+
+    /**
+     * 彻底删除学生（物理删除）
+     *
+     * 权限要求：需登录且拥有 system:student:delete 权限。操作不可恢复，前端需弹窗二次确认。越权时 code=403。
+     *
+     * @param id 档案 ID
+     * @return 统一返回体（data 恒为 null）；不存在时 code=404
+     * @apiNote DELETE /api/student/{id}/hard（需登录且拥有 system:student:delete 权限；数据范围同分页）
+     */
+    @SaCheckPermission("system:student:delete")
+    @OperationLog(module = "学生档案", action = "彻底删除学生")
+    @DeleteMapping("/{id}/hard")
+    public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[彻底删除学生 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        stuStudentService.deleteHard(id);
+        return Result.success();
+    }
+}

@@ -53,8 +53,9 @@ public class EduClassController {
     @SaCheckPermission("system:class:list")
     @GetMapping("/page")
     public Result<PageResult<EduClassVO>> page(@ModelAttribute EduClassQuery query, HttpServletRequest request) {
+        // 操作日志：谁（登录ID）+ 做什么 + 从哪来（IP）；{} 是 SLF4J 占位符，避免字符串拼接
         log.info("用户[{}] 请求[分页查询班级 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        // TODO-1: return Result.success(eduClassService.page(query));
+        // @ModelAttribute 自动把 query 参数绑定成对象；Controller 只转发，业务全在 Service
         return Result.success(eduClassService.page(query));
     }
 
@@ -71,7 +72,7 @@ public class EduClassController {
     @GetMapping("/{id}")
     public Result<EduClassVO> getById(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询班级详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-2: return Result.success(eduClassService.findById(id));
+        // Service 自带 404 兜底，这里直接包装成统一返回体
         return Result.success(eduClassService.findById(id));
     }
 
@@ -89,7 +90,7 @@ public class EduClassController {
     @PostMapping
     public Result<Long> create(@RequestBody @Valid EduClassCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增班级 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getClassCode(), IPUtils.getClientIp(request));
-        // TODO-3: return Result.success(eduClassService.create(dto));
+        // @Valid 触发 DTO 上的校验注解（@NotBlank 等），失败由全局异常处理器转 400
         return Result.success(eduClassService.create(dto));
     }
 
@@ -108,7 +109,7 @@ public class EduClassController {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid EduClassCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改班级 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-4: eduClassService.update(id, dto); return Result.success();
+        // 修改类接口不返回数据，用 Result<Void> 表示「无业务数据」
         eduClassService.update(id, dto);
         return Result.success();
     }
@@ -127,7 +128,6 @@ public class EduClassController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除班级 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-5: eduClassService.delete(id); return Result.success();
         eduClassService.delete(id);
         return Result.success();
     }
@@ -146,7 +146,6 @@ public class EduClassController {
     @DeleteMapping("/{id}/hard")
     public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[彻底删除班级 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-6: eduClassService.deleteHard(id); return Result.success();
         eduClassService.deleteHard(id);
         return Result.success();
     }

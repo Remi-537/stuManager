@@ -2,11 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.module.student.mapper.EduClassMapper">
 
-    <!-- 三表联查列（本课新知识点：两级 LEFT JOIN 带出两个名称）：
-         班级 → 学院（college_name）、班级 → 专业（major_name） -->
+    <!-- 联查列：班级 → 学院（college_name）、班级 → 专业（major_name）、辅导员（counselor_name，第 9 课） -->
     <sql id="classVoColumns">
-        c.id, c.class_code, c.class_name, c.grade, c.college_id, c.major_id, c.sort, c.status, c.deleted, c.create_time,
-        co.college_name, m.major_name
+        c.id, c.class_code, c.class_name, c.grade, c.college_id, c.major_id, c.counselor_id,
+        c.sort, c.status, c.deleted, c.create_time,
+        co.college_name, m.major_name, u.real_name AS counselor_name
     </sql>
 
     <!-- 分页查询：keyword 模糊 编码/名称；collegeId / majorId / grade 精确过滤；deleted 条件式 -->
@@ -15,6 +15,7 @@
         FROM edu_class c
         LEFT JOIN edu_college co ON co.id = c.college_id
         LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user u ON u.id = c.counselor_id
         <where>
             <if test="keyword != null and keyword != ''">
                 AND (c.class_name LIKE CONCAT('%', #{keyword}, '%')
@@ -44,34 +45,45 @@
         </where>
     </select>
 
-    <!-- 按主键查询（两级 JOIN 带名称，只查未删除） -->
+    <!-- 按主键查询（联查带名称，只查未删除） -->
     <select id="findById" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
         SELECT <include refid="classVoColumns"/>
         FROM edu_class c
         LEFT JOIN edu_college co ON co.id = c.college_id
         LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user u ON u.id = c.counselor_id
         WHERE c.id = #{id} AND c.deleted = 0
     </select>
 
     <!-- 不限删除状态查询（编辑/删除前校验用，返回实体） -->
     <select id="findByIdAny" resultType="EduClass">
-        SELECT id, class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time
+        SELECT id, class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time
         FROM edu_class WHERE id = #{id}
     </select>
 
     <!-- 按编码查询（查重用，含已删——防软删后同码重建） -->
     <select id="findByCode" resultType="EduClass">
-        SELECT id, class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time
+        SELECT id, class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time
         FROM edu_class WHERE class_code = #{classCode}
+    </select>
+
+    <!-- 数据权限「本班」：某辅导员带的未删班级 ID -->
+    <select id="findIdsByCounselorId" resultType="long">
+        SELECT id FROM edu_class WHERE counselor_id = #{counselorId} AND deleted = 0 ORDER BY id
+    </select>
+
+    <!-- 删除班级前的引用检查：该班级下未删学生姓名（第 9 课加：阻止删除并提示名单） -->
+    <select id="findStudentNamesByClassId" resultType="string">
+        SELECT s.name FROM stu_student s WHERE s.class_id = #{classId} AND s.deleted = 0 ORDER BY s.id
     </select>
 
     <!-- 新增（deleted 恒为 0） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO edu_class (class_code, class_name, grade, college_id, major_id, sort, status, deleted, create_time)
-        VALUES (#{classCode}, #{className}, #{grade}, #{collegeId}, #{majorId}, #{sort}, #{status}, 0, #{createTime})
+        INSERT INTO edu_class (class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time)
+        VALUES (#{classCode}, #{className}, #{grade}, #{collegeId}, #{majorId}, #{counselorId}, #{sort}, #{status}, 0, #{createTime})
     </insert>
 
-    <!-- 编辑：动态 SET 不含 class_code（引用键不可变）；college_id / major_id 可改（转专业/转学院场景） -->
+    <!-- 编辑：动态 SET 不含 class_code（引用键不可变）；college_id / major_id / counselor_id 可改 -->
     <update id="update">
         UPDATE edu_class
         <set>
@@ -79,6 +91,7 @@
             <if test="grade != null and grade != ''">grade = #{grade},</if>
             <if test="collegeId != null">college_id = #{collegeId},</if>
             <if test="majorId != null">major_id = #{majorId},</if>
+            <if test="counselorId != null">counselor_id = #{counselorId},</if>
             <if test="sort != null">sort = #{sort},</if>
             <if test="status != null">status = #{status},</if>
         </set>
@@ -90,7 +103,7 @@
         UPDATE edu_class SET deleted = 1 WHERE id = #{id}
     </update>
 
-    <!-- 彻底删除（口径见 EduClassServiceImpl TODO-6 注释） -->
+    <!-- 彻底删除（物理 DELETE；Service 层保证无学生引用） -->
     <delete id="hardDeleteById">
         DELETE FROM edu_class WHERE id = #{id}
     </delete>

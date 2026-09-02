@@ -43,9 +43,9 @@
         SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode}
     </select>
 
-    <!-- 删除学院前的引用检查：统计该学院下专业数（引用保护链第 1 环） -->
-    <select id="countMajorByCollegeId" resultType="long">
-        SELECT COUNT(*) FROM edu_major WHERE college_id = #{collegeId}
+    <!-- 删除学院前的引用检查：该学院下未删除的专业名（阻止删除并提示名单；已软删的不算业务关联） -->
+    <select id="findMajorNamesByCollegeId" resultType="string">
+        SELECT major_name FROM edu_major WHERE college_id = #{collegeId} AND deleted = 0 ORDER BY id
     </select>
 
     <!-- 新增：useGeneratedKeys 把自增主键回填到实体 id -->

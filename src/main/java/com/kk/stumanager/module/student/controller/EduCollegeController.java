@@ -31,7 +31,7 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>学院分页查询、详情、新增、修改、删除（逻辑删除）。</p>
+ * <p>学院分页查询、详情、新增、修改、删除（逻辑删除）、彻底删除。</p>
  */
 @Slf4j
 @RestController
@@ -57,9 +57,7 @@ public class EduCollegeController {
     @GetMapping("/page")
     public Result<PageResult<EduCollegeVO>> page(@ModelAttribute EduCollegeQuery query, HttpServletRequest request) {
         log.info("用户[{}] 请求[分页查询学院 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        // TODO-1: PageResult<EduCollege> page = eduCollegeService.page(query);
-        //       List<EduCollegeVO> records = page.getRecords().stream().map(EduCollegeVO::from).toList();
-        //       return Result.success(new PageResult<>(page.getTotal(), records));
+        // Service 返回实体分页，这里用 Stream 逐个转 VO（学院无联表字段，实体→VO 即可）
         PageResult<EduCollege> page = eduCollegeService.page(query);
         List<EduCollegeVO> records = page.getRecords().stream().map(EduCollegeVO::from).toList();
         return Result.success(new PageResult<>(page.getTotal(), records));
@@ -78,7 +76,7 @@ public class EduCollegeController {
     @GetMapping("/{id}")
     public Result<EduCollegeVO> getById(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询学院详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // 手写 SQL 风格：Service 的 findById 自带 404 兜底，这里直接转换 VO
+        // Service 的 findById 自带 404 兜底，这里转 VO 后包装返回
         return Result.success(EduCollegeVO.from(eduCollegeService.findById(id)));
     }
 
@@ -96,7 +94,7 @@ public class EduCollegeController {
     @PostMapping
     public Result<Long> create(@RequestBody @Valid EduCollegeCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增学院 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getCollegeCode(), IPUtils.getClientIp(request));
-        // TODO-3: return Result.success(eduCollegeService.create(dto));
+        // @Valid 触发 DTO 校验注解，失败由全局异常处理器转 400
         return Result.success(eduCollegeService.create(dto));
     }
 
@@ -115,7 +113,7 @@ public class EduCollegeController {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid EduCollegeCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改学院 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-4: eduCollegeService.update(id, dto); return Result.success();
+        // 修改类接口不返回数据，用 Result<Void> 表示「无业务数据」
         eduCollegeService.update(id, dto);
         return Result.success();
     }
@@ -134,7 +132,6 @@ public class EduCollegeController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除学院 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-5: eduCollegeService.delete(id); return Result.success();
         eduCollegeService.delete(id);
         return Result.success();
     }

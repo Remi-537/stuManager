@@ -31,6 +31,12 @@ public interface EduClassMapper {
     /** 按编码查询（查重用，查全部含已删） */
     EduClass findByCode(String classCode);
 
+    /** 某辅导员带的班级 ID 列表（数据权限「本班」：edu_class.counselor_id = 当前用户） */
+    List<Long> findIdsByCounselorId(Long counselorId);
+
+    /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删，第 9 课加） */
+    List<String> findStudentNamesByClassId(Long classId);
+
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduClass eduClass);
 

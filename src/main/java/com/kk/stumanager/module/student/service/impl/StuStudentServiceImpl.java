@@ -1,0 +1,230 @@
+package com.kk.stumanager.module.student.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentQuery;
+import com.kk.stumanager.module.student.entity.EduClass;
+import com.kk.stumanager.module.student.entity.StuStudent;
+import com.kk.stumanager.module.student.mapper.EduClassMapper;
+import com.kk.stumanager.module.student.mapper.StuStudentMapper;
+import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.StuStudentVO;
+import com.kk.stumanager.module.system.dto.SysUserRegister;
+import com.kk.stumanager.module.system.dto.SysUserUpdate;
+import com.kk.stumanager.module.system.entity.SysRole;
+import com.kk.stumanager.module.system.service.SysRoleService;
+import com.kk.stumanager.module.system.service.SysUserService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 学生档案业务实现。
+ *
+ * 第 9 课两大新知识点：
+ * ① 数据权限第一版：Service 层按当前登录角色手工拼查询范围——
+ *    admin 全部 / 书记本院（sys_user.college_id）/ 辅导员本班（edu_class.counselor_id）/ 学生本人；
+ *    架构文档 8.3 的渐进路线：先手动拼条件学会「为什么」，阶段 7 再升级拦截器方案。
+ * ② 建档 = 跨模块事务双写：建登录账号（system 模块）+ 写档案（student 模块），
+ *    任一步失败整体回滚（@Transactional 的传播默认 REQUIRED，内层服务加入外层事务）。
+ */
+@Service
+public class StuStudentServiceImpl implements StuStudentService {
+
+    private final StuStudentMapper stuStudentMapper;
+    private final EduClassMapper eduClassMapper;       // 班级存在性校验 + 辅导员「本班」范围
+    private final SysUserService sysUserService;       // 跨模块只走 Service 接口（模块边界规则）
+    private final SysRoleService sysRoleService;       // 建档时找「学生」角色
+
+    public StuStudentServiceImpl(StuStudentMapper stuStudentMapper, EduClassMapper eduClassMapper,
+                                 SysUserService sysUserService, SysRoleService sysRoleService) {
+        this.stuStudentMapper = stuStudentMapper;
+        this.eduClassMapper = eduClassMapper;
+        this.sysUserService = sysUserService;
+        this.sysRoleService = sysRoleService;
+    }
+
+    @Override
+    public PageResult<StuStudentVO> page(StuStudentQuery query) {
+        // ① 数据权限第一版：把「当前角色能看哪些行」翻译成查询条件（见 applyScope）
+        applyScope(query);
+        // 辅导员没带任何班 → 直接返回空页（XML 的 <foreach> 无法表达空 IN 列表）
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return new PageResult<>(0, List.of());
+        }
+        // ② 分页参数兜底 + 只查未删除 + 算偏移量
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        query.setDeleted(0);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // ③ 先查总数再查当前页（XML 五表 JOIN 一次带全展示字段，避免 N+1）
+        long total = stuStudentMapper.findCountByQuery(query);
+        List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
+        // ④ 身份证脱敏输出（安全红线：敏感字段不出网）
+        list.forEach(vo -> vo.setIdCard(maskIdCard(vo.getIdCard())));
+        return new PageResult<>(total, list);
+    }
+
+    @Override
+    public StuStudentVO findById(Long id) {
+        // 查不到 → 404（XML 只查未删除）
+        StuStudentVO vo = stuStudentMapper.findById(id);
+        if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
+        // 越权防护：详情也必须过数据权限复核（不能只信前端传的 id）
+        assertVisible(vo.getUserId(), vo.getClassId());
+        vo.setIdCard(maskIdCard(vo.getIdCard()));
+        return vo;
+    }
+
+    @Override
+    @Transactional
+    public Long create(StuStudentCreate dto) {
+        // ① 学号查重（学号=登录账号 username，sys_user 全局唯一）
+        if (sysUserService.findByUsername(dto.getStudentNo()) != null) {
+            throw new BusinessException("学号已存在: " + dto.getStudentNo());
+        }
+        // ② 跨模块建登录账号（复用 system 模块的注册逻辑；事务传播 REQUIRED → 与档案写入同一事务）
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername(dto.getStudentNo());
+        reg.setPassword("123456");   // 初始密码（生产环境应发随机初始密码并强制首登修改）
+        reg.setRealName(dto.getName());
+        Long userId = sysUserService.register(reg);
+        // ③ 回填业务编号（学号唯一主权在 sys_user.user_no，档案表不重复存学号——素材 3.3）
+        SysUserUpdate upd = new SysUserUpdate();
+        upd.setUserNo(dto.getStudentNo());
+        sysUserService.update(userId, upd);
+        // ④ 分配「学生」角色（findAll 后流式过滤 role_code；生产可缓存）
+        Long studentRoleId = sysRoleService.findAll().stream()
+                .filter(r -> "student".equals(r.getRoleCode()))
+                .map(SysRole::getId)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException("学生角色未初始化，无法建档"));
+        sysUserService.assignRoles(userId, List.of(studentRoleId));
+        // ⑤ 班级存在性校验（可空=未分班；逻辑外键的应用层校验）
+        if (dto.getClassId() != null && eduClassMapper.findByIdAny(dto.getClassId()) == null) {
+            throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+        }
+        // ⑥ 组装档案实体并落库（gender/status 空→默认 0）
+        StuStudent s = new StuStudent();
+        s.setUserId(userId);
+        s.setName(dto.getName());
+        s.setGender(dto.getGender() == null ? 0 : dto.getGender());
+        s.setBirthDate(dto.getBirthDate());
+        s.setIdCard(dto.getIdCard());
+        s.setPhone(dto.getPhone());
+        s.setNativePlace(dto.getNativePlace());
+        s.setClassId(dto.getClassId());
+        s.setEnrollYear(dto.getEnrollYear());
+        s.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
+        s.setDormBuilding(dto.getDormBuilding());
+        s.setDormRoom(dto.getDormRoom());
+        s.setCreateTime(LocalDateTime.now());
+        stuStudentMapper.insert(s);
+        return s.getId();
+    }
+
+    @Override
+    public void update(Long id, StuStudentCreate dto) {
+        // ① 先查（未删）+ 数据权限复核
+        StuStudentVO vo = stuStudentMapper.findById(id);
+        if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
+        assertVisible(vo.getUserId(), vo.getClassId());
+        // ② 班级存在性校验（若传了 classId，转班目标必须存在）
+        if (dto.getClassId() != null && eduClassMapper.findByIdAny(dto.getClassId()) == null) {
+            throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+        }
+        // ③ 「基于查出的实体改造」：只覆盖可改字段；userId 是引用键，故意不 set
+        StuStudent s = stuStudentMapper.findByIdAny(id);
+        s.setName(dto.getName());
+        s.setGender(dto.getGender());
+        s.setBirthDate(dto.getBirthDate());
+        s.setIdCard(dto.getIdCard());
+        s.setPhone(dto.getPhone());
+        s.setNativePlace(dto.getNativePlace());
+        s.setClassId(dto.getClassId());
+        s.setEnrollYear(dto.getEnrollYear());
+        s.setStatus(dto.getStatus());
+        s.setDormBuilding(dto.getDormBuilding());
+        s.setDormRoom(dto.getDormRoom());
+        // ④ 动态 UPDATE：XML 的 <set> 跳过 null 字段，保持原值
+        stuStudentMapper.update(s);
+    }
+
+    @Override
+    public void delete(Long id) {
+        // ① 404 兜底 + 数据权限复核（不能删别人范围的学生）
+        StuStudentVO vo = stuStudentMapper.findById(id);
+        if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
+        assertVisible(vo.getUserId(), vo.getClassId());
+        // ② 软删只是 UPDATE deleted=1，档案保留（审计要求）
+        stuStudentMapper.softDeleteById(id);
+    }
+
+    @Override
+    public void deleteHard(Long id) {
+        // ① 用 findByIdAny（不过滤 deleted）+ 数据权限复核
+        StuStudent s = stuStudentMapper.findByIdAny(id);
+        if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
+        assertVisible(s.getUserId(), s.getClassId());
+        // ② 物理 DELETE，不可恢复（口径统一：前端弹窗二次确认兜底）
+        stuStudentMapper.hardDeleteById(id);
+    }
+
+    // ===== 数据权限第一版（架构文档 8.3：先手动拼条件，学会「为什么」） =====
+
+    /** 查询范围：把「当前角色能看哪些行」翻译成查询条件（角色优先级：admin > counselor > secretary > 本人） */
+    private void applyScope(StuStudentQuery query) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) {
+            return;   // 管理员：不附加任何过滤，能看全部
+        }
+        if (roles.contains("counselor")) {
+            // 辅导员：本班 = 自己当辅导员的班级（edu_class.counselor_id = 当前用户）
+            query.setClassIds(eduClassMapper.findIdsByCounselorId(uid));
+            return;
+        }
+        if (roles.contains("secretary")) {
+            // 书记：本院 = 自己归属的学院（sys_user.college_id，管理员在用户编辑里维护）
+            query.setCollegeId(sysUserService.findById(uid).getCollegeId());
+            return;
+        }
+        // 学生 / 学生管理员 / 其他角色：本人档案（最安全的默认值）
+        query.setUserId(uid);
+    }
+
+    /** 越权防护：详情/编辑/删除前复核「这条记录是否在我的数据范围内」（不能只信前端传的 id） */
+    private void assertVisible(Long studentUserId, Long classId) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            // 辅导员：该生在我带的班级里才放行
+            if (classId != null && eduClassMapper.findIdsByCounselorId(uid).contains(classId)) return;
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+        }
+        if (roles.contains("secretary")) {
+            // 书记：该生所在班级属于我的学院才放行
+            Long myCollege = sysUserService.findById(uid).getCollegeId();
+            if (classId != null) {
+                EduClass c = eduClassMapper.findByIdAny(classId);
+                if (c != null && myCollege != null && myCollege.equals(c.getCollegeId())) return;
+            }
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+        }
+        // 学生本人：userId 相等才放行（Long 比较值用 equals，不能用 ==）
+        if (studentUserId.equals(uid)) return;
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+    }
+
+    /** 身份证脱敏：保留前 4 后 4，中间打码（安全红线：敏感字段不出网） */
+    private static String maskIdCard(String idCard) {
+        if (idCard == null || idCard.length() < 8) return idCard;
+        return idCard.substring(0, 4) + "********" + idCard.substring(idCard.length() - 4);
+    }
+}

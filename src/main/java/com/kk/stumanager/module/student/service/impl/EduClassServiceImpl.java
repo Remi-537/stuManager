@@ -10,19 +10,21 @@ import com.kk.stumanager.module.student.entity.EduMajor;
 import com.kk.stumanager.module.student.mapper.EduClassMapper;
 import com.kk.stumanager.module.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.module.student.mapper.EduMajorMapper;
+import com.kk.stumanager.module.student.mapper.StuStudentMapper;
 import com.kk.stumanager.module.student.service.EduClassService;
 import com.kk.stumanager.module.student.vo.EduClassVO;
+import com.kk.stumanager.module.system.service.SysUserService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 班级业务实现（手写 SQL 风格）。
  *
- * 与专业模块的区别有两点（本课新知识点）：
- * ① 班级同时挂学院+专业——create/update 要做「一致性校验」：专业必须属于所选学院；
- * ② 分页/详情返回 VO，带三表 JOIN 的 collegeName + majorName。
+ * 第 8 课知识点：① 一致性校验（专业必须属于学院）；② 三表 JOIN。
+ * 第 9 课增补：① 辅导员字段（counselor_id，数据权限「本班」的来源）；② 删除前检查学生引用（第三环闸门）。
  */
 @Service
 public class EduClassServiceImpl implements EduClassService {
@@ -30,32 +32,35 @@ public class EduClassServiceImpl implements EduClassService {
     private final EduClassMapper eduClassMapper;
     private final EduCollegeMapper eduCollegeMapper;   // 学院存在性校验
     private final EduMajorMapper eduMajorMapper;       // 专业存在性 + 一致性校验
+    private final StuStudentMapper stuStudentMapper;   // 删除班级前检查学生引用（第 9 课）
+    private final SysUserService sysUserService;       // 辅导员存在性校验（跨模块只走 Service 接口）
 
     public EduClassServiceImpl(EduClassMapper eduClassMapper,
                                EduCollegeMapper eduCollegeMapper,
-                               EduMajorMapper eduMajorMapper) {
+                               EduMajorMapper eduMajorMapper,
+                               StuStudentMapper stuStudentMapper,
+                               SysUserService sysUserService) {
         this.eduClassMapper = eduClassMapper;
         this.eduCollegeMapper = eduCollegeMapper;
         this.eduMajorMapper = eduMajorMapper;
+        this.stuStudentMapper = stuStudentMapper;
+        this.sysUserService = sysUserService;
     }
 
     @Override
     public PageResult<EduClassVO> page(EduClassQuery query) {
-        // TODO-1 分页三步走（照 EduMajorServiceImpl.page）：
-        //   ① pageNum/pageSize 空或 <1 时兜底 1/10
-        //   ② query.setDeleted(0)（默认只查未删除）
-        //   ③ query.setOffset((long)(pageNum-1)*pageSize)
-        //   ④ long total = eduClassMapper.findCountByQuery(query);
-        //      List<EduClassVO> list = eduClassMapper.findByQuery(query);
-        //      return new PageResult<>(total, list);
+        // ① 分页参数兜底：页码/页大小为空或小于 1 时给默认值（前端不传也能用）
         if (query.getPageNum() == null || query.getPageNum() < 1) {
             query.setPageNum(1);
         }
         if (query.getPageSize() == null || query.getPageSize() < 1) {
             query.setPageSize(10);
         }
+        // ② 默认只查未删除的数据（软删的班级不进普通列表）
         query.setDeleted(0);
+        // ③ 算偏移量：第 2 页从第 10 条开始；(long) 强转防止两个 int 相乘溢出
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // ④ 先查总数再查当前页：total 给前端分页条用，records 给表格用
         long total = eduClassMapper.findCountByQuery(query);
         List<EduClassVO> list = eduClassMapper.findByQuery(query);
         return new PageResult<>(total, list);
@@ -63,68 +68,68 @@ public class EduClassServiceImpl implements EduClassService {
 
     @Override
     public EduClassVO findById(Long id) {
-        // TODO-2: EduClassVO vo = eduClassMapper.findById(id);
-        //       if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
-        //       return vo;
+        // XML 里是联查（学院+专业+辅导员）后按主键查（只查未删除），查不到返回 null
         EduClassVO vo = eduClassMapper.findById(id);
+        // 查不到 → 抛业务异常，由全局异常处理器统一转成 {code:404}（不让上层去猜 null 的含义）
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
         return vo;
     }
 
     @Override
     public Long create(EduClassCreate dto) {
-        // TODO-3 新增（四步校验 + 组装，①②照抄专业模块，③④是本课新知识点）：
-        //   ① 编码查重：eduClassMapper.findByCode(dto.getClassCode()) != null
-        //        → throw new BusinessException("班级编码已存在: " + dto.getClassCode())
-        //   ② 学院存在：eduCollegeMapper.findById(dto.getCollegeId()) == null
-        //        → throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId())
-        //   ③ 专业存在：EduMajor major = eduMajorMapper.findByIdAny(dto.getMajorId());
-        //        if (major == null) throw new BusinessException("所属专业不存在: majorId=" + dto.getMajorId());
-        //   ④ ★一致性校验：if (!major.getCollegeId().equals(dto.getCollegeId()))
-        //        → throw new BusinessException("所选专业不属于该学院");
-        //        为什么：college_id 与 major_id 是两份数据，数据库不会帮我们保证它们匹配，
-        //        不加这一行就可能出现「软件工程(信息学院) + 外国语学院」的错误组合。
-        //   ⑤ new EduClass() 逐个 set（sort/status 空→0，createTime=now()）
-        //   ⑥ eduClassMapper.insert(eduClass); return eduClass.getId();
+        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建造成混淆）
         if (eduClassMapper.findByCode(dto.getClassCode()) != null) {
             throw new BusinessException("班级编码已存在: " + dto.getClassCode());
         }
+        // ② 学院存在性校验（逻辑外键的应用层校验：数据库没建物理外键，靠代码保证引用有效）
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
+        // ③ 专业存在性校验：用 findByIdAny 拿到专业实体，下一步还要读它的 collegeId
         EduMajor major = eduMajorMapper.findByIdAny(dto.getMajorId());
         if (major == null) {
             throw new BusinessException("所属专业不存在: majorId=" + dto.getMajorId());
         }
-        // ★ 一致性校验：Long 类型比较必须用 equals，不能用 ==（== 比的是对象地址，见下方教学注释）
+        // ④ ★一致性校验：专业必须属于所选学院。
+        //    Long 是对象，比较值必须用 equals（== 比的是对象地址，大数值时必踩坑）
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
             throw new BusinessException("所选专业不属于该学院");
         }
+        // ⑤ 辅导员存在性校验（第 9 课增补；跨模块调用 system 的 Service——模块间只走接口）
+        if (dto.getCounselorId() != null) {
+            try {
+                sysUserService.findById(dto.getCounselorId());   // 查不到会抛 404，翻译成业务话术
+            } catch (BusinessException e) {
+                throw new BusinessException("辅导员不存在: counselorId=" + dto.getCounselorId());
+            }
+        }
+        // ⑥ 组装实体：new 一个空对象逐个 set，数据库列一个都不漏
         EduClass eduClass = new EduClass();
         eduClass.setClassCode(dto.getClassCode());
         eduClass.setClassName(dto.getClassName());
         eduClass.setGrade(dto.getGrade());
         eduClass.setCollegeId(dto.getCollegeId());
         eduClass.setMajorId(dto.getMajorId());
+        eduClass.setCounselorId(dto.getCounselorId());
+        // sort/status 是可选字段：没传就默认 0（三元表达式防空）
         eduClass.setSort(dto.getSort() == null ? 0 : dto.getSort());
         eduClass.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
-        eduClass.setCreateTime(LocalDateTime.now());
+        eduClass.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成，不信任前端
+        // ⑦ 落库：XML 里 useGeneratedKeys 会把自增主键回填到 eduClass.id
         eduClassMapper.insert(eduClass);
         return eduClass.getId();
     }
 
     @Override
     public void update(Long id, EduClassCreate dto) {
-        // TODO-4 编辑（基于实体改造 + 同样的存在性/一致性校验）：
-        //   ① EduClass eduClass = eduClassMapper.findByIdAny(id);
-        //      若 null 或 deleted=1 → throw 404
-        //   ② 学院/专业存在性 + 一致性校验，同 TODO-3 的 ②③④
-        //   ③ setClassName/setGrade/setCollegeId/setMajorId/setSort/setStatus（classCode 不改！）
-        //   ④ eduClassMapper.update(eduClass)
+        // ① 用 findByIdAny（不过滤 deleted）拿到实体——「基于查出来的实体改造」，
+        //    只覆盖要改的字段，避免把 NOT NULL 列写坏（踩坑 11）
         EduClass eduClass = eduClassMapper.findByIdAny(id);
+        // 不存在或已被软删 → 404
         if (eduClass == null || eduClass.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
         }
+        // ② 校验与新增完全一致：学院存在 → 专业存在 → 专业属于学院
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
             throw new BusinessException("所属学院不存在: collegeId=" + dto.getCollegeId());
         }
@@ -135,36 +140,65 @@ public class EduClassServiceImpl implements EduClassService {
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
             throw new BusinessException("所选专业不属于该学院");
         }
+        // ③ 辅导员存在性校验（若传了 counselorId，调整辅导员时目标用户必须存在）
+        if (dto.getCounselorId() != null) {
+            try {
+                sysUserService.findById(dto.getCounselorId());
+            } catch (BusinessException e) {
+                throw new BusinessException("辅导员不存在: counselorId=" + dto.getCounselorId());
+            }
+        }
+        // ④ 只覆盖允许修改的字段；classCode 是业务引用键，故意不 set（编辑契约：编码不可变）
         eduClass.setClassName(dto.getClassName());
         eduClass.setGrade(dto.getGrade());
         eduClass.setCollegeId(dto.getCollegeId());
         eduClass.setMajorId(dto.getMajorId());
+        eduClass.setCounselorId(dto.getCounselorId());
         eduClass.setSort(dto.getSort());
         eduClass.setStatus(dto.getStatus());
+        // ⑤ 动态 UPDATE：XML 的 <set> 会跳过 null 字段，保持数据库原值不变
         eduClassMapper.update(eduClass);
     }
 
     @Override
     public void delete(Long id) {
-        // TODO-5 软删除（照专业模块）：
-        //   ① findByIdAny(id) 为 null 或已删 → 404
-        //   ② eduClassMapper.softDeleteById(id)   ← XML 里是 UPDATE deleted=1
+        // ① 软删前先确认行存在且未被删（重复删除 → 404 而不是静默成功）
         EduClass eduClass = eduClassMapper.findByIdAny(id);
         if (eduClass == null || eduClass.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
         }
+        // ② 第三环闸门（第 9 课）：班级下存在未删除的学生时拒绝，并把名单提示给用户。
+        //    设计决策（答「删班级学生怎么办」）：不级联删除学生档案（有审计价值）、
+        //    不置空 class_id（破坏数据完整性）——只能阻止删除；学生先转班/毕业/退学，班级才允许删。
+        List<String> studentNames = stuStudentMapper.findStudentNamesByClassId(id);
+        if (!studentNames.isEmpty()) {
+            throw new BusinessException("该班级下存在 " + studentNames.size() + " 名学生："
+                    + preview(studentNames) + "，请先转班或处理后再删除");
+        }
+        // ③ 软删只是 UPDATE deleted=1，数据还在库里（可恢复，符合审计要求）
         eduClassMapper.softDeleteById(id);
     }
 
     @Override
     public void deleteHard(Long id) {
-        // TODO-6 彻底删除。三模块已统一口径 B（直接物理删除，前端弹窗二次确认兜底）：
-        //   ① findByIdAny → null → 404
-        //   ② hardDeleteById(id)
+        // ① 物理删除前先确认行存在（不管删除状态，已软删的也允许彻底删除）
         EduClass eduClass = eduClassMapper.findByIdAny(id);
         if (eduClass == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
         }
+        // ② 第三环闸门：同 delete，有学生禁止删
+        List<String> studentNames = stuStudentMapper.findStudentNamesByClassId(id);
+        if (!studentNames.isEmpty()) {
+            throw new BusinessException("该班级下存在 " + studentNames.size() + " 名学生："
+                    + preview(studentNames) + "，请先转班或处理后再删除");
+        }
+        // ③ 物理 DELETE，不可恢复；口径与学院/专业统一：风险由前端弹窗二次确认兜底
         eduClassMapper.hardDeleteById(id);
+    }
+
+    /** 名单预览：最多显示 5 个名称，超出部分用「等」省略 */
+    private static String preview(List<String> names) {
+        String joined = names.stream().limit(5).collect(Collectors.joining("、"));
+        return names.size() > 5 ? joined + " 等" : joined;
     }
 }

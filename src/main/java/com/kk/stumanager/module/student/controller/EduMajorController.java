@@ -23,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 /**
  * 系统维护/专业管理
  *
@@ -55,8 +53,9 @@ public class EduMajorController {
     @SaCheckPermission("system:major:list")
     @GetMapping("/page")
     public Result<PageResult<EduMajorVO>> page(@ModelAttribute EduMajorQuery query, HttpServletRequest request) {
+        // 操作日志：谁（登录ID）+ 做什么 + 从哪来（IP）
         log.info("用户[{}] 请求[分页查询专业 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        // TODO-1: return Result.success(eduMajorService.page(query));
+        // Controller 只转发，业务全在 Service
         return Result.success(eduMajorService.page(query));
     }
 
@@ -73,7 +72,7 @@ public class EduMajorController {
     @GetMapping("/{id}")
     public Result<EduMajorVO> getById(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[查询专业详情 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-2: return Result.success(eduMajorService.findById(id));
+        // Service 自带 404 兜底，这里直接包装成统一返回体
         return Result.success(eduMajorService.findById(id));
     }
 
@@ -91,7 +90,7 @@ public class EduMajorController {
     @PostMapping
     public Result<Long> create(@RequestBody @Valid EduMajorCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增专业 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getMajorCode(), IPUtils.getClientIp(request));
-        // TODO-3: return Result.success(eduMajorService.create(dto));
+        // @Valid 触发 DTO 校验注解，失败由全局异常处理器转 400
         return Result.success(eduMajorService.create(dto));
     }
 
@@ -110,14 +109,15 @@ public class EduMajorController {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid EduMajorCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-4: eduMajorService.update(id, dto); return Result.success();
-        eduMajorService.update(id, dto); return Result.success();
+        // 修改类接口不返回数据，用 Result<Void> 表示「无业务数据」
+        eduMajorService.update(id, dto);
+        return Result.success();
     }
 
     /**
      * 删除专业（软删除）
      *
-     * 权限要求：需登录且拥有 system:major:delete 权限。
+     * 权限要求：需登录且拥有 system:major:delete 权限。专业下存在班级时 code=400。
      *
      * @param id 专业 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -128,7 +128,6 @@ public class EduMajorController {
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[删除专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-5: eduMajorService.delete(id); return Result.success();
         eduMajorService.delete(id);
         return Result.success();
     }
@@ -136,7 +135,7 @@ public class EduMajorController {
     /**
      * 彻底删除专业（物理删除，无需先软删除）
      *
-     * 权限要求：需登录且拥有 system:major:delete 权限。操作不可恢复，前端需弹窗二次确认。
+     * 权限要求：需登录且拥有 system:major:delete 权限。操作不可恢复，前端需弹窗二次确认；专业下存在班级时 code=400。
      *
      * @param id 专业 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -147,7 +146,6 @@ public class EduMajorController {
     @DeleteMapping("/{id}/hard")
     public Result<Void> deleteHard(@PathVariable Long id, HttpServletRequest request) {
         log.info("用户[{}] 请求[彻底删除专业 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        // TODO-6: eduMajorService.deleteHard(id); return Result.success();
         eduMajorService.deleteHard(id);
         return Result.success();
     }

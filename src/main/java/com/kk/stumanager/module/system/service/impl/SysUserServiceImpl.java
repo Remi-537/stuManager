@@ -54,6 +54,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (dto.getRealName() != null) user.setRealName(dto.getRealName());
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
         if (dto.getUserNo() != null) user.setUserNo(dto.getUserNo());
+        if (dto.getCollegeId() != null) user.setCollegeId(dto.getCollegeId());
         if (dto.getPhone() != null) user.setPhone(dto.getPhone());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
         if (dto.getStatus() != null) user.setStatus(dto.getStatus());

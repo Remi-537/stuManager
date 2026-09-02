@@ -31,8 +31,8 @@ public interface EduMajorMapper {
     /** 按编码查询（查重用，查全部含已删） */
     EduMajor findByCode(String majorCode);
 
-    /** 统计某专业下的班级数（删除专业前的引用检查：有班级禁止删） */
-    long countClassByMajorId(Long majorId);
+    /** 某专业下未删除的班级名列表（删除专业前提示关联名单用；只统计未删除的） */
+    List<String> findClassNamesByMajorId(Long majorId);
 
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduMajor major);

@@ -1,0 +1,275 @@
+package com.kk.stumanager.module.student.service;
+
+import cn.dev33.satoken.SaManager;
+import cn.dev33.satoken.context.SaHolder;
+import cn.dev33.satoken.context.SaTokenContext;
+import cn.dev33.satoken.context.SaTokenContextForThreadLocal;
+import cn.dev33.satoken.context.mock.SaRequestForMock;
+import cn.dev33.satoken.context.mock.SaStorageForMock;
+import cn.dev33.satoken.context.model.SaResponse;
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.student.dto.EduClassCreate;
+import com.kk.stumanager.module.student.dto.StuStudentCreate;
+import com.kk.stumanager.module.student.dto.StuStudentQuery;
+import com.kk.stumanager.module.student.vo.StuStudentVO;
+import com.kk.stumanager.module.system.dto.SysUserRegister;
+import com.kk.stumanager.module.system.dto.SysUserUpdate;
+import com.kk.stumanager.module.system.entity.SysRole;
+import com.kk.stumanager.module.system.entity.SysUser;
+import com.kk.stumanager.module.system.service.SysRoleService;
+import com.kk.stumanager.module.system.service.SysUserService;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * 学生档案服务测试（第 9 课）。
+ *
+ * 重点覆盖本课两个新知识点：
+ * ① 建档 = 跨模块事务双写（登录账号 + 学生角色 + 档案）；
+ * ② 数据权限第一版：admin 全部 / 书记本院 / 辅导员本班 / 学生本人 + 越权 403。
+ */
+@SpringBootTest
+@Transactional
+@DisplayName("学生档案服务测试")
+class StuStudentServiceTest {
+
+    @Autowired private StuStudentService stuStudentService;
+    @Autowired private SysUserService sysUserService;
+    @Autowired private SysRoleService sysRoleService;
+    @Autowired private EduClassService eduClassService;
+
+    /** 学号唯一后缀（同一毫秒内多次调用也不会撞） */
+    private static final AtomicInteger SEQ = new AtomicInteger();
+
+    @BeforeEach
+    void initSaContextAndLoginAsAdmin() {
+        // Sa-Token 依赖 Web 请求上下文，纯 Service 测试没有请求——
+        // 用官方 mock（SaRequestForMock/SaStorageForMock）手动初始化上下文，再模拟登录
+        SaTokenContext context = new SaTokenContextForThreadLocal();
+        SaManager.setSaTokenContext(context);
+        context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
+        // 默认以管理员身份跑（数据权限全放行）；角色范围的用例内部自行切换登录态
+        StpUtil.login(1L);
+    }
+
+    @AfterEach
+    void logoutAndClearContext() {
+        StpUtil.logout();
+        SaHolder.getContext().clearContext();   // 清理线程上下文，避免影响后续用例
+    }
+
+    /** 最小可用的响应 mock（Cookie 写入等操作全部空实现，够 Sa-Token 内部调用即可） */
+    private static class MockSaResponse implements SaResponse {
+        @Override public Object getSource() { return null; }
+        @Override public SaResponse setStatus(int sc) { return this; }
+        @Override public SaResponse setHeader(String name, String value) { return this; }
+        @Override public SaResponse addHeader(String name, String value) { return this; }
+        @Override public Object redirect(String url) { return null; }
+    }
+
+    // ===== 工具方法 =====
+
+    private String uniqueNo() {
+        return "UT" + System.currentTimeMillis() + SEQ.incrementAndGet();
+    }
+
+    /** 快捷建档入参：挂种子班级 1（SE2401，计算机学院/软件工程） */
+    private StuStudentCreate dto(String studentNo) {
+        StuStudentCreate d = new StuStudentCreate();
+        d.setStudentNo(studentNo);
+        d.setName("测试学生");
+        d.setGender(1);
+        d.setClassId(1L);
+        d.setEnrollYear("2025");
+        d.setIdCard("110101199001011234");
+        return d;
+    }
+
+    /** 按编码找角色 ID */
+    private Long roleId(String code) {
+        return sysRoleService.findAll().stream()
+                .filter(r -> code.equals(r.getRoleCode()))
+                .map(SysRole::getId).findFirst().orElseThrow();
+    }
+
+    /** 建测试账号（可选角色编码/身份类型/所属学院） */
+    private Long createAccount(String roleCode, Integer userType, Long collegeId) {
+        SysUserRegister reg = new SysUserRegister();
+        reg.setUsername("ut" + uniqueNo());
+        reg.setPassword("123456");
+        reg.setRealName("测试账号");
+        Long uid = sysUserService.register(reg);
+        SysUserUpdate upd = new SysUserUpdate();
+        upd.setUserType(userType);
+        if (collegeId != null) upd.setCollegeId(collegeId);
+        sysUserService.update(uid, upd);
+        if (roleCode != null) sysUserService.assignRoles(uid, List.of(roleId(roleCode)));
+        return uid;
+    }
+
+    // ===== 建档（跨模块事务双写） =====
+
+    @Test
+    @DisplayName("建档-账号与档案双写且带学生角色")
+    void create_shouldCreateAccountAndProfile() {
+        String no = uniqueNo();
+        Long sid = stuStudentService.create(dto(no));
+
+        StuStudentVO vo = stuStudentService.findById(sid);
+        assertThat(vo.getUserNo()).isEqualTo(no);        // 学号主权在 sys_user.user_no
+        assertThat(vo.getUsername()).isEqualTo(no);      // 登录账号 = 学号
+
+        SysUser account = sysUserService.findByUsername(no);
+        assertThat(account.getUserType()).isEqualTo(2);                          // 学生身份
+        assertThat(sysUserService.findRoleCodes(account.getId())).contains("student");   // 学生角色
+    }
+
+    @Test
+    @DisplayName("建档-学号重复拒绝")
+    void create_shouldRejectDuplicateStudentNo() {
+        StuStudentCreate d = dto(uniqueNo());
+        stuStudentService.create(d);
+        BusinessException ex = assertThrows(BusinessException.class, () -> stuStudentService.create(d));
+        assertThat(ex.getMessage()).contains("学号已存在");
+    }
+
+    @Test
+    @DisplayName("建档-班级不存在拒绝")
+    void create_shouldRejectMissingClass() {
+        StuStudentCreate d = dto(uniqueNo());
+        d.setClassId(999999L);
+        BusinessException ex = assertThrows(BusinessException.class, () -> stuStudentService.create(d));
+        assertThat(ex.getMessage()).contains("班级不存在");
+    }
+
+    @Test
+    @DisplayName("详情-身份证脱敏输出")
+    void findById_shouldMaskIdCard() {
+        Long sid = stuStudentService.create(dto(uniqueNo()));
+        StuStudentVO vo = stuStudentService.findById(sid);
+        assertThat(vo.getIdCard()).isEqualTo("1101********1234");   // 前4后4，中间打码
+    }
+
+    // ===== 数据权限第一版 =====
+
+    @Test
+    @DisplayName("数据权限-管理员看全部")
+    void scope_admin_shouldSeeAll() {
+        String no1 = uniqueNo(), no2 = uniqueNo();
+        stuStudentService.create(dto(no1));
+        stuStudentService.create(dto(no2));
+        // @BeforeEach 已登录 admin，不附加任何过滤
+        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
+        assertThat(nos).contains(no1, no2);
+    }
+
+    @Test
+    @DisplayName("数据权限-学生只能看自己，查别人 403")
+    void scope_student_shouldSeeOnlySelf() {
+        String noA = uniqueNo(), noB = uniqueNo();
+        stuStudentService.create(dto(noA));
+        Long sidB = stuStudentService.create(dto(noB));
+        Long uidA = sysUserService.findByUsername(noA).getId();
+
+        StpUtil.logout();
+        StpUtil.login(uidA);   // 切到学生 A 的登录态
+        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        assertThat(page.getTotal()).isEqualTo(1);
+        assertThat(page.getRecords().get(0).getUserNo()).isEqualTo(noA);
+        // 越权查 B 的详情 → 403
+        assertThrows(BusinessException.class, () -> stuStudentService.findById(sidB));
+    }
+
+    @Test
+    @DisplayName("数据权限-辅导员只看本班")
+    void scope_counselor_shouldSeeOwnClasses() {
+        // 建辅导员账号，并给他带一个新班
+        Long counselorId = createAccount("counselor", 1, null);
+        String classCode = uniqueNo();
+        EduClassCreate cc = new EduClassCreate();
+        cc.setClassCode(classCode.substring(0, Math.min(classCode.length(), 20)));   // 截断到 20 位以内
+        cc.setClassName("辅导员测试班");
+        cc.setGrade("2025");
+        cc.setCollegeId(1L);
+        cc.setMajorId(1L);
+        cc.setCounselorId(counselorId);
+        Long classId = eduClassService.create(cc);
+        // 本班学生 C；其他班学生 D（种子班级 1，非他带的班）
+        String noC = uniqueNo();
+        StuStudentCreate c = dto(noC);
+        c.setClassId(classId);
+        stuStudentService.create(c);
+        String noD = uniqueNo();
+        StuStudentCreate d = dto(noD);
+        d.setClassId(1L);
+        Long sidD = stuStudentService.create(d);
+
+        StpUtil.logout();
+        StpUtil.login(counselorId);
+        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        assertThat(page.getTotal()).isEqualTo(1);
+        assertThat(page.getRecords().get(0).getUserNo()).isEqualTo(noC);
+        // 越权查别班学生 → 403
+        assertThrows(BusinessException.class, () -> stuStudentService.findById(sidD));
+    }
+
+    @Test
+    @DisplayName("数据权限-书记只看本院")
+    void scope_secretary_shouldSeeOwnCollege() {
+        Long secretaryId = createAccount("secretary", 1, 1L);   // 归属计算机学院(1)
+        String noE = uniqueNo();
+        StuStudentCreate e = dto(noE);
+        e.setClassId(1L);            // SE2401 → 计算机学院(1)
+        stuStudentService.create(e);
+        String noF = uniqueNo();
+        StuStudentCreate f = dto(noF);
+        f.setClassId(4L);            // EN2401 → 外国语学院(2)
+        Long sidF = stuStudentService.create(f);
+
+        StpUtil.logout();
+        StpUtil.login(secretaryId);
+        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        assertThat(page.getRecords()).allMatch(vo -> vo.getCollegeId() != null && vo.getCollegeId() == 1L);
+        List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
+        assertThat(nos).contains(noE).doesNotContain(noF);
+        // 越权查外院学生 → 403
+        assertThrows(BusinessException.class, () -> stuStudentService.findById(sidF));
+    }
+
+    @Test
+    @DisplayName("越权-学生不能编辑别人的档案")
+    void update_shouldForbidOutOfScope() {
+        String noA = uniqueNo(), noB = uniqueNo();
+        stuStudentService.create(dto(noA));
+        Long sidB = stuStudentService.create(dto(noB));
+        Long uidA = sysUserService.findByUsername(noA).getId();
+
+        StpUtil.logout();
+        StpUtil.login(uidA);
+        assertThrows(BusinessException.class, () -> stuStudentService.update(sidB, dto(noB)));
+    }
+
+    // ===== 软删 =====
+
+    @Test
+    @DisplayName("软删-删除后详情 404")
+    void delete_shouldSoftDelete() {
+        Long sid = stuStudentService.create(dto(uniqueNo()));
+        stuStudentService.delete(sid);
+        assertThrows(BusinessException.class, () -> stuStudentService.findById(sid));
+    }
+}

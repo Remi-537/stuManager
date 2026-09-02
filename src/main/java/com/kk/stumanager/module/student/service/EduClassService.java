@@ -29,6 +29,6 @@ public interface EduClassService {
     /** 软删除 */
     void delete(Long id);
 
-    /** 彻底删除（口径与学院/专业模块统一，见 impl TODO-6） */
+    /** 彻底删除（三模块口径统一：直接物理删除，前端弹窗二次确认兜底） */
     void deleteHard(Long id);
 }
