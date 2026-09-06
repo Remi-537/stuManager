@@ -40,7 +40,7 @@ import java.util.List;
 @Slf4j
 @Validated
 @RestController
-@RequestMapping("/api/system/config")
+@RequestMapping("/system/config")
 public class SysConfigController {
 
     private final SysConfigService sysConfigService;
@@ -56,7 +56,7 @@ public class SysConfigController {
      *
      * @param query 查询条件：keyword（参数键/值模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysConfigVO} 列表
-     * @apiNote GET /api/system/config/page（需登录且拥有 system:config:list 权限）
+     * @apiNote GET /system/config/page（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/page")
@@ -74,7 +74,7 @@ public class SysConfigController {
      *
      * @param id 参数 ID
      * @return 统一返回体，data 为 {@code SysConfigVO}；不存在时 code=404
-     * @apiNote GET /api/system/config/{id}（需登录且拥有 system:config:list 权限）
+     * @apiNote GET /system/config/{id}（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/{id}")
@@ -90,7 +90,7 @@ public class SysConfigController {
      *
      * @param configKey 参数键，如 system.name
      * @return 统一返回体，data 为 {@code SysConfigVO}；参数不存在时 code=404
-     * @apiNote GET /api/system/config/value/{configKey}（需登录）
+     * @apiNote GET /system/config/value/{configKey}（需登录）
      */
     @SaCheckLogin
     @GetMapping("/value/{configKey}")
@@ -110,7 +110,7 @@ public class SysConfigController {
      *
      * @param dto 参数入参：configKey 参数键（2~50位，唯一）、configValue 参数值、remark 备注
      * @return 统一返回体，data 为新参数 ID；键已存在时 code=400
-     * @apiNote POST /api/system/config（需登录且拥有 system:config:add 权限）
+     * @apiNote POST /system/config（需登录且拥有 system:config:add 权限）
      */
     @SaCheckPermission("system:config:add")
     @OperationLog(module = "系统参数", action = "新增参数")
@@ -128,7 +128,7 @@ public class SysConfigController {
      * @param id  参数 ID
      * @param dto 参数入参（仅值/备注生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/system/config/{id}（需登录且拥有 system:config:update 权限）
+     * @apiNote PUT /system/config/{id}（需登录且拥有 system:config:update 权限）
      */
     @SaCheckPermission("system:config:update")
     @OperationLog(module = "系统参数", action = "修改参数")
@@ -146,7 +146,7 @@ public class SysConfigController {
      *
      * @param id 参数 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/system/config/{id}（需登录且拥有 system:config:delete 权限）
+     * @apiNote DELETE /system/config/{id}（需登录且拥有 system:config:delete 权限）
      */
     @SaCheckPermission("system:config:delete")
     @OperationLog(module = "系统参数", action = "删除参数")

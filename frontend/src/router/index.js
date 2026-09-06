@@ -14,6 +14,10 @@ const routes = [
       { path: 'college', name: '学院管理', component: () => import('../views/CollegeManage.vue'), meta: { perm: 'system:college:list' } },
       { path: 'major', name: '专业管理', component: () => import('../views/MajorManage.vue'), meta: { perm: 'system:major:list' } },
       { path: 'class', name: '班级管理', component: () => import('../views/ClassManage.vue'), meta: { perm: 'system:class:list' } },
+      { path: 'student', name: '学生管理', component: () => import('../views/StudentManage.vue'), meta: { perm: 'system:student:list' } },
+      { path: 'leave', name: '我的请假', component: () => import('../views/LeaveManage.vue'), meta: { perm: 'leave:apply' } },
+      { path: 'approve', name: '请假审批', component: () => import('../views/LeaveApprove.vue'), meta: { perm: 'leave:approve' } },
+      { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },
 ]
@@ -28,6 +32,9 @@ const PAGES = [
   { path: '/college', perm: 'system:college:list' },
   { path: '/major', perm: 'system:major:list' },
   { path: '/class', perm: 'system:class:list' },
+  { path: '/student', perm: 'system:student:list' },
+  { path: '/leave', perm: 'leave:apply' },
+  { path: '/approve', perm: 'leave:approve' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）

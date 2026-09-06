@@ -29,3 +29,9 @@ INSERT IGNORE INTO sys_role (role_code, role_name, sort) VALUES
 
 -- 老用户 admin(id=1) 绑定「管理员」角色
 INSERT IGNORE INTO sys_user_role (user_id, role_id) VALUES (1, 1);
+
+-- 演示学生 zhangsan/lisi 绑定「学生」角色（第 11 课补：请假等学生业务需要；
+-- 按 username 关联，不写死用户 id——防 id 漂移，教训见踩坑 7）
+INSERT IGNORE INTO sys_user_role (user_id, role_id)
+SELECT u.id, r.id FROM sys_user u, sys_role r
+WHERE r.role_code = 'student' AND u.username IN ('zhangsan', 'lisi');

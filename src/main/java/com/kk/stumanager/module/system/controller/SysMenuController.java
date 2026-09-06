@@ -26,7 +26,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/system/menu")
+@RequestMapping("/system/menu")
 public class SysMenuController {
 
     private final SysMenuService sysMenuService;
@@ -41,7 +41,7 @@ public class SysMenuController {
      * 权限要求：需登录且拥有 system:role:assign 权限。
      *
      * @return 统一返回体，data 为 {@code SysMenuVO} 树形列表（根节点 children 递归嵌套）
-     * @apiNote GET /api/system/menu/tree（需登录且拥有 system:role:assign 权限）
+     * @apiNote GET /system/menu/tree（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/tree")
@@ -57,7 +57,7 @@ public class SysMenuController {
      *
      * @param roleId 角色 ID
      * @return 统一返回体，data 为菜单 ID 列表（如 [1,2,4]）
-     * @apiNote GET /api/system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
+     * @apiNote GET /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/role-menu/{roleId}")
@@ -74,7 +74,7 @@ public class SysMenuController {
      * @param roleId  角色 ID
      * @param menuIds 菜单 ID 列表（JSON 数组，非空）
      * @return 统一返回体（data 恒为 null）；menuIds 为空时 code=400
-     * @apiNote PUT /api/system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
+     * @apiNote PUT /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @PutMapping("/role-menu/{roleId}")

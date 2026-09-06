@@ -44,7 +44,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/edu/class")
+@RequestMapping("/edu/class")
 public class EduClassController {
 
     private final EduClassService eduClassService;
@@ -60,7 +60,7 @@ public class EduClassController {
      *
      * @param query 查询条件：keyword（编码/名称模糊）、collegeId、majorId、grade、pageNum、pageSize
      * @return 统一返回体，data 为分页结果：records 含 collegeName、majorName（三表联查带出）
-     * @apiNote GET /api/edu/class/page?collegeId=1&majorId=1&grade=2024（需登录且拥有 system:class:list 权限）
+     * @apiNote GET /edu/class/page?collegeId=1&majorId=1&grade=2024（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")
     @GetMapping("/page")
@@ -78,7 +78,7 @@ public class EduClassController {
      *
      * @param id 班级 ID
      * @return 统一返回体，data 为 {@code EduClassVO}（含学院名+专业名）；不存在时 code=404
-     * @apiNote GET /api/edu/class/{id}（需登录且拥有 system:class:list 权限）
+     * @apiNote GET /edu/class/{id}（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")
     @GetMapping("/{id}")
@@ -95,7 +95,7 @@ public class EduClassController {
      *
      * @param dto 班级入参：classCode 编码（唯一）、className 名称、grade 年级、collegeId 学院、majorId 专业（必须属于该学院）、sort、status
      * @return 统一返回体，data 为新班级 ID；编码重复/学院或专业不存在/专业不属于学院时 code=400
-     * @apiNote POST /api/edu/class（需登录且拥有 system:class:add 权限）
+     * @apiNote POST /edu/class（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
     @OperationLog(module = "班级管理", action = "新增班级")
@@ -114,7 +114,7 @@ public class EduClassController {
      * @param id  班级 ID
      * @param dto 班级入参（编码仅作占位，不生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/edu/class/{id}（需登录且拥有 system:class:update 权限）
+     * @apiNote PUT /edu/class/{id}（需登录且拥有 system:class:update 权限）
      */
     @SaCheckPermission("system:class:update")
     @OperationLog(module = "班级管理", action = "修改班级")
@@ -133,7 +133,7 @@ public class EduClassController {
      *
      * @param id 班级 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/class/{id}（需登录且拥有 system:class:delete 权限）
+     * @apiNote DELETE /edu/class/{id}（需登录且拥有 system:class:delete 权限）
      */
     @SaCheckPermission("system:class:delete")
     @OperationLog(module = "班级管理", action = "删除班级")
@@ -151,7 +151,7 @@ public class EduClassController {
      *
      * @param id 班级 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/class/{id}/hard（需登录且拥有 system:class:delete 权限）
+     * @apiNote DELETE /edu/class/{id}/hard（需登录且拥有 system:class:delete 权限）
      */
     @SaCheckPermission("system:class:delete")
     @OperationLog(module = "班级管理", action = "彻底删除班级")
@@ -171,7 +171,7 @@ public class EduClassController {
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file）
      * @return 统一返回体，data 为 {@code EduClassImportResult}（total/success/fail/errors）
-     * @apiNote POST /api/edu/class/import（需登录且拥有 system:class:add 权限）
+     * @apiNote POST /edu/class/import（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
     @OperationLog(module = "班级管理", action = "批量导入")
@@ -189,7 +189,7 @@ public class EduClassController {
      * 权限要求：需登录且拥有 system:class:add 权限。
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file）
-     * @apiNote POST /api/edu/class/import/check（需登录且拥有 system:class:add 权限）
+     * @apiNote POST /edu/class/import/check（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
     @PostMapping("/import/check")
@@ -220,7 +220,7 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:add 权限。
      *
-     * @apiNote GET /api/edu/class/import-template（需登录且拥有 system:class:add 权限）
+     * @apiNote GET /edu/class/import-template（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
     @GetMapping("/import-template")
@@ -246,7 +246,7 @@ public class EduClassController {
      * 权限要求：需登录且拥有 system:class:list 权限。班级无数据权限（不做范围过滤）。
      *
      * @param query 查询条件：keyword、collegeId、majorId、grade（导出忽略分页参数，全量导出）
-     * @apiNote GET /api/edu/class/export?collegeId=1（需登录且拥有 system:class:list 权限）
+     * @apiNote GET /edu/class/export?collegeId=1（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")
     @GetMapping("/export")

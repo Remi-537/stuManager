@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.disc.mapper.DiscCaseMapper">
+
+    <!-- 第 13 课：违纪事件 Mapper XML。
+         【知识点①】resultType 用 VO 全限定名：联表字段装不进实体，返回类型放宽到 VO（架构文档 9.3）；
+         【知识点②】动态 <where>：条件为空时自动省略 WHERE 关键字，避免 "WHERE AND" 语法错误；
+         【知识点③】LIKE 用 CONCAT('%', #{kw}, '%') 预编译拼接，防注入（踩坑 #13）。 -->
+
+    <!-- 新增事件 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO disc_case (student_id, occur_time, location, description, reporter_id, status, deleted, create_time)
+        VALUES (#{studentId}, #{occurTime}, #{location}, #{description}, #{reporterId}, 0, 0, #{createTime})
+    </insert>
+
+    <!-- 分页查询：三表 JOIN（学生/班级/登记人）+ 决定 LEFT JOIN + 数据权限范围条件 -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.disc.vo.DiscCaseVO">
+        SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
+               c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
+               c.status, c.create_time,
+               d.decision_no, d.disc_level, d.status AS decision_status
+        FROM disc_case c
+        LEFT JOIN stu_student s ON s.id = c.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN sys_user u ON u.id = c.reporter_id
+        LEFT JOIN disc_decision d ON d.case_id = c.id
+        <where>
+            c.deleted = 0
+            <if test="status != null"> AND c.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND c.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        </where>
+        ORDER BY c.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 同条件统计总数（条件与分页查询完全一致） -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM disc_case c
+        LEFT JOIN stu_student s ON s.id = c.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        <where>
+            c.deleted = 0
+            <if test="status != null"> AND c.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND c.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        </where>
+    </select>
+
+    <!-- 按主键查询（联表，只查未删除） -->
+    <select id="findById" resultType="com.kk.stumanager.module.disc.vo.DiscCaseVO">
+        SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
+               c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
+               c.status, c.create_time,
+               d.decision_no, d.disc_level, d.status AS decision_status
+        FROM disc_case c
+        LEFT JOIN stu_student s ON s.id = c.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN sys_user u ON u.id = c.reporter_id
+        LEFT JOIN disc_decision d ON d.case_id = c.id
+        WHERE c.id = #{id} AND c.deleted = 0
+    </select>
+
+    <!-- 不限删除状态查询（做决定前校验事件存在性用） -->
+    <select id="findByIdAny" resultType="DiscCase">
+        SELECT id, student_id, occur_time, location, description, reporter_id, status, deleted, create_time
+        FROM disc_case WHERE id = #{id}
+    </select>
+
+    <!-- 改事件状态：0待处理 → 1已处分 -->
+    <update id="updateStatus">
+        UPDATE disc_case SET status = #{status} WHERE id = #{id}
+    </update>
+
+</mapper>

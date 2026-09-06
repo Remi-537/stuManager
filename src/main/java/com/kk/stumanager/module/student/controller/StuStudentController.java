@@ -44,7 +44,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/student")
+@RequestMapping("/student")
 public class StuStudentController {
 
     private final StuStudentService stuStudentService;
@@ -61,7 +61,7 @@ public class StuStudentController {
      *
      * @param query 查询条件：keyword（姓名/学号/账号模糊）、classId、collegeId、status、pageNum、pageSize
      * @return 统一返回体，data 为分页结果：records 含账号+班级链信息，身份证已脱敏
-     * @apiNote GET /api/student/page?classId=1&keyword=张（需登录且拥有 system:student:list 权限）
+     * @apiNote GET /student/page?classId=1&keyword=张（需登录且拥有 system:student:list 权限）
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/page")
@@ -77,7 +77,7 @@ public class StuStudentController {
      *
      * @param id 档案 ID
      * @return 统一返回体，data 为 {@code StuStudentVO}（身份证已脱敏）；不存在时 code=404
-     * @apiNote GET /api/student/{id}（需登录且拥有 system:student:list 权限；数据范围同分页）
+     * @apiNote GET /student/{id}（需登录且拥有 system:student:list 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/{id}")
@@ -93,7 +93,7 @@ public class StuStudentController {
      *
      * @param dto 建档入参：studentNo 学号（同时作为登录账号，初始密码 123456）、name 姓名、classId 班级等
      * @return 统一返回体，data 为新档案 ID；学号重复/班级不存在时 code=400
-     * @apiNote POST /api/student（需登录且拥有 system:student:add 权限）
+     * @apiNote POST /student（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "建档")
@@ -111,7 +111,7 @@ public class StuStudentController {
      * @param id  档案 ID
      * @param dto 编辑入参（学号仅作占位，不生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/student/{id}（需登录且拥有 system:student:update 权限；数据范围同分页）
+     * @apiNote PUT /student/{id}（需登录且拥有 system:student:update 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:update")
     @OperationLog(module = "学生档案", action = "编辑学生")
@@ -129,7 +129,7 @@ public class StuStudentController {
      *
      * @param id 档案 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/student/{id}（需登录且拥有 system:student:delete 权限；数据范围同分页）
+     * @apiNote DELETE /student/{id}（需登录且拥有 system:student:delete 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:delete")
     @OperationLog(module = "学生档案", action = "删除学生")
@@ -148,7 +148,7 @@ public class StuStudentController {
      *
      * @param id 档案 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/student/{id}/hard（需登录且拥有 system:student:delete 权限；数据范围同分页）
+     * @apiNote DELETE /student/{id}/hard（需登录且拥有 system:student:delete 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:delete")
     @OperationLog(module = "学生档案", action = "彻底删除学生")
@@ -168,7 +168,7 @@ public class StuStudentController {
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file）
      * @return 统一返回体，data 为 {@code StuStudentImportResult}（total/success/fail/errors）
-     * @apiNote POST /api/student/import（需登录且拥有 system:student:add 权限）
+     * @apiNote POST /student/import（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "批量导入")
@@ -188,7 +188,7 @@ public class StuStudentController {
      * 用法：先校验拿报告 → 照报告改 Excel → 再正式 POST /import。
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file）
-     * @apiNote POST /api/student/import/check（需登录且拥有 system:student:add 权限）
+     * @apiNote POST /student/import/check（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @PostMapping("/import/check")
@@ -219,7 +219,7 @@ public class StuStudentController {
      *
      * 权限要求：需登录且拥有 system:student:add 权限。
      *
-     * @apiNote GET /api/student/import-template（需登录且拥有 system:student:add 权限）
+     * @apiNote GET /student/import-template（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @GetMapping("/import-template")
@@ -246,7 +246,7 @@ public class StuStudentController {
      * 权限要求：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。
      *
      * @param query 查询条件：classId、collegeId、keyword、status（导出忽略分页参数，全量导出）
-     * @apiNote GET /api/student/export?classId=1（需登录且拥有 system:student:list 权限）
+     * @apiNote GET /student/export?classId=1（需登录且拥有 system:student:list 权限）
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/export")

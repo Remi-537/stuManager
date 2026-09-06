@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/auth")
 public class AuthController {
 
     private final SysUserService sysUserService;
@@ -48,7 +48,7 @@ public class AuthController {
      * @param dto 注册入参：username 登录账号（3~50位）、password 密码（6~100位）、
      *            realName 姓名（可选）、phone 电话（可选）、email 邮箱（可选）
      * @return 统一返回体，data 为新用户 ID；账号已存在时 code=400
-     * @apiNote POST /api/auth/register
+     * @apiNote POST /auth/register
      */
     @OperationLog(module = "认证", action = "注册用户")
     @PostMapping("/register")
@@ -65,7 +65,7 @@ public class AuthController {
      * @param dto 登录入参：username 登录账号、password 密码
      * @return 统一返回体，data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/roles/perms，不含密码）；
      *         账号密码错误时 code=401
-     * @apiNote POST /api/auth/login
+     * @apiNote POST /auth/login
      */
     @OperationLog(module = "认证", action = "用户登录")
     @PostMapping("/login")
@@ -86,7 +86,7 @@ public class AuthController {
      * 权限要求：需登录。
      *
      * @return 统一返回体（data 恒为 null）
-     * @apiNote POST /api/auth/logout（需登录）
+     * @apiNote POST /auth/logout（需登录）
      */
     @SaCheckLogin
     @OperationLog(module = "认证", action = "用户退出")
@@ -106,7 +106,7 @@ public class AuthController {
      * 权限要求：需登录。
      *
      * @return 统一返回体，data 为当前用户信息（含角色与权限标识，不含密码）；未登录时 code=401
-     * @apiNote GET /api/auth/me（需登录）
+     * @apiNote GET /auth/me（需登录）
      */
     @SaCheckLogin
     @GetMapping("/me")

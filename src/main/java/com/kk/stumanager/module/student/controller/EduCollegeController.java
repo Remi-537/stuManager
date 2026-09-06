@@ -35,7 +35,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/edu/college")
+@RequestMapping("/edu/college")
 public class EduCollegeController {
 
     private final EduCollegeService eduCollegeService;
@@ -51,7 +51,7 @@ public class EduCollegeController {
      *
      * @param query 查询条件：keyword（学院编码/名称模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code EduCollegeVO} 列表
-     * @apiNote GET /api/edu/college/page?keyword=计算机（需登录且拥有 system:college:list 权限）
+     * @apiNote GET /edu/college/page?keyword=计算机（需登录且拥有 system:college:list 权限）
      */
     @SaCheckPermission("system:college:list")
     @GetMapping("/page")
@@ -70,7 +70,7 @@ public class EduCollegeController {
      *
      * @param id 学院 ID
      * @return 统一返回体，data 为 {@code EduCollegeVO}；不存在时 code=404
-     * @apiNote GET /api/edu/college/{id}（需登录且拥有 system:college:list 权限）
+     * @apiNote GET /edu/college/{id}（需登录且拥有 system:college:list 权限）
      */
     @SaCheckPermission("system:college:list")
     @GetMapping("/{id}")
@@ -87,7 +87,7 @@ public class EduCollegeController {
      *
      * @param dto 学院入参：collegeCode 编码（唯一）、collegeName 名称、sort 排序（可空）、status 状态（可空）
      * @return 统一返回体，data 为新学院 ID；编码已存在时 code=400
-     * @apiNote POST /api/edu/college（需登录且拥有 system:college:add 权限）
+     * @apiNote POST /edu/college（需登录且拥有 system:college:add 权限）
      */
     @SaCheckPermission("system:college:add")
     @OperationLog(module = "学院管理", action = "新增学院")
@@ -106,7 +106,7 @@ public class EduCollegeController {
      * @param id  学院 ID
      * @param dto 学院入参（仅名称/排序/状态生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/edu/college/{id}（需登录且拥有 system:college:update 权限）
+     * @apiNote PUT /edu/college/{id}（需登录且拥有 system:college:update 权限）
      */
     @SaCheckPermission("system:college:update")
     @OperationLog(module = "学院管理", action = "修改学院")
@@ -125,7 +125,7 @@ public class EduCollegeController {
      *
      * @param id 学院 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/college/{id}（需登录且拥有 system:college:delete 权限）
+     * @apiNote DELETE /edu/college/{id}（需登录且拥有 system:college:delete 权限）
      */
     @SaCheckPermission("system:college:delete")
     @OperationLog(module = "学院管理", action = "删除学院")
@@ -143,7 +143,7 @@ public class EduCollegeController {
      *
      * @param id 学院 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/college/{id}/hard（需登录且拥有 system:college:delete 权限）
+     * @apiNote DELETE /edu/college/{id}/hard（需登录且拥有 system:college:delete 权限）
      */
     @SaCheckPermission("system:college:delete")
     @OperationLog(module = "学院管理", action = "彻底删除学院")

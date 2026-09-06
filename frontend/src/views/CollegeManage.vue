@@ -1,6 +1,6 @@
 <template>
   <el-card shadow="never">
-    <!-- 查询条件：GET /api/edu/college/page?keyword=&pageNum=&pageSize= -->
+    <!-- 查询条件：GET /edu/college/page?keyword=&pageNum=&pageSize= -->
     <el-form inline class="toolbar">
       <el-form-item label="关键字">
         <el-input v-model="query.keyword" placeholder="学院编码/名称" clearable style="width: 200px"
@@ -39,7 +39,7 @@
                    :total="total" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
                    :page-sizes="[10, 20, 50]" @current-change="loadColleges" @size-change="loadColleges" />
 
-    <!-- 新增/编辑学院：POST /api/edu/college 或 PUT /api/edu/college/{id} -->
+    <!-- 新增/编辑学院：POST /edu/college 或 PUT /edu/college/{id} -->
     <el-dialog v-model="formVisible" :title="form.id ? `编辑学院 - ${form.collegeName}` : '新增学院'" width="460px">
       <el-form :model="form" label-position="top">
         <el-form-item label="学院编码" required>

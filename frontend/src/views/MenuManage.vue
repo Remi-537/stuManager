@@ -2,7 +2,7 @@
   <el-card shadow="never">
     <div class="toolbar">
       <el-button @click="load">刷新</el-button>
-      <span class="tip">菜单树数据来自 GET /api/system/menu/tree</span>
+      <span class="tip">菜单树数据来自 GET /system/menu/tree</span>
     </div>
     <el-tree v-if="tree.length" :data="tree" :props="{ label: 'menuName', children: 'children' }"
              default-expand-all :expand-on-click-node="false" class="menu-tree">

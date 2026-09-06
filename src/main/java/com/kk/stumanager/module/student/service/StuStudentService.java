@@ -4,6 +4,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
 import com.kk.stumanager.module.student.dto.StuStudentImportResult;
 import com.kk.stumanager.module.student.dto.StuStudentQuery;
+import com.kk.stumanager.module.student.entity.StuStudent;
 import com.kk.stumanager.module.student.vo.StuStudentExport;
 import com.kk.stumanager.module.student.vo.StuStudentVO;
 
@@ -23,6 +24,12 @@ public interface StuStudentService {
 
     /** 按 ID 查询（不存在 404；越权 403——学生只能看自己） */
     StuStudentVO findById(Long id);
+
+    /** 按登录账号 ID 查档案（跨模块业务用：leave 等模块按"登录人 → 学生档案"推导身份；不存在返回 null） */
+    StuStudent findByUserId(Long userId);
+
+    /** 按档案 ID 查实体（不限删除状态；第 12 课加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
+    StuStudent findByIdAny(Long id);
 
     /** 建档：跨模块事务双写（建登录账号+学生角色+档案），返回档案 ID */
     Long create(StuStudentCreate dto);

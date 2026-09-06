@@ -3,12 +3,17 @@ import { ElMessage } from 'element-plus'
 import router from '../router'
 import { useUserStore } from '../stores/user'
 
-// 统一请求实例：baseURL=/api（Vite 代理转发到 8080）
+// 统一请求实例：baseURL = 后端 context-path（context-path 本身就是接口前缀）
+// 开发环境：application-dev.yml context-path=/api-dev → 默认 baseURL /api-dev
+// 生产环境：application-prod.yml context-path=/api → 构建时注入 VITE_API_BASE_URL=/api
+// 控制器已不含 /api 前缀（第 12 课后重构），完整 URL = baseURL + '/模块/实体/动作'
 // withCredentials: 让浏览器携带 Cookie（Sa-Token 登录后 Set-Cookie，名字以后端配置为准，前端不关心）
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api-dev'
+
 const http = axios.create({
-  baseURL: '/api',
-  timeout: 10000,
-  withCredentials: true,
+  baseURL,
+  timeout: 30000,
+  withCredentials: true, // 携带 Cookie
 })
 
 // 响应拦截器：后端所有响应都是 {code, msg, data}（HTTP 状态码恒为 200）

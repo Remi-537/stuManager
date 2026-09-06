@@ -35,7 +35,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/system/dict/type")
+@RequestMapping("/system/dict/type")
 public class SysDictTypeController {
 
     private final SysDictTypeService sysDictTypeService;
@@ -51,7 +51,7 @@ public class SysDictTypeController {
      *
      * @param query 查询条件：keyword（类型编码/名称模糊）、pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictTypeVO} 列表
-     * @apiNote GET /api/system/dict/type/page（需登录且拥有 system:dict:list 权限）
+     * @apiNote GET /system/dict/type/page（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/page")
@@ -69,7 +69,7 @@ public class SysDictTypeController {
      *
      * @param id 类型 ID
      * @return 统一返回体，data 为 {@code SysDictTypeVO}；不存在时 code=404
-     * @apiNote GET /api/system/dict/type/{id}（需登录且拥有 system:dict:list 权限）
+     * @apiNote GET /system/dict/type/{id}（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/{id}")
@@ -86,7 +86,7 @@ public class SysDictTypeController {
      * @param dto 类型入参：dictCode 编码（2~50位，唯一）、dictName 名称、
      *            status 状态（可空默认0）、remark 备注
      * @return 统一返回体，data 为新类型 ID；编码已存在时 code=400
-     * @apiNote POST /api/system/dict/type（需登录且拥有 system:dict:add 权限）
+     * @apiNote POST /system/dict/type（需登录且拥有 system:dict:add 权限）
      */
     @SaCheckPermission("system:dict:add")
     @OperationLog(module = "字典管理", action = "新增字典类型")
@@ -104,7 +104,7 @@ public class SysDictTypeController {
      * @param id  类型 ID
      * @param dto 类型入参（仅名称/状态/备注生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/system/dict/type/{id}（需登录且拥有 system:dict:update 权限）
+     * @apiNote PUT /system/dict/type/{id}（需登录且拥有 system:dict:update 权限）
      */
     @SaCheckPermission("system:dict:update")
     @OperationLog(module = "字典管理", action = "修改字典类型")
@@ -122,7 +122,7 @@ public class SysDictTypeController {
      *
      * @param id 类型 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/system/dict/type/{id}（需登录且拥有 system:dict:delete 权限）
+     * @apiNote DELETE /system/dict/type/{id}（需登录且拥有 system:dict:delete 权限）
      */
     @SaCheckPermission("system:dict:delete")
     @OperationLog(module = "字典管理", action = "删除字典类型")

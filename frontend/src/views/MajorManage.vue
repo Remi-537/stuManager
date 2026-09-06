@@ -1,6 +1,6 @@
 <template>
   <el-card shadow="never">
-    <!-- 查询条件：GET /api/edu/major/page?keyword=&collegeId=&pageNum=&pageSize= -->
+    <!-- 查询条件：GET /edu/major/page?keyword=&collegeId=&pageNum=&pageSize= -->
     <el-form inline class="toolbar">
       <el-form-item label="关键字">
         <el-input v-model="query.keyword" placeholder="专业编码/名称" clearable style="width: 200px"
@@ -49,7 +49,7 @@
                    :total="total" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
                    :page-sizes="[10, 20, 50]" @current-change="loadMajors" @size-change="loadMajors" />
 
-    <!-- 新增/编辑专业：POST /api/edu/major 或 PUT /api/edu/major/{id} -->
+    <!-- 新增/编辑专业：POST /edu/major 或 PUT /edu/major/{id} -->
     <el-dialog v-model="formVisible" :title="form.id ? `编辑专业 - ${form.majorName}` : '新增专业'" width="460px">
       <el-form :model="form" label-position="top">
         <el-form-item label="专业编码" required>

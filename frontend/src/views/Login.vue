@@ -15,7 +15,7 @@
       </el-form>
     </el-card>
 
-    <!-- 注册弹窗：对接 POST /api/auth/register -->
+    <!-- 注册弹窗：对接 POST /auth/register -->
     <el-dialog v-model="registerVisible" title="注册新账号" width="420px">
       <el-form ref="regFormRef" :model="regForm" :rules="regRules" label-position="top">
         <el-form-item label="登录账号（3~50 位）" prop="username">

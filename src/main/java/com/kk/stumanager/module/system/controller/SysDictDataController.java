@@ -39,7 +39,7 @@ import java.util.List;
 @Slf4j
 @Validated
 @RestController
-@RequestMapping("/api/system/dict/data")
+@RequestMapping("/system/dict/data")
 public class SysDictDataController {
 
     private final SysDictDataService sysDictDataService;
@@ -56,7 +56,7 @@ public class SysDictDataController {
      * @param query 查询条件：dictCode（所属类型编码，如 gender）、keyword（标签/值模糊）、
      *              pageNum（页码）、pageSize（每页条数）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictDataVO} 列表
-     * @apiNote GET /api/system/dict/data/page?dictCode=gender（需登录且拥有 system:dict:list 权限）
+     * @apiNote GET /system/dict/data/page?dictCode=gender（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/page")
@@ -74,7 +74,7 @@ public class SysDictDataController {
      *
      * @param id 数据 ID
      * @return 统一返回体，data 为 {@code SysDictDataVO}；不存在时 code=404
-     * @apiNote GET /api/system/dict/data/{id}（需登录且拥有 system:dict:list 权限）
+     * @apiNote GET /system/dict/data/{id}（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/{id}")
@@ -91,7 +91,7 @@ public class SysDictDataController {
      * @param dto 数据入参：dictCode 所属类型编码、dictLabel 展示标签、dictValue 存储值（同类型下唯一）、
      *            sort 排序（可空默认0）、status 状态（可空默认0）、remark 备注
      * @return 统一返回体，data 为新数据 ID；同编码下值重复时 code=400
-     * @apiNote POST /api/system/dict/data（需登录且拥有 system:dict:add 权限）
+     * @apiNote POST /system/dict/data（需登录且拥有 system:dict:add 权限）
      */
     @SaCheckPermission("system:dict:add")
     @OperationLog(module = "字典管理", action = "新增字典数据")
@@ -109,7 +109,7 @@ public class SysDictDataController {
      * @param id  数据 ID
      * @param dto 数据入参（仅标签/排序/状态/备注生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/system/dict/data/{id}（需登录且拥有 system:dict:update 权限）
+     * @apiNote PUT /system/dict/data/{id}（需登录且拥有 system:dict:update 权限）
      */
     @SaCheckPermission("system:dict:update")
     @OperationLog(module = "字典管理", action = "修改字典数据")
@@ -127,7 +127,7 @@ public class SysDictDataController {
      *
      * @param id 数据 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/system/dict/data/{id}（需登录且拥有 system:dict:delete 权限）
+     * @apiNote DELETE /system/dict/data/{id}（需登录且拥有 system:dict:delete 权限）
      */
     @SaCheckPermission("system:dict:delete")
     @OperationLog(module = "字典管理", action = "删除字典数据")
@@ -145,7 +145,7 @@ public class SysDictDataController {
      *
      * @param dictCode 字典类型编码，如 gender / leave_type
      * @return 统一返回体，data 为 {@code SysDictDataVO} 列表（仅启用项，按 sort 升序，label/value 对）
-     * @apiNote GET /api/system/dict/data/options/{dictCode}（需登录）
+     * @apiNote GET /system/dict/data/options/{dictCode}（需登录）
      */
     @SaCheckLogin
     @GetMapping("/options/{dictCode}")

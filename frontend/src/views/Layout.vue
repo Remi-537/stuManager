@@ -9,6 +9,10 @@
         <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 学生管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('leave:apply') && store.roles.includes('student')" index="/leave">📝 我的请假</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('leave:approve') && !store.roles.includes('student')" index="/approve">✅ 请假审批</el-menu-item>
+        <el-menu-item index="/message">🔔 我的消息</el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -16,6 +20,9 @@
       <el-header class="header">
         <span class="page-title">{{ $route.name }}</span>
         <div class="user-box">
+          <el-badge :value="unread" :hidden="unread === 0" :max="99" class="msg-badge">
+            <el-button link @click="goMessages" title="我的消息">🔔</el-button>
+          </el-badge>
           <span class="nickname">{{ store.userInfo?.realName || store.userInfo?.username }}</span>
           <el-tag v-for="r in store.roles" :key="r" size="small" type="info">{{ r }}</el-tag>
           <el-button link type="danger" @click="handleLogout">退出登录</el-button>
@@ -27,16 +34,43 @@
 </template>
 
 <script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout } from '../api/auth'
+import { getUnreadCount } from '../api/message'
 import { useUserStore } from '../stores/user'
 
 const router = useRouter()
 const store = useUserStore()
 
+// ===== 未读消息角标：进入布局拉一次 + 每 30 秒轮询（轻量方案，足够教学场景） =====
+const unread = ref(0)
+let timer = null
+
+async function loadUnread() {
+  try {
+    unread.value = await getUnreadCount()
+  } catch (e) {
+    unread.value = 0
+  }
+}
+
+function goMessages() {
+  router.push('/message')
+}
+
+onMounted(() => {
+  loadUnread()
+  timer = setInterval(loadUnread, 30000)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
+
 async function handleLogout() {
-  await logout()          // 对接 POST /api/auth/logout
+  await logout()          // 对接 POST /auth/logout
   store.clear()
   ElMessage.success('已退出登录')
   router.push('/login')
@@ -56,6 +90,7 @@ async function handleLogout() {
 }
 .page-title { font-size: 16px; font-weight: 600; }
 .user-box { display: flex; align-items: center; gap: 8px; }
+.msg-badge { margin-right: 4px; }
 .nickname { font-weight: 500; }
 .main { background: #f5f7fa; }
 </style>

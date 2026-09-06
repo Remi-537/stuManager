@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/edu/major")
+@RequestMapping("/edu/major")
 public class EduMajorController {
 
     private final EduMajorService eduMajorService;
@@ -48,7 +48,7 @@ public class EduMajorController {
      *
      * @param query 查询条件：keyword（专业编码/名称模糊）、collegeId（所属学院）、pageNum、pageSize
      * @return 统一返回体，data 为分页结果：records 含 collegeName（联表带出）
-     * @apiNote GET /api/edu/major/page?collegeId=1&keyword=软件（需登录且拥有 system:major:list 权限）
+     * @apiNote GET /edu/major/page?collegeId=1&keyword=软件（需登录且拥有 system:major:list 权限）
      */
     @SaCheckPermission("system:major:list")
     @GetMapping("/page")
@@ -66,7 +66,7 @@ public class EduMajorController {
      *
      * @param id 专业 ID
      * @return 统一返回体，data 为 {@code EduMajorVO}（含学院名）；不存在时 code=404
-     * @apiNote GET /api/edu/major/{id}（需登录且拥有 system:major:list 权限）
+     * @apiNote GET /edu/major/{id}（需登录且拥有 system:major:list 权限）
      */
     @SaCheckPermission("system:major:list")
     @GetMapping("/{id}")
@@ -83,7 +83,7 @@ public class EduMajorController {
      *
      * @param dto 专业入参：majorCode 编码（唯一）、majorName 名称、collegeId 所属学院（必须存在）、sort、status
      * @return 统一返回体，data 为新专业 ID；编码重复或学院不存在时 code=400
-     * @apiNote POST /api/edu/major（需登录且拥有 system:major:add 权限）
+     * @apiNote POST /edu/major（需登录且拥有 system:major:add 权限）
      */
     @SaCheckPermission("system:major:add")
     @OperationLog(module = "专业管理", action = "新增专业")
@@ -102,7 +102,7 @@ public class EduMajorController {
      * @param id  专业 ID
      * @param dto 专业入参（编码仅作占位，不生效）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /api/edu/major/{id}（需登录且拥有 system:major:update 权限）
+     * @apiNote PUT /edu/major/{id}（需登录且拥有 system:major:update 权限）
      */
     @SaCheckPermission("system:major:update")
     @OperationLog(module = "专业管理", action = "修改专业")
@@ -121,7 +121,7 @@ public class EduMajorController {
      *
      * @param id 专业 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/major/{id}（需登录且拥有 system:major:delete 权限）
+     * @apiNote DELETE /edu/major/{id}（需登录且拥有 system:major:delete 权限）
      */
     @SaCheckPermission("system:major:delete")
     @OperationLog(module = "专业管理", action = "删除专业")
@@ -139,7 +139,7 @@ public class EduMajorController {
      *
      * @param id 专业 ID
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /api/edu/major/{id}/hard（需登录且拥有 system:major:delete 权限）
+     * @apiNote DELETE /edu/major/{id}/hard（需登录且拥有 system:major:delete 权限）
      */
     @SaCheckPermission("system:major:delete")
     @OperationLog(module = "专业管理", action = "彻底删除专业")

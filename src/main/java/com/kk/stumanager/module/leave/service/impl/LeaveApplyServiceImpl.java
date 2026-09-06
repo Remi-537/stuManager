@@ -1,0 +1,344 @@
+package com.kk.stumanager.module.leave.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
+import com.kk.stumanager.module.leave.dto.LeaveApplyCreate;
+import com.kk.stumanager.module.leave.dto.LeaveApplyQuery;
+import com.kk.stumanager.module.leave.dto.LeaveReturnCreate;
+import com.kk.stumanager.module.leave.entity.LeaveApply;
+import com.kk.stumanager.module.leave.entity.LeaveApprove;
+import com.kk.stumanager.module.leave.entity.LeaveStatus;
+import com.kk.stumanager.module.leave.mapper.LeaveApproveMapper;
+import com.kk.stumanager.module.leave.mapper.LeaveApplyMapper;
+import com.kk.stumanager.module.leave.service.LeaveApplyService;
+import com.kk.stumanager.module.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.module.student.entity.StuStudent;
+import com.kk.stumanager.module.student.service.EduClassService;
+import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.EduClassVO;
+import com.kk.stumanager.module.system.entity.SysConfig;
+import com.kk.stumanager.module.system.entity.SysUser;
+import com.kk.stumanager.module.system.service.SysConfigService;
+import com.kk.stumanager.module.system.service.SysDictDataService;
+import com.kk.stumanager.module.system.service.SysMessageService;
+import com.kk.stumanager.module.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 请假申请业务实现（第 11 课：状态机第一步）。
+ *
+ * 本课新知识点：
+ * ① 跨模块只走 Service 接口：leave 模块需要学生档案，调 StuStudentService（接口），
+ *    不直接碰 StuStudentMapper——模块边界规则（架构文档 5.2）；
+ * ② 校验分层：DTO 校验"格式对不对"（非空/长度），Service 校验"合不合理"
+ *    （时间先后、类型在不在字典里）——第 3 课知识点在本课落地；
+ * ③ java.time + BigDecimal：Duration 算分钟差；0.5 步进向上取整（精确小数不用 double）；
+ * ④ 数据权限：身份从 StpUtil 拿，绝不信任前端参数——"谁在操作"由登录态决定。
+ */
+@Slf4j
+@Service
+public class LeaveApplyServiceImpl implements LeaveApplyService {
+
+    private final LeaveApplyMapper leaveApplyMapper;
+    private final LeaveApproveMapper leaveApproveMapper; // 审批留痕（第 12 课）
+    private final StuStudentService stuStudentService;   // 跨模块只走接口（模块边界规则）
+    private final SysDictDataService sysDictDataService; // 请假类型必须来自字典（系统唯一权威）
+    private final SysConfigService sysConfigService;     // 二级审批阈值 leave.maxDays（第 12 课）
+    private final SysUserService sysUserService;         // 角色/用户信息（审批级别与数据范围）
+    private final EduClassService eduClassService;       // 辅导员"本班"范围（第 12 课）
+    private final SysMessageService sysMessageService;   // 审批结果站内通知（第 12 课）
+
+    public LeaveApplyServiceImpl(LeaveApplyMapper leaveApplyMapper,
+                                 LeaveApproveMapper leaveApproveMapper,
+                                 StuStudentService stuStudentService,
+                                 SysDictDataService sysDictDataService,
+                                 SysConfigService sysConfigService,
+                                 SysUserService sysUserService,
+                                 EduClassService eduClassService,
+                                 SysMessageService sysMessageService) {
+        this.leaveApplyMapper = leaveApplyMapper;
+        this.leaveApproveMapper = leaveApproveMapper;
+        this.stuStudentService = stuStudentService;
+        this.sysDictDataService = sysDictDataService;
+        this.sysConfigService = sysConfigService;
+        this.sysUserService = sysUserService;
+        this.eduClassService = eduClassService;
+        this.sysMessageService = sysMessageService;
+    }
+
+    @Override
+    @Transactional
+    public Long apply(LeaveApplyCreate dto) {
+        // ① 身份推导：当前登录人 → 学生档案；没有档案 = 不是学生（或档案已删），一律拒绝
+        Long userId = StpUtil.getLoginIdAsLong();
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请请假");
+        }
+
+        // ② 业务规则一：结束时间必须晚于开始时间（DTO 只能保证"非空"，保证不了"先后"）
+        if (!dto.getStartTime().isBefore(dto.getEndTime())) {
+            throw new BusinessException("请假结束时间必须晚于开始时间");
+        }
+
+        // ③ 业务规则二：请假类型必须是字典里存在且启用的值（防伪造编码）
+        boolean typeValid = sysDictDataService.findByDictCode("leave_type").stream()
+                .anyMatch(d -> d.getDictValue().equals(dto.getLeaveType()));
+        if (!typeValid) {
+            throw new BusinessException("请假类型不存在: " + dto.getLeaveType());
+        }
+
+        // ④ 组装实体：状态机初始流转 = 待辅导员审批
+        //    （第 12 课：审批时再按天数与阈值 leave.maxDays 决定是否转入"待书记审批"）
+        LeaveApply apply = new LeaveApply();
+        apply.setStudentId(student.getId());
+        apply.setLeaveType(dto.getLeaveType());
+        apply.setStartTime(dto.getStartTime());
+        apply.setEndTime(dto.getEndTime());
+        apply.setDays(calcDays(dto.getStartTime(), dto.getEndTime()));
+        apply.setReason(dto.getReason());
+        apply.setStatus(LeaveStatus.PENDING_COUNSELOR.getCode());
+        apply.setDeleted(0);
+        apply.setCreateTime(LocalDateTime.now());
+        leaveApplyMapper.insert(apply);   // useGeneratedKeys：自增主键回填到 apply.id
+        return apply.getId();
+    }
+
+    @Override
+    public PageResult<LeaveApplyVO> myPage(int pageNum, int pageSize) {
+        // ① 身份推导（同 apply）：学生只能查自己——studentId 由登录态算出，前端传什么都不算数
+        Long userId = StpUtil.getLoginIdAsLong();
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可查看请假记录");
+        }
+
+        // ② 分页兜底：非法值一律收敛到合理范围（全项目口径一致，架构文档 9.2）
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+
+        // ③ 总数 + 当前页（XML 里 JOIN 字典表带出 leaveTypeText，一次查询避免 N+1）
+        long total = leaveApplyMapper.findCountByStudentId(student.getId());
+        List<LeaveApplyVO> records = leaveApplyMapper.findPageByStudentId(student.getId(), offset, pageSize);
+
+        // ④ 状态码 → 文案翻译（编码入库、文案出库）
+        records.forEach(vo -> vo.setStatusText(LeaveStatus.of(vo.getStatus()).getText()));
+        return new PageResult<>(total, records);
+    }
+
+    // ===== 第 12 课：多级审批 + 销假 =====
+
+    @Override
+    @Transactional
+    public void approve(Long applyId, LeaveApproveCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        // ① 存在性 + 当前状态
+        LeaveApply apply = leaveApplyMapper.findById(applyId);
+        if (apply == null) throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
+        LeaveStatus current = LeaveStatus.of(apply.getStatus());
+        boolean agree = Integer.valueOf(1).equals(dto.getResult());
+
+        // ② 级别匹配：一级（待辅导员）只能辅导员批，二级（待书记）只能书记批；admin 恒放行（系统兜底）
+        int level;
+        LeaveStatus next;
+        if (current == LeaveStatus.PENDING_COUNSELOR) {
+            requireRole(userId, "counselor", "该申请当前由辅导员审批");
+            level = 1;
+            // 同意且超过阈值 → 转书记二级审批；否则直接批准
+            next = agree ? (needSecretary(apply) ? LeaveStatus.PENDING_SECRETARY : LeaveStatus.APPROVED)
+                         : LeaveStatus.REJECTED;
+        } else if (current == LeaveStatus.PENDING_SECRETARY) {
+            requireRole(userId, "secretary", "该申请需书记审批");
+            level = 2;
+            next = agree ? LeaveStatus.APPROVED : LeaveStatus.REJECTED;
+        } else {
+            throw new BusinessException("当前状态不允许审批: " + current.getText());
+        }
+        // ③ 状态机转移合法性（枚举转移表是唯一权威）
+        if (!current.canTransitTo(next)) {
+            throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
+        }
+
+        // ④ 数据范围复核：只能批自己范围（本班/本院）的学生（踩坑 #22：写路径也要过数据权限）
+        StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
+        if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
+        assertApproverScope(userId, student.getClassId());
+
+        // ⑤ 落审批记录（只增不改）+ 改状态——同一事务原子完成
+        LeaveApprove record = new LeaveApprove();
+        record.setApplyId(applyId);
+        record.setApproveLevel(level);
+        record.setApproverId(userId);
+        record.setResult(dto.getResult());
+        record.setOpinion(dto.getOpinion());
+        record.setApproveTime(LocalDateTime.now());
+        leaveApproveMapper.insert(record);
+        leaveApplyMapper.updateStatus(applyId, next.getCode());
+
+        // ⑥ 站内通知学生（与业务同事务：业务回滚则消息不落库——不产生"假通知"）
+        notifyStudent(apply, next, dto.getOpinion());
+    }
+
+    @Override
+    @Transactional
+    public void returnBack(Long applyId, LeaveReturnCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        LeaveApply apply = leaveApplyMapper.findById(applyId);
+        if (apply == null) throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
+        LeaveStatus current = LeaveStatus.of(apply.getStatus());
+        if (current != LeaveStatus.APPROVED) {
+            throw new BusinessException("只有已批准的申请才能销假，当前状态: " + current.getText());
+        }
+        // 销假由辅导员操作（admin 兜底放行）
+        requireRole(userId, "counselor", "销假由辅导员操作");
+        StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
+        if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
+        assertApproverScope(userId, student.getClassId());
+        if (!current.canTransitTo(LeaveStatus.RETURNED)) {
+            throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + LeaveStatus.RETURNED.getText());
+        }
+        leaveApplyMapper.updateReturn(applyId, LeaveStatus.RETURNED.getCode(), LocalDateTime.now(), dto.getReturnRemark());
+        notifyStudent(apply, LeaveStatus.RETURNED, dto.getReturnRemark());
+    }
+
+    @Override
+    public PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query) {
+        // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（admin 不过滤/书记本院/辅导员本班）
+        applyScope(query);
+        // 辅导员没带任何班 → 空页（空范围 ≠ 全范围，踩坑 #22）
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return new PageResult<>(0, List.of());
+        }
+        // ② 分页兜底 + 只查未删除 + 算偏移量
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setDeleted(0);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // ③ 总数 + 当前页（XML 三表 JOIN 一次带全展示字段，避免 N+1）
+        long total = leaveApplyMapper.findCountByQuery(query);
+        List<LeaveApplyVO> records = leaveApplyMapper.findByQuery(query);
+        // ④ 状态码 → 文案翻译
+        records.forEach(vo -> vo.setStatusText(LeaveStatus.of(vo.getStatus()).getText()));
+        return new PageResult<>(total, records);
+    }
+
+    // ===== 第 12 课私有助手 =====
+
+    /** 要求当前用户具备某角色（admin 恒放行——系统兜底），否则 403 */
+    private void requireRole(Long userId, String roleCode, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (!roles.contains("admin") && !roles.contains(roleCode)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, message);
+        }
+    }
+
+    /** 是否需书记二级审批：请假天数 > sys_config 参数 leave.maxDays（默认 3 天；解析失败兜底默认） */
+    private boolean needSecretary(LeaveApply apply) {
+        BigDecimal threshold = BigDecimal.valueOf(3);
+        try {
+            SysConfig cfg = sysConfigService.findByKey("leave.maxDays");
+            if (cfg != null && cfg.getConfigValue() != null && !cfg.getConfigValue().isBlank()) {
+                threshold = new BigDecimal(cfg.getConfigValue().trim());
+            }
+        } catch (NumberFormatException e) {
+            log.warn("leave.maxDays 配置不是合法数字，使用默认值 3");
+        }
+        return apply.getDays().compareTo(threshold) > 0;
+    }
+
+    /** 审批数据范围复核：admin 全部 / 辅导员本班 / 书记本院（角色级别不满足的已在 requireRole 拦截） */
+    private void assertApproverScope(Long userId, Long classId) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && classId != null) {
+                EduClassVO clazz = eduClassService.findById(classId);
+                if (me.getCollegeId().equals(clazz.getCollegeId())) return;
+            }
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权审批该学生的请假申请");
+    }
+
+    /** 审批列表数据范围：admin 不过滤 / 辅导员本班 / 书记本院 / 其他角色空范围（-1 恒不匹配） */
+    private void applyScope(LeaveApplyQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+            return;
+        }
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            // 书记未配置归属学院 → 空范围（-1 不匹配任何学院），绝不放行为"全部"（踩坑 #22）
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        query.setCollegeId(-1L);
+    }
+
+    /** 审批/销假后站内通知学生（跨模块只走 SysMessageService 接口） */
+    private void notifyStudent(LeaveApply apply, LeaveStatus next, String opinion) {
+        StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
+        if (student == null) return;
+        String title;
+        String content;
+        switch (next) {
+            case APPROVED -> {
+                title = "请假审批通过";
+                content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays() + " 天）已批准，请按时返校销假。";
+            }
+            case REJECTED -> {
+                title = "请假申请被驳回";
+                String tip = (opinion == null || opinion.isBlank()) ? "。" : "，意见：" + opinion;
+                content = "你的请假申请（ID=" + apply.getId() + "）被驳回" + tip;
+            }
+            case PENDING_SECRETARY -> {
+                title = "请假进入二级审批";
+                content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays() + " 天）超过 3 天，已转学工书记审批。";
+            }
+            case RETURNED -> {
+                title = "请假已销假";
+                content = "你的请假申请（ID=" + apply.getId() + "）已销假。";
+            }
+            default -> {
+                return;
+            }
+        }
+        sysMessageService.sendMessage(student.getUserId(), title, content);
+    }
+
+    /**
+     * 计算请假天数：时长(分钟) ÷ 1440，按 0.5 天步进【向上取整】——不足半天按半天算。
+     *
+     * BigDecimal 三步（本课精度知识点）：
+     *   ÷1440 得带小数的天数 → ×2 把 0.5 步进放大成整数步进 → CEILING 向上取整 → ÷2 还原
+     * 例：6 小时=0.25 天 → 0.5 天；30 小时=1.25 天 → 1.5 天；48 小时=2.0 天 → 2.0 天
+     */
+    private BigDecimal calcDays(LocalDateTime start, LocalDateTime end) {
+        long minutes = Duration.between(start, end).toMinutes();
+        return BigDecimal.valueOf(minutes)
+                .divide(BigDecimal.valueOf(1440), 2, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(2))
+                .setScale(0, RoundingMode.CEILING)
+                .divide(BigDecimal.valueOf(2));
+    }
+}

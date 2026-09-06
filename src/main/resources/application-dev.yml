@@ -1,6 +1,8 @@
 server:
   # 端口
   port: 8080
+  servlet:
+    context-path: /api-dev
 
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:

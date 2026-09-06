@@ -1,6 +1,10 @@
 server:
   # 端口
   port: 8089
+  servlet:
+    # 生产接口前缀：完整 URL = /api/xxx（控制器已不含 /api 前缀，context-path 就是接口前缀）
+    # 前端生产构建配套：VITE_API_BASE_URL=/api
+    context-path: /api
 
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:

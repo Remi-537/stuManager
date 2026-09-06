@@ -96,6 +96,12 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    public List<Long> findClassIdsByCounselorId(Long counselorId) {
+        // 跨模块面门（第 12 课加）：leave 审批模块按"辅导员 → 所带班级"拼数据范围。只做转发。
+        return eduClassMapper.findIdsByCounselorId(counselorId);
+    }
+
+    @Override
     public Long create(EduClassCreate dto) {
         // ④.5 编码解析（第 10 课作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。
         //      findByCode 不过滤 deleted——软删的也不能作为目标（下面的存在性校验会再验一次，双保险）

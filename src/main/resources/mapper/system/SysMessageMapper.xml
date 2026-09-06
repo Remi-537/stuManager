@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.system.mapper.SysMessageMapper">
+
+    <!-- 新增消息 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_message (user_id, title, content, is_read, create_time)
+        VALUES (#{userId}, #{title}, #{content}, 0, #{createTime})
+    </insert>
+
+    <!-- 按主键查询 -->
+    <select id="findById" resultType="SysMessage">
+        SELECT id, user_id, title, content, is_read, create_time
+        FROM sys_message WHERE id = #{id}
+    </select>
+
+    <!-- 消息分页：read 可空（null=全部），动态 <if> 拼条件 -->
+    <select id="findPageByUserId" resultType="SysMessage">
+        SELECT id, user_id, title, content, is_read, create_time
+        FROM sys_message
+        WHERE user_id = #{userId}
+        <if test="read != null"> AND is_read = #{read}</if>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <!-- 同条件总数 -->
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*) FROM sys_message
+        WHERE user_id = #{userId}
+        <if test="read != null"> AND is_read = #{read}</if>
+    </select>
+
+    <!-- 未读数 -->
+    <select id="countUnreadByUserId" resultType="long">
+        SELECT COUNT(*) FROM sys_message WHERE user_id = #{userId} AND is_read = 0
+    </select>
+
+    <!-- 标为已读 -->
+    <update id="markReadById">
+        UPDATE sys_message SET is_read = 1 WHERE id = #{id}
+    </update>
+
+    <!-- 全部已读 -->
+    <update id="markAllReadByUserId">
+        UPDATE sys_message SET is_read = 1 WHERE user_id = #{userId} AND is_read = 0
+    </update>
+
+</mapper>

@@ -27,7 +27,7 @@
       </el-table-column>
     </el-table>
 
-    <!-- 新增/编辑：POST /api/system/role 或 PUT /api/system/role/{id} -->
+    <!-- 新增/编辑：POST /system/role 或 PUT /system/role/{id} -->
     <el-dialog v-model="editVisible" :title="editForm.id ? '编辑角色' : '新增角色'" width="480px">
       <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-position="top">
         <el-form-item label="角色编码（2~50 位，不可修改）" prop="roleCode">

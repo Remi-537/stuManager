@@ -31,7 +31,7 @@ import java.util.List;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/system/role")
+@RequestMapping("/system/role")
 public class SysRoleController {
 
     private final SysRoleService sysRoleService;
@@ -46,7 +46,7 @@ public class SysRoleController {
      * 权限要求：需登录且拥有 system:role:list 权限。
      *
      * @return 统一返回体，data 为 {@code SysRoleVO} 列表（按排序升序）
-     * @apiNote GET /api/system/role/list（需登录且拥有 system:role:list 权限）
+     * @apiNote GET /system/role/list（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
     @GetMapping("/list")
@@ -62,7 +62,7 @@ public class SysRoleController {
      *
      * @param id 角色 ID
      * @return 统一返回体，data 为 {@code SysRoleVO}；角色不存在时 code=404
-     * @apiNote GET /api/system/role/{id}（需登录且拥有 system:role:list 权限）
+     * @apiNote GET /system/role/{id}（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
     @GetMapping("/{id}")
@@ -79,7 +79,7 @@ public class SysRoleController {
      * @param dto 角色入参：roleCode 编码（2~50位，唯一）、roleName 名称、
      *            sort 排序（可空默认0）、status 状态（0正常/1停用，可空默认0）、remark 备注
      * @return 统一返回体，data 为新角色 ID；编码已存在时 code=400
-     * @apiNote POST /api/system/role（需登录且拥有 system:role:add 权限）
+     * @apiNote POST /system/role（需登录且拥有 system:role:add 权限）
      */
     @SaCheckPermission("system:role:add")
     @OperationLog(module = "角色管理", action = "新增角色")
@@ -97,7 +97,7 @@ public class SysRoleController {
      * @param id  角色 ID
      * @param dto 角色入参（仅名称/排序/状态/备注生效）
      * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
-     * @apiNote PUT /api/system/role/{id}（需登录且拥有 system:role:update 权限）
+     * @apiNote PUT /system/role/{id}（需登录且拥有 system:role:update 权限）
      */
     @SaCheckPermission("system:role:update")
     @OperationLog(module = "角色管理", action = "修改角色")
@@ -115,7 +115,7 @@ public class SysRoleController {
      *
      * @param id 角色 ID
      * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
-     * @apiNote DELETE /api/system/role/{id}（需登录且拥有 system:role:delete 权限）
+     * @apiNote DELETE /system/role/{id}（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")
     @OperationLog(module = "角色管理", action = "删除角色")
@@ -133,7 +133,7 @@ public class SysRoleController {
      *
      * @param id 角色 ID
      * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
-     * @apiNote DELETE /api/system/role/{id}/hard（需登录且拥有 system:role:delete 权限）
+     * @apiNote DELETE /system/role/{id}/hard（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")
     @OperationLog(module = "角色管理", action = "彻底删除角色")

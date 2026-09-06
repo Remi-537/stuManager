@@ -101,6 +101,20 @@ public class StuStudentServiceImpl implements StuStudentService {
     }
 
     @Override
+    public StuStudent findByUserId(Long userId) {
+        // 跨模块面门（第 11 课加）：leave 等模块按"登录账号 → 档案"推导当前学生，
+        // 数据权限"本人"的起点。只做转发，业务校验留给调用方。
+        return stuStudentMapper.findByUserId(userId);
+    }
+
+    @Override
+    public StuStudent findByIdAny(Long id) {
+        // 跨模块面门（第 12 课加）：审批/销假要拿到"档案的 userId/classId"做范围校验与发消息，
+        // 不能用带数据权限的 findById（那会先抛 403，范围校验反而没法自己做）。只做转发。
+        return stuStudentMapper.findByIdAny(id);
+    }
+
+    @Override
     @Transactional
     public Long create(StuStudentCreate dto) {
         // ① 学号查重（学号=登录账号 username，sys_user 全局唯一）

@@ -47,4 +47,7 @@ public interface EduClassService {
 
     /** 导出数据准备：按查询条件转换成导出行模型（班级无数据权限，不需要 applyScope） */
     List<EduClassExport> buildExportRows(EduClassQuery query);
+
+    /** 某辅导员所带班级的 ID 列表（第 12 课加：请假审批"本班"数据权限用） */
+    List<Long> findClassIdsByCounselorId(Long counselorId);
 }
