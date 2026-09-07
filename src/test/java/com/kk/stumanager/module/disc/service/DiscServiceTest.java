@@ -356,7 +356,7 @@ class DiscServiceTest {
         StpUtil.login(secretaryId);
         discService.createDecision(caseId, decisionDto());
 
-        loginDean();   // dean 视角查全量
+        loginDean();   // dean 视角查本院（事件在本院班级 1，可见）
         DiscCaseQuery q = new DiscCaseQuery();
         q.setPageSize(100);
         PageResult<DiscCaseVO> page = discService.page(q);

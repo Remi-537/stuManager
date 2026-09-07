@@ -80,7 +80,7 @@ public class DiscController {
      * 违纪事件分页（按数据权限过滤）
      *
      * 权限要求：需登录且拥有 disc:case:list 权限。
-     * 数据范围：dean 全部 / 书记本院 / 辅导员本班 / 学生本人。
+     * 数据范围：dean/书记本院 / 书记本院 / 辅导员本班 / 学生本人。
      *
      * @param query 查询条件：keyword（学生姓名模糊）、status（0待处理/1已处分，不传=全部）、pageNum、pageSize
      * @return 统一返回体，data 为 {total, records}，records 为 DiscCaseVO（含决定信息与文案翻译）
@@ -222,7 +222,7 @@ public class DiscController {
      * 申诉列表分页
      *
      * 权限要求：需登录且拥有 disc:appeal:handle 权限。
-     * 数据范围：dean 全部 / 书记本院 / 学生本人。
+     * 数据范围：dean/书记本院 / 书记本院 / 学生本人。
      *
      * @param query 查询条件：keyword（学生姓名模糊）、status（0待处理/1已处理）、pageNum、pageSize
      * @return 统一返回体，data 为 {total, records}，records 为 DiscAppealVO
@@ -240,7 +240,7 @@ public class DiscController {
      * 解除申请列表分页
      *
      * 权限要求：需登录且拥有 disc:remove:approve 权限。
-     * 数据范围：dean 全部 / 书记本院 / 学生本人。
+     * 数据范围：dean/书记本院 / 书记本院 / 学生本人。
      *
      * @param query 查询条件：keyword（学生姓名模糊）、status（0待审批/1已批准/2已驳回）、pageNum、pageSize
      * @return 统一返回体，data 为 {total, records}，records 为 DiscRemoveVO

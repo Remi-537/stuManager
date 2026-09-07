@@ -32,7 +32,7 @@ public interface DiscService {
     /** 告知生效（决定 0决定中→1已生效，状态机校验 + 消息通知） */
     void effect(Long decisionId);
 
-    /** 事件分页（dean 全部 / 书记本院 / 辅导员本班 / 学生本人） */
+    /** 事件分页（dean/书记本院 / 辅导员本班 / 学生本人） */
     PageResult<DiscCaseVO> page(DiscCaseQuery query);
 
     Long appeal(DiscAppealCreate dto);
@@ -44,9 +44,9 @@ public interface DiscService {
     /** 处理申诉（维持原决定 / 撤销处分，撤销时联动决定状态机），返回处理结果文案 */
     String handleAppeal(Long appealId, DiscAppealHandleCreate dto);
 
-    /** 申诉分页（dean 全部 / 书记本院 / 学生本人） */
+    /** 申诉分页（dean/书记本院 / 学生本人） */
     PageResult<DiscAppealVO> appealPage(DiscAppealQuery query);
 
-    /** 解除申请分页（dean 全部 / 书记本院 / 学生本人） */
+    /** 解除申请分页（dean/书记本院 / 学生本人） */
     PageResult<DiscRemoveVO> removePage(DiscRemoveQuery query);
 }

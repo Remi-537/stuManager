@@ -504,7 +504,9 @@ public class AidServiceImpl implements AidService {
         // AidDifficultyApplyQuery check = new AidDifficultyApplyQuery();
         AidDifficultyApplyQuery check = new AidDifficultyApplyQuery();
         // check.setUserId(student.getId());
-        check.setUserId(userId);
+        // （第 22 课整改：此处曾误写 userId——Query.userId 在 XML 里映射 a.student_id，
+        //   而 userId 是登录账号 id，两者不同 → 重复申请检查查错对象、去重失效）
+        check.setUserId(student.getId());
         // check.setPageNum(1);
         check.setPageNum(1);
         // check.setPageSize(100);
@@ -651,8 +653,9 @@ public class AidServiceImpl implements AidService {
     public PageResult<AidDifficultyApplyVO> difficultyPage(AidDifficultyApplyQuery query) {
 
         // ── ① 数据权限 ──────────────────────────────────────────
-        // applyScope(query)：dean 全部 / 书记本院 / 辅导员本班 / 学生本人（私有助手已写好）
-        // applyScope(query);
+        // applyScope(query)：dean/书记本院 / 辅导员本班 / 学生本人（私有助手已写好）
+        // （第 22 课整改：此前该行被注释——认定分页曾对所有人全量放行，横向越权洞）
+        applyScope(query);
 
         // ── ② 空范围守卫 ────────────────────────────────────────
         // classIds 非 null 且空（辅导员没带班）→ 直接返回空页
@@ -1035,35 +1038,34 @@ public class AidServiceImpl implements AidService {
         }
     }
 
-    /** 写路径数据范围复核：dean 全部 / 辅导员本班 / 书记本院 */
+    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 2） */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
-        }
-        if (roles.contains("secretary")) {
+        if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && classId != null) {
                 EduClassVO clazz = eduClassService.findById(classId);
                 if (me.getCollegeId().equals(clazz.getCollegeId())) return;
             }
         }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
     }
 
-    /** 读路径数据范围（认定查询） */
+    /** 读路径数据范围（认定查询）：dean/书记本院 / 辅导员本班 / 学生本人 */
     private void applyScope(AidDifficultyApplyQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
-        if (roles.contains("secretary")) {
-            SysUser me = sysUserService.findById(userId);
-            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;
         }
         StuStudent student = stuStudentService.findByUserId(userId);
@@ -1074,14 +1076,14 @@ public class AidServiceImpl implements AidService {
     private void applyScope(AidApplicationQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
-        if (roles.contains("secretary")) {
-            SysUser me = sysUserService.findById(userId);
-            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;
         }
         StuStudent student = stuStudentService.findByUserId(userId);

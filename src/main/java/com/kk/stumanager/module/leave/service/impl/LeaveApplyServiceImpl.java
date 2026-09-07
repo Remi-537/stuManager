@@ -216,7 +216,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
     @Override
     public PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query) {
-        // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（dean 不过滤/书记本院/辅导员本班）
+        // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（dean/书记本院/辅导员本班）
         applyScope(query);
         // 辅导员没带任何班 → 空页（空范围 ≠ 全范围，踩坑 #22）
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
@@ -260,36 +260,34 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return apply.getDays().compareTo(threshold) > 0;
     }
 
-    /** 审批数据范围复核：dean 全部 / 辅导员本班 / 书记本院（角色级别不满足的已在 requireRole 拦截） */
+    /** 审批数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；角色级别不满足的已在 requireRole 拦截） */
     private void assertApproverScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
-        }
-        if (roles.contains("secretary")) {
+        if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && classId != null) {
                 EduClassVO clazz = eduClassService.findById(classId);
                 if (me.getCollegeId().equals(clazz.getCollegeId())) return;
             }
         }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权审批该学生的请假申请");
     }
 
-    /** 审批列表数据范围：dean 不过滤 / 辅导员本班 / 书记本院 / 其他角色空范围（-1 恒不匹配） */
+    /** 审批列表数据范围：dean/书记本院 / 辅导员本班 / 其他角色空范围（-1 恒不匹配） */
     private void applyScope(LeaveApplyQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
-        if (roles.contains("secretary")) {
-            SysUser me = sysUserService.findById(userId);
-            // 书记未配置归属学院 → 空范围（-1 不匹配任何学院），绝不放行为"全部"（踩坑 #22）
-            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;
         }
         query.setCollegeId(-1L);

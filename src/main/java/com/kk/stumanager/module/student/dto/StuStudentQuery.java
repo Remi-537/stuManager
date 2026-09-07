@@ -8,7 +8,7 @@ import java.util.List;
  * 学生分页查询条件（手写 SQL 风格）。
  *
  * 第 9 课新知识点：userId / classIds / collegeId 三个字段是「数据权限」的载体——
- * 前端不传，由 Service 层按当前登录角色自动填充（dean 全部 / 书记本院 / 辅导员本班 / 学生本人）。
+ * 前端不传，由 Service 层按当前登录角色自动填充（dean/书记本院 / 辅导员本班 / 学生本人）。
  */
 @Data
 public class StuStudentQuery {

@@ -208,7 +208,7 @@ public class AidController {
     }
 
     /**
-     * 困难认定分页（数据权限：dean 全部 / 书记本院 / 辅导员本班 / 学生本人）
+     * 困难认定分页（数据权限：dean/书记本院 / 辅导员本班 / 学生本人）
      *
      * 权限要求：需登录且拥有 aid:difficulty:list 权限。
      *

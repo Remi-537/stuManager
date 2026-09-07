@@ -396,13 +396,13 @@ public class DiscServiceImpl implements DiscService {
         return new PageResult<>(total, records);
     }
 
-    /** 申诉列表数据范围：dean 不过滤 / 书记本院 / 学生本人（其他角色空范围） */
+    /** 申诉列表数据范围：dean/书记本院 / 学生本人（其他角色空范围） */
     private void applyAppealScope(DiscAppealQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("secretary")) {
+        if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
@@ -414,9 +414,9 @@ public class DiscServiceImpl implements DiscService {
     private void applyRemoveScope(DiscRemoveQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("secretary")) {
+        if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
@@ -434,35 +434,34 @@ public class DiscServiceImpl implements DiscService {
         }
     }
 
-    /** 写路径数据范围复核：dean 全部 / 辅导员本班 / 书记本院（与请假模块 assertApproverScope 同构） */
+    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；与请假模块 assertApproverScope 同构） */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
-        }
-        if (roles.contains("secretary")) {
+        if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && classId != null) {
                 EduClassVO clazz = eduClassService.findById(classId);
                 if (me.getCollegeId().equals(clazz.getCollegeId())) return;
             }
         }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
     }
 
-    /** 查询数据范围：dean 不过滤 / 辅导员本班 / 书记本院 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */
+    /** 查询数据范围：dean/书记本院 / 辅导员本班 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */
     private void applyScope(DiscCaseQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("dean")) return;
-        if (roles.contains("counselor")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
-        if (roles.contains("secretary")) {
-            SysUser me = sysUserService.findById(userId);
-            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;
         }
         // student 角色（及一切其他角色）：只能看自己的事件——studentId = 登录人对应的档案 id

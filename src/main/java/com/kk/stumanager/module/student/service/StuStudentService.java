@@ -15,7 +15,7 @@ import java.util.List;
  * 学生档案业务接口（第 9 课：数据权限第一版 + 跨模块事务建档）。
  *
  * 数据范围规则（架构文档 8.3 的渐进第一步，Service 层手工拼条件）：
- * dean 全部 / 书记本院 / 辅导员本班 / 学生本人。
+ * dean/书记本院 / 辅导员本班 / 学生本人。
  */
 public interface StuStudentService {
 

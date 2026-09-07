@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * 重点覆盖本课两个新知识点：
  * ① 建档 = 跨模块事务双写（登录账号 + 学生角色 + 档案）；
- * ② 数据权限第一版：dean 全部 / 书记本院 / 辅导员本班 / 学生本人 + 越权 403。
+ * ② 数据权限第一版：dean/书记本院 / 辅导员本班 / 学生本人 + 越权 403。
  */
 @SpringBootTest
 @Transactional
@@ -62,8 +62,13 @@ class StuStudentServiceTest {
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        // 默认以院长（dean）身份跑（业务数据权限全放行；admin 只做系统管理不参与业务）；
+        // 默认以院长（dean，计算机学院）身份跑——业务最高角色、数据范围=本院；
         // 角色范围的用例内部自行切换登录态
+        loginDean();
+    }
+
+    /** 切回院长登录态（dean 种子用户归属计算机学院 1——lesson21） */
+    private void loginDean() {
         StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
@@ -188,15 +193,27 @@ class StuStudentServiceTest {
     // ===== 数据权限第一版 =====
 
     @Test
-    @DisplayName("数据权限-院长看全部")
-    void scope_dean_shouldSeeAll() {
+    @DisplayName("数据权限-院长看本院（本院全见、外院不可见）")
+    void scope_dean_shouldSeeOwnCollegeOnly() {
         String no1 = uniqueNo(), no2 = uniqueNo();
         stuStudentService.create(dto(no1));
         stuStudentService.create(dto(no2));
-        // @BeforeEach 已登录 dean，不附加任何过滤
+        // 外院学生：班级 4（EN2401 → 外国语学院）——由外院书记创建
+        // （院长数据范围=本院，写闸拦外院班级；这是第 22 课整改后的新语义）
+        Long secretary2Id = createAccount("secretary", 1, 2L);
+        StpUtil.logout();
+        StpUtil.login(secretary2Id);
+        String noOut = uniqueNo();
+        StuStudentCreate out = dto(noOut);
+        out.setClassId(4L);
+        stuStudentService.create(out);
+
+        // 院长（计算机学院 1）视角断言：本院全见、外院不可见（范围断言，踩坑 #24）
+        loginDean();
         PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
         List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
-        assertThat(nos).contains(no1, no2);
+        assertThat(nos).contains(no1, no2);          // 本院学生全见
+        assertThat(nos).doesNotContain(noOut);       // 外院学生不可见
     }
 
     @Test
@@ -257,6 +274,10 @@ class StuStudentServiceTest {
         StuStudentCreate e = dto(noE);
         e.setClassId(1L);            // SE2401 → 计算机学院(1)
         stuStudentService.create(e);
+        // 外院学生：由外院(2)书记创建——第 22 课起院长/书记写范围=本院，跨院建档须由该院账号执行
+        Long secretary2Id = createAccount("secretary", 1, 2L);
+        StpUtil.logout();
+        StpUtil.login(secretary2Id);
         String noF = uniqueNo();
         StuStudentCreate f = dto(noF);
         f.setClassId(4L);            // EN2401 → 外国语学院(2)

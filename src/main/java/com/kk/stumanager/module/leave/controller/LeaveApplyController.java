@@ -136,7 +136,7 @@ public class LeaveApplyController {
     /**
      * 请假审批列表（分页，按数据权限过滤）
      *
-     * 权限要求：需登录且拥有 leave:approve 权限。数据范围：dean 全部 / 书记本院 / 辅导员本班。
+     * 权限要求：需登录且拥有 leave:approve 权限。数据范围：dean/书记本院 / 辅导员本班。
      *
      * @param query 查询条件：keyword（学生姓名模糊）、status（1待辅导员/2待书记，不传=全部）、
      *              pageNum（页码）、pageSize（每页条数）
