@@ -15,7 +15,6 @@ import com.kk.stumanager.module.disc.dto.DiscCaseCreate;
 import com.kk.stumanager.module.disc.dto.DiscDecisionCreate;
 import com.kk.stumanager.module.disc.dto.DiscRemoveApproveCreate;
 import com.kk.stumanager.module.disc.dto.DiscRemoveCreate;
-import com.kk.stumanager.module.disc.entity.DiscAppealStatus;
 import com.kk.stumanager.module.disc.entity.DiscRemove;
 import com.kk.stumanager.module.disc.entity.DiscRemoveStatus;
 import com.kk.stumanager.module.disc.entity.DiscStatus;

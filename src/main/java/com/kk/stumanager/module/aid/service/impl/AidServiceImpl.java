@@ -511,6 +511,10 @@ public class AidServiceImpl implements AidService {
         check.setPageNum(1);
         // check.setPageSize(100);
         check.setPageSize(100);
+        // （第 22 课批次 1 测试暴露的存量 bug：此查询没算偏移量——
+        //   XML 的 LIMIT #{offset}, #{pageSize} 在 offset=null 时拼出 LIMIT null → SQL 语法错，
+        //   申请认定接口从第一天起就是坏的，因无测试从未暴露。offset=(1-1)*100=0）
+        check.setOffset(0L);
         // boolean pending = aidDifficultyApplyMapper.findByQuery(check).stream()
         //         .anyMatch(v -> v.getStatus() == AidDifficultyStatus.PENDING_CLASS.getCode()
         //                 || v.getStatus() == AidDifficultyStatus.PENDING_COLLEGE.getCode());

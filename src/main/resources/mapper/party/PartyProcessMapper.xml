@@ -18,6 +18,14 @@
         LIMIT 1
     </select>
 
+    <!-- 某学生全部流程行（id 正序 = 阶段时间线，留痕审计） -->
+    <select id="findByStudent" resultType="PartyProcess">
+        SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
+        FROM party_process
+        WHERE student_id = #{studentId}
+        ORDER BY id ASC
+    </select>
+
     <!-- 完成当前行：回填完成字段 + 置已完成(1) -->
     <update id="updateComplete">
         UPDATE party_process
