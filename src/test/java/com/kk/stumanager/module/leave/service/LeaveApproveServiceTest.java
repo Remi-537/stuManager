@@ -71,11 +71,16 @@ class LeaveApproveServiceTest {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @BeforeEach
-    void initSaContextAndLoginAsAdmin() {
+    void initSaContextAndLoginAsDean() {
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        StpUtil.login(1L);   // 默认管理员：准备数据（建账号/建档/改辅导员）需要
+        loginDean();   // 默认院长：准备数据（建账号/建档/改辅导员）需要
+    }
+
+    /** 切换到 dean（院长）登录态——业务数据权限全放行（admin 只做系统管理，不参与业务） */
+    private void loginDean() {
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach
@@ -101,9 +106,9 @@ class LeaveApproveServiceTest {
     private record StudentPair(Long userId, Long studentId) {
     }
 
-    /** 建档前切回 admin（写路径数据权限），建完切到新学生 */
+    /** 建档前切回 dean（写路径数据权限），建完切到新学生 */
     private StudentPair createStudent(Long classId) {
-        StpUtil.login(1L);
+        loginDean();
         String no = uniqueNo();
         StuStudentCreate sc = new StuStudentCreate();
         sc.setStudentNo(no);
@@ -125,7 +130,7 @@ class LeaveApproveServiceTest {
 
     /** 建教师账号（可选学院归属 + 角色），返回 userId */
     private Long createAccount(String roleCode, Integer userType, Long collegeId) {
-        StpUtil.login(1L);
+        loginDean();
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername("ut" + uniqueNo());
         reg.setPassword("123456");
@@ -141,7 +146,7 @@ class LeaveApproveServiceTest {
 
     /** 把种子班级 1（SE2401）的辅导员换成指定用户 */
     private void setCounselorOfClass1(Long counselorId) {
-        StpUtil.login(1L);
+        loginDean();
         EduClassCreate dto = new EduClassCreate();
         dto.setClassCode("SE2401");
         dto.setClassName("2024级软件工程1班");

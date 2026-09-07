@@ -26,12 +26,13 @@ class SysDictTypeServiceTest {
     private SysDictTypeService sysDictTypeService;
 
     @Test
-    @DisplayName("分页-种子三个类型")
+    @DisplayName("分页-包含基础种子类型（范围断言，踩坑 #24：不断言总数）")
     void page_shouldReturnThreeSeededTypes() {
         PageResult<SysDictType> page = sysDictTypeService.page(new SysDictTypeQuery());
-        assertThat(page.getTotal()).isEqualTo(3);   // gender / user_status / leave_type
+        // 字典类型会随业务模块增加（如资助的 fund_type/difficulty_level），断言"包含"而非"恰好 N 个"
+        assertThat(page.getTotal()).isGreaterThanOrEqualTo(3);
         assertThat(page.getRecords()).extracting(SysDictType::getDictCode)
-                .contains("gender", "leave_type");
+                .contains("gender", "user_status", "leave_type");
     }
 
     @Test

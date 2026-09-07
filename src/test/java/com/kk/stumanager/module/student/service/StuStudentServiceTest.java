@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * 重点覆盖本课两个新知识点：
  * ① 建档 = 跨模块事务双写（登录账号 + 学生角色 + 档案）；
- * ② 数据权限第一版：admin 全部 / 书记本院 / 辅导员本班 / 学生本人 + 越权 403。
+ * ② 数据权限第一版：dean 全部 / 书记本院 / 辅导员本班 / 学生本人 + 越权 403。
  */
 @SpringBootTest
 @Transactional
@@ -56,14 +56,15 @@ class StuStudentServiceTest {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @BeforeEach
-    void initSaContextAndLoginAsAdmin() {
+    void initSaContextAndLoginAsDean() {
         // Sa-Token 依赖 Web 请求上下文，纯 Service 测试没有请求——
         // 用官方 mock（SaRequestForMock/SaStorageForMock）手动初始化上下文，再模拟登录
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        // 默认以管理员身份跑（数据权限全放行）；角色范围的用例内部自行切换登录态
-        StpUtil.login(1L);
+        // 默认以院长（dean）身份跑（业务数据权限全放行；admin 只做系统管理不参与业务）；
+        // 角色范围的用例内部自行切换登录态
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach
@@ -187,12 +188,12 @@ class StuStudentServiceTest {
     // ===== 数据权限第一版 =====
 
     @Test
-    @DisplayName("数据权限-管理员看全部")
-    void scope_admin_shouldSeeAll() {
+    @DisplayName("数据权限-院长看全部")
+    void scope_dean_shouldSeeAll() {
         String no1 = uniqueNo(), no2 = uniqueNo();
         stuStudentService.create(dto(no1));
         stuStudentService.create(dto(no2));
-        // @BeforeEach 已登录 admin，不附加任何过滤
+        // @BeforeEach 已登录 dean，不附加任何过滤
         PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
         List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
         assertThat(nos).contains(no1, no2);

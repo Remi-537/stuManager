@@ -32,6 +32,6 @@ public interface LeaveApplyService {
     /** 销假（已批准 → 已销假，回填销假时间与备注） */
     void returnBack(Long applyId, LeaveReturnCreate dto);
 
-    /** 审批列表分页（按当前登录角色自动附加数据范围：admin 全部 / 书记本院 / 辅导员本班） */
+    /** 审批列表分页（按当前登录角色自动附加数据范围：dean 全部 / 书记本院 / 辅导员本班） */
     PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query);
 }

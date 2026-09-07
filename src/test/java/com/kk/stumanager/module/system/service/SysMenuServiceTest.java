@@ -31,32 +31,40 @@ class SysMenuServiceTest {
     private SysUserService sysUserService;   // 整改 #3 停用角色用例
 
     @Test
-    @DisplayName("菜单树-根节点是系统管理且挂载了子菜单")
+    @DisplayName("菜单树-五大根节点齐全，系统管理挂载子菜单")
     void tree_shouldReturnNestedTree() {
         // Act：获取树
         List<SysMenu> roots = sysMenuService.tree();
 
-        // Assert：根只有一个，是"系统管理"目录
-        assertThat(roots).hasSize(1);
-        SysMenu root = roots.get(0);
-        assertThat(root.getMenuName()).isEqualTo("系统管理");
-        // 根下面挂着 C 级菜单（用户管理/角色管理/字典管理/参数管理/日志管理）
-        assertThat(root.getChildren()).hasSizeGreaterThanOrEqualTo(5);
+        // Assert：五大根目录齐全（系统管理 + 四个业务根，第 21 课权限整改后的结构）
+        assertThat(roots).extracting(SysMenu::getMenuName)
+                .contains("系统管理", "请假管理", "违纪管理", "资助管理", "党团管理");
+        // 系统管理根下面挂着 C 级菜单（用户/角色/字典/参数/日志）
+        SysMenu sysRoot = roots.stream()
+                .filter(r -> "系统管理".equals(r.getMenuName())).findFirst().orElseThrow();
+        assertThat(sysRoot.getChildren()).hasSizeGreaterThanOrEqualTo(5);
     }
 
     @Test
-    @DisplayName("权限标识-管理员拥有 35 个权限点")
-    void findPermsByUserId_shouldReturnAdminPerms() {
+    @DisplayName("权限标识-管理员只保留系统管理权限（第 21 课整改：业务权限归院长）")
+    void findPermsByUserId_shouldReturnSystemOnlyForAdmin() {
         List<String> perms = sysMenuService.findPermsByUserId(1L);
-        assertThat(perms).hasSize(35);   // 5用户 + 5角色 + 4字典 + 4参数 + 1日志 + 4学院 + 4专业 + 4班级 + 4学生
-        assertThat(perms).contains("system:user:list", "system:operlog:list", "system:college:list", "system:major:list", "system:class:list", "system:student:list");
+        // 系统管理权限保留（抽查）
+        assertThat(perms).contains("system:user:list", "system:operlog:list",
+                "system:college:list", "system:major:list", "system:class:list");
+        // 业务权限全部移除（范围断言——踩坑 #24：不断言数量，断言"不含谁"）
+        assertThat(perms).noneMatch(p ->
+                p.startsWith("system:student") || p.startsWith("leave:")
+                        || p.startsWith("disc:") || p.startsWith("aid:") || p.startsWith("party:"));
     }
 
     @Test
-    @DisplayName("角色菜单-管理员绑定 36 个菜单")
-    void findMenuIdsByRoleId_shouldReturnAllForAdmin() {
+    @DisplayName("角色菜单-管理员只有系统菜单（id≤32），业务菜单（33~58）归院长")
+    void findMenuIdsByRoleId_shouldReturnSystemOnlyForAdmin() {
         List<Long> ids = sysMenuService.findMenuIdsByRoleId(1L);
-        assertThat(ids).hasSize(36);   // 20 个系统维护 + 4 学院 + 4 专业 + 4 班级 + 4 学生
+        // 范围断言：不含任何业务菜单 id（≥33）；系统菜单抽查在列
+        assertThat(ids).noneMatch(menuId -> menuId >= 33);
+        assertThat(ids).contains(1L, 2L, 3L, 21L);
     }
 
     @Test

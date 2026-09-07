@@ -34,13 +34,8 @@ import java.util.List;
 /**
  * 党团业务实现（第 17 课）。
  *
- * ★★★ 本文件用法 ★★★
- * import/字段/构造器/私有助手 = 已写好；
- * 3 个业务方法 = 签名真实 + 步骤说明 + 注释参考代码，由你一步步编写
- * （去掉「// 」照敲，每组之间空行已留好）。
- *
  * 【三个方法的套路】
- * createProfile：建档 = 插档案 + 插流程第1阶段行，@Transactional 双写
+ * createProfile：建档 = 插档案 + 插流程第1阶段行，@Transactional 双写（回滚则都不落）
  * advance      ：推进 = 完成当前行 + 插入下一阶段行（第5阶段完成联动档案=党员）
  * profilePage  ：数据权限 + 文案翻译（与其他模块分页同构）
  */
@@ -48,7 +43,7 @@ import java.util.List;
 @Service
 public class PartyServiceImpl implements PartyService {
 
-    // ===== 依赖注入（已写好）=====
+    // ===== 依赖注入 =====
     private final PartyProfileMapper partyProfileMapper;
     private final PartyProcessMapper partyProcessMapper;
     private final StuStudentService stuStudentService;
@@ -71,50 +66,49 @@ public class PartyServiceImpl implements PartyService {
     }
 
     // ============================================================
-    // 方法 1：createProfile —— 建档（本课第一个 @Transactional 双写）
+    // 方法 1：createProfile —— 建档（@Transactional 双写）
     // ============================================================
     @Override
     @Transactional
     public Long createProfile(PartyProfileCreate dto) {
-
-        // ── ① 身份闸：辅导员/书记/管理员可建（admin 恒兜底）─────────
-        // Long userId = StpUtil.getLoginIdAsLong();
-        // requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/管理员可建档");
+        // ── ① 身份闸：辅导员/书记可建（dean 恒兜底）────────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可建档");
 
         // ── ② 学生存在性 + 写路径数据权限 ────────────────────────────
-        // StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
-        // if (student == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
-        // }
-        // assertStudentInScope(userId, student.getClassId());
+        StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+        }
+        assertStudentInScope(userId, student.getClassId());
 
         // ── ③ 落档案（profileType 空 → 默认 3 团员）──────────────────
-        // PartyProfile profile = new PartyProfile();
-        // profile.setStudentId(dto.getStudentId());
-        // profile.setProfileType(dto.getProfileType() == null ? PartyProfileType.LEAGUE.getCode() : dto.getProfileType());
-        // profile.setBranchName(dto.getBranchName());
-        // profile.setJoinDate(dto.getJoinDate());
-        // profile.setRemark(dto.getRemark());
-        // profile.setDeleted(0);
-        // profile.setCreateTime(LocalDateTime.now());
+        PartyProfile profile = new PartyProfile();
+        profile.setStudentId(dto.getStudentId());
+        profile.setProfileType(dto.getProfileType() == null ? PartyProfileType.LEAGUE.getCode() : dto.getProfileType());
+        profile.setBranchName(dto.getBranchName());
+        profile.setJoinDate(dto.getJoinDate());
+        profile.setRemark(dto.getRemark());
+        profile.setDeleted(0);
+        profile.setCreateTime(LocalDateTime.now());
 
         // ── ④ 落档案：捕获唯一键冲突 → 业务话术 ─────────────────────
-        // try {
-        //     partyProfileMapper.insert(profile);
-        // } catch (DuplicateKeyException e) {
-        //     throw new BusinessException("该学生已有党团档案");
-        // }
         // （uk_student 唯一键兜底：并发双建档时数据库拦下，翻译成友好 400）
+        try {
+            partyProfileMapper.insert(profile);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException("该学生已有党团档案");
+        }
 
         // ── ⑤ 落流程第 1 阶段行（同事务双写，回滚则档案也不落）──────
-        // PartyProcess process = new PartyProcess();
-        // process.setStudentId(profile.getStudentId());
-        // process.setStage(PartyStage.APPLICANT.getCode());
-        // process.setStageStatus(0);
-        // process.setEnterDate(LocalDate.now());
-        // process.setCreateTime(LocalDateTime.now());
-        // partyProcessMapper.insert(process);
-        // return profile.getId();
+        PartyProcess process = new PartyProcess();
+        process.setStudentId(profile.getStudentId());
+        process.setStage(PartyStage.APPLICANT.getCode());
+        process.setStageStatus(0);
+        process.setEnterDate(LocalDate.now());
+        process.setCreateTime(LocalDateTime.now());
+        partyProcessMapper.insert(process);
+        return profile.getId();
     }
 
     // ============================================================
@@ -123,50 +117,49 @@ public class PartyServiceImpl implements PartyService {
     @Override
     @Transactional
     public void advance(Long profileId, PartyAdvanceCreate dto) {
-
-        // ── ① 身份闸：书记/管理员 ────────────────────────────────────
-        // Long userId = StpUtil.getLoginIdAsLong();
-        // requireRole(userId, "secretary", "流程推进由书记/管理员操作");
+        // ── ① 身份闸：书记/院长 ────────────────────────────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "secretary", "流程推进由书记/院长操作");
 
         // ── ② 档案存在性 + 数据权限 ──────────────────────────────────
-        // PartyProfile profile = partyProfileMapper.findByIdAny(profileId);
-        // if (profile == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
-        // }
-        // StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
-        // if (student == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + profile.getStudentId());
-        // }
-        // assertStudentInScope(userId, student.getClassId());
+        PartyProfile profile = partyProfileMapper.findByIdAny(profileId);
+        if (profile == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
+        }
+        StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + profile.getStudentId());
+        }
+        assertStudentInScope(userId, student.getClassId());
 
         // ── ③ 找"进行中"的阶段行；没有 → 流程未开始或已走完 ─────────
-        // PartyProcess current = partyProcessMapper.findCurrentByStudent(profile.getStudentId());
-        // if (current == null) {
-        //     throw new BusinessException("没有进行中的阶段：流程未开始或已全部完成");
-        // }
+        PartyProcess current = partyProcessMapper.findCurrentByStudent(profile.getStudentId());
+        if (current == null) {
+            throw new BusinessException("没有进行中的阶段：流程未开始或已全部完成");
+        }
 
         // ── ④ 完成当前行（回填完成日期/操作人/意见，状态置已完成）───
-        // partyProcessMapper.updateComplete(current.getId(), LocalDate.now(), userId, dto.getOpinion());
+        partyProcessMapper.updateComplete(current.getId(), LocalDate.now(), userId, dto.getOpinion());
 
         // ── ⑤ 算下一阶段 ─────────────────────────────────────────────
-        // PartyStage next = PartyStage.of(current.getStage()).next();
-        // if (next == null) {
-        //     ── ⑤a 已是正式党员：联动档案身份改为党员(1) + 通知 ──────
-        //     partyProfileMapper.updateType(profileId, PartyProfileType.MEMBER.getCode());
-        //     sysMessageService.sendMessage(student.getUserId(), "入党流程完成",
-        //             "祝贺你正式成为中国共产党党员！");
-        //     return;
-        // }
-        // ── ⑤b 未走完：插入下一阶段"进行中"行 ────────────────────────
-        // PartyProcess nextRow = new PartyProcess();
-        // nextRow.setStudentId(profile.getStudentId());
-        // nextRow.setStage(next.getCode());
-        // nextRow.setStageStatus(0);
-        // nextRow.setEnterDate(LocalDate.now());
-        // nextRow.setCreateTime(LocalDateTime.now());
-        // partyProcessMapper.insert(nextRow);
-        // sysMessageService.sendMessage(student.getUserId(), "入党流程推进",
-        //         "你已进入第 " + next.getCode() + " 阶段：" + next.getText());
+        PartyStage next = PartyStage.of(current.getStage()).next();
+        if (next == null) {
+            // ⑤a 已是正式党员：联动档案身份改为党员(1) + 通知
+            partyProfileMapper.updateType(profileId, PartyProfileType.MEMBER.getCode());
+            sysMessageService.sendMessage(student.getUserId(), "入党流程完成",
+                    "祝贺你正式成为中国共产党党员！");
+            return;
+        }
+        // ⑤b 未走完：插入下一阶段"进行中"行 + 通知
+        PartyProcess nextRow = new PartyProcess();
+        nextRow.setStudentId(profile.getStudentId());
+        nextRow.setStage(next.getCode());
+        nextRow.setStageStatus(0);
+        nextRow.setEnterDate(LocalDate.now());
+        nextRow.setCreateTime(LocalDateTime.now());
+        partyProcessMapper.insert(nextRow);
+        sysMessageService.sendMessage(student.getUserId(), "入党流程推进",
+                "你已进入第 " + next.getCode() + " 阶段：" + next.getText());
     }
 
     // ============================================================
@@ -174,51 +167,50 @@ public class PartyServiceImpl implements PartyService {
     // ============================================================
     @Override
     public PageResult<PartyProfileVO> profilePage(PartyProfileQuery query) {
-
         // ── ① 数据权限 ───────────────────────────────────────────────
-        // applyScope(query);
+        applyScope(query);
 
         // ── ② 空范围守卫（辅导员没带班 → 空页）─────────────────────
-        // if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
-        //     return new PageResult<>(0, List.of());
-        // }
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return new PageResult<>(0, List.of());
+        }
 
         // ── ③ 分页兜底 + 偏移量 ──────────────────────────────────────
-        // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
-        // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
-        // if (query.getPageSize() > 100) query.setPageSize(100);
-        // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
 
         // ── ④ 总数 + 当前页（XML 已 JOIN 出 studentName/className/currentStage）─
-        // long total = partyProfileMapper.findCountByQuery(query);
-        // List<PartyProfileVO> records = partyProfileMapper.findByQuery(query);
+        long total = partyProfileMapper.findCountByQuery(query);
+        List<PartyProfileVO> records = partyProfileMapper.findByQuery(query);
 
         // ── ⑤ 文案翻译 ───────────────────────────────────────────────
-        // records.forEach(vo -> {
-        //     vo.setProfileTypeText(PartyProfileType.of(vo.getProfileType()).getText());
-        //     if (vo.getCurrentStage() != null) {
-        //         vo.setCurrentStageText(PartyStage.of(vo.getCurrentStage()).getText());
-        //     }
-        // });
-        // return new PageResult<>(total, records);
+        records.forEach(vo -> {
+            vo.setProfileTypeText(PartyProfileType.of(vo.getProfileType()).getText());
+            if (vo.getCurrentStage() != null) {
+                vo.setCurrentStageText(PartyStage.of(vo.getCurrentStage()).getText());
+            }
+        });
+        return new PageResult<>(total, records);
     }
 
     // ============================================================
-    // 私有助手（已写好，读懂即可）
+    // 私有助手
     // ============================================================
 
-    /** 角色闸：admin 恒放行 */
+    /** 角色闸：dean 恒放行（业务最高角色） */
     private void requireRole(Long userId, String roleCode, String message) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (!roles.contains("admin") && !roles.contains(roleCode)) {
+        if (!roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
 
-    /** 多角色闸：命中任一角色即放行（建档用：辅导员或书记） */
+    /** 多角色闸：dean 恒放行；命中任一角色即放行（建档用：辅导员或书记） */
     private void requireAnyRole(Long userId, List<String> roleCodes, String message) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         for (String roleCode : roleCodes) {
             if (roles.contains(roleCode)) return;
         }
@@ -228,7 +220,7 @@ public class PartyServiceImpl implements PartyService {
     /** 写路径数据范围复核 */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
@@ -246,7 +238,7 @@ public class PartyServiceImpl implements PartyService {
     private void applyScope(PartyProfileQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;

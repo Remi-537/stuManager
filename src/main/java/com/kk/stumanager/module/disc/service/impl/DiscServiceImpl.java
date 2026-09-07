@@ -293,8 +293,8 @@ public class DiscServiceImpl implements DiscService {
     @Transactional
     public String approveRemove(Long removeId, DiscRemoveApproveCreate dto) {
         Long userId = StpUtil.getLoginIdAsLong();
-        // ① 角色：解除审批由书记/管理员执行（admin 兜底放行）
-        requireRole(userId, "secretary", "仅书记/管理员可审批解除申请");
+        // ① 角色：解除审批由书记/院长执行（dean 兜底放行）
+        requireRole(userId, "secretary", "仅书记/院长可审批解除申请");
         DiscRemove remove = discRemoveMapper.findById(removeId);
         if (remove == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "解除申请不存在: id=" + removeId);
@@ -337,7 +337,7 @@ public class DiscServiceImpl implements DiscService {
     @Transactional
     public String handleAppeal(Long appealId, DiscAppealHandleCreate dto) {
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "secretary", "仅书记/管理员可处理申诉");
+        requireRole(userId, "secretary", "仅书记/院长可处理申诉");
         DiscAppeal appeal = discAppealMapper.findById(appealId);
         if (appeal == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "申诉不存在: id=" + appealId);
@@ -396,11 +396,11 @@ public class DiscServiceImpl implements DiscService {
         return new PageResult<>(total, records);
     }
 
-    /** 申诉列表数据范围：admin 不过滤 / 书记本院 / 学生本人（其他角色空范围） */
+    /** 申诉列表数据范围：dean 不过滤 / 书记本院 / 学生本人（其他角色空范围） */
     private void applyAppealScope(DiscAppealQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
@@ -414,7 +414,7 @@ public class DiscServiceImpl implements DiscService {
     private void applyRemoveScope(DiscRemoveQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
@@ -426,18 +426,18 @@ public class DiscServiceImpl implements DiscService {
 
     // ===== 私有助手 =====
 
-    /** 要求当前用户具备某角色（admin 恒放行——系统兜底），否则 403 */
+    /** 要求当前用户具备某角色（dean 恒放行——业务兜底；admin 只做系统管理），否则 403 */
     private void requireRole(Long userId, String roleCode, String message) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (!roles.contains("admin") && !roles.contains(roleCode)) {
+        if (!roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
 
-    /** 写路径数据范围复核：admin 全部 / 辅导员本班 / 书记本院（与请假模块 assertApproverScope 同构） */
+    /** 写路径数据范围复核：dean 全部 / 辅导员本班 / 书记本院（与请假模块 assertApproverScope 同构） */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
@@ -451,11 +451,11 @@ public class DiscServiceImpl implements DiscService {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
     }
 
-    /** 查询数据范围：admin 不过滤 / 辅导员本班 / 书记本院 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */
+    /** 查询数据范围：dean 不过滤 / 辅导员本班 / 书记本院 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */
     private void applyScope(DiscCaseQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;

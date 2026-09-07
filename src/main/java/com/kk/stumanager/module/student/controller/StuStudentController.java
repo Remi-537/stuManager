@@ -57,7 +57,7 @@ public class StuStudentController {
      * 分页查询学生
      *
      * 权限要求：需登录且拥有 system:student:list 权限。
-     * 数据范围：admin 全部 / 书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
+     * 数据范围：dean 全部 / 书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
      *
      * @param query 查询条件：keyword（姓名/学号/账号模糊）、classId、collegeId、status、pageNum、pageSize
      * @return 统一返回体，data 为分页结果：records 含账号+班级链信息，身份证已脱敏

@@ -26,12 +26,12 @@ class SysRoleServiceTest {
     private SysRoleService sysRoleService;
 
     @Test
-    @DisplayName("查询-初始五个角色")
-    void findAll_shouldContainFiveSeededRoles() {
+    @DisplayName("查询-初始六个角色")
+    void findAll_shouldContainSixSeededRoles() {
         List<SysRole> roles = sysRoleService.findAll();
-        assertThat(roles).hasSize(5);   // 种子：admin/secretary/counselor/student_admin/student
+        assertThat(roles).hasSize(6);   // 种子：admin/dean/secretary/counselor/student_admin/student
         assertThat(roles).extracting(SysRole::getRoleCode)
-                .contains("admin", "student");
+                .contains("admin", "dean", "student");
     }
 
     @Test

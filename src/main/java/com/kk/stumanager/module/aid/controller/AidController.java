@@ -208,7 +208,7 @@ public class AidController {
     }
 
     /**
-     * 困难认定分页（数据权限：admin 全部 / 书记本院 / 辅导员本班 / 学生本人）
+     * 困难认定分页（数据权限：dean 全部 / 书记本院 / 辅导员本班 / 学生本人）
      *
      * 权限要求：需登录且拥有 aid:difficulty:list 权限。
      *
@@ -269,7 +269,7 @@ public class AidController {
      * 评审（困难认定/资助申请共用；级别匹配 + 状态机 + 名额校验）
      *
      * 权限要求：需登录且拥有 aid:review:add 权限；
-     * 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由管理员执行。
+     * 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由院长执行。
      *
      * @param dto 入参：bizType、bizId、reviewLevel、result（1通过 0不通过）、level（认定等级，仅 difficulty）、opinion
      * @return 统一返回体（data 恒为 null）；级别不足 code=403，非法流转/名额已满 code=400

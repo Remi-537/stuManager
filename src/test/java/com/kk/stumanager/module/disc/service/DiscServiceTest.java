@@ -72,12 +72,17 @@ class DiscServiceTest {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @BeforeEach
-    void initSaContextAndLoginAsAdmin() {
+    void initSaContextAndLoginAsDean() {
         // Sa-Token 依赖 Web 请求上下文，纯 Service 测试没有请求——用官方 mock 手动初始化（同款套路见 LeaveApproveServiceTest）
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        StpUtil.login(1L);   // 默认管理员：准备数据（建账号/建档/改辅导员）需要
+        loginDean();   // 默认院长：准备数据（建账号/建档/改辅导员）需要
+    }
+
+    /** 切换到 dean（院长）登录态——业务数据权限全放行（admin 只做系统管理，不参与业务） */
+    private void loginDean() {
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach
@@ -103,9 +108,9 @@ class DiscServiceTest {
     private record StudentPair(Long userId, Long studentId) {
     }
 
-    /** 建档前切回 admin（写路径数据权限），建完切到新学生 */
+    /** 建档前切回 dean（写路径数据权限），建完切到新学生 */
     private StudentPair createStudent(Long classId) {
-        StpUtil.login(1L);
+        loginDean();
         String no = uniqueNo();
         StuStudentCreate sc = new StuStudentCreate();
         sc.setStudentNo(no);
@@ -127,7 +132,7 @@ class DiscServiceTest {
 
     /** 建教师账号（角色 + 身份 + 学院归属），返回 userId */
     private Long createAccount(String roleCode, Integer userType, Long collegeId) {
-        StpUtil.login(1L);
+        loginDean();
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername("ut" + uniqueNo());
         reg.setPassword("123456");
@@ -143,7 +148,7 @@ class DiscServiceTest {
 
     /** 把种子班级 1（SE2401，学院 1）的辅导员换成指定用户 */
     private void setCounselorOfClass1(Long counselorId) {
-        StpUtil.login(1L);
+        loginDean();
         EduClassCreate dto = new EduClassCreate();
         dto.setClassCode("SE2401");
         dto.setClassName("2024级软件工程1班");
@@ -329,8 +334,8 @@ class DiscServiceTest {
         StudentPair s2 = createStudent(2L);   // 2 班
         StpUtil.login(counselorId);
         discService.createCase(caseDto(s1.studentId()));
-        // s2 的事件由 admin 登记（counselor 对 2 班无权限）
-        StpUtil.login(1L);
+        // s2 的事件由 dean 登记（counselor 对 2 班无权限）
+        loginDean();
         discService.createCase(caseDto(s2.studentId()));
 
         StpUtil.login(counselorId);
@@ -351,7 +356,7 @@ class DiscServiceTest {
         StpUtil.login(secretaryId);
         discService.createDecision(caseId, decisionDto());
 
-        StpUtil.login(1L);   // admin 视角查全量
+        loginDean();   // dean 视角查全量
         DiscCaseQuery q = new DiscCaseQuery();
         q.setPageSize(100);
         PageResult<DiscCaseVO> page = discService.page(q);

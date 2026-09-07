@@ -37,7 +37,7 @@ import java.util.List;
  *
  * 第 9 课两大新知识点：
  * ① 数据权限第一版：Service 层按当前登录角色手工拼查询范围——
- *    admin 全部 / 书记本院（sys_user.college_id）/ 辅导员本班（edu_class.counselor_id）/ 学生本人；
+ *    dean 全部 / 书记本院（sys_user.college_id）/ 辅导员本班（edu_class.counselor_id）/ 学生本人；
  *    架构文档 8.3 的渐进路线：先手动拼条件学会「为什么」，阶段 7 再升级拦截器方案。
  * ② 建档 = 跨模块事务双写：建登录账号（system 模块）+ 写档案（student 模块），
  *    任一步失败整体回滚（@Transactional 的传播默认 REQUIRED，内层服务加入外层事务）。
@@ -253,12 +253,12 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     // ===== 数据权限第一版（架构文档 8.3：先手动拼条件，学会「为什么」） =====
 
-    /** 查询范围：把「当前角色能看哪些行」翻译成查询条件（角色优先级：admin > counselor > secretary > 本人） */
+    /** 查询范围：把「当前角色能看哪些行」翻译成查询条件（角色优先级：dean > counselor > secretary > 本人） */
     private void applyScope(StuStudentQuery query) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
-        if (roles.contains("admin")) {
-            return;   // 管理员：不附加任何过滤，能看全部
+        if (roles.contains("dean")) {
+            return;   // 院长：不附加任何过滤，能看全部（admin 只做系统管理，不参与业务）
         }
         if (roles.contains("counselor")) {
             // 辅导员：本班 = 自己当辅导员的班级（edu_class.counselor_id = 当前用户）
@@ -285,7 +285,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private void assertVisible(Long studentUserId, Long classId) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             // 辅导员：该生在我带的班级里才放行
             if (classId != null && eduClassMapper.findIdsByCounselorId(uid).contains(classId)) return;
@@ -315,8 +315,8 @@ public class StuStudentServiceImpl implements StuStudentService {
     private void assertClassInScope(Long classId) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
-        if (roles.contains("admin")) {
-            return;   // 管理员可操作任意班级
+        if (roles.contains("dean")) {
+            return;   // 院长可操作任意班级
         }
         if (roles.contains("counselor")) {
             // 辅导员只能把学生建到/转到自己带的班（classId 为空=未分班，也不允许）

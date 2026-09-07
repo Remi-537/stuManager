@@ -110,7 +110,7 @@ const loading = ref(false)
 const query = reactive({ status: defaultStatus(), keyword: '', pageNum: 1, pageSize: 10 })
 
 function defaultStatus() {
-  if (store.roles.includes('admin')) return null
+  if (store.roles.includes('dean')) return null
   if (store.roles.includes('secretary')) return 2
   if (store.roles.includes('counselor')) return 1
   return null

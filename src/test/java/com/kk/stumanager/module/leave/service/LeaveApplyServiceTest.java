@@ -56,14 +56,19 @@ class LeaveApplyServiceTest {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @BeforeEach
-    void initSaContextAndLoginAsAdmin() {
+    void initSaContextAndLoginAsDean() {
         // Sa-Token 依赖 Web 请求上下文，纯 Service 测试没有请求——
         // 用官方 mock 手动初始化上下文（与 StuStudentServiceTest 同款，刻意保留：测试类自包含）
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        // 默认以管理员身份跑（建档等准备动作需要管理员权限）；用例内部自行切换登录态
-        StpUtil.login(1L);
+        // 默认以院长（dean）身份跑（建档等准备动作需要业务全量权限）；用例内部自行切换登录态
+        loginDean();
+    }
+
+    /** 切换到 dean（院长）登录态——业务数据权限全放行（admin 只做系统管理，不参与业务） */
+    private void loginDean() {
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach
@@ -97,15 +102,15 @@ class LeaveApplyServiceTest {
     private StudentPair createStudent() {
         String no = uniqueNo();
         // ★ 建档走"写路径数据权限"（踩坑 #22）：学生不能把档案建进班级——
-        //   上一个用例可能已把登录态切成学生，所以建档前必须先切回管理员
-        StpUtil.login(1L);
+        //   上一个用例可能已把登录态切成学生，所以建档前必须先切回院长
+        loginDean();
         StuStudentCreate sc = new StuStudentCreate();
         sc.setStudentNo(no);        // 学号 = 登录账号
         sc.setName("测试学生");
         sc.setGender(1);
         sc.setClassId(1L);          // 种子班级 1（SE2401，计算机学院/软件工程）
         sc.setEnrollYear("2025");
-        Long studentId = stuStudentService.create(sc);          // admin 建档放行
+        Long studentId = stuStudentService.create(sc);          // dean 建档放行
         Long userId = sysUserService.findByUsername(no).getId();
         StpUtil.login(userId);                                  // 切换登录态：以该学生身份操作
         return new StudentPair(userId, studentId);
@@ -176,9 +181,9 @@ class LeaveApplyServiceTest {
     }
 
     @Test
-    @DisplayName("提交-非学生（管理员无档案）应抛 403 业务异常")
+    @DisplayName("提交-非学生（院长无档案）应抛 403 业务异常")
     void apply_notStudent_shouldThrow() {
-        StpUtil.login(1L);   // 管理员：有 leave:apply 权限，但没有学生档案
+        loginDean();   // 院长：有业务权限，但没有学生档案
         LeaveApplyCreate dto = dto("sick",
                 LocalDateTime.of(2026, 9, 1, 8, 0),
                 LocalDateTime.of(2026, 9, 2, 8, 0));
@@ -224,7 +229,7 @@ class LeaveApplyServiceTest {
     @Test
     @DisplayName("我的申请-非学生应抛 403 业务异常")
     void myPage_notStudent_shouldThrow() {
-        StpUtil.login(1L);
+        loginDean();
         BusinessException ex = assertThrows(BusinessException.class, () -> leaveApplyService.myPage(1, 10));
         assertThat(ex.getMessage()).contains("仅学生可查看请假记录");
     }

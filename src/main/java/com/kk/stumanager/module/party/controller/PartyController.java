@@ -68,7 +68,7 @@ public class PartyController {
     /**
      * 推进入党流程（完成当前阶段 → 进入下一阶段）
      *
-     * 权限要求：需登录且拥有 party:process:advance 权限（书记本院/管理员）。
+     * 权限要求：需登录且拥有 party:process:advance 权限（书记本院/院长）。
      *
      * @param id  档案 ID
      * @param dto 入参：opinion 阶段意见
@@ -91,7 +91,7 @@ public class PartyController {
      * 党团档案分页
      *
      * 权限要求：需登录且拥有 party:profile:list 权限。
-     * 数据范围：admin 全部 / 书记本院 / 辅导员本班 / 学生本人。
+     * 数据范围：dean 全部 / 书记本院 / 辅导员本班 / 学生本人。
      *
      * @param query 查询条件：keyword 学生姓名、profileType 身份、pageNum、pageSize
      * @return 统一返回体，data 为 {total, records}，records 为 PartyProfileVO（含当前阶段）

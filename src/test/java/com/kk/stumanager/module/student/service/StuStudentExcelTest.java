@@ -56,11 +56,12 @@ class StuStudentExcelTest {
     // ===== Sa-Token 上下文初始化（与 StuStudentServiceTest 相同：无 Web 请求时手动 mock） =====
 
     @BeforeEach
-    void initContextAndLoginAdmin() {
+    void initContextAndLoginDean() {
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        StpUtil.login(1L);   // 管理员：导入导出数据权限全放行
+        // 院长（dean）：导入导出数据权限全放行（admin 只做系统管理，不参与业务）
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach

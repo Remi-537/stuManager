@@ -18,6 +18,6 @@ public interface PartyService {
     /** 推进入党流程：完成当前阶段行 → 进入下一阶段（第 5 阶段完成联动档案为正式党员） */
     void advance(Long profileId, PartyAdvanceCreate dto);
 
-    /** 档案分页（admin 全部 / 书记本院 / 辅导员本班 / 学生本人） */
+    /** 档案分页（dean 全部 / 书记本院 / 辅导员本班 / 学生本人） */
     PageResult<PartyProfileVO> profilePage(PartyProfileQuery query);
 }

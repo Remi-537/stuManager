@@ -73,11 +73,16 @@ class DiscAppealRemoveServiceTest {
     private static final AtomicInteger SEQ = new AtomicInteger();
 
     @BeforeEach
-    void initSaContextAndLoginAsAdmin() {
+    void initSaContextAndLoginAsDean() {
         SaTokenContext context = new SaTokenContextForThreadLocal();
         SaManager.setSaTokenContext(context);
         context.setContext(new SaRequestForMock(), new MockSaResponse(), new SaStorageForMock());
-        StpUtil.login(1L);
+        loginDean();
+    }
+
+    /** 切换到 dean（院长）登录态——业务数据权限全放行（admin 只做系统管理，不参与业务） */
+    private void loginDean() {
+        StpUtil.login(sysUserService.findByUsername("dean").getId());
     }
 
     @AfterEach
@@ -104,7 +109,7 @@ class DiscAppealRemoveServiceTest {
     }
 
     private StudentPair createStudent(Long classId) {
-        StpUtil.login(1L);
+        loginDean();
         String no = uniqueNo();
         StuStudentCreate sc = new StuStudentCreate();
         sc.setStudentNo(no);
@@ -125,7 +130,7 @@ class DiscAppealRemoveServiceTest {
     }
 
     private Long createAccount(String roleCode, Integer userType, Long collegeId) {
-        StpUtil.login(1L);
+        loginDean();
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername("ut" + uniqueNo());
         reg.setPassword("123456");
@@ -140,7 +145,7 @@ class DiscAppealRemoveServiceTest {
     }
 
     private void setCounselorOfClass1(Long counselorId) {
-        StpUtil.login(1L);
+        loginDean();
         EduClassCreate dto = new EduClassCreate();
         dto.setClassCode("SE2401");
         dto.setClassName("2024级软件工程1班");

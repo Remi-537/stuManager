@@ -151,7 +151,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         LeaveStatus current = LeaveStatus.of(apply.getStatus());
         boolean agree = Integer.valueOf(1).equals(dto.getResult());
 
-        // ② 级别匹配：一级（待辅导员）只能辅导员批，二级（待书记）只能书记批；admin 恒放行（系统兜底）
+        // ② 级别匹配：一级（待辅导员）只能辅导员批，二级（待书记）只能书记批；dean 恒放行（业务兜底）
         int level;
         LeaveStatus next;
         if (current == LeaveStatus.PENDING_COUNSELOR) {
@@ -202,7 +202,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         if (current != LeaveStatus.APPROVED) {
             throw new BusinessException("只有已批准的申请才能销假，当前状态: " + current.getText());
         }
-        // 销假由辅导员操作（admin 兜底放行）
+        // 销假由辅导员操作（dean 兜底放行）
         requireRole(userId, "counselor", "销假由辅导员操作");
         StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
@@ -216,7 +216,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
     @Override
     public PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query) {
-        // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（admin 不过滤/书记本院/辅导员本班）
+        // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（dean 不过滤/书记本院/辅导员本班）
         applyScope(query);
         // 辅导员没带任何班 → 空页（空范围 ≠ 全范围，踩坑 #22）
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
@@ -238,10 +238,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
     // ===== 第 12 课私有助手 =====
 
-    /** 要求当前用户具备某角色（admin 恒放行——系统兜底），否则 403 */
+    /** 要求当前用户具备某角色（dean 恒放行——业务兜底；admin 只做系统管理），否则 403 */
     private void requireRole(Long userId, String roleCode, String message) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (!roles.contains("admin") && !roles.contains(roleCode)) {
+        if (!roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
@@ -260,10 +260,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return apply.getDays().compareTo(threshold) > 0;
     }
 
-    /** 审批数据范围复核：admin 全部 / 辅导员本班 / 书记本院（角色级别不满足的已在 requireRole 拦截） */
+    /** 审批数据范围复核：dean 全部 / 辅导员本班 / 书记本院（角色级别不满足的已在 requireRole 拦截） */
     private void assertApproverScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
@@ -277,11 +277,11 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权审批该学生的请假申请");
     }
 
-    /** 审批列表数据范围：admin 不过滤 / 辅导员本班 / 书记本院 / 其他角色空范围（-1 恒不匹配） */
+    /** 审批列表数据范围：dean 不过滤 / 辅导员本班 / 书记本院 / 其他角色空范围（-1 恒不匹配） */
     private void applyScope(LeaveApplyQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
+        if (roles.contains("dean")) return;
         if (roles.contains("counselor")) {
             query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
             return;
