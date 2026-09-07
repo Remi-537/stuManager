@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.aid.mapper.AidFundItemMapper">
+
+    <!-- 编辑用 update 只更新"可编辑字段"（status 不在其列——状态只能走状态机）；
+         查询统一 deleted=0（软删不可见）；动态 <if> 拼条件（可空条件不拼 WHERE 子句）。 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO aid_fund_item (item_name, fund_type, academic_year, quota, amount,
+                                   difficulty_level, start_date, end_date, status, remark, deleted, create_time)
+        VALUES (#{itemName}, #{fundType}, #{academicYear}, #{quota}, #{amount},
+                #{difficultyLevel}, #{startDate}, #{endDate}, 0, #{remark}, 0, #{createTime})
+    </insert>
+
+    <select id="findByQuery" resultType="AidFundItem">
+        SELECT id, item_name, fund_type, academic_year, quota, amount,
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+        FROM aid_fund_item
+        <where>
+            deleted = 0
+            <if test="fundType != null and fundType != ''"> AND fund_type = #{fundType}</if>
+            <if test="status != null"> AND status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND item_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+        ORDER BY id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM aid_fund_item
+        <where>
+            deleted = 0
+            <if test="fundType != null and fundType != ''"> AND fund_type = #{fundType}</if>
+            <if test="status != null"> AND status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND item_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+    </select>
+
+    <select id="findById" resultType="AidFundItem">
+        SELECT id, item_name, fund_type, academic_year, quota, amount,
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+        FROM aid_fund_item WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByIdAny" resultType="AidFundItem">
+        SELECT id, item_name, fund_type, academic_year, quota, amount,
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+        FROM aid_fund_item WHERE id = #{id}
+    </select>
+
+    <update id="update">
+        UPDATE aid_fund_item
+        SET item_name = #{itemName}, fund_type = #{fundType}, academic_year = #{academicYear},
+            quota = #{quota}, amount = #{amount}, difficulty_level = #{difficultyLevel},
+            start_date = #{startDate}, end_date = #{endDate}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE aid_fund_item SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE aid_fund_item SET deleted = 1 WHERE id = #{id}
+    </update>
+
+</mapper>

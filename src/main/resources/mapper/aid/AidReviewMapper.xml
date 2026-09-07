@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.aid.mapper.AidReviewMapper">
+
+    <!-- 评审表只有 insert + 按业务查——没有 update/delete（留痕铁律）；
+         findByBiz 按 id 正序 = 评审时间线（先班级后学院后学校）。 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO aid_review (biz_type, biz_id, review_level, reviewer_id, result, opinion, review_time)
+        VALUES (#{bizType}, #{bizId}, #{reviewLevel}, #{reviewerId}, #{result}, #{opinion}, #{reviewTime})
+    </insert>
+
+    <select id="findByBiz" resultType="AidReview">
+        SELECT id, biz_type, biz_id, review_level, reviewer_id, result, opinion, review_time
+        FROM aid_review
+        WHERE biz_type = #{bizType} AND biz_id = #{bizId}
+        ORDER BY id ASC
+    </select>
+
+</mapper>

@@ -1,0 +1,52 @@
+package com.kk.stumanager.module.aid.service;
+
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.aid.dto.AidApplicationCreate;
+import com.kk.stumanager.module.aid.dto.AidApplicationQuery;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyCreate;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyQuery;
+import com.kk.stumanager.module.aid.dto.AidFundItemCreate;
+import com.kk.stumanager.module.aid.dto.AidFundItemQuery;
+import com.kk.stumanager.module.aid.dto.AidReviewCreate;
+import com.kk.stumanager.module.aid.vo.AidApplicationVO;
+import com.kk.stumanager.module.aid.vo.AidDifficultyApplyVO;
+import com.kk.stumanager.module.aid.vo.AidFundItemVO;
+
+/**
+ * 资助工作业务接口（第 16 课）。
+ * 接口 = 模块的"能力契约"：方法名只说做什么，不说怎么做——Controller 只认这里。
+ */
+public interface AidService {
+
+    // ===== 资助项目（管理员） =====
+
+    PageResult<AidFundItemVO> fundPage(AidFundItemQuery query);
+
+    Long createFundItem(AidFundItemCreate dto);
+
+    void updateFundItem(Long id, AidFundItemCreate dto);
+
+    void deleteFundItem(Long id);
+
+    void publishFundItem(Long id);
+
+    void startReview(Long id);
+
+    void finishFundItem(Long id);
+
+    // ===== 困难认定（学生申请 / 教师评审） =====
+
+    Long applyDifficulty(AidDifficultyApplyCreate dto);
+
+    PageResult<AidDifficultyApplyVO> difficultyPage(AidDifficultyApplyQuery query);
+
+    // ===== 资助申请（学生申请 / 教师评审） =====
+
+    Long applyAid(AidApplicationCreate dto);
+
+    PageResult<AidApplicationVO> aidPage(AidApplicationQuery query);
+
+    // ===== 评审（两条业务共用） =====
+
+    void review(AidReviewCreate dto);
+}

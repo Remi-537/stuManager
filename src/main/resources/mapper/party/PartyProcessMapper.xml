@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.party.mapper.PartyProcessMapper">
+
+    <!-- 第 17 课：流程 Mapper（SQL 已代建） -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO party_process (student_id, stage, stage_status, enter_date, create_time)
+        VALUES (#{studentId}, #{stage}, 0, #{enterDate}, #{createTime})
+    </insert>
+
+    <!-- 某学生"进行中"的一行（理论上最多一行） -->
+    <select id="findCurrentByStudent" resultType="PartyProcess">
+        SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
+        FROM party_process
+        WHERE student_id = #{studentId} AND stage_status = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 完成当前行：回填完成字段 + 置已完成(1) -->
+    <update id="updateComplete">
+        UPDATE party_process
+        SET stage_status = 1, complete_date = #{completeDate},
+            approver_id = #{approverId}, opinion = #{opinion}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

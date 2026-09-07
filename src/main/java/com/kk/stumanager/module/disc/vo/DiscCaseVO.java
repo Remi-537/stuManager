@@ -47,6 +47,9 @@ public class DiscCaseVO {
 
     // ===== 处分决定信息（LEFT JOIN disc_decision 带出；未处分时全为 null）=====
 
+    /** 处分决定ID（告知生效/申诉/解除的前端入口用） */
+    private Long decisionId;
+
     private String decisionNo;
 
     /** 处分级别码（1~5） */

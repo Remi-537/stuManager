@@ -18,7 +18,7 @@
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
                c.status, c.create_time,
-               d.decision_no, d.disc_level, d.status AS decision_status
+               d.id AS decision_id, d.decision_no, d.disc_level, d.status AS decision_status
         FROM disc_case c
         LEFT JOIN stu_student s ON s.id = c.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
@@ -63,7 +63,7 @@
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
                c.status, c.create_time,
-               d.decision_no, d.disc_level, d.status AS decision_status
+               d.id AS decision_id, d.decision_no, d.disc_level, d.status AS decision_status
         FROM disc_case c
         LEFT JOIN stu_student s ON s.id = c.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id

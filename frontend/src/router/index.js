@@ -17,6 +17,7 @@ const routes = [
       { path: 'student', name: '学生管理', component: () => import('../views/StudentManage.vue'), meta: { perm: 'system:student:list' } },
       { path: 'leave', name: '我的请假', component: () => import('../views/LeaveManage.vue'), meta: { perm: 'leave:apply' } },
       { path: 'approve', name: '请假审批', component: () => import('../views/LeaveApprove.vue'), meta: { perm: 'leave:approve' } },
+      { path: 'disc', name: '违纪管理', component: () => import('../views/DiscManage.vue'), meta: { perm: 'disc:case:list' } },
       { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },
@@ -35,6 +36,7 @@ const PAGES = [
   { path: '/student', perm: 'system:student:list' },
   { path: '/leave', perm: 'leave:apply' },
   { path: '/approve', perm: 'leave:approve' },
+  { path: '/disc', perm: 'disc:case:list' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）

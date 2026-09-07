@@ -53,6 +53,9 @@ public class DiscDecision {
     /** 备注 */
     private String remark;
 
+    /** 期满提醒是否已发：0未发 1已发（定时任务幂等去重） */
+    private Integer expireNotified;
+
     /** 创建时间 */
     private LocalDateTime createTime;
 }

@@ -4,17 +4,31 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.disc.dto.DiscAppealCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealHandleCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealQuery;
 import com.kk.stumanager.module.disc.dto.DiscCaseCreate;
 import com.kk.stumanager.module.disc.dto.DiscCaseQuery;
 import com.kk.stumanager.module.disc.dto.DiscDecisionCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveApproveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveQuery;
+import com.kk.stumanager.module.disc.entity.DiscAppeal;
+import com.kk.stumanager.module.disc.entity.DiscAppealStatus;
 import com.kk.stumanager.module.disc.entity.DiscCase;
 import com.kk.stumanager.module.disc.entity.DiscDecision;
 import com.kk.stumanager.module.disc.entity.DiscLevel;
+import com.kk.stumanager.module.disc.entity.DiscRemove;
+import com.kk.stumanager.module.disc.entity.DiscRemoveStatus;
 import com.kk.stumanager.module.disc.entity.DiscStatus;
+import com.kk.stumanager.module.disc.mapper.DiscAppealMapper;
 import com.kk.stumanager.module.disc.mapper.DiscCaseMapper;
 import com.kk.stumanager.module.disc.mapper.DiscDecisionMapper;
+import com.kk.stumanager.module.disc.mapper.DiscRemoveMapper;
 import com.kk.stumanager.module.disc.service.DiscService;
+import com.kk.stumanager.module.disc.vo.DiscAppealVO;
 import com.kk.stumanager.module.disc.vo.DiscCaseVO;
+import com.kk.stumanager.module.disc.vo.DiscRemoveVO;
 import com.kk.stumanager.module.student.entity.StuStudent;
 import com.kk.stumanager.module.student.service.EduClassService;
 import com.kk.stumanager.module.student.service.StuStudentService;
@@ -30,18 +44,14 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 违纪处分业务实现（第 13 课：审计类模块第一讲）。
+ * 违纪处分业务实现（第 13 课：登记/决定/子状态机；第 14 课：申诉 + 解除申请，状态机闭环）。
  *
- * 本课新知识点（注释即讲义，逐个吃透）：
- * ① 【写路径数据权限】createCase/createDecision 都要 assertStudentInScope 复核
- *    ——不能只信前端传的 studentId（踩坑 #22：写路径与读路径同一把尺子）；
- * ② 【子状态机】决定的状态流转用 DiscStatus 转移表校验（决定中→已生效），
- *    事件的状态是简单标志位（0→1），"该用状态机时用状态机，该用标志位时用标志位"；
- * ③ 【同事务双写】createDecision = 插决定 + 改事件状态 + 发消息，@Transactional 原子完成
- *    ——任一步失败整体回滚，不会出现"有决定但事件还待处理"的中间态；
- * ④ 【跨模块只走 Service 接口】本模块只注入 StuStudentService/EduClassService/SysMessageService，
- *    不碰任何别的模块的 Mapper（模块边界规则，架构文档 5.2）；
- * ⑤ 【防御式编程】of() 抛异常、canTransitTo 先判空、null 与 0 语义区分——层层设防。
+ * 关键设计（结合两课一起看）：
+ * ① 写路径数据权限：登记/决定/生效/审批全部 assertStudentInScope 复核（踩坑 #22）；
+ * ② 子状态机：决定（决定中→已生效→已解除）与解除申请（待审批→已批准/已驳回）各管各的转移表，
+ *    批准解除时两层 canTransitTo 都过才联动（每个状态机只对自己的规则负责）；
+ * ③ 同事务双写/三写：决定+事件状态+消息、审批+决定状态+消息，@Transactional 原子完成；
+ * ④ 跨模块只走 Service 接口（模块边界规则，架构文档 5.2）。
  */
 @Slf4j
 @Service
@@ -49,25 +59,25 @@ public class DiscServiceImpl implements DiscService {
 
     private final DiscCaseMapper discCaseMapper;
     private final DiscDecisionMapper discDecisionMapper;
+    private final DiscAppealMapper discAppealMapper;     // 第 14 课：申诉落库
+    private final DiscRemoveMapper discRemoveMapper;     // 第 14 课：解除申请落库
     private final StuStudentService stuStudentService;   // 跨模块只走接口
     private final EduClassService eduClassService;       // 辅导员"本班"范围
     private final SysUserService sysUserService;         // 角色/学院归属
     private final SysMessageService sysMessageService;   // 处分通知学生
 
-    /**
-     * 【知识点】构造器注入 vs 字段注入：
-     * 构造器注入（本类写法）是 Spring 官方推荐——依赖在创建时就必须齐备，字段 final 保证不可变，
-     * 测试时也容易传 mock。字段注入（@Autowired 在字段上）只有"打破自引用循环"这类特殊场景才用
-     * （回忆第 10 课 StuStudentServiceImpl 的 @Lazy 自注入——那是例外不是常态）。
-     */
     public DiscServiceImpl(DiscCaseMapper discCaseMapper,
                            DiscDecisionMapper discDecisionMapper,
+                           DiscAppealMapper discAppealMapper,
+                           DiscRemoveMapper discRemoveMapper,
                            StuStudentService stuStudentService,
                            EduClassService eduClassService,
                            SysUserService sysUserService,
                            SysMessageService sysMessageService) {
         this.discCaseMapper = discCaseMapper;
         this.discDecisionMapper = discDecisionMapper;
+        this.discAppealMapper = discAppealMapper;
+        this.discRemoveMapper = discRemoveMapper;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysUserService = sysUserService;
@@ -78,24 +88,19 @@ public class DiscServiceImpl implements DiscService {
     @Transactional
     public Long createCase(DiscCaseCreate dto) {
         Long userId = StpUtil.getLoginIdAsLong();
-        // ① 身份闸：只有辅导员/书记/管理员能登记（学生没有 disc:case:add 权限点，
-        //    Controller 注解是第一道闸，这里是第二道——权限注解可能被漏加，Service 必须自保）
+        // ① 身份闸：只有辅导员/书记/管理员能登记（Controller 注解是第一道闸，这里是第二道——Service 自保）
         requireRole(userId, "counselor", "仅辅导员/书记可登记违纪事件");
-
-        // ② 学生档案存在性（跨模块走接口；不存在返回 null，翻译成 404 业务话术）
+        // ② 学生档案存在性（跨模块走接口）
         StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
         }
-
         // ③ 写路径数据权限：只能登记自己范围内的学生（踩坑 #22）
         assertStudentInScope(userId, student.getClassId());
-
-        // ④ 业务规则：违纪发生时间不能晚于当前（"未来的违纪"不存在——防御式编程的常识校验）
+        // ④ 业务规则：违纪发生时间不能晚于当前（"未来的违纪"不存在）
         if (dto.getOccurTime().isAfter(LocalDateTime.now())) {
             throw new BusinessException("违纪发生时间不能晚于当前时间");
         }
-
         // ⑤ 组装实体：reporter 取登录态（谁登记的谁负责，审计链的起点）
         DiscCase discCase = new DiscCase();
         discCase.setStudentId(dto.getStudentId());
@@ -103,7 +108,7 @@ public class DiscServiceImpl implements DiscService {
         discCase.setLocation(dto.getLocation());
         discCase.setDescription(dto.getDescription());
         discCase.setReporterId(userId);
-        discCase.setStatus(0);   // 待处理
+        discCase.setStatus(0);
         discCase.setDeleted(0);
         discCase.setCreateTime(LocalDateTime.now());
         discCaseMapper.insert(discCase);
@@ -115,7 +120,6 @@ public class DiscServiceImpl implements DiscService {
     public Long createDecision(Long caseId, DiscDecisionCreate dto) {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "secretary", "仅书记/管理员可作出处分决定");
-
         // ① 事件存在性 + 状态机（事件侧）：0待处理才能做决定，1已处分拒绝——防重复处分
         DiscCase discCase = discCaseMapper.findByIdAny(caseId);
         if (discCase == null) {
@@ -124,19 +128,15 @@ public class DiscServiceImpl implements DiscService {
         if (discCase.getStatus() != null && discCase.getStatus() == 1) {
             throw new BusinessException("该事件已作出处分决定，不能重复处分");
         }
-
-        // ② 写路径数据权限：只能处分自己范围内的学生
+        // ② 写路径数据权限
         StuStudent student = stuStudentService.findByIdAny(discCase.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + discCase.getStudentId());
         }
         assertStudentInScope(userId, student.getClassId());
-
-        // ③ 级别合法性：DTO 已限 1~5，这里再用枚举收编一次（多层防御，DiscLevel.of 抛异常=数据坏了）
+        // ③ 级别合法性（DTO 限 1~5，枚举再收编一次——多层防御）
         DiscLevel level = DiscLevel.of(dto.getDiscLevel());
-
-        // ④ 同事务双写：插决定（初始=决定中）+ 事件置为已处分。
-        //    @Transactional 保证"要么都有要么都没有"——这就是事务的原子性（第 9 课知识点再落地）。
+        // ④ 同事务双写：插决定（初始=决定中）+ 事件置为已处分
         DiscDecision decision = new DiscDecision();
         decision.setCaseId(caseId);
         decision.setStudentId(discCase.getStudentId());
@@ -149,8 +149,7 @@ public class DiscServiceImpl implements DiscService {
         decision.setCreateTime(LocalDateTime.now());
         discDecisionMapper.insert(decision);
         discCaseMapper.updateStatus(caseId, 1);
-
-        // ⑤ 消息通知学生（与业务同事务：回滚则消息不落库，不产生"假通知"——第 12 课知识点）
+        // ⑤ 消息通知学生（与业务同事务：回滚则消息不落库）
         sysMessageService.sendMessage(student.getUserId(),
                 "违纪处分决定",
                 "你因违纪被作出处分决定（" + level.getText() + "，文号：" + dto.getDecisionNo() + "），如有异议可按规定申诉。");
@@ -162,13 +161,12 @@ public class DiscServiceImpl implements DiscService {
     public void effect(Long decisionId) {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "secretary", "仅书记/管理员可执行告知生效");
-
         // ① 存在性
         DiscDecision decision = discDecisionMapper.findById(decisionId);
         if (decision == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + decisionId);
         }
-        // ② 子状态机：决定中 → 已生效（DiscStatus 转移表是唯一权威，非法流转直接 400）
+        // ② 子状态机：决定中 → 已生效（DiscStatus 转移表是唯一权威）
         DiscStatus current = DiscStatus.of(decision.getStatus());
         if (!current.canTransitTo(DiscStatus.EFFECTIVE)) {
             throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + DiscStatus.EFFECTIVE.getText());
@@ -179,7 +177,6 @@ public class DiscServiceImpl implements DiscService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + decision.getStudentId());
         }
         assertStudentInScope(userId, student.getClassId());
-
         // ④ 状态流转 + 消息通知
         discDecisionMapper.updateStatus(decisionId, DiscStatus.EFFECTIVE.getCode());
         sysMessageService.sendMessage(student.getUserId(),
@@ -192,9 +189,9 @@ public class DiscServiceImpl implements DiscService {
         // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件
         applyScope(query);
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
-            return new PageResult<>(0, List.of());   // 辅导员没带班 → 空页（空范围 ≠ 全范围，踩坑 #22）
+            return new PageResult<>(0, List.of());   // 辅导员没带班 → 空页（空范围 ≠ 全范围）
         }
-        // ② 分页兜底 + 只查未删除 + 算偏移量（全项目统一口径，架构文档 9.2）
+        // ② 分页兜底 + 只查未删除 + 算偏移量
         if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
         if (query.getPageSize() > 100) query.setPageSize(100);
@@ -203,7 +200,7 @@ public class DiscServiceImpl implements DiscService {
         // ③ 总数 + 当前页（XML 四表 JOIN 一次带全展示字段，避免 N+1）
         long total = discCaseMapper.findCountByQuery(query);
         List<DiscCaseVO> records = discCaseMapper.findByQuery(query);
-        // ④ 编码 → 文案翻译（编码入库、文案出库）
+        // ④ 编码 → 文案翻译
         records.forEach(vo -> {
             if (vo.getDiscLevel() != null) {
                 vo.setDiscLevelText(DiscLevel.of(vo.getDiscLevel()).getText());
@@ -213,6 +210,218 @@ public class DiscServiceImpl implements DiscService {
             }
         });
         return new PageResult<>(total, records);
+    }
+
+    // ===== 第 14 课：申诉 + 解除申请 =====
+
+    @Override
+    @Transactional
+    public Long appeal(DiscAppealCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        // ① 决定存在且已生效（只有生效的处分才能申诉——状态是业务前置条件）
+        DiscDecision decision = discDecisionMapper.findById(dto.getDecisionId());
+        if (decision == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + dto.getDecisionId());
+        }
+        if (DiscStatus.of(decision.getStatus()) != DiscStatus.EFFECTIVE) {
+            throw new BusinessException("只有已生效的处分才能申诉，当前状态: " + DiscStatus.of(decision.getStatus()).getText());
+        }
+        // ② 身份：只能申诉自己的处分（档案由登录态推导，不信任前端 id）
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申诉");
+        }
+        if (!student.getId().equals(decision.getStudentId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能申诉本人的处分决定");
+        }
+        // ③ 业务规则：一决定一待处理申诉，重复提交拦截
+        if (discAppealMapper.findByDecisionId(dto.getDecisionId()) != null) {
+            throw new BusinessException("该处分已提交申诉，请勿重复提交");
+        }
+        // ④ 落库 + 通知（同事务）
+        DiscAppeal appeal = new DiscAppeal();
+        appeal.setDecisionId(dto.getDecisionId());
+        appeal.setStudentId(student.getId());
+        appeal.setReason(dto.getReason());
+        appeal.setStatus(DiscAppealStatus.PENDING.getCode());
+        appeal.setCreateTime(LocalDateTime.now());
+        discAppealMapper.insert(appeal);
+        sysMessageService.sendMessage(userId, "申诉已提交",
+                "你对处分决定（文号：" + decision.getDecisionNo() + "）的申诉已提交，等待处理。");
+        return appeal.getId();
+    }
+
+    @Override
+    @Transactional
+    public Long removeApply(DiscRemoveCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        // ① 决定存在且已生效
+        DiscDecision decision = discDecisionMapper.findById(dto.getDecisionId());
+        if (decision == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + dto.getDecisionId());
+        }
+        if (DiscStatus.of(decision.getStatus()) != DiscStatus.EFFECTIVE) {
+            throw new BusinessException("只有已生效的处分才能申请解除，当前状态: " + DiscStatus.of(decision.getStatus()).getText());
+        }
+        // ② 身份：只能申请解除本人的处分
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请解除处分");
+        }
+        if (!student.getId().equals(decision.getStudentId())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能申请解除本人的处分");
+        }
+        // ③ 业务规则：有"待审批/已批准"的申请就拒绝；驳回后允许重提（插新行，不复活旧记录——审计留痕）
+        DiscRemove existing = discRemoveMapper.findByDecisionId(dto.getDecisionId());
+        if (existing != null && existing.getStatus() != DiscRemoveStatus.REJECTED.getCode()) {
+            throw new BusinessException("已有进行中的解除申请（驳回后可重新申请）");
+        }
+        // ④ 落库（待审批）+ 通知
+        DiscRemove remove = new DiscRemove();
+        remove.setDecisionId(dto.getDecisionId());
+        remove.setStudentId(student.getId());
+        remove.setReason(dto.getReason());
+        remove.setStatus(DiscRemoveStatus.PENDING.getCode());
+        remove.setCreateTime(LocalDateTime.now());
+        discRemoveMapper.insert(remove);
+        sysMessageService.sendMessage(userId, "解除申请已提交",
+                "你对处分（文号：" + decision.getDecisionNo() + "）的解除申请已提交，等待审批。");
+        return remove.getId();
+    }
+
+    @Override
+    @Transactional
+    public String approveRemove(Long removeId, DiscRemoveApproveCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        // ① 角色：解除审批由书记/管理员执行（admin 兜底放行）
+        requireRole(userId, "secretary", "仅书记/管理员可审批解除申请");
+        DiscRemove remove = discRemoveMapper.findById(removeId);
+        if (remove == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "解除申请不存在: id=" + removeId);
+        }
+        // ② 状态机一（申请侧）：待审批 → 已批准/已驳回
+        DiscRemoveStatus current = DiscRemoveStatus.of(remove.getStatus());
+        boolean approve = Integer.valueOf(1).equals(dto.getResult());
+        DiscRemoveStatus next = approve ? DiscRemoveStatus.APPROVED : DiscRemoveStatus.REJECTED;
+        if (!current.canTransitTo(next)) {
+            throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
+        }
+        // ③ 数据权限：书记只能审批本院学生（写路径复核）
+        StuStudent student = stuStudentService.findByIdAny(remove.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + remove.getStudentId());
+        }
+        assertStudentInScope(userId, student.getClassId());
+        // ④ 状态机二（决定侧）：批准时联动处分状态 已生效→已解除——两层校验都过才动手
+        DiscDecision decision = discDecisionMapper.findById(remove.getDecisionId());
+        if (approve) {
+            DiscStatus dCurrent = DiscStatus.of(decision.getStatus());
+            if (!dCurrent.canTransitTo(DiscStatus.REMOVED)) {
+                throw new BusinessException("决定当前状态不允许解除: " + dCurrent.getText());
+            }
+            discDecisionMapper.updateStatus(decision.getId(), DiscStatus.REMOVED.getCode());
+        }
+        // ⑤ 申请侧落状态 + 回填审批信息（同表回填模式：审批轮数一，无需子表）+ 通知
+        discRemoveMapper.updateApprove(removeId, next.getCode(), userId, LocalDateTime.now(), dto.getRemark());
+        sysMessageService.sendMessage(student.getUserId(),
+                approve ? "处分已解除" : "解除申请被驳回",
+                approve ? "你的处分（文号：" + decision.getDecisionNo() + "）已解除。"
+                        : "你的解除申请（处分文号：" + decision.getDecisionNo() + "）被驳回"
+                          + (dto.getRemark() == null || dto.getRemark().isBlank() ? "。" : "，意见：" + dto.getRemark()));
+        return next.getText();
+    }
+
+    // ===== 第 15 课：处理申诉 + 两个审批列表 =====
+
+    @Override
+    @Transactional
+    public String handleAppeal(Long appealId, DiscAppealHandleCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "secretary", "仅书记/管理员可处理申诉");
+        DiscAppeal appeal = discAppealMapper.findById(appealId);
+        if (appeal == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "申诉不存在: id=" + appealId);
+        }
+        DiscAppealStatus current = DiscAppealStatus.of(appeal.getStatus());
+        if (current != DiscAppealStatus.PENDING) {
+            throw new BusinessException("当前状态不允许处理: " + current.getText());
+        }
+        // 数据权限：书记只能处理本院学生的申诉（写路径复核）
+        StuStudent student = stuStudentService.findByIdAny(appeal.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + appeal.getStudentId());
+        }
+        assertStudentInScope(userId, student.getClassId());
+
+        boolean maintain = Integer.valueOf(1).equals(dto.getResult());   // 1维持原决定 0撤销处分
+        // 撤销处分：联动决定状态机 已生效→已解除（与 approveRemove 同款衔接）
+        if (!maintain) {
+            DiscDecision decision = discDecisionMapper.findById(appeal.getDecisionId());
+            if (decision != null && DiscStatus.of(decision.getStatus()).canTransitTo(DiscStatus.REMOVED)) {
+                discDecisionMapper.updateStatus(decision.getId(), DiscStatus.REMOVED.getCode());
+            }
+        }
+        // 申诉落处理结果（同表回填）+ 通知学生
+        discAppealMapper.updateHandle(appealId, DiscAppealStatus.HANDLED.getCode(), userId, LocalDateTime.now(), dto.getRemark());
+        String remarkTip = (dto.getRemark() == null || dto.getRemark().isBlank()) ? "" : "（" + dto.getRemark() + "）";
+        sysMessageService.sendMessage(student.getUserId(),
+                maintain ? "申诉处理结果：维持原决定" : "申诉成功：处分已撤销",
+                maintain ? "你的申诉已处理：维持原处分决定" + remarkTip : "你的申诉已通过，处分已撤销" + remarkTip);
+        return maintain ? "已维持原决定" : "已撤销处分";
+    }
+
+    @Override
+    public PageResult<DiscAppealVO> appealPage(DiscAppealQuery query) {
+        applyAppealScope(query);
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        long total = discAppealMapper.findCountByQuery(query);
+        List<DiscAppealVO> records = discAppealMapper.findByQuery(query);
+        records.forEach(vo -> vo.setStatusText(DiscAppealStatus.of(vo.getStatus()).getText()));
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    public PageResult<DiscRemoveVO> removePage(DiscRemoveQuery query) {
+        applyRemoveScope(query);
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        long total = discRemoveMapper.findCountByQuery(query);
+        List<DiscRemoveVO> records = discRemoveMapper.findByQuery(query);
+        records.forEach(vo -> vo.setStatusText(DiscRemoveStatus.of(vo.getStatus()).getText()));
+        return new PageResult<>(total, records);
+    }
+
+    /** 申诉列表数据范围：admin 不过滤 / 书记本院 / 学生本人（其他角色空范围） */
+    private void applyAppealScope(DiscAppealQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        query.setUserId(student != null ? student.getId() : -1L);
+    }
+
+    /** 解除申请列表数据范围：与申诉同规则 */
+    private void applyRemoveScope(DiscRemoveQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        query.setUserId(student != null ? student.getId() : -1L);
     }
 
     // ===== 私有助手 =====

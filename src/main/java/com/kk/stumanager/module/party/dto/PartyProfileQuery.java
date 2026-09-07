@@ -1,0 +1,38 @@
+package com.kk.stumanager.module.party.dto;
+
+// ============================================================
+// 第 17 课 · 档案分页查询条件
+// 类声明已写好；字段由你写。
+// 【知识点】userId/collegeId/classIds 是数据权限范围条件（Service 拼，不由前端传）。
+// ============================================================
+import lombok.Data;
+
+import java.util.List;
+
+@Data
+public class PartyProfileQuery {
+
+    // 学生姓名模糊
+    // private String keyword;
+
+    // 档案身份筛选（null=全部）
+    // private Integer profileType;
+
+    // 分页
+    // private Integer pageNum;
+    // private Integer pageSize;
+
+    // ===== 以下为 Service 内部字段（数据权限范围条件）=====
+
+    // 学生本人范围
+    // private Long userId;
+
+    // 学院范围
+    // private Long collegeId;
+
+    // 班级范围
+    // private List<Long> classIds;
+
+    // 偏移量（Service 计算）
+    // private Long offset;
+}

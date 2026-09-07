@@ -1,0 +1,862 @@
+package com.kk.stumanager.module.aid.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.aid.dto.AidApplicationCreate;
+import com.kk.stumanager.module.aid.dto.AidApplicationQuery;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyCreate;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyQuery;
+import com.kk.stumanager.module.aid.dto.AidFundItemCreate;
+import com.kk.stumanager.module.aid.dto.AidFundItemQuery;
+import com.kk.stumanager.module.aid.dto.AidReviewCreate;
+import com.kk.stumanager.module.aid.entity.AidApplication;
+import com.kk.stumanager.module.aid.entity.AidApplicationStatus;
+import com.kk.stumanager.module.aid.entity.AidDifficultyApply;
+import com.kk.stumanager.module.aid.entity.AidDifficultyStatus;
+import com.kk.stumanager.module.aid.entity.AidFundItem;
+import com.kk.stumanager.module.aid.entity.AidFundStatus;
+import com.kk.stumanager.module.aid.entity.AidReview;
+import com.kk.stumanager.module.aid.mapper.AidApplicationMapper;
+import com.kk.stumanager.module.aid.mapper.AidDifficultyApplyMapper;
+import com.kk.stumanager.module.aid.mapper.AidFundItemMapper;
+import com.kk.stumanager.module.aid.mapper.AidReviewMapper;
+import com.kk.stumanager.module.aid.service.AidService;
+import com.kk.stumanager.module.aid.vo.AidApplicationVO;
+import com.kk.stumanager.module.aid.vo.AidDifficultyApplyVO;
+import com.kk.stumanager.module.aid.vo.AidFundItemVO;
+import com.kk.stumanager.module.student.entity.StuStudent;
+import com.kk.stumanager.module.student.service.EduClassService;
+import com.kk.stumanager.module.student.service.StuStudentService;
+import com.kk.stumanager.module.student.vo.EduClassVO;
+import com.kk.stumanager.module.system.entity.SysDictData;
+import com.kk.stumanager.module.system.entity.SysUser;
+import com.kk.stumanager.module.system.service.SysDictDataService;
+import com.kk.stumanager.module.system.service.SysMessageService;
+import com.kk.stumanager.module.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 资助工作业务实现（第 16 课）。
+ *
+ * ★★★ 本文件用法（教学模式定稿，docs/02 顶部有记录）★★★
+ * import/字段/构造器/私有助手 = 骨架，已写好，不用动。
+ * 14 个业务方法 = 签名真实 + 方法体内两段式注释：
+ *   第一段【步骤说明】：① ② ③ 伪代码——写清楚"调什么方法、判什么条件、抛什么错"；
+ *   第二段【参考代码】：每行以「// 」开头的完整 Java 代码，位于对应步骤说明下方。
+ *   每个步骤组之间空一行，方便你一步步对照编写。
+ * 照抄方式：去掉行首「// 」把参考代码敲进方法体（IDEA 可选中注释块按 Ctrl+/ 反转注释）。
+ *
+ * 全局套路：① 身份/角色闸 → ② 存在性校验（null 抛 404）
+ *   → ③ 业务规则（状态机/窗口期/资格/名额）→ ④ 落库 + 通知（同事务）。
+ */
+@Slf4j
+@Service
+public class AidServiceImpl implements AidService {
+
+    // ===== 依赖注入（骨架，不用写）=====
+    private final AidFundItemMapper aidFundItemMapper;
+    private final AidDifficultyApplyMapper aidDifficultyApplyMapper;
+    private final AidApplicationMapper aidApplicationMapper;
+    private final AidReviewMapper aidReviewMapper;
+    private final StuStudentService stuStudentService;
+    private final EduClassService eduClassService;
+    private final SysUserService sysUserService;
+    private final SysDictDataService sysDictDataService;
+    private final SysMessageService sysMessageService;
+
+    public AidServiceImpl(AidFundItemMapper aidFundItemMapper,
+                          AidDifficultyApplyMapper aidDifficultyApplyMapper,
+                          AidApplicationMapper aidApplicationMapper,
+                          AidReviewMapper aidReviewMapper,
+                          StuStudentService stuStudentService,
+                          EduClassService eduClassService,
+                          SysUserService sysUserService,
+                          SysDictDataService sysDictDataService,
+                          SysMessageService sysMessageService) {
+        this.aidFundItemMapper = aidFundItemMapper;
+        this.aidDifficultyApplyMapper = aidDifficultyApplyMapper;
+        this.aidApplicationMapper = aidApplicationMapper;
+        this.aidReviewMapper = aidReviewMapper;
+        this.stuStudentService = stuStudentService;
+        this.eduClassService = eduClassService;
+        this.sysUserService = sysUserService;
+        this.sysDictDataService = sysDictDataService;
+        this.sysMessageService = sysMessageService;
+    }
+
+    // ============================================================
+    // 第 1 个：fundPage —— 项目分页（最简单的，找手感）
+    // ============================================================
+    @Override
+    public PageResult<AidFundItemVO> fundPage(AidFundItemQuery query) {
+
+        // ── ① 分页兜底 ──────────────────────────────────────────
+        // pageNum 为 null 或 <1 → 置 1；pageSize 为 null 或 <1 → 置 10；pageSize >100 → 置 100
+        // （全项目统一口径：非法值收敛到合理范围，三个 if 各占一行）
+        // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        // if (query.getPageSize() > 100) query.setPageSize(100);
+
+        // ── ② 只查未删除 ────────────────────────────────────────
+        // query.setDeleted(0)
+        // query.setDeleted(0);
+
+        // ── ③ 算偏移量 ──────────────────────────────────────────
+        // offset = (pageNum-1) * pageSize；(long) 强转防止两个 int 相乘溢出
+        // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ④ 先查总数再查当前页 ────────────────────────────────
+        // total = aidFundItemMapper.findCountByQuery(query)
+        // list  = aidFundItemMapper.findByQuery(query)
+        // long total = aidFundItemMapper.findCountByQuery(query);
+        // List<AidFundItem> list = aidFundItemMapper.findByQuery(query);
+
+        // ── ⑤ 实体转 VO + 状态文案翻译 ──────────────────────────
+        // stream().map(item -> { vo = AidFundItemVO.from(item);
+        //   vo.setStatusText(AidFundStatus.of(item.getStatus()).getText()); return vo; }).toList()
+        // List<AidFundItemVO> records = list.stream().map(item -> {
+        //     AidFundItemVO vo = AidFundItemVO.from(item);
+        //     vo.setStatusText(AidFundStatus.of(item.getStatus()).getText());
+        //     return vo;
+        // }).toList();
+
+        // ── ⑥ 返回分页结果 ──────────────────────────────────────
+        // return new PageResult<>(total, records)
+        // return new PageResult<>(total, records);
+    }
+
+    // ============================================================
+    // 第 2 个：createFundItem —— 创建项目（初始=草稿）
+    // ============================================================
+    @Override
+    @Transactional
+    public Long createFundItem(AidFundItemCreate dto) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // userId = StpUtil.getLoginIdAsLong()；requireRole(userId, "admin", "仅管理员可创建资助项目")
+        // （admin 恒兜底放行——见私有助手 requireRole）
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可创建资助项目");
+
+        // ── ② 日期先后 ──────────────────────────────────────────
+        // dto.getEndDate().isBefore(dto.getStartDate()) → 400"申请截止日期不能早于开始日期"
+        // （DTO 只保证非空，保证不了先后——先后是业务规则，放 Service）
+        // if (dto.getEndDate().isBefore(dto.getStartDate())) {
+        //     throw new BusinessException("申请截止日期不能早于开始日期");
+        // }
+
+        // ── ③ 组装实体 ──────────────────────────────────────────
+        // new AidFundItem()，可编辑字段照抄 dto（itemName/fundType/academicYear/quota/
+        // amount/difficultyLevel/startDate/endDate/remark）
+        // AidFundItem item = new AidFundItem();
+        // item.setItemName(dto.getItemName());
+        // item.setFundType(dto.getFundType());
+        // item.setAcademicYear(dto.getAcademicYear());
+        // item.setQuota(dto.getQuota());
+        // item.setAmount(dto.getAmount());
+        // item.setDifficultyLevel(dto.getDifficultyLevel());
+        // item.setStartDate(dto.getStartDate());
+        // item.setEndDate(dto.getEndDate());
+        // item.setRemark(dto.getRemark());
+
+        // ── ④ 三个固定字段 ──────────────────────────────────────
+        // status=AidFundStatus.DRAFT.getCode()（新建=草稿）；deleted=0；createTime=LocalDateTime.now()
+        // item.setStatus(AidFundStatus.DRAFT.getCode());
+        // item.setDeleted(0);
+        // item.setCreateTime(LocalDateTime.now());
+
+        // ── ⑤ 落库并返回 ────────────────────────────────────────
+        // aidFundItemMapper.insert(item)（useGeneratedKeys 回填主键）；return item.getId()
+        // aidFundItemMapper.insert(item);
+        // return item.getId();
+    }
+
+    // ============================================================
+    // 第 3 个：updateFundItem —— 编辑（仅草稿可改）
+    // ============================================================
+    @Override
+    @Transactional
+    public void updateFundItem(Long id, AidFundItemCreate dto) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // userId = StpUtil.getLoginIdAsLong()；requireRole(userId, "admin", "仅管理员可编辑资助项目")
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可编辑资助项目");
+
+        // ── ② 存在性 ────────────────────────────────────────────
+        // AidFundItem item = aidFundItemMapper.findById(id)
+        // null → 404"资助项目不存在: id=" + id
+        // AidFundItem item = aidFundItemMapper.findById(id);
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
+        // }
+
+        // ── ③ 业务规则一：仅草稿可改 ────────────────────────────
+        // item.getStatus() != AidFundStatus.DRAFT.getCode() → 400"只有草稿状态的项目可以编辑"
+        // （报名中的项目改了金额/名额会让已申请学生吃亏）
+        // if (item.getStatus() != AidFundStatus.DRAFT.getCode()) {
+        //     throw new BusinessException("只有草稿状态的项目可以编辑");
+        // }
+
+        // ── ④ 业务规则二：日期先后 ──────────────────────────────
+        // endDate 早于 startDate → 400"申请截止日期不能早于开始日期"
+        // if (dto.getEndDate().isBefore(dto.getStartDate())) {
+        //     throw new BusinessException("申请截止日期不能早于开始日期");
+        // }
+
+        // ── ⑤ 基于查出的实体改造 ────────────────────────────────
+        // 只盖可编辑字段（itemName/fundType/academicYear/quota/amount/difficultyLevel/
+        // startDate/endDate/remark）——踩坑 #11：避免把 NOT NULL 列写成 null
+        // item.setItemName(dto.getItemName());
+        // item.setFundType(dto.getFundType());
+        // item.setAcademicYear(dto.getAcademicYear());
+        // item.setQuota(dto.getQuota());
+        // item.setAmount(dto.getAmount());
+        // item.setDifficultyLevel(dto.getDifficultyLevel());
+        // item.setStartDate(dto.getStartDate());
+        // item.setEndDate(dto.getEndDate());
+        // item.setRemark(dto.getRemark());
+
+        // ── ⑥ 落库 ──────────────────────────────────────────────
+        // aidFundItemMapper.update(item)
+        // aidFundItemMapper.update(item);
+    }
+
+    // ============================================================
+    // 第 4 个：deleteFundItem —— 删除（引用保护）
+    // ============================================================
+    @Override
+    @Transactional
+    public void deleteFundItem(Long id) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // requireRole(userId, "admin", "仅管理员可删除资助项目")
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可删除资助项目");
+
+        // ── ② 存在性 ────────────────────────────────────────────
+        // findById(id) → null 404"资助项目不存在: id=" + id
+        // AidFundItem item = aidFundItemMapper.findById(id);
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
+        // }
+
+        // ── ③ 引用保护 ──────────────────────────────────────────
+        // aidApplicationMapper.countByFundItem(id) > 0 → 400"该项目已有学生申请，禁止删除"
+        // （防孤儿申请——第 8 课引用保护链同款思想）
+        // if (aidApplicationMapper.countByFundItem(id) > 0) {
+        //     throw new BusinessException("该项目已有学生申请，禁止删除");
+        // }
+
+        // ── ④ 软删 ──────────────────────────────────────────────
+        // aidFundItemMapper.softDeleteById(id)（回收站口径）
+        // aidFundItemMapper.softDeleteById(id);
+    }
+
+    // ============================================================
+    // 第 5 个：publishFundItem —— 发布（草稿 → 报名中）
+    // ============================================================
+    @Override
+    @Transactional
+    public void publishFundItem(Long id) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // requireRole(userId, "admin", "仅管理员可发布资助项目")
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可发布资助项目");
+
+        // ── ② 存在性 ────────────────────────────────────────────
+        // findById(id) → null 404"资助项目不存在: id=" + id
+        // AidFundItem item = aidFundItemMapper.findById(id);
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
+        // }
+
+        // ── ③ 状态机：草稿 → 报名中 ─────────────────────────────
+        // AidFundStatus current = AidFundStatus.of(item.getStatus())
+        // !current.canTransitTo(AidFundStatus.OPEN) → 400"状态流转不合法: ... -> ..."
+        // （canTransitTo 是唯一权威，非法流转在代码层被拦）
+        // AidFundStatus current = AidFundStatus.of(item.getStatus());
+        // if (!current.canTransitTo(AidFundStatus.OPEN)) {
+        //     throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + AidFundStatus.OPEN.getText());
+        // }
+
+        // ── ④ 落状态 ────────────────────────────────────────────
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.OPEN.getCode())
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.OPEN.getCode());
+    }
+
+    // ============================================================
+    // 第 6 个：startReview —— 开始评审（须已过截止日）
+    // ============================================================
+    @Override
+    @Transactional
+    public void startReview(Long id) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // requireRole(userId, "admin", "仅管理员可开始评审")
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可开始评审");
+
+        // ── ② 存在性 ────────────────────────────────────────────
+        // findById(id) → null 404"资助项目不存在: id=" + id
+        // AidFundItem item = aidFundItemMapper.findById(id);
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
+        // }
+
+        // ── ③ 业务规则：时间到才能走 ────────────────────────────
+        // LocalDate.now().isBefore(item.getEndDate()) → 400"申请尚未截止，不能开始评审"
+        // if (LocalDate.now().isBefore(item.getEndDate())) {
+        //     throw new BusinessException("申请尚未截止，不能开始评审");
+        // }
+
+        // ── ④ 状态机：报名中 → 评审中 ───────────────────────────
+        // !canTransitTo(AidFundStatus.REVIEWING) → 400"状态流转不合法: ... -> ..."
+        // AidFundStatus current = AidFundStatus.of(item.getStatus());
+        // if (!current.canTransitTo(AidFundStatus.REVIEWING)) {
+        //     throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + AidFundStatus.REVIEWING.getText());
+        // }
+
+        // ── ⑤ 落状态 ────────────────────────────────────────────
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.REVIEWING.getCode())
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.REVIEWING.getCode());
+    }
+
+    // ============================================================
+    // 第 7 个：finishFundItem —— 结束（评审中 → 已结束）
+    // ============================================================
+    @Override
+    @Transactional
+    public void finishFundItem(Long id) {
+
+        // ── ① 角色闸 ────────────────────────────────────────────
+        // requireRole(userId, "admin", "仅管理员可结束资助项目")
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "admin", "仅管理员可结束资助项目");
+
+        // ── ② 存在性 ────────────────────────────────────────────
+        // findById(id) → null 404"资助项目不存在: id=" + id
+        // AidFundItem item = aidFundItemMapper.findById(id);
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
+        // }
+
+        // ── ③ 状态机：评审中 → 已结束 ───────────────────────────
+        // !canTransitTo(AidFundStatus.FINISHED) → 400"状态流转不合法: ... -> ..."
+        // AidFundStatus current = AidFundStatus.of(item.getStatus());
+        // if (!current.canTransitTo(AidFundStatus.FINISHED)) {
+        //     throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + AidFundStatus.FINISHED.getText());
+        // }
+
+        // ── ④ 落状态 ────────────────────────────────────────────
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.FINISHED.getCode())
+        // aidFundItemMapper.updateStatus(id, AidFundStatus.FINISHED.getCode());
+    }
+
+    // ============================================================
+    // 第 8 个：applyDifficulty —— 申请困难认定
+    // ============================================================
+    @Override
+    @Transactional
+    public Long applyDifficulty(AidDifficultyApplyCreate dto) {
+
+        // ── ① 身份 ──────────────────────────────────────────────
+        // StuStudent student = stuStudentService.findByUserId(StpUtil.getLoginIdAsLong())
+        // student == null → 403"仅学生可申请困难认定"
+        // （档案由登录态推导，不信任前端 id——数据权限铁律）
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // StuStudent student = stuStudentService.findByUserId(userId);
+        // if (student == null) {
+        //     throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请困难认定");
+        // }
+
+        // ── ② 重复申请检查 ──────────────────────────────────────
+        // 用 AidDifficultyApplyQuery 查自己的申请（userId=student.getId()，pageSize=100），
+        // anyMatch 状态是 待评议(0) 或 待学院审核(1) → 400"已有进行中的困难认定申请"
+        // AidDifficultyApplyQuery check = new AidDifficultyApplyQuery();
+        // check.setUserId(student.getId());
+        // check.setPageNum(1);
+        // check.setPageSize(100);
+        // boolean pending = aidDifficultyApplyMapper.findByQuery(check).stream()
+        //         .anyMatch(v -> v.getStatus() == AidDifficultyStatus.PENDING_CLASS.getCode()
+        //                 || v.getStatus() == AidDifficultyStatus.PENDING_COLLEGE.getCode());
+        // if (pending) {
+        //     throw new BusinessException("已有进行中的困难认定申请");
+        // }
+
+        // ── ③ 落库（初始状态=待评议）────────────────────────────
+        // new AidDifficultyApply()：studentId=student.getId()、reason=dto.getReason()、
+        // status=AidDifficultyStatus.PENDING_CLASS.getCode()、deleted=0、createTime=now
+        // AidDifficultyApply apply = new AidDifficultyApply();
+        // apply.setStudentId(student.getId());
+        // apply.setReason(dto.getReason());
+        // apply.setStatus(AidDifficultyStatus.PENDING_CLASS.getCode());
+        // apply.setDeleted(0);
+        // apply.setCreateTime(LocalDateTime.now());
+        // aidDifficultyApplyMapper.insert(apply);
+        // return apply.getId();
+    }
+
+    // ============================================================
+    // 第 9 个：applyAid —— 申请资助（本课核心：五道资格校验 + 两个快照）
+    // ============================================================
+    @Override
+    @Transactional
+    public Long applyAid(AidApplicationCreate dto) {
+
+        // ── ① 身份 ──────────────────────────────────────────────
+        // StuStudent student = stuStudentService.findByUserId(StpUtil.getLoginIdAsLong())
+        // student == null → 403"仅学生可申请资助"
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // StuStudent student = stuStudentService.findByUserId(userId);
+        // if (student == null) {
+        //     throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请资助");
+        // }
+
+        // ── ② 项目存在且报名中 ─────────────────────────────────
+        // AidFundItem item = aidFundItemMapper.findById(dto.getFundItemId())
+        // null → 404"资助项目不存在: id=" + dto.getFundItemId()
+        // item.getStatus() != AidFundStatus.OPEN.getCode() → 400"项目不在报名中，无法申请"
+        // AidFundItem item = aidFundItemMapper.findById(dto.getFundItemId());
+        // if (item == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + dto.getFundItemId());
+        // }
+        // if (item.getStatus() != AidFundStatus.OPEN.getCode()) {
+        //     throw new BusinessException("项目不在报名中，无法申请");
+        // }
+
+        // ── ③ 窗口期 ────────────────────────────────────────────
+        // LocalDate today = LocalDate.now()
+        // today.isBefore(item.getStartDate()) → 400"项目尚未开始申请"
+        // today.isAfter(item.getEndDate()) → 400"项目申请已截止"
+        // LocalDate today = LocalDate.now();
+        // if (today.isBefore(item.getStartDate())) {
+        //     throw new BusinessException("项目尚未开始申请");
+        // }
+        // if (today.isAfter(item.getEndDate())) {
+        //     throw new BusinessException("项目申请已截止");
+        // }
+
+        // ── ④ 困难等级资格 ──────────────────────────────────────
+        // AidDifficultyApply passed = aidDifficultyApplyMapper.findLatestPassedByStudent(student.getId())
+        // String studentLevel = passed == null ? null : passed.getLevel()
+        // 若 item.getDifficultyLevel() 非空：studentLevel == null
+        // 或 rankOf(studentLevel) < rankOf(item.getDifficultyLevel())
+        // → 400"困难等级不满足该项目要求"（rankOf 等级序见私有助手）
+        // AidDifficultyApply passed = aidDifficultyApplyMapper.findLatestPassedByStudent(student.getId());
+        // String studentLevel = passed == null ? null : passed.getLevel();
+        // if (item.getDifficultyLevel() != null && !item.getDifficultyLevel().isBlank()) {
+        //     if (studentLevel == null) {
+        //         throw new BusinessException("困难等级不满足该项目要求");
+        //     }
+        //     if (rankOf(studentLevel) < rankOf(item.getDifficultyLevel())) {
+        //         throw new BusinessException("困难等级不满足该项目要求");
+        //     }
+        // }
+
+        // ── ⑤ 同项目去重 ────────────────────────────────────────
+        // aidApplicationMapper.countByStudentAndFundItem(student.getId(), dto.getFundItemId()) > 0
+        // → 400"你已申请过该项目，请勿重复申请"
+        // if (aidApplicationMapper.countByStudentAndFundItem(student.getId(), dto.getFundItemId()) > 0) {
+        //     throw new BusinessException("你已申请过该项目，请勿重复申请");
+        // }
+
+        // ── ⑥ 落库（两个快照）───────────────────────────────────
+        // new AidApplication()：studentId、fundItemId=item.getId()、
+        // difficultyLevel=studentLevel（快照！）、amount=item.getAmount()（快照！）、
+        // reason=dto.getReason()、status=待评议、deleted=0、createTime=now
+        // （快照含义：此后项目金额/认定结果变了，本条申请依然自洽）
+        // AidApplication application = new AidApplication();
+        // application.setStudentId(student.getId());
+        // application.setFundItemId(item.getId());
+        // application.setDifficultyLevel(studentLevel);
+        // application.setAmount(item.getAmount());
+        // application.setReason(dto.getReason());
+        // application.setStatus(AidApplicationStatus.PENDING_CLASS.getCode());
+        // application.setDeleted(0);
+        // application.setCreateTime(LocalDateTime.now());
+
+        // ── ⑦ 落库并返回 ────────────────────────────────────────
+        // aidApplicationMapper.insert(application)；return application.getId()
+        // aidApplicationMapper.insert(application);
+        // return application.getId();
+    }
+
+    // ============================================================
+    // 第 10 个：difficultyPage —— 认定分页（数据权限 + 文案翻译）
+    // ============================================================
+    @Override
+    public PageResult<AidDifficultyApplyVO> difficultyPage(AidDifficultyApplyQuery query) {
+
+        // ── ① 数据权限 ──────────────────────────────────────────
+        // applyScope(query)：admin 全部 / 书记本院 / 辅导员本班 / 学生本人（私有助手已写好）
+        // applyScope(query);
+
+        // ── ② 空范围守卫 ────────────────────────────────────────
+        // classIds 非 null 且空（辅导员没带班）→ 直接返回空页
+        // （空范围 ≠ 全范围，踩坑 #22）
+        // if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+        //     return new PageResult<>(0, List.of());
+        // }
+
+        // ── ③ 分页兜底 + 偏移量 ─────────────────────────────────
+        // 同 fundPage 的三个 if + setOffset
+        // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        // if (query.getPageSize() > 100) query.setPageSize(100);
+        // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ④ 总数 + 当前页 ─────────────────────────────────────
+        // total = findCountByQuery；records = findByQuery（XML 三表 JOIN 带出姓名/班级）
+        // long total = aidDifficultyApplyMapper.findCountByQuery(query);
+        // List<AidDifficultyApplyVO> records = aidDifficultyApplyMapper.findByQuery(query);
+
+        // ── ⑤ 文案翻译 ──────────────────────────────────────────
+        // statusText 用 AidDifficultyStatus.of(...).getText()；level 非空时
+        // levelText 用 dictText("difficulty_level", vo.getLevel())
+        // records.forEach(vo -> {
+        //     vo.setStatusText(AidDifficultyStatus.of(vo.getStatus()).getText());
+        //     if (vo.getLevel() != null) {
+        //         vo.setLevelText(dictText("difficulty_level", vo.getLevel()));
+        //     }
+        // });
+
+        // ── ⑥ 返回 ─────────────────────────────────────────────
+        // return new PageResult<>(total, records)
+        // return new PageResult<>(total, records);
+    }
+
+    // ============================================================
+    // 第 11 个：aidPage —— 申请分页（与第 10 个同套路）
+    // ============================================================
+    @Override
+    public PageResult<AidApplicationVO> aidPage(AidApplicationQuery query) {
+
+        // ── ① 数据权限 ──────────────────────────────────────────
+        // applyScope(query)
+        // applyScope(query);
+
+        // ── ② 空范围守卫 ────────────────────────────────────────
+        // classIds 非 null 且空 → 返回空页
+        // if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+        //     return new PageResult<>(0, List.of());
+        // }
+
+        // ── ③ 分页兜底 + 偏移量 ─────────────────────────────────
+        // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        // if (query.getPageSize() > 100) query.setPageSize(100);
+        // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ④ 总数 + 当前页 ─────────────────────────────────────
+        // long total = aidApplicationMapper.findCountByQuery(query);
+        // List<AidApplicationVO> records = aidApplicationMapper.findByQuery(query);
+
+        // ── ⑤ 文案翻译 ──────────────────────────────────────────
+        // statusText 用 AidApplicationStatus；difficultyLevel 非空时
+        // difficultyLevelText 用 dictText("difficulty_level", ...)
+        // records.forEach(vo -> {
+        //     vo.setStatusText(AidApplicationStatus.of(vo.getStatus()).getText());
+        //     if (vo.getDifficultyLevel() != null) {
+        //         vo.setDifficultyLevelText(dictText("difficulty_level", vo.getDifficultyLevel()));
+        //     }
+        // });
+
+        // ── ⑥ 返回 ─────────────────────────────────────────────
+        // return new PageResult<>(total, records);
+    }
+
+    // ============================================================
+    // 第 12 个：review —— 评审入口（级别匹配 → 落记录 → 分流）
+    // ============================================================
+    @Override
+    @Transactional
+    public void review(AidReviewCreate dto) {
+
+        // ── ① 登录人 + 结论布尔 ─────────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong()
+        // boolean pass = Integer.valueOf(1).equals(dto.getResult())（1=通过 0=不通过）
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // boolean pass = Integer.valueOf(1).equals(dto.getResult());
+
+        // ── ② 级别匹配 ──────────────────────────────────────────
+        // reviewLevel==1 → requireRole(userId, "counselor", "一级评审由辅导员执行")
+        // reviewLevel==2 → requireRole(userId, "secretary", "二级评审由书记执行")
+        // reviewLevel==3 → requireRole(userId, "admin", "三级评审由管理员执行")
+        // （admin 恒兜底——requireRole 内部处理）
+        // if (dto.getReviewLevel() == 1) {
+        //     requireRole(userId, "counselor", "一级评审由辅导员执行");
+        // }
+        // if (dto.getReviewLevel() == 2) {
+        //     requireRole(userId, "secretary", "二级评审由书记执行");
+        // }
+        // if (dto.getReviewLevel() == 3) {
+        //     requireRole(userId, "admin", "三级评审由管理员执行");
+        // }
+
+        // ── ③ 落评审记录（只增不改——留痕铁律）──────────────────
+        // new AidReview()：bizType/bizId/reviewLevel/reviewerId=userId/
+        // result=dto.getResult()/opinion/reviewTime=now → aidReviewMapper.insert(record)
+        // AidReview record = new AidReview();
+        // record.setBizType(dto.getBizType());
+        // record.setBizId(dto.getBizId());
+        // record.setReviewLevel(dto.getReviewLevel());
+        // record.setReviewerId(userId);
+        // record.setResult(dto.getResult());
+        // record.setOpinion(dto.getOpinion());
+        // record.setReviewTime(LocalDateTime.now());
+        // aidReviewMapper.insert(record);
+
+        // ── ④ 按业务类型分流 ────────────────────────────────────
+        // "difficulty".equals(bizType) → reviewDifficulty(dto, userId, pass)
+        // "aid".equals(bizType) → reviewAid(dto, userId, pass)
+        // 其他 → 400"未知的评审业务类型: " + dto.getBizType()
+        // if ("difficulty".equals(dto.getBizType())) {
+        //     reviewDifficulty(dto, userId, pass);
+        // } else if ("aid".equals(dto.getBizType())) {
+        //     reviewAid(dto, userId, pass);
+        // } else {
+        //     throw new BusinessException("未知的评审业务类型: " + dto.getBizType());
+        // }
+    }
+
+    // ============================================================
+    // 第 13 个（私有）：reviewDifficulty —— 困难认定评审推进
+    // ============================================================
+    /** 班级通过→待学院，学院通过→已认定（回填等级）；任一级不通过→未通过 */
+    private void reviewDifficulty(AidReviewCreate dto, Long userId, boolean pass) {
+
+        // ── ① 存在性 ────────────────────────────────────────────
+        // AidDifficultyApply apply = aidDifficultyApplyMapper.findByIdAny(dto.getBizId())
+        // null → 404"困难认定申请不存在: id=" + dto.getBizId()
+        // AidDifficultyApply apply = aidDifficultyApplyMapper.findByIdAny(dto.getBizId());
+        // if (apply == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "困难认定申请不存在: id=" + dto.getBizId());
+        // }
+
+        // ── ② 数据权限（写路径复核）────────────────────────────
+        // StuStudent student = stuStudentService.findByIdAny(apply.getStudentId())
+        // null → 404"学生档案不存在: id=" + apply.getStudentId()
+        // assertStudentInScope(userId, student.getClassId())
+        // StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
+        // if (student == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
+        // }
+        // assertStudentInScope(userId, student.getClassId());
+
+        // ── ③ 计算下一状态 ──────────────────────────────────────
+        // !pass → REJECTED
+        // pass 且 current==PENDING_CLASS → PENDING_COLLEGE
+        // pass 且 current==PENDING_COLLEGE → PASSED
+        // 其他 → 400"当前状态不允许评审: " + current.getText()
+        // AidDifficultyStatus current = AidDifficultyStatus.of(apply.getStatus());
+        // AidDifficultyStatus next;
+        // if (!pass) {
+        //     next = AidDifficultyStatus.REJECTED;
+        // } else if (current == AidDifficultyStatus.PENDING_CLASS) {
+        //     next = AidDifficultyStatus.PENDING_COLLEGE;
+        // } else if (current == AidDifficultyStatus.PENDING_COLLEGE) {
+        //     next = AidDifficultyStatus.PASSED;
+        // } else {
+        //     throw new BusinessException("当前状态不允许评审: " + current.getText());
+        // }
+
+        // ── ④ 状态机校验 ────────────────────────────────────────
+        // !current.canTransitTo(next) → 400"状态流转不合法: ... -> ..."
+        // if (!current.canTransitTo(next)) {
+        //     throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
+        // }
+
+        // ── ⑤ 认定通过必须指定等级 ──────────────────────────────
+        // next==PASSED 且 (dto.getLevel()==null 或 isBlank)
+        // → 400"认定通过必须指定困难等级"
+        // if (next == AidDifficultyStatus.PASSED && (dto.getLevel() == null || dto.getLevel().isBlank())) {
+        //     throw new BusinessException("认定通过必须指定困难等级");
+        // }
+
+        // ── ⑥ 回填结果 + 通知学生 ───────────────────────────────
+        // updateResult(bizId, next==PASSED ? dto.getLevel() : apply.getLevel(), next.getCode(), dto.getOpinion())
+        // （等级+状态+意见一次 UPDATE 原子完成）
+        // notifyStudent(student.getUserId(), "困难认定评审结果",
+        //     "你的困难认定申请" + (pass ? "已通过（等级：" + dto.getLevel() + "）" : "未通过"))
+        // aidDifficultyApplyMapper.updateResult(dto.getBizId(),
+        //         next == AidDifficultyStatus.PASSED ? dto.getLevel() : apply.getLevel(),
+        //         next.getCode(), dto.getOpinion());
+        // notifyStudent(student.getUserId(), "困难认定评审结果",
+        //         "你的困难认定申请" + (pass ? "已通过（等级：" + dto.getLevel() + "）" : "未通过"));
+    }
+
+    // ============================================================
+    // 第 14 个（私有）：reviewAid —— 资助申请评审推进（含名额校验）
+    // ============================================================
+    /** 三级逐级推进；走到"已通过"前做名额校验（本课核心规则） */
+    private void reviewAid(AidReviewCreate dto, Long userId, boolean pass) {
+
+        // ── ① 存在性 ────────────────────────────────────────────
+        // AidApplication application = aidApplicationMapper.findByIdAny(dto.getBizId())
+        // null → 404"资助申请不存在: id=" + dto.getBizId()
+        // AidApplication application = aidApplicationMapper.findByIdAny(dto.getBizId());
+        // if (application == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "资助申请不存在: id=" + dto.getBizId());
+        // }
+
+        // ── ② 数据权限 ──────────────────────────────────────────
+        // StuStudent student = stuStudentService.findByIdAny(application.getStudentId())
+        // null → 404"学生档案不存在: id=" + application.getStudentId()
+        // assertStudentInScope(userId, student.getClassId())
+        // StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
+        // if (student == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + application.getStudentId());
+        // }
+        // assertStudentInScope(userId, student.getClassId());
+
+        // ── ③ 计算下一状态（三级逐级推进）───────────────────────
+        // !pass → REJECTED
+        // pass 且 PENDING_CLASS → PENDING_COLLEGE
+        // pass 且 PENDING_COLLEGE → PENDING_SCHOOL
+        // pass 且 PENDING_SCHOOL → APPROVED
+        // 其他 → 400"当前状态不允许评审: ..."
+        // AidApplicationStatus current = AidApplicationStatus.of(application.getStatus());
+        // AidApplicationStatus next;
+        // if (!pass) {
+        //     next = AidApplicationStatus.REJECTED;
+        // } else if (current == AidApplicationStatus.PENDING_CLASS) {
+        //     next = AidApplicationStatus.PENDING_COLLEGE;
+        // } else if (current == AidApplicationStatus.PENDING_COLLEGE) {
+        //     next = AidApplicationStatus.PENDING_SCHOOL;
+        // } else if (current == AidApplicationStatus.PENDING_SCHOOL) {
+        //     next = AidApplicationStatus.APPROVED;
+        // } else {
+        //     throw new BusinessException("当前状态不允许评审: " + current.getText());
+        // }
+
+        // ── ④ 状态机校验 ────────────────────────────────────────
+        // !canTransitTo(next) → 400"状态流转不合法: ... -> ..."
+        // if (!current.canTransitTo(next)) {
+        //     throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
+        // }
+
+        // ── ⑤ ★名额校验（只有"学校审定通过"才占名额）────────────
+        // next == APPROVED 时：
+        // AidFundItem item = aidFundItemMapper.findByIdAny(application.getFundItemId())
+        // item != null 且 item.getQuota() > 0 时：
+        // long approved = aidApplicationMapper.countApprovedByFundItem(item.getId())
+        // approved >= item.getQuota() → 400"该项目名额已满"（不超发）
+        // if (next == AidApplicationStatus.APPROVED) {
+        //     AidFundItem item = aidFundItemMapper.findByIdAny(application.getFundItemId());
+        //     if (item != null && item.getQuota() > 0) {
+        //         long approved = aidApplicationMapper.countApprovedByFundItem(item.getId());
+        //         if (approved >= item.getQuota()) {
+        //             throw new BusinessException("该项目名额已满");
+        //         }
+        //     }
+        // }
+
+        // ── ⑥ 落状态 + 通知学生 ─────────────────────────────────
+        // aidApplicationMapper.updateStatus(dto.getBizId(), next.getCode())
+        // notifyStudent(student.getUserId(), "资助申请评审结果",
+        //     "你的资助申请（" + application.getReason() + "）" + (pass ? "已通过当前级评审" : "未通过"))
+        // aidApplicationMapper.updateStatus(dto.getBizId(), next.getCode());
+        // notifyStudent(student.getUserId(), "资助申请评审结果",
+        //         "你的资助申请（" + application.getReason() + "）" + (pass ? "已通过当前级评审" : "未通过"));
+    }
+
+    // ============================================================
+    // 私有助手（骨架已写好，读懂即可，不用写）
+    // ============================================================
+
+    /** 角色闸：admin 恒放行 */
+    private void requireRole(Long userId, String roleCode, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (!roles.contains("admin") && !roles.contains(roleCode)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, message);
+        }
+    }
+
+    /** 写路径数据范围复核：admin 全部 / 辅导员本班 / 书记本院 */
+    private void assertStudentInScope(Long userId, Long classId) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && classId != null) {
+                EduClassVO clazz = eduClassService.findById(classId);
+                if (me.getCollegeId().equals(clazz.getCollegeId())) return;
+            }
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+    }
+
+    /** 读路径数据范围（认定查询） */
+    private void applyScope(AidDifficultyApplyQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+            return;
+        }
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        query.setUserId(student != null ? student.getId() : -1L);
+    }
+
+    /** 读路径数据范围（申请查询）——与认定同规则 */
+    private void applyScope(AidApplicationQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("counselor")) {
+            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+            return;
+        }
+        if (roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        query.setUserId(student != null ? student.getId() : -1L);
+    }
+
+    /** 困难等级序：特别困难(3) > 比较困难(2) > 一般困难(1)；未知按 0（最弱） */
+    private int rankOf(String level) {
+        if (level == null) return 0;
+        return switch (level) {
+            case "special" -> 3;
+            case "comparative" -> 2;
+            case "general" -> 1;
+            default -> 0;
+        };
+    }
+
+    /** 字典编码 → 文案（跨模块走 SysDictDataService；查不到兜底返回原编码） */
+    private String dictText(String dictCode, String value) {
+        return sysDictDataService.findByDictCode(dictCode).stream()
+                .filter(d -> d.getDictValue().equals(value))
+                .map(SysDictData::getDictLabel)
+                .findFirst()
+                .orElse(value);
+    }
+
+    /** 站内通知学生（与业务同事务） */
+    private void notifyStudent(Long studentUserId, String title, String content) {
+        sysMessageService.sendMessage(studentUserId, title, content);
+    }
+}

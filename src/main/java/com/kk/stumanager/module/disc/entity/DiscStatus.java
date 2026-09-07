@@ -1,5 +1,10 @@
 package com.kk.stumanager.module.disc.entity;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
 import java.util.Map;
 import java.util.Set;
 
@@ -19,6 +24,7 @@ import java.util.Set;
  *   Map.of 最多 10 个键值对（本类 3 个键，够用）；它返回【不可变 Map】——
  *   规则定义后不允许任何代码偷偷修改，多线程下也天然安全（不可变 = 无竞争）。
  */
+@Getter
 public enum DiscStatus {
 
     DRAFT(0, "决定中"),
@@ -31,14 +37,6 @@ public enum DiscStatus {
     DiscStatus(int code, String text) {
         this.code = code;
         this.text = text;
-    }
-
-    public int getCode() {
-        return code;
-    }
-
-    public String getText() {
-        return text;
     }
 
     /** 静态工厂：状态码 → 枚举（未知码抛异常，防御式编程） */

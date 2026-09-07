@@ -2,6 +2,10 @@ package com.kk.stumanager.module.disc.mapper;
 
 import com.kk.stumanager.module.disc.entity.DiscDecision;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 处分决定数据访问层（手写 SQL）。SQL 在 resources/mapper/disc/DiscDecisionMapper.xml。
@@ -24,4 +28,10 @@ public interface DiscDecisionMapper {
 
     /** 状态流转：只改 status（合法转移由 Service 校验） */
     int updateStatus(Long id, Integer status);
+
+    /** 期满且未提醒的已生效决定（decision_date + valid_period 月 <= 截止日） */
+    List<DiscDecision> findExpiredEffective(@Param("deadline") LocalDate deadline);
+
+    /** 标记已提醒（幂等去重：每天定时任务只提醒一次） */
+    int updateExpireNotified(Long id);
 }

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.disc.mapper.DiscRemoveMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO disc_remove (decision_id, student_id, reason, status, create_time)
+        VALUES (#{decisionId}, #{studentId}, #{reason}, #{status}, #{createTime})
+    </insert>
+
+    <select id="findById" resultType="DiscRemove">
+        SELECT id, decision_id, student_id, reason, status, approve_by, approve_time, remark, create_time
+        FROM disc_remove WHERE id = #{id}
+    </select>
+
+    <select id="findByDecisionId" resultType="DiscRemove">
+        SELECT id, decision_id, student_id, reason, status, approve_by, approve_time, remark, create_time
+        FROM disc_remove WHERE decision_id = #{decisionId}
+    </select>
+
+    <update id="updateApprove">
+        UPDATE disc_remove
+        SET status = #{status}, approve_by = #{approveBy}, approve_time = #{approveTime}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 分页查询（JOIN 学生/班级/决定带出展示字段；userId/collegeId 为数据权限范围条件） -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.disc.vo.DiscRemoveVO">
+        SELECT r.id, r.decision_id, d.decision_no, r.student_id, s.name AS student_name, cl.class_name,
+               r.reason, r.status, r.approve_by, r.approve_time, r.remark, r.create_time
+        FROM disc_remove r
+        LEFT JOIN stu_student s ON s.id = r.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN disc_decision d ON d.id = r.decision_id
+        <where>
+            <if test="status != null"> r.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND r.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+        </where>
+        ORDER BY r.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- 同条件统计总数 -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM disc_remove r
+        LEFT JOIN stu_student s ON s.id = r.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        <where>
+            <if test="status != null"> r.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND r.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+        </where>
+    </select>
+
+</mapper>

@@ -1,10 +1,18 @@
 package com.kk.stumanager.module.disc.service;
 
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.disc.dto.DiscAppealCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealHandleCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealQuery;
 import com.kk.stumanager.module.disc.dto.DiscCaseCreate;
 import com.kk.stumanager.module.disc.dto.DiscCaseQuery;
 import com.kk.stumanager.module.disc.dto.DiscDecisionCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveApproveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveQuery;
+import com.kk.stumanager.module.disc.vo.DiscAppealVO;
 import com.kk.stumanager.module.disc.vo.DiscCaseVO;
+import com.kk.stumanager.module.disc.vo.DiscRemoveVO;
 
 /**
  * 违纪处分业务接口（第 13 课：登记 + 决定 + 状态机第一讲）。
@@ -26,4 +34,19 @@ public interface DiscService {
 
     /** 事件分页（admin 全部 / 书记本院 / 辅导员本班 / 学生本人） */
     PageResult<DiscCaseVO> page(DiscCaseQuery query);
+
+    Long appeal(DiscAppealCreate dto);
+
+    Long removeApply(DiscRemoveCreate dto);
+
+    String approveRemove(Long removeId, DiscRemoveApproveCreate dto);
+
+    /** 处理申诉（维持原决定 / 撤销处分，撤销时联动决定状态机），返回处理结果文案 */
+    String handleAppeal(Long appealId, DiscAppealHandleCreate dto);
+
+    /** 申诉分页（admin 全部 / 书记本院 / 学生本人） */
+    PageResult<DiscAppealVO> appealPage(DiscAppealQuery query);
+
+    /** 解除申请分页（admin 全部 / 书记本院 / 学生本人） */
+    PageResult<DiscRemoveVO> removePage(DiscRemoveQuery query);
 }

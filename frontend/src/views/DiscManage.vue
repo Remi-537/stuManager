@@ -1,0 +1,430 @@
+<template>
+  <el-card shadow="never">
+    <el-tabs v-model="tab">
+      <!-- Tab1：违纪事件（列表 + 登记 + 决定 + 生效） -->
+      <el-tab-pane label="违纪事件" name="case">
+        <el-form inline class="toolbar">
+          <el-form-item label="学生姓名">
+            <el-input v-model="caseQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchCases" />
+          </el-form-item>
+          <el-form-item label="事件状态">
+            <el-select v-model="caseQuery.status" placeholder="全部" clearable style="width: 130px">
+              <el-option label="待处理" :value="0" />
+              <el-option label="已处分" :value="1" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchCases">查询</el-button>
+            <el-button @click="resetCaseQuery">重置</el-button>
+          </el-form-item>
+          <el-form-item class="add-btn">
+            <el-button v-if="store.hasPerm('disc:case:add')" type="primary" plain @click="openCaseCreate">登记违纪事件</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="cases" border stripe v-loading="caseLoading">
+          <el-table-column prop="studentName" label="学生" width="100" />
+          <el-table-column label="班级" min-width="130">
+            <template #default="{ row }">{{ row.className || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="发生时间" width="155">
+            <template #default="{ row }">{{ fmt(row.occurTime) }}</template>
+          </el-table-column>
+          <el-table-column prop="location" label="地点" width="110" show-overflow-tooltip />
+          <el-table-column prop="description" label="违纪事实" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="reporterName" label="登记人" width="90" />
+          <el-table-column label="事件状态" width="85">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === 0 ? 'warning' : 'success'">{{ row.status === 0 ? '待处理' : '已处分' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="处分" min-width="150">
+            <template #default="{ row }">
+              <template v-if="row.decisionNo">
+                <div>{{ row.discLevelText || '-' }}（{{ row.decisionNo }}）</div>
+                <el-tag size="small" :type="dStatusType(row.decisionStatus)">{{ row.decisionStatusText || '-' }}</el-tag>
+              </template>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 0 && store.hasPerm('disc:decision:add')" link type="primary" @click="openDecision(row)">作出决定</el-button>
+              <el-button v-if="row.decisionStatus === 0 && store.hasPerm('disc:decision:add')" link type="success" @click="handleEffect(row)">告知生效</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper"
+                       :total="caseTotal" v-model:current-page="caseQuery.pageNum" v-model:page-size="caseQuery.pageSize"
+                       :page-sizes="[10, 20, 50]" @current-change="loadCases" @size-change="loadCases" />
+      </el-tab-pane>
+
+      <!-- Tab2：申诉处理（书记/管理员） -->
+      <el-tab-pane v-if="store.hasPerm('disc:appeal:handle')" label="申诉处理" name="appeal">
+        <el-form inline class="toolbar">
+          <el-form-item label="状态">
+            <el-select v-model="appealQuery.status" placeholder="全部" clearable style="width: 130px" @change="searchAppeals">
+              <el-option label="待处理" :value="0" />
+              <el-option label="已处理" :value="1" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchAppeals">查询</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="appeals" border stripe v-loading="appealLoading">
+          <el-table-column prop="studentName" label="学生" width="100" />
+          <el-table-column prop="className" label="班级" min-width="130" />
+          <el-table-column prop="decisionNo" label="决定文号" width="150" />
+          <el-table-column prop="reason" label="申诉理由" min-width="180" show-overflow-tooltip />
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === 0 ? 'warning' : 'info'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="处理意见" min-width="140" show-overflow-tooltip />
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 0" link type="primary" @click="openHandle(row)">处理</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, prev, pager, next"
+                       :total="appealTotal" v-model:current-page="appealQuery.pageNum" @current-change="loadAppeals" />
+      </el-tab-pane>
+
+      <!-- Tab3：解除审批（书记/管理员） -->
+      <el-tab-pane v-if="store.hasPerm('disc:remove:approve')" label="解除审批" name="remove">
+        <el-form inline class="toolbar">
+          <el-form-item label="状态">
+            <el-select v-model="removeQuery.status" placeholder="全部" clearable style="width: 130px" @change="searchRemoves">
+              <el-option label="待审批" :value="0" />
+              <el-option label="已批准" :value="1" />
+              <el-option label="已驳回" :value="2" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchRemoves">查询</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="removes" border stripe v-loading="removeLoading">
+          <el-table-column prop="studentName" label="学生" width="100" />
+          <el-table-column prop="className" label="班级" min-width="130" />
+          <el-table-column prop="decisionNo" label="决定文号" width="150" />
+          <el-table-column prop="reason" label="解除理由" min-width="180" show-overflow-tooltip />
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === 1 ? 'success' : row.status === 2 ? 'danger' : 'warning'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="140" fixed="right">
+            <template #default="{ row }">
+              <template v-if="row.status === 0">
+                <el-button link type="success" @click="openRemoveApprove(row, 1)">批准</el-button>
+                <el-button link type="danger" @click="openRemoveApprove(row, 0)">驳回</el-button>
+              </template>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, prev, pager, next"
+                       :total="removeTotal" v-model:current-page="removeQuery.pageNum" @current-change="loadRemoves" />
+      </el-tab-pane>
+    </el-tabs>
+
+    <!-- 登记事件对话框 -->
+    <el-dialog v-model="caseVisible" title="登记违纪事件" width="520px">
+      <el-form :model="caseForm" label-position="top">
+        <el-form-item label="违纪学生" required>
+          <el-select v-model="caseForm.studentId" filterable placeholder="选择学生" style="width: 100%">
+            <el-option v-for="s in studentOptions" :key="s.id" :label="`${s.userNo} ${s.name}`" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="发生时间" required>
+          <el-date-picker v-model="caseForm.occurTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="地点">
+          <el-input v-model="caseForm.location" placeholder="违纪地点" />
+        </el-form-item>
+        <el-form-item label="违纪事实" required>
+          <el-input v-model="caseForm.description" type="textarea" :rows="3" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="caseVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitCase">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 处分决定对话框 -->
+    <el-dialog v-model="decisionVisible" title="作出处分决定" width="520px">
+      <p class="dlg-student">学生：{{ currentCase.studentName }}（{{ currentCase.className }}）</p>
+      <el-form :model="decisionForm" label-position="top">
+        <el-form-item label="处分级别" required>
+          <el-select v-model="decisionForm.discLevel" style="width: 100%">
+            <el-option v-for="l in LEVELS" :key="l.value" :label="l.label" :value="l.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="决定文号" required>
+          <el-input v-model="decisionForm.decisionNo" placeholder="如 校学字〔2026〕12号" />
+        </el-form-item>
+        <el-form-item label="决定日期" required>
+          <el-date-picker v-model="decisionForm.decisionDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="处分期限（月）">
+          <el-input-number v-model="decisionForm.validPeriod" :min="1" :max="120" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="decisionForm.remark" type="textarea" :rows="2" maxlength="500" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="decisionVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitDecision">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 处理申诉对话框 -->
+    <el-dialog v-model="handleVisible" title="处理申诉" width="480px">
+      <p class="dlg-student">学生：{{ currentAppeal.studentName }}（{{ currentAppeal.className }}），文号 {{ currentAppeal.decisionNo }}</p>
+      <el-form label-position="top">
+        <el-form-item label="处理结果" required>
+          <el-radio-group v-model="handleForm.result">
+            <el-radio :value="1">维持原决定</el-radio>
+            <el-radio :value="0">撤销处分</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="处理意见">
+          <el-input v-model="handleForm.remark" type="textarea" :rows="3" maxlength="500" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="handleVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitHandle">提交处理</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 解除审批对话框 -->
+    <el-dialog v-model="removeVisible" :title="removeForm.result === 1 ? '批准解除申请' : '驳回解除申请'" width="480px">
+      <p class="dlg-student">学生：{{ currentRemove.studentName }}（{{ currentRemove.className }}），文号 {{ currentRemove.decisionNo }}</p>
+      <el-form label-position="top">
+        <el-form-item label="审批意见">
+          <el-input v-model="removeForm.remark" type="textarea" :rows="3" maxlength="500" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="removeVisible = false">取消</el-button>
+        <el-button :type="removeForm.result === 1 ? 'success' : 'danger'" :loading="saving" @click="submitRemoveApprove">
+          {{ removeForm.result === 1 ? '确认批准' : '确认驳回' }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </el-card>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  pageDiscCases, createDiscCase, createDiscDecision, effectDecision,
+  pageAppeals, handleAppeal, pageRemoves, approveRemove, pageStudents,
+} from '../api/disc'
+import { useUserStore } from '../stores/user'
+
+const store = useUserStore()
+const tab = ref('case')
+
+const LEVELS = [
+  { value: 1, label: '警告' },
+  { value: 2, label: '严重警告' },
+  { value: 3, label: '记过' },
+  { value: 4, label: '留校察看' },
+  { value: 5, label: '开除学籍' },
+]
+const D_STATUS = { 0: { text: '决定中', type: 'warning' }, 1: { text: '已生效', type: 'danger' }, 2: { text: '已解除', type: 'success' } }
+const dStatusType = (code) => (D_STATUS[code] || {}).type || 'info'
+const fmt = (s) => (s ? String(s).replace('T', ' ') : '-')
+
+// ===== Tab1 事件 =====
+const cases = ref([])
+const caseTotal = ref(0)
+const caseLoading = ref(false)
+const caseQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const studentOptions = ref([])
+
+async function loadCases() {
+  caseLoading.value = true
+  try {
+    const params = { pageNum: caseQuery.pageNum, pageSize: caseQuery.pageSize }
+    if (caseQuery.keyword) params.keyword = caseQuery.keyword
+    if (caseQuery.status !== null && caseQuery.status !== undefined) params.status = caseQuery.status
+    const page = await pageDiscCases(params)
+    cases.value = page.records
+    caseTotal.value = page.total
+  } finally {
+    caseLoading.value = false
+  }
+}
+
+function searchCases() { caseQuery.pageNum = 1; loadCases() }
+function resetCaseQuery() { Object.assign(caseQuery, { keyword: '', status: null, pageNum: 1 }); loadCases() }
+
+async function loadStudentOptions() {
+  try {
+    const page = await pageStudents({ pageNum: 1, pageSize: 100 })
+    studentOptions.value = page.records
+  } catch (e) { studentOptions.value = [] }
+}
+
+// 登记
+const caseVisible = ref(false)
+const caseForm = reactive({ studentId: null, occurTime: '', location: '', description: '' })
+
+function openCaseCreate() {
+  Object.assign(caseForm, { studentId: null, occurTime: '', location: '', description: '' })
+  caseVisible.value = true
+}
+
+async function submitCase() {
+  if (!caseForm.studentId) return ElMessage.warning('请选择违纪学生')
+  if (!caseForm.occurTime) return ElMessage.warning('请选择发生时间')
+  if (!caseForm.description.trim()) return ElMessage.warning('请填写违纪事实')
+  saving.value = true
+  try {
+    await createDiscCase({ ...caseForm, description: caseForm.description.trim() })
+    ElMessage.success('登记成功')
+    caseVisible.value = false
+    loadCases()
+  } finally { saving.value = false }
+}
+
+// 决定
+const decisionVisible = ref(false)
+const currentCase = ref({})
+const decisionForm = reactive({ discLevel: 3, decisionNo: '', decisionDate: '', validPeriod: 12, remark: '' })
+
+function openDecision(row) {
+  currentCase.value = row
+  Object.assign(decisionForm, { discLevel: 3, decisionNo: '', decisionDate: '', validPeriod: 12, remark: '' })
+  decisionVisible.value = true
+}
+
+async function submitDecision() {
+  if (!decisionForm.decisionNo.trim()) return ElMessage.warning('请填写决定文号')
+  if (!decisionForm.decisionDate) return ElMessage.warning('请选择决定日期')
+  saving.value = true
+  try {
+    await createDiscDecision(currentCase.value.id, { ...decisionForm, decisionNo: decisionForm.decisionNo.trim() })
+    ElMessage.success('决定已作出（决定中，需告知生效）')
+    decisionVisible.value = false
+    loadCases()
+  } finally { saving.value = false }
+}
+
+async function handleEffect(row) {
+  await ElMessageBox.confirm(`对「${row.studentName}」的处分（${row.discLevelText}）执行告知生效？`, '提示', { type: 'warning' })
+  await effectDecision(row.decisionId)
+  ElMessage.success('已生效')
+  loadCases()
+}
+
+// ===== Tab2 申诉 =====
+const appeals = ref([])
+const appealTotal = ref(0)
+const appealLoading = ref(false)
+const appealQuery = reactive({ status: null, pageNum: 1, pageSize: 10 })
+
+async function loadAppeals() {
+  appealLoading.value = true
+  try {
+    const params = { pageNum: appealQuery.pageNum, pageSize: appealQuery.pageSize }
+    if (appealQuery.status !== null && appealQuery.status !== undefined) params.status = appealQuery.status
+    const page = await pageAppeals(params)
+    appeals.value = page.records
+    appealTotal.value = page.total
+  } finally { appealLoading.value = false }
+}
+
+function searchAppeals() { appealQuery.pageNum = 1; loadAppeals() }
+
+const handleVisible = ref(false)
+const currentAppeal = ref({})
+const handleForm = reactive({ result: 1, remark: '' })
+
+function openHandle(row) {
+  currentAppeal.value = row
+  Object.assign(handleForm, { result: 1, remark: '' })
+  handleVisible.value = true
+}
+
+async function submitHandle() {
+  saving.value = true
+  try {
+    const r = await handleAppeal(currentAppeal.value.id, { ...handleForm })
+    ElMessage.success(r)
+    handleVisible.value = false
+    loadAppeals()
+    loadCases()
+  } finally { saving.value = false }
+}
+
+// ===== Tab3 解除 =====
+const removes = ref([])
+const removeTotal = ref(0)
+const removeLoading = ref(false)
+const removeQuery = reactive({ status: 0, pageNum: 1, pageSize: 10 })
+
+async function loadRemoves() {
+  removeLoading.value = true
+  try {
+    const params = { pageNum: removeQuery.pageNum, pageSize: removeQuery.pageSize }
+    if (removeQuery.status !== null && removeQuery.status !== undefined) params.status = removeQuery.status
+    const page = await pageRemoves(params)
+    removes.value = page.records
+    removeTotal.value = page.total
+  } finally { removeLoading.value = false }
+}
+
+function searchRemoves() { removeQuery.pageNum = 1; loadRemoves() }
+
+const removeVisible = ref(false)
+const currentRemove = ref({})
+const removeForm = reactive({ result: 1, remark: '' })
+
+function openRemoveApprove(row, result) {
+  currentRemove.value = row
+  Object.assign(removeForm, { result, remark: '' })
+  removeVisible.value = true
+}
+
+async function submitRemoveApprove() {
+  saving.value = true
+  try {
+    const r = await approveRemove(currentRemove.value.id, { ...removeForm })
+    ElMessage.success(r)
+    removeVisible.value = false
+    loadRemoves()
+    loadCases()
+  } finally { saving.value = false }
+}
+
+const saving = ref(false)
+
+onMounted(() => {
+  loadCases()
+  loadAppeals()
+  loadRemoves()
+  loadStudentOptions()
+})
+</script>
+
+<style scoped>
+.toolbar { margin-bottom: 12px; }
+.add-btn { margin-left: auto; }
+.pager { margin-top: 14px; justify-content: flex-end; }
+.dlg-student { margin: 0 0 12px; color: #606266; font-size: 14px; }
+</style>

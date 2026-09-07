@@ -6,11 +6,19 @@ import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.disc.dto.DiscAppealCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealHandleCreate;
+import com.kk.stumanager.module.disc.dto.DiscAppealQuery;
 import com.kk.stumanager.module.disc.dto.DiscCaseCreate;
 import com.kk.stumanager.module.disc.dto.DiscCaseQuery;
 import com.kk.stumanager.module.disc.dto.DiscDecisionCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveApproveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveCreate;
+import com.kk.stumanager.module.disc.dto.DiscRemoveQuery;
 import com.kk.stumanager.module.disc.service.DiscService;
+import com.kk.stumanager.module.disc.vo.DiscAppealVO;
 import com.kk.stumanager.module.disc.vo.DiscCaseVO;
+import com.kk.stumanager.module.disc.vo.DiscRemoveVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -126,5 +134,123 @@ public class DiscController {
                 StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         discService.effect(id);
         return Result.success();
+    }
+
+    // ==================== 第 14 课：申诉 + 解除申请 ====================
+
+    /**
+     * 提交申诉
+     *
+     * 权限要求：需登录且拥有 disc:appeal:add 权限；仅学生可申诉，且只能申诉本人"已生效"的处分。
+     *
+     * @param dto 入参：decisionId 被申诉的处分决定 ID、reason 申诉理由
+     * @return 统一返回体，data 为新申诉 ID；重复申诉/状态不允许 code=400，非本人 code=403
+     * @apiNote POST /disc/appeal（需登录且拥有 disc:appeal:add 权限）
+     */
+    @SaCheckPermission("disc:appeal:add")
+    @OperationLog(module = "违纪处分", action = "提交申诉")
+    @PostMapping("/appeal")
+    public Result<Long> appeal(@RequestBody @Valid DiscAppealCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[提交申诉 decisionId={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getDecisionId(), IPUtils.getClientIp(request));
+        return Result.success(discService.appeal(dto));
+    }
+
+    /**
+     * 申请解除处分
+     *
+     * 权限要求：需登录且拥有 disc:remove:add 权限；仅学生可申请，且只能申请解除本人"已生效"的处分。
+     *
+     * @param dto 入参：decisionId 处分决定 ID、reason 表现总结/解除理由
+     * @return 统一返回体，data 为新申请 ID；有进行中的申请 code=400，非本人 code=403
+     * @apiNote POST /disc/remove（需登录且拥有 disc:remove:add 权限）
+     */
+    @SaCheckPermission("disc:remove:add")
+    @OperationLog(module = "违纪处分", action = "申请解除处分")
+    @PostMapping("/remove")
+    public Result<Long> removeApply(@RequestBody @Valid DiscRemoveCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[申请解除处分 decisionId={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getDecisionId(), IPUtils.getClientIp(request));
+        return Result.success(discService.removeApply(dto));
+    }
+
+    /**
+     * 审批解除申请
+     *
+     * 权限要求：需登录且拥有 disc:remove:approve 权限；仅书记（本院）/管理员可审批。
+     * 批准时联动处分状态机（已生效→已解除）；驳回仅结束本次申请，可重新提交。
+     *
+     * @param id  解除申请 ID
+     * @param dto 入参：result（1批准 0驳回）、remark 审批意见
+     * @return 统一返回体，data 为审批结果文案（已批准/已驳回）；非法流转 code=400
+     * @apiNote PUT /disc/remove/{id}/approve（需登录且拥有 disc:remove:approve 权限）
+     */
+    @SaCheckPermission("disc:remove:approve")
+    @OperationLog(module = "违纪处分", action = "审批解除申请")
+    @PutMapping("/remove/{id}/approve")
+    public Result<String> approveRemove(@PathVariable @Min(1) Long id,
+                                        @RequestBody @Valid DiscRemoveApproveCreate dto,
+                                        HttpServletRequest request) {
+        log.info("用户[{}] 请求[审批解除申请 id={} result={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, dto.getResult(), IPUtils.getClientIp(request));
+        return Result.success(discService.approveRemove(id, dto));
+    }
+
+    /**
+     * 处理申诉
+     *
+     * 权限要求：需登录且拥有 disc:appeal:handle 权限；仅书记（本院）/管理员可处理。
+     * 撤销处分时联动决定状态机（已生效→已解除）。
+     *
+     * @param id  申诉 ID
+     * @param dto 入参：result（1维持原决定 0撤销处分）、remark 处理意见
+     * @return 统一返回体，data 为处理结果文案；非待处理状态 code=400
+     * @apiNote PUT /disc/appeal/{id}/handle（需登录且拥有 disc:appeal:handle 权限）
+     */
+    @SaCheckPermission("disc:appeal:handle")
+    @OperationLog(module = "违纪处分", action = "处理申诉")
+    @PutMapping("/appeal/{id}/handle")
+    public Result<String> handleAppeal(@PathVariable @Min(1) Long id,
+                                       @RequestBody @Valid DiscAppealHandleCreate dto,
+                                       HttpServletRequest request) {
+        log.info("用户[{}] 请求[处理申诉 id={} result={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, dto.getResult(), IPUtils.getClientIp(request));
+        return Result.success(discService.handleAppeal(id, dto));
+    }
+
+    /**
+     * 申诉列表分页
+     *
+     * 权限要求：需登录且拥有 disc:appeal:handle 权限。
+     * 数据范围：admin 全部 / 书记本院 / 学生本人。
+     *
+     * @param query 查询条件：keyword（学生姓名模糊）、status（0待处理/1已处理）、pageNum、pageSize
+     * @return 统一返回体，data 为 {total, records}，records 为 DiscAppealVO
+     * @apiNote GET /disc/appeal/page?status=0&pageNum=1&pageSize=10（需登录且拥有 disc:appeal:handle 权限）
+     */
+    @SaCheckPermission("disc:appeal:handle")
+    @GetMapping("/appeal/page")
+    public Result<PageResult<DiscAppealVO>> appealPage(@ModelAttribute DiscAppealQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[申诉列表 status={} keyword={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query.getStatus(), query.getKeyword(), IPUtils.getClientIp(request));
+        return Result.success(discService.appealPage(query));
+    }
+
+    /**
+     * 解除申请列表分页
+     *
+     * 权限要求：需登录且拥有 disc:remove:approve 权限。
+     * 数据范围：admin 全部 / 书记本院 / 学生本人。
+     *
+     * @param query 查询条件：keyword（学生姓名模糊）、status（0待审批/1已批准/2已驳回）、pageNum、pageSize
+     * @return 统一返回体，data 为 {total, records}，records 为 DiscRemoveVO
+     * @apiNote GET /disc/remove/page?status=0&pageNum=1&pageSize=10（需登录且拥有 disc:remove:approve 权限）
+     */
+    @SaCheckPermission("disc:remove:approve")
+    @GetMapping("/remove/page")
+    public Result<PageResult<DiscRemoveVO>> removePage(@ModelAttribute DiscRemoveQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[解除申请列表 status={} keyword={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query.getStatus(), query.getKeyword(), IPUtils.getClientIp(request));
+        return Result.success(discService.removePage(query));
     }
 }

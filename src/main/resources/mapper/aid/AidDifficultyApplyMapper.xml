@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.aid.mapper.AidDifficultyApplyMapper">
+
+    <!-- 分页查询三表 JOIN（申请→学生→班级）一次带出展示字段，避免 N+1；
+         userId/collegeId/classIds 是数据权限范围条件（Service 拼好再传进来）。 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO aid_difficulty_apply (student_id, reason, status, deleted, create_time)
+        VALUES (#{studentId}, #{reason}, 0, 0, #{createTime})
+    </insert>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.module.aid.vo.AidDifficultyApplyVO">
+        SELECT a.id, a.student_id, s.name AS student_name, cl.class_name,
+               a.reason, a.level, a.status, a.remark, a.create_time
+        FROM aid_difficulty_apply a
+        LEFT JOIN stu_student s ON s.id = a.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        <where>
+            a.deleted = 0
+            <if test="status != null"> AND a.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND a.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        </where>
+        ORDER BY a.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM aid_difficulty_apply a
+        LEFT JOIN stu_student s ON s.id = a.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        <where>
+            a.deleted = 0
+            <if test="status != null"> AND a.status = #{status}</if>
+            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="userId != null"> AND a.student_id = #{userId}</if>
+            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        </where>
+    </select>
+
+    <select id="findById" resultType="AidDifficultyApply">
+        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        FROM aid_difficulty_apply WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByIdAny" resultType="AidDifficultyApply">
+        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        FROM aid_difficulty_apply WHERE id = #{id}
+    </select>
+
+    <!-- 认定通过：一次性回填 等级+状态+意见 -->
+    <update id="updateResult">
+        UPDATE aid_difficulty_apply
+        SET level = #{level}, status = #{status}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 学生最近一次"已认定"记录（申请资助的资格依据） -->
+    <select id="findLatestPassedByStudent" resultType="AidDifficultyApply">
+        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        FROM aid_difficulty_apply
+        WHERE student_id = #{studentId} AND status = 2 AND deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+</mapper>

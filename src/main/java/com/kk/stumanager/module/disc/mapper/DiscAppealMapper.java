@@ -1,0 +1,32 @@
+package com.kk.stumanager.module.disc.mapper;
+
+import com.kk.stumanager.module.disc.dto.DiscAppealQuery;
+import com.kk.stumanager.module.disc.entity.DiscAppeal;
+import com.kk.stumanager.module.disc.vo.DiscAppealVO;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Mapper
+public interface DiscAppealMapper {
+
+    int insert(DiscAppeal appeal);
+
+    DiscAppeal findById(Long id);
+
+    DiscAppeal findByDecisionId(Long decisionId);
+
+    /** 处理申诉：状态 + 处理人/时间/意见回填 */
+    int updateHandle(@Param("id") Long id,
+                     @Param("status") Integer status,
+                     @Param("handleBy") Long handleBy,
+                     @Param("handleTime") LocalDateTime handleTime,
+                     @Param("remark") String remark);
+
+    /** 分页查询（JOIN 学生/班级/决定，含数据权限范围条件） */
+    List<DiscAppealVO> findByQuery(DiscAppealQuery query);
+
+    long findCountByQuery(DiscAppealQuery query);
+}

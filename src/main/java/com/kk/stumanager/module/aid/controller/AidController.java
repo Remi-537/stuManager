@@ -1,0 +1,288 @@
+package com.kk.stumanager.module.aid.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.result.Result;
+import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.aid.dto.AidApplicationCreate;
+import com.kk.stumanager.module.aid.dto.AidApplicationQuery;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyCreate;
+import com.kk.stumanager.module.aid.dto.AidDifficultyApplyQuery;
+import com.kk.stumanager.module.aid.dto.AidFundItemCreate;
+import com.kk.stumanager.module.aid.dto.AidFundItemQuery;
+import com.kk.stumanager.module.aid.dto.AidReviewCreate;
+import com.kk.stumanager.module.aid.service.AidService;
+import com.kk.stumanager.module.aid.vo.AidApplicationVO;
+import com.kk.stumanager.module.aid.vo.AidDifficultyApplyVO;
+import com.kk.stumanager.module.aid.vo.AidFundItemVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 资助工作
+ *
+ * @module 学工管理系统
+ *
+ * <p>资助项目（发布/评审/结束状态机）、困难认定、资助申请与多级评审。
+ * 完整 URL = {context-path}/aid/...（dev=/api-dev，prod=/api）。</p>
+ */
+@Slf4j
+@Validated
+@RestController
+@RequestMapping("/aid")
+public class AidController {
+
+    private final AidService aidService;
+
+    public AidController(AidService aidService) {
+        this.aidService = aidService;
+    }
+
+    // ===== 资助项目 =====
+
+    /**
+     * 资助项目分页
+     *
+     * 权限要求：需登录且拥有 aid:fund:list 权限（全员可见项目）。
+     *
+     * @param query 查询条件：keyword 项目名模糊、fundType 类型、status 状态、pageNum、pageSize
+     * @return 统一返回体，data 为 {total, records}，records 为 AidFundItemVO（含状态文案）
+     * @apiNote GET /aid/fund/page?status=1&pageNum=1&pageSize=10（需登录且拥有 aid:fund:list 权限）
+     */
+    @SaCheckPermission("aid:fund:list")
+    @GetMapping("/fund/page")
+    public Result<PageResult<AidFundItemVO>> fundPage(@ModelAttribute AidFundItemQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[资助项目分页 status={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query.getStatus(), IPUtils.getClientIp(request));
+        return Result.success(aidService.fundPage(query));
+    }
+
+    /**
+     * 创建资助项目
+     *
+     * 权限要求：需登录且拥有 aid:fund:add 权限（管理员）。
+     *
+     * @param dto 入参：项目名/类型/学年/名额/金额/困难等级要求/起止日期
+     * @return 统一返回体，data 为新项目 ID（初始状态=草稿）
+     * @apiNote POST /aid/fund（需登录且拥有 aid:fund:add 权限）
+     */
+    @SaCheckPermission("aid:fund:add")
+    @OperationLog(module = "资助工作", action = "创建资助项目")
+    @PostMapping("/fund")
+    public Result<Long> createFundItem(@RequestBody @Valid AidFundItemCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[创建资助项目 name={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getItemName(), IPUtils.getClientIp(request));
+        return Result.success(aidService.createFundItem(dto));
+    }
+
+    /**
+     * 编辑资助项目（仅草稿可改）
+     *
+     * 权限要求：需登录且拥有 aid:fund:update 权限（管理员）。
+     *
+     * @param id  项目 ID
+     * @param dto 可编辑字段（同创建）
+     * @return 统一返回体（data 恒为 null）；非草稿状态 code=400
+     * @apiNote PUT /aid/fund/{id}（需登录且拥有 aid:fund:update 权限）
+     */
+    @SaCheckPermission("aid:fund:update")
+    @OperationLog(module = "资助工作", action = "编辑资助项目")
+    @PutMapping("/fund/{id}")
+    public Result<Void> updateFundItem(@PathVariable @Min(1) Long id,
+                                       @RequestBody @Valid AidFundItemCreate dto,
+                                       HttpServletRequest request) {
+        log.info("用户[{}] 请求[编辑资助项目 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        aidService.updateFundItem(id, dto);
+        return Result.success();
+    }
+
+    /**
+     * 删除资助项目（软删；有人申请过禁止删除）
+     *
+     * 权限要求：需登录且拥有 aid:fund:delete 权限（管理员）。
+     *
+     * @param id 项目 ID
+     * @return 统一返回体（data 恒为 null）；已有申请 code=400
+     * @apiNote DELETE /aid/fund/{id}（需登录且拥有 aid:fund:delete 权限）
+     */
+    @SaCheckPermission("aid:fund:delete")
+    @OperationLog(module = "资助工作", action = "删除资助项目")
+    @DeleteMapping("/fund/{id}")
+    public Result<Void> deleteFundItem(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[删除资助项目 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        aidService.deleteFundItem(id);
+        return Result.success();
+    }
+
+    /**
+     * 发布项目（草稿 → 报名中）
+     *
+     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
+     *
+     * @param id 项目 ID
+     * @return 统一返回体（data 恒为 null）；非法流转 code=400
+     * @apiNote PUT /aid/fund/{id}/publish（需登录且拥有 aid:fund:operate 权限）
+     */
+    @SaCheckPermission("aid:fund:operate")
+    @OperationLog(module = "资助工作", action = "发布资助项目")
+    @PutMapping("/fund/{id}/publish")
+    public Result<Void> publishFundItem(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[发布资助项目 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        aidService.publishFundItem(id);
+        return Result.success();
+    }
+
+    /**
+     * 开始评审（报名中 → 评审中，须已过截止日期）
+     *
+     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
+     *
+     * @param id 项目 ID
+     * @return 统一返回体（data 恒为 null）；未截止/非法流转 code=400
+     * @apiNote PUT /aid/fund/{id}/start-review（需登录且拥有 aid:fund:operate 权限）
+     */
+    @SaCheckPermission("aid:fund:operate")
+    @OperationLog(module = "资助工作", action = "开始评审")
+    @PutMapping("/fund/{id}/start-review")
+    public Result<Void> startReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[开始评审 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        aidService.startReview(id);
+        return Result.success();
+    }
+
+    /**
+     * 结束项目（评审中 → 已结束）
+     *
+     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
+     *
+     * @param id 项目 ID
+     * @return 统一返回体（data 恒为 null）；非法流转 code=400
+     * @apiNote PUT /aid/fund/{id}/finish（需登录且拥有 aid:fund:operate 权限）
+     */
+    @SaCheckPermission("aid:fund:operate")
+    @OperationLog(module = "资助工作", action = "结束资助项目")
+    @PutMapping("/fund/{id}/finish")
+    public Result<Void> finishFundItem(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[结束资助项目 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        aidService.finishFundItem(id);
+        return Result.success();
+    }
+
+    // ===== 困难认定 =====
+
+    /**
+     * 申请困难认定
+     *
+     * 权限要求：需登录且拥有 aid:difficulty:apply 权限（学生）；已有进行中的认定时 code=400。
+     *
+     * @param dto 入参：reason 申请理由
+     * @return 统一返回体，data 为新申请 ID（初始状态=待评议）
+     * @apiNote POST /aid/difficulty（需登录且拥有 aid:difficulty:apply 权限）
+     */
+    @SaCheckPermission("aid:difficulty:apply")
+    @OperationLog(module = "资助工作", action = "申请困难认定")
+    @PostMapping("/difficulty")
+    public Result<Long> applyDifficulty(@RequestBody @Valid AidDifficultyApplyCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[申请困难认定], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(aidService.applyDifficulty(dto));
+    }
+
+    /**
+     * 困难认定分页（数据权限：admin 全部 / 书记本院 / 辅导员本班 / 学生本人）
+     *
+     * 权限要求：需登录且拥有 aid:difficulty:list 权限。
+     *
+     * @param query 查询条件：keyword 学生姓名、status 状态、pageNum、pageSize
+     * @return 统一返回体，data 为 {total, records}，records 为 AidDifficultyApplyVO
+     * @apiNote GET /aid/difficulty/page?status=0&pageNum=1&pageSize=10（需登录且拥有 aid:difficulty:list 权限）
+     */
+    @SaCheckPermission("aid:difficulty:list")
+    @GetMapping("/difficulty/page")
+    public Result<PageResult<AidDifficultyApplyVO>> difficultyPage(@ModelAttribute AidDifficultyApplyQuery query,
+                                                                   HttpServletRequest request) {
+        log.info("用户[{}] 请求[困难认定列表 status={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query.getStatus(), IPUtils.getClientIp(request));
+        return Result.success(aidService.difficultyPage(query));
+    }
+
+    // ===== 资助申请 =====
+
+    /**
+     * 申请资助（资格校验：项目报名中/窗口期/困难等级满足/同项目未申请；金额与等级快照）
+     *
+     * 权限要求：需登录且拥有 aid:apply:apply 权限（学生）。
+     *
+     * @param dto 入参：fundItemId 项目 ID、reason 申请理由
+     * @return 统一返回体，data 为新申请 ID（初始状态=待评议）
+     * @apiNote POST /aid/apply（需登录且拥有 aid:apply:apply 权限）
+     */
+    @SaCheckPermission("aid:apply:apply")
+    @OperationLog(module = "资助工作", action = "申请资助")
+    @PostMapping("/apply")
+    public Result<Long> applyAid(@RequestBody @Valid AidApplicationCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[申请资助 fundItemId={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getFundItemId(), IPUtils.getClientIp(request));
+        return Result.success(aidService.applyAid(dto));
+    }
+
+    /**
+     * 资助申请分页（数据权限同困难认定）
+     *
+     * 权限要求：需登录且拥有 aid:apply:list 权限。
+     *
+     * @param query 查询条件：keyword 学生姓名、fundItemId 项目、status 状态、pageNum、pageSize
+     * @return 统一返回体，data 为 {total, records}，records 为 AidApplicationVO（含项目名/文案翻译）
+     * @apiNote GET /aid/apply/page?status=0&pageNum=1&pageSize=10（需登录且拥有 aid:apply:list 权限）
+     */
+    @SaCheckPermission("aid:apply:list")
+    @GetMapping("/apply/page")
+    public Result<PageResult<AidApplicationVO>> aidPage(@ModelAttribute AidApplicationQuery query,
+                                                        HttpServletRequest request) {
+        log.info("用户[{}] 请求[资助申请列表 status={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query.getStatus(), IPUtils.getClientIp(request));
+        return Result.success(aidService.aidPage(query));
+    }
+
+    // ===== 评审 =====
+
+    /**
+     * 评审（困难认定/资助申请共用；级别匹配 + 状态机 + 名额校验）
+     *
+     * 权限要求：需登录且拥有 aid:review:add 权限；
+     * 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由管理员执行。
+     *
+     * @param dto 入参：bizType、bizId、reviewLevel、result（1通过 0不通过）、level（认定等级，仅 difficulty）、opinion
+     * @return 统一返回体（data 恒为 null）；级别不足 code=403，非法流转/名额已满 code=400
+     * @apiNote POST /aid/review（需登录且拥有 aid:review:add 权限）
+     */
+    @SaCheckPermission("aid:review:add")
+    @OperationLog(module = "资助工作", action = "资助评审")
+    @PostMapping("/review")
+    public Result<Void> review(@RequestBody @Valid AidReviewCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[评审 bizType={} bizId={} level={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getBizType(), dto.getBizId(), dto.getReviewLevel(),
+                IPUtils.getClientIp(request));
+        aidService.review(dto);
+        return Result.success();
+    }
+}

@@ -17,20 +17,37 @@
     <!-- 按主键查询 -->
     <select id="findById" resultType="DiscDecision">
         SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
-               valid_period, status, remark, create_time
+               valid_period, status, remark, expire_notified, create_time
         FROM disc_decision WHERE id = #{id}
     </select>
 
     <!-- 某事件下的决定（一事件一决定约定） -->
     <select id="findByCaseId" resultType="DiscDecision">
         SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
-               valid_period, status, remark, create_time
+               valid_period, status, remark, expire_notified, create_time
         FROM disc_decision WHERE case_id = #{caseId}
     </select>
 
     <!-- 状态流转：只改 status（合法转移由 Service 用 DiscStatus 状态机校验） -->
     <update id="updateStatus">
         UPDATE disc_decision SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 期满且未提醒的已生效决定：DATE_ADD(decision_date, INTERVAL valid_period MONTH) 计算到期日 -->
+    <select id="findExpiredEffective" resultType="DiscDecision">
+        SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
+               valid_period, status, remark, expire_notified, create_time
+        FROM disc_decision
+        WHERE status = 1
+          AND expire_notified = 0
+          AND decision_date IS NOT NULL
+          AND valid_period IS NOT NULL
+          AND DATE_ADD(decision_date, INTERVAL valid_period MONTH) &lt;= #{deadline}
+    </select>
+
+    <!-- 标记已提醒（幂等去重） -->
+    <update id="updateExpireNotified">
+        UPDATE disc_decision SET expire_notified = 1 WHERE id = #{id}
     </update>
 
 </mapper>
