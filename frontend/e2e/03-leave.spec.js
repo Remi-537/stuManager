@@ -1,0 +1,55 @@
+import { test, expect } from '@playwright/test'
+import { loginAs, uniq, api } from './helpers'
+
+/**
+ * 03 请假模块（学生申请 → 辅导员审批 → 销假入口）
+ * 说明：日期控件（el-date-picker）在 E2E 里输入不稳定，申请单用接口准备（arrange），
+ * 界面负责"展示 + 审批"（act + assert）——这是 E2E 的常规分工。
+ */
+test.describe('03 请假', () => {
+  test('学生提交 → 辅导员同意（阈值内一级审批）', async ({ browser }) => {
+    const reason = uniq('E2E请假事由')
+    const student = await loginAs(browser, 'student')
+    const res = await api(student.page, 'post', '/api-dev/leave/apply', {
+      leaveType: 'personal',
+      startTime: '2026-09-10T08:00:00',
+      endTime: '2026-09-11T18:00:00',
+      reason,
+    })
+    expect(res.code, JSON.stringify(res)).toBe(200)
+
+    // 学生端：我的请假列表可见该申请
+    await student.page.goto('/#/leave')
+    await expect(student.page.locator('.el-table__body')).toContainText(reason)
+
+    // 辅导员端：请假审批列表可见 → 同意
+    const counselor = await loginAs(browser, 'counselor')
+    await counselor.page.goto('/#/approve')
+    const row = counselor.page.locator('tr', { hasText: reason })
+    await expect(row).toBeVisible()
+    await row.getByRole('button', { name: '同意' }).click()
+    await counselor.page.getByPlaceholder('审批意见（可空）').fill('E2E 同意')
+    await counselor.page.getByRole('button', { name: '确认同意' }).click()
+
+    // 状态变为已批准（阈值内一级审批直接生效）
+    await expect(counselor.page.locator('tr', { hasText: reason })).toContainText('已批准', { timeout: 10_000 })
+
+    // 学生端状态同步
+    await student.page.reload()
+    await expect(student.page.locator('tr', { hasText: reason })).toContainText('已批准')
+
+    await student.context.close()
+    await counselor.context.close()
+  })
+
+  test('学生端界面提交入口存在（表单弹窗）', async ({ browser }) => {
+    const { context, page } = await loginAs(browser, 'student')
+    await page.goto('/#/leave')
+    await page.getByRole('button', { name: /提交请假申请/ }).click()
+    const dialog = page.locator('.el-dialog').filter({ hasText: '提交请假申请' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByPlaceholder('请填写请假事由')).toBeVisible()
+    await dialog.getByRole('button', { name: '取消' }).click()
+    await context.close()
+  })
+})

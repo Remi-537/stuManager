@@ -1,0 +1,67 @@
+import { test, expect } from '@playwright/test'
+import { loginAs } from './helpers'
+
+/**
+ * 07 全模块页面巡检（admin 视角）
+ * 逐页打开每个已实现模块，断言：页面不白屏、无错误提示、关键元素渲染。
+ * 这是"所有模块所有功能"的第一道网——页面级可达性 + 渲染正确性。
+ */
+const PAGES = [
+  { path: '/#/user', name: '用户管理', expect: '新增用户' },
+  { path: '/#/role', name: '角色管理', expect: '新增角色' },
+  { path: '/#/menu', name: '菜单权限', expect: '用户管理' },
+  { path: '/#/college', name: '学院管理', expect: '学院名称' },
+  { path: '/#/major', name: '专业管理', expect: '专业名称' },
+  { path: '/#/class', name: '班级管理', expect: '班级名称' },
+  { path: '/#/student', name: '学生管理', expect: '建档' },
+  { path: '/#/approve', name: '请假审批', expect: '查询' },
+  { path: '/#/disc', name: '违纪管理', expect: '查询' },
+  { path: '/#/aid', name: '资助管理', expect: '资助项目' },
+  { path: '/#/party', name: '党团管理', expect: '查询' },
+  { path: '/#/assess', name: '综合素质测评', expect: '测评方案' },
+  { path: '/#/award', name: '评奖评优', expect: '奖项管理' },
+  { path: '/#/crisis', name: '危机处理', expect: '事件列表' },
+  { path: '/#/message', name: '我的消息', expect: '我的消息' },
+]
+
+test.describe('07 全模块页面巡检', () => {
+  for (const p of PAGES) {
+    test(`admin 访问 ${p.name}`, async ({ browser }) => {
+      const { context, page } = await loginAs(browser, 'admin')
+      const errors = []
+      page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()) })
+
+      await page.goto(p.path)
+      // 页面不白屏：主内容区有元素
+      await expect(page.locator('.main')).toBeVisible()
+      // 关键文案渲染
+      await expect(page.locator('.main')).toContainText(p.expect, { timeout: 10_000 })
+      // 不出现错误提示（ElMessage.error）
+      await page.waitForTimeout(800)
+      const errorToast = await page.locator('.el-message--error').count()
+      expect(errorToast, `${p.name} 出现错误提示`).toBe(0)
+
+      await context.close()
+    })
+  }
+
+  test('dean 访问业务模块全部可达', async ({ browser }) => {
+    const { context, page } = await loginAs(browser, 'dean')
+    for (const path of ['/#/student', '/#/approve', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/crisis']) {
+      await page.goto(path)
+      await expect(page.locator('.main')).toBeVisible()
+      await expect(page.locator('.el-message--error')).toHaveCount(0)
+    }
+    await context.close()
+  })
+
+  test('student 访问学生端模块全部可达', async ({ browser }) => {
+    const { context, page } = await loginAs(browser, 'student')
+    for (const path of ['/#/leave', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/message']) {
+      await page.goto(path)
+      await expect(page.locator('.main')).toBeVisible()
+      await expect(page.locator('.el-message--error')).toHaveCount(0)
+    }
+    await context.close()
+  })
+})

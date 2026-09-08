@@ -1,0 +1,92 @@
+import { expect } from '@playwright/test'
+
+/** 所有 E2E 账号统一密码 */
+export const PASSWORD = '123456'
+
+/** 六个角色 → 登录账号（由 lesson28-e2e-accounts.sql 幂等创建） */
+export const ACCOUNTS = {
+  admin: 'admin',
+  dean: 'dean',
+  secretary: 'secretary',
+  counselor: 'counselor',
+  stuadmin: 'stuadmin',
+  student: 'zhangsan',
+}
+
+/** 菜单文案（与 Layout.vue 的 el-menu-item 一一对应） */
+export const MENUS = {
+  user: '用户管理',
+  role: '角色管理',
+  menu: '菜单权限',
+  college: '学院管理',
+  major: '专业管理',
+  class: '班级管理',
+  student: '学生管理',
+  leave: '我的请假',
+  approve: '请假审批',
+  disc: '违纪管理',
+  aid: '资助管理',
+  party: '党团管理',
+  assess: '综合素质测评',
+  award: '评奖评优',
+  crisis: '危机处理',
+  message: '我的消息',
+}
+
+/** 每个角色"应该看到"的菜单集合（与 docs/10 第 4.1 节矩阵一致） */
+export const EXPECTED_MENUS = {
+  admin: ['用户管理', '角色管理', '菜单权限', '学院管理', '专业管理', '班级管理', '学生管理',
+    '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理', '我的消息'],
+  dean: ['学生管理', '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理', '我的消息'],
+  secretary: ['学生管理', '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理', '我的消息'],
+  counselor: ['学生管理', '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理', '我的消息'],
+  stuadmin: ['综合素质测评', '我的消息'],
+  student: ['学生管理', '我的请假', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '我的消息'],
+}
+
+/** 唯一后缀（避免与人工/历史数据冲突，保证用例可重跑） */
+export const uniq = (prefix) => `${prefix}-${Date.now().toString().slice(-8)}`
+
+/** UI 登录（同一个 page 复用） */
+export async function login(page, username) {
+  await page.goto('/#/login')
+  await page.getByPlaceholder('请输入登录账号').fill(username)
+  await page.getByPlaceholder('请输入密码').fill(PASSWORD)
+  await page.getByRole('button', { name: /登\s*录/ }).click()
+  await expect(page.locator('.menu')).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('.menu .el-menu-item').first()).toBeVisible()
+}
+
+/** 独立上下文登录：多角色用例互不污染 Cookie（Sa-Token 是 Cookie 模式） */
+export async function loginAs(browser, role) {
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await login(page, ACCOUNTS[role])
+  return { context, page }
+}
+
+/** 当前页面左侧菜单文案（去掉 emoji，只留中文） */
+export async function menuLabels(page) {
+  const raw = await page.locator('.menu .el-menu-item').allTextContents()
+  return raw.map((t) => t.replace(/[^\u4e00-\u9fa5]/g, '')).filter(Boolean)
+}
+
+/** 断言某个菜单是否可见 */
+export async function expectMenu(page, label, visible = true) {
+  const labels = await menuLabels(page)
+  expect(labels.includes(label), `菜单「${label}」应${visible ? '可见' : '不可见'}，实际：${labels.join('、')}`)
+    .toBe(visible)
+}
+
+/** 调接口并返回 body（page.request 自动带当前上下文 Cookie） */
+export async function api(page, method, url, data) {
+  const res = await page.request[method](url, data ? { data } : undefined)
+  return res.json()
+}
+
+/** 关闭页面上的所有 Element Plus 提示（避免遮挡点击）——失败也不报错 */
+export async function dismissMessages(page) {
+  await page.evaluate(() => {
+    document.querySelectorAll('.el-message').forEach((el) => el.remove())
+  }).catch(() => {})
+}

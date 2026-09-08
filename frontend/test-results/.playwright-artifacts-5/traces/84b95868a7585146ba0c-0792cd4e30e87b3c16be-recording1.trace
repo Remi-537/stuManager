@@ -1,0 +1,14 @@
+{"version":9,"type":"context-options","origin":"library","browserName":"","playwrightVersion":"1.63.0","options":{},"platform":"win32","wallTime":1788882439551,"monotonicTime":189404.213,"sdkLanguage":"javascript","title":"06-crisis.spec.js:85 › 06 危机处理 › 学生端-危机菜单不可见且接口 403（双保险）"}
+{"type":"before","callId":"call@25","startTime":191505.512,"class":"APIRequestContext","method":"fetch","params":{"url":"/api-dev/crisis/incident/page?pageNum=1&pageSize=10","method":"GET"},"stepId":"pw:api@45"}
+{"type":"log","callId":"call@25","time":191546.038,"message":"→ GET http://localhost:5173/api-dev/crisis/incident/page?pageNum=1&pageSize=10"}
+{"type":"log","callId":"call@25","time":191546.113,"message":"  user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/153.0.8010.12 Safari/537.36"}
+{"type":"log","callId":"call@25","time":191546.136,"message":"  accept: */*"}
+{"type":"log","callId":"call@25","time":191546.153,"message":"  accept-encoding: gzip,deflate,br"}
+{"type":"log","callId":"call@25","time":191546.169,"message":"  cookie: satoken=61adaaf2-ce33-41f8-bea4-86ecf5497a68"}
+{"type":"log","callId":"call@25","time":191579.696,"message":"← 200 OK"}
+{"type":"log","callId":"call@25","time":191579.729,"message":"  vary: Origin"}
+{"type":"log","callId":"call@25","time":191579.75,"message":"  content-type: application/json"}
+{"type":"log","callId":"call@25","time":191579.76,"message":"  content-length: 84"}
+{"type":"log","callId":"call@25","time":191579.769,"message":"  date: Tue, 08 Sep 2026 15:47:21 GMT"}
+{"type":"log","callId":"call@25","time":191579.783,"message":"  connection: close"}
+{"type":"after","callId":"call@25","endTime":191580.214,"result":{"response":{"url":"http://localhost:5173/api-dev/crisis/incident/page?pageNum=1&pageSize=10","status":200,"statusText":"OK","headers":[{"name":"Vary","value":"Origin"},{"name":"content-type","value":"application/json"},{"name":"content-length","value":"84"},{"name":"date","value":"Tue, 08 Sep 2026 15:47:21 GMT"},{"name":"connection","value":"close"}],"serverAddr":{"ipAddress":"::1","port":5173},"timing":{"startTime":1788882441663,"domainLookupStart":0,"domainLookupEnd":35.10000000000582,"connectStart":35.10000000000582,"secureConnectionStart":-1,"connectEnd":39.96700000000419,"requestStart":39.96700000000419,"responseStart":56.913000000000466},"responseEndTiming":61.235000000015134,"fetchUid":"a95de9c04a472938690253560f91bc9c"}}}

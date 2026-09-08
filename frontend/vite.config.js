@@ -5,6 +5,11 @@ export default defineConfig({
   plugins: [vue()],
   server: {
     port: 5173,
+    // E2E 产物/用例文件不参与热更监听：否则测试运行或编辑器写入临时文件时
+    // chokidar 会抛 EBUSY 把 dev server 直接带崩（第 28 课踩到）
+    watch: {
+      ignored: ['**/e2e/**', '**/playwright-report/**', '**/test-results/**', '**/target/**'],
+    },
     proxy: {
       // ✅ 确保匹配的是 /api-dev
       '/api-dev': {
