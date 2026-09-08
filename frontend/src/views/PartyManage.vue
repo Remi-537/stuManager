@@ -1,6 +1,6 @@
 <template>
   <el-card shadow="never">
-    <el-form inline class="toolbar">
+    <el-form v-if="!isStudent" inline class="toolbar">
       <el-form-item label="学生姓名">
         <el-input v-model="query.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="search" />
       </el-form-item>
@@ -18,6 +18,27 @@
       </el-form-item>
     </el-form>
 
+    <!-- 学生视角：我的党团（个人卡片；无档案显示"暂无党团信息"） -->
+    <template v-if="isStudent">
+      <el-descriptions v-if="myProfile" :column="2" border>
+        <el-descriptions-item label="姓名">{{ myProfile.studentName }}</el-descriptions-item>
+        <el-descriptions-item label="班级">{{ myProfile.className || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="档案身份">
+          <el-tag size="small" :type="(PROFILE_TYPES[myProfile.profileType] || {}).type || 'info'">{{ myProfile.profileTypeText }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="所在支部">{{ myProfile.branchName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="入团/入党日期">{{ myProfile.joinDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="当前阶段">
+          <el-tag v-if="myProfile.currentStage" size="small" type="warning">{{ myProfile.currentStageText }}</el-tag>
+          <el-tag v-else-if="myProfile.profileType === 1" size="small" type="success">流程已完成</el-tag>
+          <span v-else>-</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="备注" :span="2">{{ myProfile.remark || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-empty v-else description="暂无党团信息" />
+    </template>
+
+    <template v-else>
     <el-table :data="rows" border stripe v-loading="loading">
       <el-table-column prop="studentName" label="学生" width="100" />
       <el-table-column prop="className" label="班级" min-width="130">
@@ -49,9 +70,10 @@
       </el-table-column>
     </el-table>
 
-    <el-pagination class="pager" background layout="total, sizes, prev, pager, next"
+    <el-pagination v-if="!isStudent" class="pager" background layout="total, sizes, prev, pager, next"
                    :total="total" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
                    :page-sizes="[10, 20, 50]" @current-change="loadRows" @size-change="loadRows" />
+    </template>
 
     <!-- 建档对话框 -->
     <el-dialog v-model="createVisible" title="建党团档案" width="520px">
@@ -107,6 +129,10 @@ import { pageStudents } from '../api/disc'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
+
+// 学生视角：我的党团（个人卡片；无档案显示"暂无党团信息"）
+const isStudent = computed(() => store.roles.includes('student'))
+const myProfile = computed(() => (isStudent.value ? rows.value[0] : null))
 
 const PROFILE_TYPES = { 1: { text: '党员', type: 'success' }, 2: { text: '预备党员', type: 'warning' }, 3: { text: '团员', type: 'info' } }
 const STAGE_TEXTS = { 1: '入党申请人', 2: '积极分子', 3: '发展对象', 4: '预备党员', 5: '正式党员' }

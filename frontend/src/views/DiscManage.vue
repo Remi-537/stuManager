@@ -22,7 +22,8 @@
           </el-form-item>
         </el-form>
 
-        <el-table :data="cases" border stripe v-loading="caseLoading">
+        <el-table :data="cases" border stripe v-loading="caseLoading"
+                  :empty-text="isStudent ? '暂无违纪记录' : '暂无数据'">
           <el-table-column prop="studentName" label="学生" width="100" />
           <el-table-column label="班级" min-width="130">
             <template #default="{ row }">{{ row.className || '-' }}</template>
@@ -227,7 +228,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pageDiscCases, createDiscCase, createDiscDecision, effectDecision,
@@ -236,6 +237,8 @@ import {
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
+// 学生视角：本页展示"我的违纪"（数据范围=本人），空列表显示"暂无违纪记录"
+const isStudent = computed(() => store.roles.includes('student'))
 const tab = ref('case')
 
 const LEVELS = [

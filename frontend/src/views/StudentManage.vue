@@ -1,7 +1,7 @@
 <template>
   <el-card shadow="never">
     <!-- 查询条件：GET /student/page?keyword=&collegeId=&status=&pageNum=&pageSize=（数据权限自动过滤行范围） -->
-    <el-form inline class="toolbar">
+    <el-form v-if="!isStudent" inline class="toolbar">
       <el-form-item label="关键字">
         <el-input v-model="query.keyword" placeholder="姓名/学号/账号" clearable style="width: 180px"
                   @keyup.enter="search" />
@@ -33,7 +33,32 @@
       </el-form-item>
     </el-form>
 
-    <el-table :data="rows" border stripe v-loading="loading">
+    <!-- 学生视角：我的信息（个人卡片，不是多行表格；导出的是个人信息） -->
+    <template v-if="isStudent">
+      <div class="toolbar">
+        <el-button type="warning" plain @click="exportStudents">导出我的信息</el-button>
+        <span class="tip">仅显示本人档案；如需修改联系方式请联系辅导员</span>
+      </div>
+      <el-descriptions v-if="myInfo" :column="2" border class="my-card">
+        <el-descriptions-item label="学号">{{ myInfo.userNo || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="姓名">{{ myInfo.name }}</el-descriptions-item>
+        <el-descriptions-item label="性别">{{ GENDER_MAP[myInfo.gender] || '未知' }}</el-descriptions-item>
+        <el-descriptions-item label="学籍状态">
+          <el-tag size="small" :type="statusType(myInfo.status)">{{ STATUS_MAP[myInfo.status] || '未知' }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="学院">{{ myInfo.collegeName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="专业">{{ myInfo.majorName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="班级">{{ myInfo.className || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="入学年份">{{ myInfo.enrollYear || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="联系电话">{{ myInfo.phone || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="宿舍">{{ (myInfo.dormBuilding || '') + (myInfo.dormRoom || '') || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="生源地" :span="2">{{ myInfo.nativePlace || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <el-empty v-else description="暂无学生档案信息" />
+    </template>
+
+    <template v-else>
+      <el-table :data="rows" border stripe v-loading="loading">
       <el-table-column prop="userNo" label="学号" width="120" />
       <el-table-column prop="name" label="姓名" width="100" />
       <el-table-column label="性别" width="70">
@@ -64,9 +89,10 @@
       </el-table-column>
     </el-table>
 
-    <el-pagination class="pager" background layout="total, sizes, prev, pager, next, jumper"
+    <el-pagination v-if="!isStudent" class="pager" background layout="total, sizes, prev, pager, next, jumper"
                    :total="total" v-model:current-page="query.pageNum" v-model:page-size="query.pageSize"
                    :page-sizes="[10, 20, 50]" @current-change="loadStudents" @size-change="loadStudents" />
+    </template>
 
     <!-- 新增/编辑档案：POST /student 或 PUT /student/{id}（学号=登录账号，编辑不可改；事务双写） -->
     <el-dialog v-model="formVisible" :title="form.id ? `编辑学生 - ${form.name}` : '新增学生（建档）'" width="560px">
@@ -146,7 +172,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pageStudents, createStudent, updateStudent, deleteStudent, hardDeleteStudent,
@@ -157,6 +183,10 @@ import { classOptions } from '../api/class'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
+
+// 学生视角：页面渲染"我的信息"个人卡片（不是多行表格），导出的是个人信息
+const isStudent = computed(() => store.roles.includes('student'))
+const myInfo = computed(() => (isStudent.value ? rows.value[0] : null))
 
 // ===== 字典对照（与后端 stu_student 的注释口径一致） =====
 const GENDER_MAP = { 0: '未知', 1: '男', 2: '女' }

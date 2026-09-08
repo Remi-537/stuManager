@@ -2,7 +2,7 @@
   <el-card shadow="never">
     <el-tabs v-model="tab">
       <!-- Tab1：测评方案（建/配权重/启用/计算/锁定/发布公示） -->
-      <el-tab-pane label="测评方案" name="scheme">
+      <el-tab-pane v-if="!isStudent" label="测评方案" name="scheme">
         <el-form inline class="toolbar">
           <el-form-item label="方案名称">
             <el-input v-model="schemeQuery.name" placeholder="名称模糊" clearable style="width: 160px" @keyup.enter="searchSchemes" />
@@ -91,7 +91,7 @@
       </el-tab-pane>
 
       <!-- Tab3：打分录入（assess:record:add） -->
-      <el-tab-pane v-if="store.hasPerm('assess:record:add')" label="打分录入" name="score">
+      <el-tab-pane v-if="store.hasPerm('assess:record:add') && !isStudent" label="打分录入" name="score">
         <el-form inline class="toolbar">
           <el-form-item label="方案">
             <el-select v-model="scoreSchemeId" placeholder="选择启用中的方案" style="width: 260px" @change="onScoreSchemeChange">
@@ -281,6 +281,8 @@ import {
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
+// 学生视角：本页只保留"结果查询"，方案与打分录入不对学生开放（学生走 /my-assess 只读页）
+const isStudent = computed(() => store.roles.includes('student'))
 const tab = ref('scheme')
 const saving = ref(false)
 

@@ -9,13 +9,13 @@
         <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 学生管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 {{ isStudent ? '我的信息' : '学生管理' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('leave:apply') && store.roles.includes('student')" index="/leave">📝 我的请假</el-menu-item>
         <el-menu-item v-if="store.hasPerm('leave:approve') && !store.roles.includes('student')" index="/approve">✅ 请假审批</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('disc:case:list')" index="/disc">⚠️ 违纪管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('disc:case:list')" index="/disc">⚠️ {{ isStudent ? '我的违纪' : '违纪管理' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('aid:fund:list')" index="/aid">💰 资助管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 党团管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('assess:scheme:list')" index="/assess">📊 综合素质测评</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 {{ isStudent ? '我的党团' : '党团管理' }}</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('assess:scheme:list')" :index="isStudent ? '/my-assess' : '/assess'">📊 {{ isStudent ? '我的综测' : '综合素质测评' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('award:item:list')" index="/award">🏆 评奖评优</el-menu-item>
         <el-menu-item v-if="store.hasPerm('crisis:incident:list')" index="/crisis">🚨 危机处理</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
@@ -40,7 +40,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { logout } from '../api/auth'
@@ -49,6 +49,9 @@ import { useUserStore } from '../stores/user'
 
 const router = useRouter()
 const store = useUserStore()
+
+// 学生视角：菜单文案切换为"我的信息/我的违纪/我的党团/我的综测"
+const isStudent = computed(() => store.roles.includes('student'))
 
 // ===== 未读消息角标：进入布局拉一次 + 每 30 秒轮询（轻量方案，足够教学场景） =====
 const unread = ref(0)
