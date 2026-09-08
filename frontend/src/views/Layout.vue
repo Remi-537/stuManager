@@ -13,6 +13,8 @@
         <el-menu-item v-if="store.hasPerm('leave:apply') && store.roles.includes('student')" index="/leave">📝 我的请假</el-menu-item>
         <el-menu-item v-if="store.hasPerm('leave:approve') && !store.roles.includes('student')" index="/approve">✅ 请假审批</el-menu-item>
         <el-menu-item v-if="store.hasPerm('disc:case:list')" index="/disc">⚠️ 违纪管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('aid:fund:list')" index="/aid">💰 资助管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 党团管理</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
       </el-menu>
     </el-aside>

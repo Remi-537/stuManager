@@ -1,0 +1,510 @@
+<template>
+  <el-card shadow="never">
+    <el-tabs v-model="tab">
+      <!-- Tab1：资助项目（全员可见；dean 可管理） -->
+      <el-tab-pane label="资助项目" name="fund">
+        <el-form inline class="toolbar">
+          <el-form-item label="项目名称">
+            <el-input v-model="fundQuery.keyword" placeholder="名称模糊" clearable style="width: 150px" @keyup.enter="searchFunds" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="fundQuery.status" placeholder="全部" clearable style="width: 120px">
+              <el-option v-for="(t, c) in FUND_STATUS" :key="c" :label="t.text" :value="Number(c)" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchFunds">查询</el-button>
+            <el-button @click="resetFundQuery">重置</el-button>
+          </el-form-item>
+          <el-form-item class="add-btn">
+            <el-button v-if="store.hasPerm('aid:fund:add')" type="primary" plain @click="openFundCreate">新建项目</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="funds" border stripe v-loading="fundLoading">
+          <el-table-column prop="itemName" label="项目名称" min-width="140" show-overflow-tooltip />
+          <el-table-column label="类型" width="95">
+            <template #default="{ row }">{{ FUND_TYPES[row.fundType] || row.fundType }}</template>
+          </el-table-column>
+          <el-table-column prop="academicYear" label="学年" width="90" />
+          <el-table-column label="名额" width="70">
+            <template #default="{ row }">{{ row.quota === 0 ? '不限' : row.quota }}</template>
+          </el-table-column>
+          <el-table-column prop="amount" label="金额(元)" width="90" />
+          <el-table-column label="等级要求" width="90">
+            <template #default="{ row }">{{ row.difficultyLevel ? (LEVELS[row.difficultyLevel] || row.difficultyLevel) : '不限' }}</template>
+          </el-table-column>
+          <el-table-column label="申请窗口" width="200">
+            <template #default="{ row }">{{ row.startDate }} ~ {{ row.endDate }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="85">
+            <template #default="{ row }">
+              <el-tag size="small" :type="(FUND_STATUS[row.status] || {}).type || 'info'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="220" fixed="right">
+            <template #default="{ row }">
+              <el-button v-if="row.status === 0 && store.hasPerm('aid:fund:update')" link type="primary" @click="openFundEdit(row)">编辑</el-button>
+              <el-button v-if="row.status === 0 && store.hasPerm('aid:fund:operate')" link type="success" @click="handleFundAction(publishFundItem, row.id, '发布')">发布</el-button>
+              <el-button v-if="row.status === 1 && store.hasPerm('aid:fund:operate')" link type="warning" @click="handleFundAction(startReviewFundItem, row.id, '开始评审')">开始评审</el-button>
+              <el-button v-if="row.status === 2 && store.hasPerm('aid:fund:operate')" link type="info" @click="handleFundAction(finishFundItem, row.id, '结束')">结束</el-button>
+              <el-button v-if="row.status === 0 && store.hasPerm('aid:fund:delete')" link type="danger" @click="handleFundDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, sizes, prev, pager, next"
+                       :total="fundTotal" v-model:current-page="fundQuery.pageNum" v-model:page-size="fundQuery.pageSize"
+                       :page-sizes="[10, 20, 50]" @current-change="loadFunds" @size-change="loadFunds" />
+      </el-tab-pane>
+
+      <!-- Tab2：困难认定（教师审列表 / 学生本人列表） -->
+      <el-tab-pane v-if="store.hasPerm('aid:difficulty:list')" label="困难认定" name="diff">
+        <el-form inline class="toolbar">
+          <el-form-item label="学生姓名">
+            <el-input v-model="diffQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchDiffs" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="diffQuery.status" placeholder="全部" clearable style="width: 120px">
+              <el-option v-for="(t, c) in DIFF_STATUS" :key="c" :label="t.text" :value="Number(c)" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchDiffs">查询</el-button>
+          </el-form-item>
+          <el-form-item class="add-btn">
+            <el-button v-if="store.hasPerm('aid:difficulty:apply')" type="primary" plain @click="openDiffApply">申请认定</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="diffs" border stripe v-loading="diffLoading">
+          <el-table-column prop="studentName" label="学生" width="100" />
+          <el-table-column prop="className" label="班级" min-width="130">
+            <template #default="{ row }">{{ row.className || '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="申请理由" min-width="170" show-overflow-tooltip />
+          <el-table-column label="认定等级" width="90">
+            <template #default="{ row }">{{ row.level ? (LEVELS[row.level] || row.level) : '-' }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="95">
+            <template #default="{ row }">
+              <el-tag size="small" :type="(DIFF_STATUS[row.status] || {}).type || 'info'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="审核意见" min-width="120" show-overflow-tooltip />
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="{ row }">
+              <!-- 待评议(0)→班级评议(一级)；待学院审核(1)→学院审核(二级)；级别与角色是否匹配由后端兜底 -->
+              <el-button v-if="(row.status === 0 || row.status === 1) && store.hasPerm('aid:review:add')"
+                         link type="primary" @click="openDiffReview(row)">评审</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, prev, pager, next"
+                       :total="diffTotal" v-model:current-page="diffQuery.pageNum" @current-change="loadDiffs" />
+      </el-tab-pane>
+
+      <!-- Tab3：资助申请（教师审列表 / 学生本人列表） -->
+      <el-tab-pane v-if="store.hasPerm('aid:apply:list')" label="资助申请" name="apply">
+        <el-form inline class="toolbar">
+          <el-form-item label="学生姓名">
+            <el-input v-model="applyQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchApplies" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="applyQuery.status" placeholder="全部" clearable style="width: 120px">
+              <el-option v-for="(t, c) in APPLY_STATUS" :key="c" :label="t.text" :value="Number(c)" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" @click="searchApplies">查询</el-button>
+          </el-form-item>
+          <el-form-item class="add-btn">
+            <el-button v-if="store.hasPerm('aid:apply:apply')" type="primary" plain @click="openApplyCreate">申请资助</el-button>
+          </el-form-item>
+        </el-form>
+
+        <el-table :data="applies" border stripe v-loading="applyLoading">
+          <el-table-column prop="studentName" label="学生" width="100" />
+          <el-table-column prop="className" label="班级" min-width="120">
+            <template #default="{ row }">{{ row.className || '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="itemName" label="资助项目" min-width="130" show-overflow-tooltip />
+          <el-table-column label="困难等级(快照)" width="105">
+            <template #default="{ row }">{{ row.difficultyLevel ? (LEVELS[row.difficultyLevel] || row.difficultyLevel) : '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="amount" label="金额(快照)" width="90" />
+          <el-table-column prop="reason" label="申请理由" min-width="140" show-overflow-tooltip />
+          <el-table-column label="状态" width="95">
+            <template #default="{ row }">
+              <el-tag size="small" :type="(APPLY_STATUS[row.status] || {}).type || 'info'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="100" fixed="right">
+            <template #default="{ row }">
+              <!-- 待评议/待学院/待学校 → 对应一级/二级/三级评审 -->
+              <el-button v-if="row.status <= 2 && store.hasPerm('aid:review:add')"
+                         link type="primary" @click="openApplyReview(row)">评审</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <el-pagination class="pager" background layout="total, prev, pager, next"
+                       :total="applyTotal" v-model:current-page="applyQuery.pageNum" @current-change="loadApplies" />
+      </el-tab-pane>
+    </el-tabs>
+
+    <!-- 项目新建/编辑对话框 -->
+    <el-dialog v-model="fundVisible" :title="fundForm.id ? '编辑资助项目' : '新建资助项目'" width="560px">
+      <el-form :model="fundForm" label-width="90px">
+        <el-form-item label="项目名称" required>
+          <el-input v-model="fundForm.itemName" maxlength="100" />
+        </el-form-item>
+        <el-form-item label="项目类型" required>
+          <el-select v-model="fundForm.fundType" style="width: 100%">
+            <el-option v-for="(label, code) in FUND_TYPES" :key="code" :label="label" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="学年" required>
+          <el-input v-model="fundForm.academicYear" placeholder="如 2025-2026" />
+        </el-form-item>
+        <el-form-item label="名额" required>
+          <el-input-number v-model="fundForm.quota" :min="0" :max="100000" />
+          <span class="tip">0 = 不限</span>
+        </el-form-item>
+        <el-form-item label="人均金额" required>
+          <el-input-number v-model="fundForm.amount" :min="0.01" :precision="2" :step="100" />
+        </el-form-item>
+        <el-form-item label="等级要求">
+          <el-select v-model="fundForm.difficultyLevel" placeholder="不限" clearable style="width: 100%">
+            <el-option v-for="(label, code) in LEVELS" :key="code" :label="label" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="申请窗口" required>
+          <el-date-picker v-model="fundRange" type="daterange" value-format="YYYY-MM-DD"
+                         start-placeholder="开始日期" end-placeholder="截止日期" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="fundForm.remark" type="textarea" :rows="2" maxlength="500" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="fundVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitFund">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 学生申请认定对话框 -->
+    <el-dialog v-model="diffApplyVisible" title="申请困难认定" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="申请理由（家庭情况说明）" required>
+          <el-input v-model="diffApplyForm.reason" type="textarea" :rows="4" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="diffApplyVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitDiffApply">提交申请</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 认定评审对话框（bizType=difficulty） -->
+    <el-dialog v-model="diffReviewVisible" title="困难认定评审" width="480px">
+      <p class="dlg-tip">学生：{{ currentDiff.studentName }}（{{ currentDiff.className || '-' }}）——当前状态：{{ currentDiff.statusText }}</p>
+      <el-form label-position="top">
+        <el-form-item label="评审结论" required>
+          <el-radio-group v-model="reviewForm.result">
+            <el-radio :value="1">通过</el-radio>
+            <el-radio :value="0">不通过</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="currentDiff.status === 1 && reviewForm.result === 1" label="认定等级（学院审核通过必填）" required>
+          <el-select v-model="reviewForm.level" style="width: 100%">
+            <el-option v-for="(label, code) in LEVELS" :key="code" :label="label" :value="code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="评审意见">
+          <el-input v-model="reviewForm.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="diffReviewVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitDiffReview">提交评审</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 学生申请资助对话框 -->
+    <el-dialog v-model="applyCreateVisible" title="申请资助" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="资助项目（报名中）" required>
+          <el-select v-model="applyForm.fundItemId" placeholder="选择项目" style="width: 100%">
+            <el-option v-for="f in openFunds" :key="f.id" :label="`${f.itemName}（${f.amount}元，${f.difficultyLevel ? '需 ' + (LEVELS[f.difficultyLevel] || f.difficultyLevel) : '等级不限'}）`" :value="f.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="申请理由" required>
+          <el-input v-model="applyForm.reason" type="textarea" :rows="3" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="applyCreateVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitApplyCreate">提交申请</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 资助申请评审对话框（bizType=aid） -->
+    <el-dialog v-model="applyReviewVisible" title="资助申请评审" width="480px">
+      <p class="dlg-tip">学生：{{ currentApply.studentName }}——项目：{{ currentApply.itemName }}——当前状态：{{ currentApply.statusText }}</p>
+      <el-form label-position="top">
+        <el-form-item label="评审结论" required>
+          <el-radio-group v-model="reviewForm.result">
+            <el-radio :value="1">通过</el-radio>
+            <el-radio :value="0">不通过</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="评审意见">
+          <el-input v-model="reviewForm.opinion" type="textarea" :rows="3" maxlength="500" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="applyReviewVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitApplyReview">提交评审</el-button>
+      </template>
+    </el-dialog>
+  </el-card>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  pageFundItems, createFundItem, updateFundItem, deleteFundItem,
+  publishFundItem, startReviewFundItem, finishFundItem,
+  applyDifficulty, pageDifficulties, applyAid, pageAidApplications, reviewAid,
+} from '../api/aid'
+import { useUserStore } from '../stores/user'
+
+const store = useUserStore()
+const tab = ref('fund')
+const saving = ref(false)
+
+// ===== 字典（fundType/difficultyLevel 是可调字典——前端展示映射，与 lesson19 种子一致） =====
+const FUND_TYPES = { grant: '助学金', inspire: '励志奖学金', subsidy: '困难补助', reduction: '学费减免', loan: '助学贷款' }
+const LEVELS = { special: '特别困难', comparative: '比较困难', general: '一般困难' }
+const FUND_STATUS = { 0: { text: '草稿', type: 'info' }, 1: { text: '报名中', type: 'success' }, 2: { text: '评审中', type: 'warning' }, 3: { text: '已结束', type: 'info' } }
+const DIFF_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '已认定', type: 'success' }, 3: { text: '未通过', type: 'danger' } }
+const APPLY_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '待学校审定', type: 'warning' }, 3: { text: '已通过', type: 'success' }, 4: { text: '未通过', type: 'danger' } }
+
+// ===== Tab1 资助项目 =====
+const funds = ref([])
+const fundTotal = ref(0)
+const fundLoading = ref(false)
+const fundQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+
+async function loadFunds() {
+  fundLoading.value = true
+  try {
+    const params = { pageNum: fundQuery.pageNum, pageSize: fundQuery.pageSize }
+    if (fundQuery.keyword) params.keyword = fundQuery.keyword
+    if (fundQuery.status !== null && fundQuery.status !== undefined) params.status = fundQuery.status
+    const page = await pageFundItems(params)
+    funds.value = page.records
+    fundTotal.value = page.total
+  } finally { fundLoading.value = false }
+}
+function searchFunds() { fundQuery.pageNum = 1; loadFunds() }
+function resetFundQuery() { Object.assign(fundQuery, { keyword: '', status: null, pageNum: 1 }); loadFunds() }
+
+const fundVisible = ref(false)
+const fundRange = ref([])
+const fundForm = reactive({ id: null, itemName: '', fundType: 'grant', academicYear: '2025-2026', quota: 10, amount: 1000, difficultyLevel: null, remark: '' })
+
+function openFundCreate() {
+  Object.assign(fundForm, { id: null, itemName: '', fundType: 'grant', academicYear: '2025-2026', quota: 10, amount: 1000, difficultyLevel: null, remark: '' })
+  fundRange.value = []
+  fundVisible.value = true
+}
+function openFundEdit(row) {
+  Object.assign(fundForm, { id: row.id, itemName: row.itemName, fundType: row.fundType, academicYear: row.academicYear, quota: row.quota, amount: Number(row.amount), difficultyLevel: row.difficultyLevel || null, remark: row.remark || '' })
+  fundRange.value = row.startDate && row.endDate ? [row.startDate, row.endDate] : []
+  fundVisible.value = true
+}
+
+async function submitFund() {
+  if (!fundForm.itemName.trim()) return ElMessage.warning('请填写项目名称')
+  if (!fundForm.academicYear.trim()) return ElMessage.warning('请填写学年')
+  if (fundRange.value?.length !== 2) return ElMessage.warning('请选择申请窗口')
+  saving.value = true
+  try {
+    const data = { ...fundForm, itemName: fundForm.itemName.trim(), academicYear: fundForm.academicYear.trim(), startDate: fundRange.value[0], endDate: fundRange.value[1] }
+    if (fundForm.id) await updateFundItem(fundForm.id, data)
+    else await createFundItem(data)
+    ElMessage.success('保存成功')
+    fundVisible.value = false
+    loadFunds()
+  } finally { saving.value = false }
+}
+
+async function handleFundAction(api, id, action) {
+  await ElMessageBox.confirm(`确认${action}该资助项目？`, '提示', { type: 'warning' })
+  await api(id)
+  ElMessage.success(`${action}成功`)
+  loadFunds()
+}
+
+async function handleFundDelete(row) {
+  await ElMessageBox.confirm(`删除资助项目「${row.itemName}」？（有人申请过将无法删除）`, '提示', { type: 'warning' })
+  await deleteFundItem(row.id)
+  ElMessage.success('已删除')
+  loadFunds()
+}
+
+// ===== Tab2 困难认定 =====
+const diffs = ref([])
+const diffTotal = ref(0)
+const diffLoading = ref(false)
+const diffQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+
+async function loadDiffs() {
+  diffLoading.value = true
+  try {
+    const params = { pageNum: diffQuery.pageNum, pageSize: diffQuery.pageSize }
+    if (diffQuery.keyword) params.keyword = diffQuery.keyword
+    if (diffQuery.status !== null && diffQuery.status !== undefined) params.status = diffQuery.status
+    const page = await pageDifficulties(params)
+    diffs.value = page.records
+    diffTotal.value = page.total
+  } finally { diffLoading.value = false }
+}
+function searchDiffs() { diffQuery.pageNum = 1; loadDiffs() }
+
+// 学生申请认定
+const diffApplyVisible = ref(false)
+const diffApplyForm = reactive({ reason: '' })
+function openDiffApply() {
+  diffApplyForm.reason = ''
+  diffApplyVisible.value = true
+}
+async function submitDiffApply() {
+  if (!diffApplyForm.reason.trim()) return ElMessage.warning('请填写申请理由')
+  saving.value = true
+  try {
+    await applyDifficulty({ reason: diffApplyForm.reason.trim() })
+    ElMessage.success('申请已提交，等待班级评议')
+    diffApplyVisible.value = false
+    loadDiffs()
+  } finally { saving.value = false }
+}
+
+// 认定评审：待评议(0)→一级班级评议；待学院审核(1)→二级学院审核（通过须定等级）
+const diffReviewVisible = ref(false)
+const currentDiff = ref({})
+const reviewForm = reactive({ result: 1, level: null, opinion: '' })
+
+function openDiffReview(row) {
+  currentDiff.value = row
+  Object.assign(reviewForm, { result: 1, level: null, opinion: '' })
+  diffReviewVisible.value = true
+}
+async function submitDiffReview() {
+  if (currentDiff.value.status === 1 && reviewForm.result === 1 && !reviewForm.level) {
+    return ElMessage.warning('学院审核通过必须选择认定等级')
+  }
+  saving.value = true
+  try {
+    await reviewAid({
+      bizType: 'difficulty',
+      bizId: currentDiff.value.id,
+      reviewLevel: currentDiff.value.status === 0 ? 1 : 2,   // 待评议→一级，待学院→二级
+      result: reviewForm.result,
+      level: currentDiff.value.status === 1 ? reviewForm.level : null,
+      opinion: reviewForm.opinion,
+    })
+    ElMessage.success('评审完成')
+    diffReviewVisible.value = false
+    loadDiffs()
+  } finally { saving.value = false }
+}
+
+// ===== Tab3 资助申请 =====
+const applies = ref([])
+const applyTotal = ref(0)
+const applyLoading = ref(false)
+const applyQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const openFunds = ref([])
+
+async function loadApplies() {
+  applyLoading.value = true
+  try {
+    const params = { pageNum: applyQuery.pageNum, pageSize: applyQuery.pageSize }
+    if (applyQuery.keyword) params.keyword = applyQuery.keyword
+    if (applyQuery.status !== null && applyQuery.status !== undefined) params.status = applyQuery.status
+    const page = await pageAidApplications(params)
+    applies.value = page.records
+    applyTotal.value = page.total
+  } finally { applyLoading.value = false }
+}
+function searchApplies() { applyQuery.pageNum = 1; loadApplies() }
+
+// 学生申请资助（项目下拉 = 报名中的项目）
+const applyCreateVisible = ref(false)
+const applyForm = reactive({ fundItemId: null, reason: '' })
+
+async function openApplyCreate() {
+  applyForm.fundItemId = null
+  applyForm.reason = ''
+  try {
+    const page = await pageFundItems({ pageNum: 1, pageSize: 100, status: 1 })
+    openFunds.value = page.records
+  } catch (e) { openFunds.value = [] }
+  applyCreateVisible.value = true
+}
+async function submitApplyCreate() {
+  if (!applyForm.fundItemId) return ElMessage.warning('请选择资助项目')
+  if (!applyForm.reason.trim()) return ElMessage.warning('请填写申请理由')
+  saving.value = true
+  try {
+    await applyAid({ fundItemId: applyForm.fundItemId, reason: applyForm.reason.trim() })
+    ElMessage.success('申请已提交（金额与等级已按当前数据快照）')
+    applyCreateVisible.value = false
+    loadApplies()
+  } finally { saving.value = false }
+}
+
+// 资助申请评审：状态 0/1/2 → 评审级别 1/2/3（级别与角色匹配由后端 requireRole 兜底）
+const applyReviewVisible = ref(false)
+const currentApply = ref({})
+
+function openApplyReview(row) {
+  currentApply.value = row
+  Object.assign(reviewForm, { result: 1, level: null, opinion: '' })
+  applyReviewVisible.value = true
+}
+async function submitApplyReview() {
+  saving.value = true
+  try {
+    await reviewAid({
+      bizType: 'aid',
+      bizId: currentApply.value.id,
+      reviewLevel: currentApply.value.status + 1,   // 0待评议→1级；1待学院→2级；2待学校→3级
+      result: reviewForm.result,
+      opinion: reviewForm.opinion,
+    })
+    ElMessage.success('评审完成')
+    applyReviewVisible.value = false
+    loadApplies()
+  } finally { saving.value = false }
+}
+
+onMounted(() => {
+  loadFunds()
+  if (store.hasPerm('aid:difficulty:list')) loadDiffs()
+  if (store.hasPerm('aid:apply:list')) loadApplies()
+})
+</script>
+
+<style scoped>
+.toolbar { margin-bottom: 12px; }
+.add-btn { margin-left: auto; }
+.pager { margin-top: 14px; justify-content: flex-end; }
+.dlg-tip { margin: 0 0 12px; color: #606266; font-size: 14px; }
+.tip { margin-left: 8px; color: #909399; font-size: 12px; }
+</style>

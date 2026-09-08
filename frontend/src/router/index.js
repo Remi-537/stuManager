@@ -18,6 +18,8 @@ const routes = [
       { path: 'leave', name: '我的请假', component: () => import('../views/LeaveManage.vue'), meta: { perm: 'leave:apply' } },
       { path: 'approve', name: '请假审批', component: () => import('../views/LeaveApprove.vue'), meta: { perm: 'leave:approve' } },
       { path: 'disc', name: '违纪管理', component: () => import('../views/DiscManage.vue'), meta: { perm: 'disc:case:list' } },
+      { path: 'aid', name: '资助管理', component: () => import('../views/AidManage.vue'), meta: { perm: 'aid:fund:list' } },
+      { path: 'party', name: '党团管理', component: () => import('../views/PartyManage.vue'), meta: { perm: 'party:profile:list' } },
       { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },
@@ -37,6 +39,8 @@ const PAGES = [
   { path: '/leave', perm: 'leave:apply' },
   { path: '/approve', perm: 'leave:approve' },
   { path: '/disc', perm: 'disc:case:list' },
+  { path: '/aid', perm: 'aid:fund:list' },
+  { path: '/party', perm: 'party:profile:list' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）
