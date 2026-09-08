@@ -482,19 +482,23 @@ public class AidServiceImpl implements AidService {
     @Transactional
     public Long applyDifficulty(AidDifficultyApplyCreate dto) {
 
-        // ── ① 身份 ──────────────────────────────────────────────
-        // StuStudent student = stuStudentService.findByUserId(StpUtil.getLoginIdAsLong())
-        // student == null → 403"仅学生可申请困难认定"
-        // （档案由登录态推导，不信任前端 id——数据权限铁律）
-        // Long userId = StpUtil.getLoginIdAsLong();
+        // ── ① 身份：学生本人申请 / 教师代单个学生申请（第 29 课整改 21）──
         Long userId = StpUtil.getLoginIdAsLong();
-        // StuStudent student = stuStudentService.findByUserId(userId);
-        StuStudent student = stuStudentService.findByUserId(userId);
-        // if (student == null) {
-        //     throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请困难认定");
-        // }
-        if (student == null) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请困难认定");
+        StuStudent student;
+        if (dto.getStudentId() != null) {
+            // 教师代申请：辅导员/书记/院长，且目标学生必须在本人的数据范围内
+            requireAnyRole(userId, List.of("secretary", "counselor"), "仅辅导员/书记/院长可代学生申请困难认定");
+            student = stuStudentService.findByIdAny(dto.getStudentId());
+            if (student == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+            }
+            assertStudentInScope(userId, student.getClassId());
+        } else {
+            // 学生本人申请：档案由登录态推导，不信任前端 id——数据权限铁律
+            student = stuStudentService.findByUserId(userId);
+            if (student == null) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可申请困难认定");
+            }
         }
 
         // ── ② 重复申请检查 ──────────────────────────────────────

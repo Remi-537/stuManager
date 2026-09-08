@@ -196,9 +196,15 @@
       </template>
     </el-dialog>
 
-    <!-- 学生申请认定对话框 -->
+    <!-- 申请困难认定对话框（学生本人申请 / 教师代单个学生申请） -->
     <el-dialog v-model="diffApplyVisible" title="申请困难认定" width="480px">
       <el-form label-position="top">
+        <el-form-item v-if="!isStudent" label="选择学生" required>
+          <el-select v-model="diffApplyForm.studentId" filterable remote :remote-method="searchStudentsForDiff"
+                     placeholder="输入姓名搜索（教师代申请）" style="width: 100%">
+            <el-option v-for="s in diffStudentOptions" :key="s.id" :label="`${s.name}（${s.className || '未分班'}）`" :value="s.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="申请理由（家庭情况说明）" required>
           <el-input v-model="diffApplyForm.reason" type="textarea" :rows="4" maxlength="1000" show-word-limit />
         </el-form-item>
@@ -275,7 +281,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pageFundItems, createFundItem, updateFundItem, deleteFundItem,
@@ -283,6 +289,7 @@ import {
   applyDifficulty, pageDifficulties, applyAid, pageAidApplications, reviewAid,
 } from '../api/aid'
 import { useUserStore } from '../stores/user'
+import { pageStudents } from '../api/student'
 
 const store = useUserStore()
 const tab = ref('fund')
@@ -378,18 +385,33 @@ async function loadDiffs() {
 }
 function searchDiffs() { diffQuery.pageNum = 1; loadDiffs() }
 
-// 学生申请认定
+// 申请困难认定（学生本人 / 教师代单个学生）
 const diffApplyVisible = ref(false)
-const diffApplyForm = reactive({ reason: '' })
+const diffApplyForm = reactive({ reason: '', studentId: null })
+const diffStudentOptions = ref([])
+const isStudent = computed(() => store.roles.includes('student'))
+
+async function searchStudentsForDiff(kw) {
+  if (!kw) { diffStudentOptions.value = []; return }
+  try {
+    const page = await pageStudents({ keyword: kw, pageNum: 1, pageSize: 20 })
+    diffStudentOptions.value = page.records
+  } catch (e) { diffStudentOptions.value = [] }
+}
+
 function openDiffApply() {
-  diffApplyForm.reason = ''
+  Object.assign(diffApplyForm, { reason: '', studentId: null })
+  diffStudentOptions.value = []
   diffApplyVisible.value = true
 }
 async function submitDiffApply() {
   if (!diffApplyForm.reason.trim()) return ElMessage.warning('请填写申请理由')
+  if (!isStudent.value && !diffApplyForm.studentId) return ElMessage.warning('请选择学生')
   saving.value = true
   try {
-    await applyDifficulty({ reason: diffApplyForm.reason.trim() })
+    const payload = { reason: diffApplyForm.reason.trim() }
+    if (!isStudent.value) payload.studentId = diffApplyForm.studentId
+    await applyDifficulty(payload)
     ElMessage.success('申请已提交，等待班级评议')
     diffApplyVisible.value = false
     loadDiffs()
