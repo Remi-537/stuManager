@@ -9,6 +9,12 @@
           <el-option v-for="(t, c) in PROFILE_TYPES" :key="c" :label="t.text" :value="Number(c)" />
         </el-select>
       </el-form-item>
+      <el-form-item label="人员类型">
+        <el-select v-model="query.personType" placeholder="全部" clearable style="width: 100px">
+          <el-option label="教师" :value="1" />
+          <el-option label="学生" :value="2" />
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetQuery">重置</el-button>
@@ -40,7 +46,14 @@
 
     <template v-else>
     <el-table :data="rows" border stripe v-loading="loading">
-      <el-table-column prop="studentName" label="学生" width="100" />
+      <el-table-column label="姓名" width="110">
+        <template #default="{ row }">{{ row.personName || row.studentName || '-' }}</template>
+      </el-table-column>
+      <el-table-column label="类型" width="80">
+        <template #default="{ row }">
+          <el-tag size="small" :type="row.personType === 1 ? 'warning' : 'success'">{{ row.personTypeText }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="className" label="班级" min-width="130">
         <template #default="{ row }">{{ row.className || '-' }}</template>
       </el-table-column>
@@ -61,11 +74,13 @@
         </template>
       </el-table-column>
       <el-table-column prop="remark" label="备注" min-width="110" show-overflow-tooltip />
-      <el-table-column label="操作" width="110" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <!-- 推进入党流程：有进行中阶段才可推（书记/院长；辅导员无权限按钮直接不显示） -->
           <el-button v-if="row.currentStage && store.hasPerm('party:process:advance')"
                      link type="primary" @click="openAdvance(row)">推进</el-button>
+          <el-button v-if="store.hasPerm('party:profile:update')" link type="primary" @click="openEdit(row)">编辑</el-button>
+          <el-button v-if="store.hasPerm('party:profile:delete')" link type="danger" @click="handleDelete(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -75,12 +90,23 @@
                    :page-sizes="[10, 20, 50]" @current-change="loadRows" @size-change="loadRows" />
     </template>
 
-    <!-- 建档对话框 -->
-    <el-dialog v-model="createVisible" title="建党团档案" width="520px">
+    <!-- 建档/编辑对话框 -->
+    <el-dialog v-model="createVisible" :title="createForm.id ? '编辑党团档案' : '建党团档案'" width="520px">
       <el-form :model="createForm" label-position="top">
-        <el-form-item label="学生" required>
+        <el-form-item label="人员类型" required>
+          <el-radio-group v-model="createForm.personType" :disabled="!!createForm.id">
+            <el-radio :value="2">学生</el-radio>
+            <el-radio :value="1">教师</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="createForm.personType === 2 && !createForm.id" label="选择学生" required>
           <el-select v-model="createForm.studentId" filterable placeholder="选择学生（数据范围内）" style="width: 100%">
             <el-option v-for="s in studentOptions" :key="s.id" :label="`${s.userNo} ${s.name}`" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="createForm.personType === 1 && !createForm.id" label="选择教师" required>
+          <el-select v-model="createForm.userId" filterable placeholder="选择教师账号" style="width: 100%">
+            <el-option v-for="t in teacherOptions" :key="t.id" :label="`${t.realName || t.username}（${t.username}）`" :value="t.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="档案身份">
@@ -89,7 +115,7 @@
           </el-select>
           <span class="tip">新入学团员可不选，默认「团员」</span>
         </el-form-item>
-        <el-form-item label="当前阶段">
+        <el-form-item v-if="createForm.personType === 2 && !createForm.id" label="当前阶段">
           <el-select v-model="createForm.currentStage" style="width: 100%">
             <el-option v-for="(t, c) in STAGE_TEXTS" :key="c" :label="t" :value="Number(c)" />
           </el-select>
@@ -132,9 +158,10 @@
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
-import { ElMessage } from 'element-plus'
-import { pagePartyProfiles, createPartyProfile, advancePartyProfile, branchOptions } from '../api/party'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { pagePartyProfiles, createPartyProfile, advancePartyProfile, branchOptions, updatePartyProfile, deletePartyProfile } from '../api/party'
 import { pageStudents } from '../api/disc'
+import { userOptions } from '../api/user'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -150,7 +177,7 @@ const STAGE_TEXTS = { 1: '入党申请人', 2: '积极分子', 3: '发展对象'
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ keyword: '', profileType: null, pageNum: 1, pageSize: 10 })
+const query = reactive({ keyword: '', profileType: null, personType: null, pageNum: 1, pageSize: 10 })
 
 async function loadRows() {
   loading.value = true
@@ -158,44 +185,78 @@ async function loadRows() {
     const params = { pageNum: query.pageNum, pageSize: query.pageSize }
     if (query.keyword) params.keyword = query.keyword
     if (query.profileType !== null && query.profileType !== undefined) params.profileType = query.profileType
+    if (query.personType !== null && query.personType !== undefined) params.personType = query.personType
     const page = await pagePartyProfiles(params)
     rows.value = page.records
     total.value = page.total
   } finally { loading.value = false }
 }
 function search() { query.pageNum = 1; loadRows() }
-function resetQuery() { Object.assign(query, { keyword: '', profileType: null, pageNum: 1 }); loadRows() }
+function resetQuery() { Object.assign(query, { keyword: '', profileType: null, personType: null, pageNum: 1 }); loadRows() }
 
 // ===== 建档 =====
 const createVisible = ref(false)
 const saving = ref(false)
 const studentOptions = ref([])
-const createForm = reactive({ studentId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
+const createForm = reactive({ id: null, personType: 2, studentId: null, userId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
 const branches = ref([])
+const teacherOptions = ref([])
 
-async function openCreate() {
-  Object.assign(createForm, { studentId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
+/** 下拉数据：学生（数据范围）、教师账号、已存在支部 */
+async function loadOptions() {
   try {
-    // 学生下拉：后端按当前登录人数据范围过滤（辅导员本班 / 书记·院长本院）
     const page = await pageStudents({ pageNum: 1, pageSize: 100 })
     studentOptions.value = page.records
   } catch (e) { studentOptions.value = [] }
   try {
-    // 支部下拉：已存在支部名称去重（可输入新支部）
+    teacherOptions.value = await userOptions(1)
+  } catch (e) { teacherOptions.value = [] }
+  try {
     branches.value = await branchOptions()
   } catch (e) { branches.value = [] }
+}
+
+async function openCreate() {
+  Object.assign(createForm, { id: null, personType: 2, studentId: null, userId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
+  await loadOptions()
+  createVisible.value = true
+}
+
+function openEdit(row) {
+  Object.assign(createForm, {
+    id: row.id, personType: row.personType ?? 2, studentId: row.studentId, userId: null,
+    profileType: row.profileType, currentStage: row.currentStage ?? 1,
+    branchName: row.branchName, joinDate: row.joinDate, remark: row.remark,
+  })
+  loadOptions()
   createVisible.value = true
 }
 
 async function submitCreate() {
-  if (!createForm.studentId) return ElMessage.warning('请选择学生')
+  if (!createForm.id) {
+    if (createForm.personType === 2 && !createForm.studentId) return ElMessage.warning('请选择学生')
+    if (createForm.personType === 1 && !createForm.userId) return ElMessage.warning('请选择教师')
+  }
   saving.value = true
   try {
-    await createPartyProfile({ ...createForm })
-    ElMessage.success('建档成功（已生成流程第 1 阶段：入党申请人）')
+    if (createForm.id) {
+      await updatePartyProfile(createForm.id, { ...createForm })
+      ElMessage.success('保存成功')
+    } else {
+      await createPartyProfile({ ...createForm })
+      ElMessage.success('建档成功（学生默认生成流程阶段行）')
+    }
     createVisible.value = false
     loadRows()
   } finally { saving.value = false }
+}
+
+/** 删除档案（软删除） */
+async function handleDelete(row) {
+  await ElMessageBox.confirm(`确定删除「${row.personName || row.studentName}」的党团档案吗？`, '提示', { type: 'warning' })
+  await deletePartyProfile(row.id)
+  ElMessage.success('删除成功')
+  loadRows()
 }
 
 // ===== 推进 =====

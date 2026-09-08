@@ -18,7 +18,16 @@ public class PartyProfileVO {
 
     private Long studentId;
 
-    // 学生姓名（JOIN stu_student）
+    // 人员类型：1教师 2学生
+    private Integer personType;
+
+    // 人员类型文案（Service 翻译）
+    private String personTypeText;
+
+    // 姓名（学生取 stu_student.name，教师取 sys_user.real_name；第 29 课整改 18）
+    private String personName;
+
+    // 学生姓名（JOIN stu_student；保留兼容）
     private String studentName;
 
     // 班级名称（JOIN edu_class）

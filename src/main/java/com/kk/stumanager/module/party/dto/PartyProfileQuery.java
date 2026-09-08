@@ -17,6 +17,9 @@ public class PartyProfileQuery {
     // 档案身份筛选（null=全部）
     private Integer profileType;
 
+    // 人员类型筛选：1教师 2学生（null=全部；第 29 课整改 18）
+    private Integer personType;
+
     // 分页
     private Integer pageNum;
     private Integer pageSize;

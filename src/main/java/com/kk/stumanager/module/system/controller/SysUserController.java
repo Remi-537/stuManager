@@ -1,5 +1,6 @@
 package com.kk.stumanager.module.system.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.kk.stumanager.common.annotation.OperationLog;
 import cn.dev33.satoken.stp.StpUtil;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
@@ -106,6 +108,29 @@ public class SysUserController {
         SysUserVO vo = SysUserVO.from(sysUserService.findById(id));
         vo.setRoles(sysUserService.findRoleCodes(id));
         return Result.success(vo);
+    }
+
+    /**
+     * 用户下拉选项（登录即可；供党团等业务页选择教师/学生账号）
+     *
+     * 权限要求：仅需登录。**不要用 system:user:list 替代**——业务角色没有该菜单权限。
+     *
+     * @param userType 身份过滤（1教师 2学生；默认 1 教师）
+     * @return 统一返回体，data 为用户列表（最多 500 条，不含密码）
+     * @apiNote GET /system/user/options?userType=1（需登录）
+     */
+    @SaCheckLogin
+    @GetMapping("/user/options")
+    public Result<List<SysUserVO>> userOptions(@RequestParam(required = false) Integer userType,
+                                               HttpServletRequest request) {
+        log.info("用户[{}] 请求[用户下拉选项 userType={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), userType, IPUtils.getClientIp(request));
+        SysUserQuery query = new SysUserQuery();
+        query.setPageNum(1);
+        query.setPageSize(500);
+        query.setUserType(userType == null ? 1 : userType);
+        PageResult<SysUser> page = sysUserService.page(query);
+        return Result.success(page.getRecords().stream().map(SysUserVO::from).toList());
     }
 
     /**

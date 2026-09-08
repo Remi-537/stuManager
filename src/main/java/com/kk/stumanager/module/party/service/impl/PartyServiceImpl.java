@@ -75,16 +75,33 @@ public class PartyServiceImpl implements PartyService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可建档");
 
-        // ── ② 学生存在性 + 写路径数据权限 ────────────────────────────
-        StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
-        if (student == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+        // ── ② 人员类型分流（第 29 课整改 18）：学生档案 / 教师账号 ──────
+        int personType = dto.getPersonType() == null ? 2 : dto.getPersonType();
+        PartyProfile profile = new PartyProfile();
+        profile.setPersonType(personType);
+        if (personType == 1) {
+            // 教师：必须选择账号（教师没有学生档案）
+            if (dto.getUserId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "教师建档必须选择账号");
+            }
+            if (sysUserService.findById(dto.getUserId()) == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "账号不存在: id=" + dto.getUserId());
+            }
+            profile.setUserId(dto.getUserId());
+        } else {
+            // 学生：档案存在性 + 写路径数据权限
+            if (dto.getStudentId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "学生建档必须选择学生");
+            }
+            StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
+            if (student == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+            }
+            assertStudentInScope(userId, student.getClassId());
+            profile.setStudentId(dto.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
 
         // ── ③ 落档案（profileType 空 → 默认 3 团员）──────────────────
-        PartyProfile profile = new PartyProfile();
-        profile.setStudentId(dto.getStudentId());
         profile.setProfileType(dto.getProfileType() == null ? PartyProfileType.LEAGUE.getCode() : dto.getProfileType());
         profile.setBranchName(dto.getBranchName());
         profile.setJoinDate(dto.getJoinDate());
@@ -93,25 +110,85 @@ public class PartyServiceImpl implements PartyService {
         profile.setCreateTime(LocalDateTime.now());
 
         // ── ④ 落档案：捕获唯一键冲突 → 业务话术 ─────────────────────
-        // （uk_student 唯一键兜底：并发双建档时数据库拦下，翻译成友好 400）
+        // （uk_student/uk_user 唯一键兜底：并发双建档时数据库拦下，翻译成友好 400）
         try {
             partyProfileMapper.insert(profile);
         } catch (DuplicateKeyException e) {
-            throw new BusinessException("该学生已有党团档案");
+            throw new BusinessException("该人员已有党团档案");
         }
 
-        // ── ⑤ 落流程起始阶段行（同事务双写，回滚则档案也不落）──────
+        // ── ⑤ 学生落流程起始阶段行（教师不进入入党流程，无阶段）──────
         // 第 29 课整改：建档时可选任意阶段（补录历史档案），不传默认"入党申请人"
-        PartyStage startStage = dto.getCurrentStage() == null
-                ? PartyStage.APPLICANT : PartyStage.of(dto.getCurrentStage());
-        PartyProcess process = new PartyProcess();
-        process.setStudentId(profile.getStudentId());
-        process.setStage(startStage.getCode());
-        process.setStageStatus(0);
-        process.setEnterDate(LocalDate.now());
-        process.setCreateTime(LocalDateTime.now());
-        partyProcessMapper.insert(process);
+        if (personType == 2) {
+            PartyStage startStage = dto.getCurrentStage() == null
+                    ? PartyStage.APPLICANT : PartyStage.of(dto.getCurrentStage());
+            PartyProcess process = new PartyProcess();
+            process.setStudentId(profile.getStudentId());
+            process.setStage(startStage.getCode());
+            process.setStageStatus(0);
+            process.setEnterDate(LocalDate.now());
+            process.setCreateTime(LocalDateTime.now());
+            partyProcessMapper.insert(process);
+        }
         return profile.getId();
+    }
+
+    // ============================================================
+    // 方法 1.5：updateProfile / deleteProfile / deleteProfileHard（第 29 课整改 17）
+    // ============================================================
+    @Override
+    @Transactional
+    public void updateProfile(Long id, PartyProfileCreate dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可编辑档案");
+        PartyProfile exist = partyProfileMapper.findByIdAny(id);
+        if (exist == null || exist.getDeleted() == 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+        }
+        // 数据范围复核：学生档案按班级，教师档案按学院
+        if (exist.getStudentId() != null) {
+            StuStudent student = stuStudentService.findByIdAny(exist.getStudentId());
+            if (student != null) assertStudentInScope(userId, student.getClassId());
+        } else {
+            assertCollegeInScope(userId, exist.getUserId());
+        }
+        PartyProfile update = new PartyProfile();
+        update.setId(id);
+        update.setProfileType(dto.getProfileType() == null ? exist.getProfileType() : dto.getProfileType());
+        update.setBranchName(dto.getBranchName());
+        update.setJoinDate(dto.getJoinDate());
+        update.setRemark(dto.getRemark());
+        partyProfileMapper.update(update);
+    }
+
+    @Override
+    @Transactional
+    public void deleteProfile(Long id) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可删除档案");
+        PartyProfile exist = partyProfileMapper.findByIdAny(id);
+        if (exist == null || exist.getDeleted() == 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+        }
+        if (exist.getStudentId() != null) {
+            StuStudent student = stuStudentService.findByIdAny(exist.getStudentId());
+            if (student != null) assertStudentInScope(userId, student.getClassId());
+        } else {
+            assertCollegeInScope(userId, exist.getUserId());
+        }
+        partyProfileMapper.softDelete(id);
+    }
+
+    @Override
+    @Transactional
+    public void deleteProfileHard(Long id) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "彻底删除档案由院长操作");
+        PartyProfile exist = partyProfileMapper.findByIdAny(id);
+        if (exist == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+        }
+        partyProfileMapper.hardDelete(id);
     }
 
     // ============================================================
@@ -191,6 +268,7 @@ public class PartyServiceImpl implements PartyService {
         // ── ⑤ 文案翻译 ───────────────────────────────────────────────
         records.forEach(vo -> {
             vo.setProfileTypeText(PartyProfileType.of(vo.getProfileType()).getText());
+            vo.setPersonTypeText(vo.getPersonType() != null && vo.getPersonType() == 1 ? "教师" : "学生");
             if (vo.getCurrentStage() != null) {
                 vo.setCurrentStageText(PartyStage.of(vo.getCurrentStage()).getText());
             }
@@ -241,6 +319,19 @@ public class PartyServiceImpl implements PartyService {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+    }
+
+    /** 教师档案的数据范围复核：admin 全量；dean/书记仅本院教师（第 29 课整改 18） */
+    private void assertCollegeInScope(Long userId, Long personUserId) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            SysUser person = sysUserService.findById(personUserId);
+            if (me.getCollegeId() != null && person != null
+                    && me.getCollegeId().equals(person.getCollegeId())) return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该教师档案");
     }
 
     /** 读路径数据范围：dean/书记本院 / 辅导员本班 / 学生本人 */

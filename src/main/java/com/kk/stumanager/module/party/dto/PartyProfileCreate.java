@@ -15,9 +15,16 @@ import lombok.Data;
 @Data
 public class PartyProfileCreate {
 
-    // 学生档案ID（必填）
-    @NotNull(message = "学生不能为空")
+    // 人员类型：1教师 2学生（不传默认 2 学生）
+    @Min(value = 1, message = "人员类型只能为 1~2")
+    @Max(value = 2, message = "人员类型只能为 1~2")
+    private Integer personType;
+
+    // 学生档案ID（personType=2 时必填）
     private Long studentId;
+
+    // 教师登录账号ID（personType=1 时必填）
+    private Long userId;
 
     // 档案身份：1党员 2预备党员 3团员（可空，Service 默认 3）
     @Min(value = 1, message = "档案身份只能为 1~3")

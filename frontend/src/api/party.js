@@ -17,3 +17,12 @@ export const advancePartyProfile = (id, data) => http.put(`/party/profile/${id}/
 
 /** 支部下拉选项（已存在支部名称去重；第 29 课建档时选择支部） */
 export const branchOptions = () => http.get('/party/branch/options')
+
+/** 编辑档案（身份/支部/入团日期/备注） */
+export const updatePartyProfile = (id, data) => http.put(`/party/profile/${id}`, data)
+
+/** 软删除档案 */
+export const deletePartyProfile = (id) => http.delete(`/party/profile/${id}`)
+
+/** 彻底删除档案（物理删除，仅院长/管理员） */
+export const hardDeletePartyProfile = (id) => http.delete(`/party/profile/${id}/hard`)

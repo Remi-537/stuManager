@@ -5,25 +5,31 @@
     <!-- 第 17 课：档案 Mapper（SQL 已代建——语句 id 就是接口方法名） -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO party_profile (student_id, profile_type, branch_name, join_date, remark, deleted, create_time)
-        VALUES (#{studentId}, #{profileType}, #{branchName}, #{joinDate}, #{remark}, 0, #{createTime})
+        INSERT INTO party_profile (student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time)
+        VALUES (#{studentId}, #{personType}, #{userId}, #{profileType}, #{branchName}, #{joinDate}, #{remark}, 0, #{createTime})
     </insert>
 
-    <!-- 分页：JOIN 学生/班级 + LEFT JOIN 学生"进行中"的流程行带出当前阶段 -->
+    <!-- 分页：学生 JOIN stu_student，教师 JOIN sys_user；姓名/学院取两者之一（第 29 课整改 18） -->
     <select id="findByQuery" resultType="com.kk.stumanager.module.party.vo.PartyProfileVO">
-        SELECT p.id, p.student_id, s.name AS student_name, cl.class_name,
+        SELECT p.id, p.student_id, p.person_type, p.user_id,
+               COALESCE(s.name, u.real_name) AS person_name,
+               s.name AS student_name, cl.class_name,
                p.profile_type, p.branch_name, p.join_date, p.remark, p.create_time,
                cur.stage AS current_stage
         FROM party_profile p
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN sys_user u ON u.id = p.user_id
         LEFT JOIN party_process cur ON cur.student_id = p.student_id AND cur.stage_status = 0
         <where>
             p.deleted = 0
             <if test="profileType != null"> AND p.profile_type = #{profileType}</if>
-            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="personType != null"> AND p.person_type = #{personType}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
             <if test="userId != null"> AND p.student_id = #{userId}</if>
-            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="collegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN
                 <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
@@ -38,12 +44,16 @@
         FROM party_profile p
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN sys_user u ON u.id = p.user_id
         <where>
             p.deleted = 0
             <if test="profileType != null"> AND p.profile_type = #{profileType}</if>
-            <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="personType != null"> AND p.person_type = #{personType}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
             <if test="userId != null"> AND p.student_id = #{userId}</if>
-            <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
+            <if test="collegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN
                 <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
@@ -52,9 +62,28 @@
     </select>
 
     <select id="findByIdAny" resultType="PartyProfile">
-        SELECT id, student_id, profile_type, branch_name, join_date, remark, deleted, create_time
+        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
         FROM party_profile WHERE id = #{id}
     </select>
+
+    <!-- 编辑档案（第 29 课整改 17）：身份/支部/日期/备注可改 -->
+    <update id="update">
+        UPDATE party_profile
+        SET profile_type = #{profileType},
+            branch_name = #{branchName},
+            join_date = #{joinDate},
+            remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删除 / 彻底删除（第 29 课整改 17） -->
+    <update id="softDelete">
+        UPDATE party_profile SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <delete id="hardDelete">
+        DELETE FROM party_profile WHERE id = #{id}
+    </delete>
 
     <!-- 转正联动：正式党员身份（code=1） -->
     <update id="updateType">

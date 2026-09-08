@@ -6,6 +6,9 @@ export const pageUsers = (params) => http.get('/system/user/list', { params })
 /** 用户详情 */
 export const getUser = (id) => http.get(`/system/user/${id}`)
 
+/** 用户下拉选项（登录即可；业务页选教师账号用，userType 1教师/2学生） */
+export const userOptions = (userType = 1) => http.get('/system/user/options', { params: { userType } })
+
 /** 管理员编辑用户 */
 export const updateUser = (id, data) => http.put(`/system/user/${id}`, data)
 

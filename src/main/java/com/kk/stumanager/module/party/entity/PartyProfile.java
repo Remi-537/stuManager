@@ -14,8 +14,14 @@ public class PartyProfile {
     /** 主键 */
     private Long id;
 
-    /** 学生档案ID（→stu_student.id，数据权限范围判断的依据） */
+    /** 学生档案ID（→stu_student.id；教师档案为 NULL，第 29 课整改 18） */
     private Long studentId;
+
+    /** 人员类型：1教师 2学生（第 29 课整改 18：党团档案支持教师） */
+    private Integer personType;
+
+    /** 登录账号ID（→sys_user.id；教师档案必填） */
+    private Long userId;
 
     /** 档案身份码：1党员 2预备党员 3团员（PartyProfileType 枚举） */
     private Integer profileType;

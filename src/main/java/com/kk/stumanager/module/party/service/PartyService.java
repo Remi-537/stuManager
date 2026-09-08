@@ -25,4 +25,13 @@ public interface PartyService {
 
     /** 支部下拉选项（已存在的支部名称去重；第 29 课建档时选择支部用） */
     List<String> branchOptions();
+
+    /** 编辑档案（身份/支部/日期/备注；第 29 课整改 17） */
+    void updateProfile(Long id, PartyProfileCreate dto);
+
+    /** 软删除档案（第 29 课整改 17） */
+    void deleteProfile(Long id);
+
+    /** 彻底删除档案（第 29 课整改 17） */
+    void deleteProfileHard(Long id);
 }

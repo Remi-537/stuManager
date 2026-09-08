@@ -32,4 +32,13 @@ public interface PartyProfileMapper {
 
     /** 已存在的支部名称去重列表（第 29 课：建档时下拉选择支部） */
     List<String> findDistinctBranches();
+
+    /** 编辑档案（身份/支部/日期/备注；第 29 课整改 17） */
+    int update(PartyProfile profile);
+
+    /** 软删除（第 29 课整改 17） */
+    int softDelete(Long id);
+
+    /** 彻底删除（第 29 课整改 17） */
+    int hardDelete(Long id);
 }

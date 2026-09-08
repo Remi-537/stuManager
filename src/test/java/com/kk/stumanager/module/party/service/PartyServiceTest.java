@@ -450,4 +450,49 @@ class PartyServiceTest {
         assertThat(page.getTotal()).isZero();
         assertThat(page.getRecords()).isEmpty();
     }
+
+    @Test
+    @DisplayName("建档-教师档案：personType=1、无学生档案、姓名取账号姓名（第29课整改18）")
+    void createProfile_teacher_shouldSavePersonType() {
+        Long teacherId = createAccount("counselor", 1, 1L);
+        loginDean();
+
+        PartyProfileCreate d = new PartyProfileCreate();
+        d.setPersonType(1);
+        d.setUserId(teacherId);
+        d.setProfileType(1);
+        d.setBranchName("计算机学院教工党支部");
+        Long id = partyService.createProfile(d);
+
+        PartyProfile p = partyProfileMapper.findByIdAny(id);
+        assertThat(p.getPersonType()).isEqualTo(1);
+        assertThat(p.getStudentId()).isNull();          // 教师没有学生档案
+        assertThat(p.getUserId()).isEqualTo(teacherId);
+
+        // 列表按人员类型过滤，并带出姓名（COALESCE 学生名/账号名）
+        PartyProfileQuery q = new PartyProfileQuery();
+        q.setPersonType(1);
+        q.setPageNum(1);
+        q.setPageSize(10);
+        q.setOffset(0L);
+        assertThat(partyProfileMapper.findByQuery(q))
+                .anyMatch(vo -> id.equals(vo.getId()) && vo.getPersonName() != null);
+    }
+
+    @Test
+    @DisplayName("编辑与删除-支部可改、软删后 deleted=1（第29课整改17）")
+    void updateAndDeleteProfile_shouldWork() {
+        StudentPair s = createStudent(1L);
+        loginDean();
+        Long id = partyService.createProfile(profileDto(s.studentId(), null));
+
+        PartyProfileCreate upd = profileDto(s.studentId(), 1);
+        upd.setBranchName("计算机学院学生第二党支部");
+        partyService.updateProfile(id, upd);
+        assertThat(partyProfileMapper.findByIdAny(id).getBranchName())
+                .isEqualTo("计算机学院学生第二党支部");
+
+        partyService.deleteProfile(id);
+        assertThat(partyProfileMapper.findByIdAny(id).getDeleted()).isEqualTo(1);
+    }
 }

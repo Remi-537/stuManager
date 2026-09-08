@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -120,5 +121,58 @@ public class PartyController {
         log.info("用户[{}] 请求[支部下拉选项], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
         return Result.success(partyService.branchOptions());
+    }
+
+    /**
+     * 编辑党团档案（身份/支部/入团日期/备注）
+     *
+     * 权限要求：需登录且拥有 party:profile:update 权限（辅导员本班 / 书记·院长本院）。
+     *
+     * @apiNote PUT /party/profile/{id}（需登录且拥有 party:profile:update 权限）
+     */
+    @SaCheckPermission("party:profile:update")
+    @OperationLog(module = "党团管理", action = "编辑档案")
+    @PutMapping("/profile/{id}")
+    public Result<Void> updateProfile(@PathVariable @Min(1) Long id,
+                                      @RequestBody @Valid PartyProfileCreate dto,
+                                      HttpServletRequest request) {
+        log.info("用户[{}] 请求[编辑党团档案 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        partyService.updateProfile(id, dto);
+        return Result.success();
+    }
+
+    /**
+     * 软删除党团档案
+     *
+     * 权限要求：需登录且拥有 party:profile:delete 权限。
+     *
+     * @apiNote DELETE /party/profile/{id}（需登录且拥有 party:profile:delete 权限）
+     */
+    @SaCheckPermission("party:profile:delete")
+    @OperationLog(module = "党团管理", action = "删除档案")
+    @DeleteMapping("/profile/{id}")
+    public Result<Void> deleteProfile(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[删除党团档案 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        partyService.deleteProfile(id);
+        return Result.success();
+    }
+
+    /**
+     * 彻底删除党团档案（物理删除）
+     *
+     * 权限要求：需登录且拥有 party:profile:delete 权限（仅院长/管理员）。
+     *
+     * @apiNote DELETE /party/profile/{id}/hard（需登录且拥有 party:profile:delete 权限）
+     */
+    @SaCheckPermission("party:profile:delete")
+    @OperationLog(module = "党团管理", action = "彻底删除档案")
+    @DeleteMapping("/profile/{id}/hard")
+    public Result<Void> deleteProfileHard(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[彻底删除党团档案 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        partyService.deleteProfileHard(id);
+        return Result.success();
     }
 }
