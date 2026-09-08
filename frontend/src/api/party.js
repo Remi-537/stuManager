@@ -14,3 +14,6 @@ export const createPartyProfile = (data) => http.post('/party/profile', data)
 
 /** 推进入党流程（书记/院长；完成当前阶段 → 进入下一阶段，第 5 阶段完成联动转正） */
 export const advancePartyProfile = (id, data) => http.put(`/party/profile/${id}/advance`, data)
+
+/** 支部下拉选项（已存在支部名称去重；第 29 课建档时选择支部） */
+export const branchOptions = () => http.get('/party/branch/options')

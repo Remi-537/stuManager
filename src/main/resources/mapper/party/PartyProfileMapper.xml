@@ -61,4 +61,11 @@
         UPDATE party_profile SET profile_type = #{profileType} WHERE id = #{id}
     </update>
 
+    <!-- 支部下拉选项：已存在支部名称去重（第 29 课建档时选择支部用） -->
+    <select id="findDistinctBranches" resultType="string">
+        SELECT DISTINCT branch_name FROM party_profile
+        WHERE deleted = 0 AND branch_name IS NOT NULL AND branch_name &lt;&gt; ''
+        ORDER BY branch_name
+    </select>
+
 </mapper>

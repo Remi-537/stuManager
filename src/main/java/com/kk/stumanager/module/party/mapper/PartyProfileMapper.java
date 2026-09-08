@@ -29,4 +29,7 @@ public interface PartyProfileMapper {
 
     /** 转正联动：改档案身份为党员（@Param 双参数，XML 用 #{id}/#{profileType}） */
     int updateType(@Param("id") Long id, @Param("profileType") Integer profileType);
+
+    /** 已存在的支部名称去重列表（第 29 课：建档时下拉选择支部） */
+    List<String> findDistinctBranches();
 }

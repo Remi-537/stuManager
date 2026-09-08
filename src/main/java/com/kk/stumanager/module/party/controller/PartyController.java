@@ -105,4 +105,20 @@ public class PartyController {
                 StpUtil.getLoginIdAsString(), query.getProfileType(), IPUtils.getClientIp(request));
         return Result.success(partyService.profilePage(query));
     }
+
+    /**
+     * 支部下拉选项（已存在支部名称去重）
+     *
+     * 权限要求：需登录且拥有 party:profile:list 权限。
+     *
+     * @return 统一返回体，data 为支部名称字符串列表
+     * @apiNote GET /party/branch/options（需登录且拥有 party:profile:list 权限）
+     */
+    @SaCheckPermission("party:profile:list")
+    @GetMapping("/branch/options")
+    public Result<java.util.List<String>> branchOptions(HttpServletRequest request) {
+        log.info("用户[{}] 请求[支部下拉选项], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(partyService.branchOptions());
+    }
 }

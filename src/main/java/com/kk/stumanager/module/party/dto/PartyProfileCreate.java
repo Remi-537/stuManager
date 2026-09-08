@@ -34,4 +34,11 @@ public class PartyProfileCreate {
     // 备注
     @Size(max = 500, message = "备注最长 500 个字符")
     private String remark;
+
+    // 建档时的当前阶段（1~5，可空 → 默认 1 入党申请人）
+    // 【第 29 课整改】历史档案补录时可能已经处于"积极分子/发展对象"等阶段，
+    // 建档时必须允许直接指定，否则"档案身份与当前阶段不匹配"。
+    @Min(value = 1, message = "阶段只能为 1~5")
+    @Max(value = 5, message = "阶段只能为 1~5")
+    private Integer currentStage;
 }

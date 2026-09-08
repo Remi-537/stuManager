@@ -100,10 +100,13 @@ public class PartyServiceImpl implements PartyService {
             throw new BusinessException("该学生已有党团档案");
         }
 
-        // ── ⑤ 落流程第 1 阶段行（同事务双写，回滚则档案也不落）──────
+        // ── ⑤ 落流程起始阶段行（同事务双写，回滚则档案也不落）──────
+        // 第 29 课整改：建档时可选任意阶段（补录历史档案），不传默认"入党申请人"
+        PartyStage startStage = dto.getCurrentStage() == null
+                ? PartyStage.APPLICANT : PartyStage.of(dto.getCurrentStage());
         PartyProcess process = new PartyProcess();
         process.setStudentId(profile.getStudentId());
-        process.setStage(PartyStage.APPLICANT.getCode());
+        process.setStage(startStage.getCode());
         process.setStageStatus(0);
         process.setEnterDate(LocalDate.now());
         process.setCreateTime(LocalDateTime.now());
@@ -193,6 +196,12 @@ public class PartyServiceImpl implements PartyService {
             }
         });
         return new PageResult<>(total, records);
+    }
+
+    @Override
+    public List<String> branchOptions() {
+        // 支部下拉：取已存在支部名称去重（前端 el-select 允许输入新支部，故不是封闭字典）
+        return partyProfileMapper.findDistinctBranches();
     }
 
     // ============================================================

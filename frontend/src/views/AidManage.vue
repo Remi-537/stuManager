@@ -49,6 +49,8 @@
               <el-button v-if="row.status === 1 && store.hasPerm('aid:fund:operate')" link type="warning" @click="handleFundAction(startReviewFundItem, row.id, '开始评审')">开始评审</el-button>
               <el-button v-if="row.status === 2 && store.hasPerm('aid:fund:operate')" link type="info" @click="handleFundAction(finishFundItem, row.id, '结束')">结束</el-button>
               <el-button v-if="row.status === 0 && store.hasPerm('aid:fund:delete')" link type="danger" @click="handleFundDelete(row)">删除</el-button>
+              <!-- 学生报名入口：报名中的项目可直接申请（第 29 课整改 3） -->
+              <el-button v-if="row.status === 1 && store.hasPerm('aid:apply:apply')" link type="success" @click="openApplyFromFund(row)">申请</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -455,6 +457,17 @@ async function openApplyCreate() {
     const page = await pageFundItems({ pageNum: 1, pageSize: 100, status: 1 })
     openFunds.value = page.records
   } catch (e) { openFunds.value = [] }
+  applyCreateVisible.value = true
+}
+
+/** 从"资助项目"列表直接报名（学生点行内「申请」，项目已预选） */
+async function openApplyFromFund(row) {
+  applyForm.fundItemId = row.id
+  applyForm.reason = ''
+  try {
+    const page = await pageFundItems({ pageNum: 1, pageSize: 100, status: 1 })
+    openFunds.value = page.records
+  } catch (e) { openFunds.value = [row] }
   applyCreateVisible.value = true
 }
 async function submitApplyCreate() {

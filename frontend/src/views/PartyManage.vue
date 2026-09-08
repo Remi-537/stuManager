@@ -87,10 +87,19 @@
           <el-select v-model="createForm.profileType" style="width: 100%">
             <el-option v-for="(t, c) in PROFILE_TYPES" :key="c" :label="t.text" :value="Number(c)" />
           </el-select>
-          <span class="tip">新入学团员可不选，默认「团员」；建档后同时生成流程第 1 阶段（入党申请人）</span>
+          <span class="tip">新入学团员可不选，默认「团员」</span>
+        </el-form-item>
+        <el-form-item label="当前阶段">
+          <el-select v-model="createForm.currentStage" style="width: 100%">
+            <el-option v-for="(t, c) in STAGE_TEXTS" :key="c" :label="t" :value="Number(c)" />
+          </el-select>
+          <span class="tip">补录历史档案时可直接选择已处于的阶段（默认「入党申请人」）</span>
         </el-form-item>
         <el-form-item label="所在支部">
-          <el-input v-model="createForm.branchName" maxlength="100" placeholder="如 计算机学院学生第一党支部" />
+          <el-select v-model="createForm.branchName" filterable allow-create default-first-option
+                     placeholder="选择或输入支部名称" style="width: 100%">
+            <el-option v-for="b in branches" :key="b" :label="b" :value="b" />
+          </el-select>
         </el-form-item>
         <el-form-item label="入团/入党日期">
           <el-date-picker v-model="createForm.joinDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
@@ -124,7 +133,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { pagePartyProfiles, createPartyProfile, advancePartyProfile } from '../api/party'
+import { pagePartyProfiles, createPartyProfile, advancePartyProfile, branchOptions } from '../api/party'
 import { pageStudents } from '../api/disc'
 import { useUserStore } from '../stores/user'
 
@@ -161,15 +170,20 @@ function resetQuery() { Object.assign(query, { keyword: '', profileType: null, p
 const createVisible = ref(false)
 const saving = ref(false)
 const studentOptions = ref([])
-const createForm = reactive({ studentId: null, profileType: 3, branchName: '', joinDate: '', remark: '' })
+const createForm = reactive({ studentId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
+const branches = ref([])
 
 async function openCreate() {
-  Object.assign(createForm, { studentId: null, profileType: 3, branchName: '', joinDate: '', remark: '' })
+  Object.assign(createForm, { studentId: null, profileType: 3, currentStage: 1, branchName: '', joinDate: '', remark: '' })
   try {
     // 学生下拉：后端按当前登录人数据范围过滤（辅导员本班 / 书记·院长本院）
     const page = await pageStudents({ pageNum: 1, pageSize: 100 })
     studentOptions.value = page.records
   } catch (e) { studentOptions.value = [] }
+  try {
+    // 支部下拉：已存在支部名称去重（可输入新支部）
+    branches.value = await branchOptions()
+  } catch (e) { branches.value = [] }
   createVisible.value = true
 }
 
