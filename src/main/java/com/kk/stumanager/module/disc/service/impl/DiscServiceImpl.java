@@ -400,6 +400,7 @@ public class DiscServiceImpl implements DiscService {
     private void applyAppealScope(DiscAppealQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
@@ -414,6 +415,7 @@ public class DiscServiceImpl implements DiscService {
     private void applyRemoveScope(DiscRemoveQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
@@ -429,7 +431,7 @@ public class DiscServiceImpl implements DiscService {
     /** 要求当前用户具备某角色（dean 恒放行——业务兜底；admin 只做系统管理），否则 403 */
     private void requireRole(Long userId, String roleCode, String message) {
         List<String> roles = sysUserService.findRoleCodes(userId);
-        if (!roles.contains("dean") && !roles.contains(roleCode)) {
+        if (!roles.contains("admin") && !roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
     }
@@ -437,6 +439,7 @@ public class DiscServiceImpl implements DiscService {
     /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；与请假模块 assertApproverScope 同构） */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && classId != null) {
@@ -454,6 +457,7 @@ public class DiscServiceImpl implements DiscService {
     private void applyScope(DiscCaseQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）

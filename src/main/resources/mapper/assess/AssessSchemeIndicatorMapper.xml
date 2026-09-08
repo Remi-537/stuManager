@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.assess.mapper.AssessSchemeIndicatorMapper">
+
+    <!-- 批量插入：一行 VALUES 多组（foreach）——建方案/编辑重建共用 -->
+    <insert id="insertBatch">
+        INSERT INTO assess_scheme_indicator (scheme_id, indicator_id, weight) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.schemeId}, #{item.indicatorId}, #{item.weight})
+        </foreach>
+    </insert>
+
+    <!-- 编辑重建：物理删除（中间表不是审计数据；方案未启用才允许重建，Service 校验） -->
+    <delete id="deleteBySchemeId">
+        DELETE FROM assess_scheme_indicator WHERE scheme_id = #{schemeId}
+    </delete>
+
+    <select id="findBySchemeId" resultType="AssessSchemeIndicator">
+        SELECT id, scheme_id, indicator_id, weight
+        FROM assess_scheme_indicator WHERE scheme_id = #{schemeId}
+    </select>
+
+    <!-- 权重之和：启用校验（=100）与计算（Σ得分×权重/100）的数据源 -->
+    <select id="sumWeightBySchemeId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(weight), 0) FROM assess_scheme_indicator WHERE scheme_id = #{schemeId}
+    </select>
+
+</mapper>

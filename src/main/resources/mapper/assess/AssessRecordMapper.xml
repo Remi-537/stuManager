@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.assess.mapper.AssessRecordMapper">
+
+    <!-- upsert 的"插"半边：唯一键 uk_score 兜底并发双插（撞键抛 DuplicateKeyException） -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO assess_record (scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time)
+        VALUES (#{schemeId}, #{studentId}, #{indicatorId}, #{scorerType}, #{scorerId}, #{score}, #{remark}, #{createTime})
+    </insert>
+
+    <!-- upsert 的"查"半边：唯一键四元组定位 -->
+    <select id="findByUnique" resultType="AssessRecord">
+        SELECT id, scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time, update_time
+        FROM assess_record
+        WHERE scheme_id = #{schemeId} AND student_id = #{studentId}
+          AND indicator_id = #{indicatorId} AND scorer_type = #{scorerType}
+    </select>
+
+    <!-- upsert 的"改"半边：改分+备注（update_time 由 DB ON UPDATE 维护） -->
+    <update id="updateScore">
+        UPDATE assess_record SET score = #{score}, remark = #{remark} WHERE id = #{id}
+    </update>
+
+    <select id="findBySchemeAndStudent" resultType="AssessRecord">
+        SELECT id, scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time, update_time
+        FROM assess_record
+        WHERE scheme_id = #{schemeId} AND student_id = #{studentId}
+        ORDER BY indicator_id ASC, scorer_type ASC
+    </select>
+
+    <!-- 计算数据源：一次取全方案打分，内存按 学生×指标 分组（避免 N+1） -->
+    <select id="findByScheme" resultType="AssessRecord">
+        SELECT id, scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time, update_time
+        FROM assess_record
+        WHERE scheme_id = #{schemeId}
+    </select>
+
+</mapper>

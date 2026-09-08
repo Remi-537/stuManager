@@ -257,6 +257,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private void applyScope(StuStudentQuery query) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             // 院长/书记：本院 = 自己归属的学院（sys_user.college_id，管理员在用户编辑里维护）；
             // dean 功能上是业务最高角色，但数据范围同样以本院为界（需求：院长仅管理所属学院业务数据）
@@ -283,6 +284,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private void assertVisible(Long studentUserId, Long classId) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             // 院长/书记：该生所在班级属于我的学院才放行
             Long myCollege = sysUserService.findById(uid).getCollegeId();
@@ -312,6 +314,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private void assertClassInScope(Long classId) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             // 院长/书记只能操作本院班级的学生（dean 功能上兜底，数据同样以本院为界）
             Long myCollege = sysUserService.findById(uid).getCollegeId();

@@ -36,9 +36,9 @@ class SysMenuServiceTest {
         // Act：获取树
         List<SysMenu> roots = sysMenuService.tree();
 
-        // Assert：五大根目录齐全（系统管理 + 四个业务根，第 21 课权限整改后的结构）
+        // Assert：六大根目录齐全（系统管理 + 五个业务根）
         assertThat(roots).extracting(SysMenu::getMenuName)
-                .contains("系统管理", "请假管理", "违纪管理", "资助管理", "党团管理");
+                .contains("系统管理", "请假管理", "违纪管理", "资助管理", "党团管理", "综合素质测评");
         // 系统管理根下面挂着 C 级菜单（用户/角色/字典/参数/日志）
         SysMenu sysRoot = roots.stream()
                 .filter(r -> "系统管理".equals(r.getMenuName())).findFirst().orElseThrow();
@@ -46,25 +46,22 @@ class SysMenuServiceTest {
     }
 
     @Test
-    @DisplayName("权限标识-管理员只保留系统管理权限（第 21 课整改：业务权限归院长）")
-    void findPermsByUserId_shouldReturnSystemOnlyForAdmin() {
+    @DisplayName("权限标识-管理员是系统最高权限：系统+业务权限都有（第 24 课定稿）")
+    void findPermsByUserId_shouldReturnSuperSetForAdmin() {
         List<String> perms = sysMenuService.findPermsByUserId(1L);
-        // 系统管理权限保留（抽查）
-        assertThat(perms).contains("system:user:list", "system:operlog:list",
-                "system:college:list", "system:major:list", "system:class:list");
-        // 业务权限全部移除（范围断言——踩坑 #24：不断言数量，断言"不含谁"）
-        assertThat(perms).noneMatch(p ->
-                p.startsWith("system:student") || p.startsWith("leave:")
-                        || p.startsWith("disc:") || p.startsWith("aid:") || p.startsWith("party:"));
+        // 系统管理权限
+        assertThat(perms).contains("system:user:list", "system:operlog:list", "system:role:list");
+        // 业务权限同样具备（admin = 系统最高权限，高于 dean——第 24 课回调）
+        assertThat(perms).contains("system:student:list", "leave:approve", "disc:case:list",
+                "aid:fund:list", "party:profile:list", "assess:scheme:list");
     }
 
     @Test
-    @DisplayName("角色菜单-管理员只有系统菜单（id≤32），业务菜单（33~58）归院长")
-    void findMenuIdsByRoleId_shouldReturnSystemOnlyForAdmin() {
+    @DisplayName("角色菜单-管理员绑定系统+业务全部菜单（第 24 课定稿）")
+    void findMenuIdsByRoleId_shouldReturnAllMenusForAdmin() {
         List<Long> ids = sysMenuService.findMenuIdsByRoleId(1L);
-        // 范围断言：不含任何业务菜单 id（≥33）；系统菜单抽查在列
-        assertThat(ids).noneMatch(menuId -> menuId >= 33);
-        assertThat(ids).contains(1L, 2L, 3L, 21L);
+        // 系统菜单（1~32 抽样）与业务菜单（≥33 抽样）都在列
+        assertThat(ids).contains(1L, 2L, 21L, 37L, 39L, 46L, 56L, 59L);
     }
 
     @Test

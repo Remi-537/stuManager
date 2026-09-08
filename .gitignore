@@ -3,6 +3,7 @@
 *.iml
 /out
 /.trae
+/.vscode
 
 # 日志与构建产物
 /logs
