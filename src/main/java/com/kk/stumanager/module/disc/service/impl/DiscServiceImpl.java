@@ -89,7 +89,7 @@ public class DiscServiceImpl implements DiscService {
     public Long createCase(DiscCaseCreate dto) {
         Long userId = StpUtil.getLoginIdAsLong();
         // ① 身份闸：只有辅导员/书记/管理员能登记（Controller 注解是第一道闸，这里是第二道——Service 自保）
-        requireRole(userId, "counselor", "仅辅导员/书记可登记违纪事件");
+        requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记可登记违纪事件");
         // ② 学生档案存在性（跨模块走接口）
         StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
         if (student == null) {
@@ -447,6 +447,16 @@ public class DiscServiceImpl implements DiscService {
         if (!roles.contains("admin") && !roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
+    }
+
+    /** 多角色闸：admin/dean 恒放行；命中任一角色即放行（第 29 课：书记可登记违纪事件） */
+    private void requireAnyRole(Long userId, List<String> roleCodes, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin") || roles.contains("dean")) return;
+        for (String roleCode : roleCodes) {
+            if (roles.contains(roleCode)) return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
     /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；与请假模块 assertApproverScope 同构） */

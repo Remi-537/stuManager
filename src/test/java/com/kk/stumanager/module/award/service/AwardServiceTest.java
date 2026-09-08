@@ -517,7 +517,7 @@ class AwardServiceTest {
     // ===== 三、两级审核 =====
 
     @Test
-    @DisplayName("审核-学院通过→学校审定；学校级仅 admin（dean 403）；越级审核 400")
+    @DisplayName("审核-学院通过→学校审定；校级由院长/书记审定（第29课下放）；越级审核 400")
     void review_twoLevelsWithStrictSchoolPermission() {
         Long itemId = createItem("UT审核流" + uniqueNo(), 2);
         publishItem(itemId);
@@ -532,7 +532,7 @@ class AwardServiceTest {
         schoolFirst.setReviewLevel(2);
         schoolFirst.setResult(1);
         schoolFirst.setOpinion("越级");
-        loginAdmin();
+        loginDean();
         BusinessException skip = assertThrows(BusinessException.class,
                 () -> awardService.review(schoolFirst));
         assertThat(skip.getMessage()).contains("不允许该层级审核");
@@ -542,18 +542,19 @@ class AwardServiceTest {
         assertThat(awardApplicationMapper.findById(appId).getStatus())
                 .isEqualTo(AwardApplicationStatus.COLLEGE_PASS.getCode());
 
-        // 学校级由 dean 操作 → 403（requireAdmin 不含 dean 兜底）
-        loginDean();
-        AwardReviewCreate deanSchool = new AwardReviewCreate();
-        deanSchool.setApplicationId(appId);
-        deanSchool.setReviewLevel(2);
-        deanSchool.setResult(1);
-        deanSchool.setOpinion("院长越权");
+        // 辅导员做学校级审定 → 403（校级只到院长/书记）
+        Long counselorId = createAccount("counselor", 1, 1L);
+        StpUtil.login(counselorId);
+        AwardReviewCreate counselorSchool = new AwardReviewCreate();
+        counselorSchool.setApplicationId(appId);
+        counselorSchool.setReviewLevel(2);
+        counselorSchool.setResult(1);
+        counselorSchool.setOpinion("辅导员越权");
         BusinessException forbidden = assertThrows(BusinessException.class,
-                () -> awardService.review(deanSchool));
-        assertThat(forbidden.getMessage()).contains("学校审定由管理员操作");
+                () -> awardService.review(counselorSchool));
+        assertThat(forbidden.getMessage()).contains("学校审定由院长/书记操作");
 
-        // 学院审核结束 → 进入学校审定阶段；学校级由 admin 通过 → 学校通过
+        // 学院审核结束 → 进入学校审定阶段；学校级由 dean 通过 → 学校通过（第 29 课：下放至院长/书记）
         startSchoolReview(itemId);
         reviewSchool(appId, true);
         assertThat(awardApplicationMapper.findById(appId).getStatus())

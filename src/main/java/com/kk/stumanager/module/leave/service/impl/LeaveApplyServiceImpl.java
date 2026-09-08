@@ -7,7 +7,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyQuery;
-import com.kk.stumanager.module.leave.dto.LeaveReturnCreate;
+import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.entity.LeaveApply;
 import com.kk.stumanager.module.leave.entity.LeaveApprove;
 import com.kk.stumanager.module.leave.entity.LeaveStatus;
@@ -193,28 +193,6 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     }
 
     @Override
-    @Transactional
-    public void returnBack(Long applyId, LeaveReturnCreate dto) {
-        Long userId = StpUtil.getLoginIdAsLong();
-        LeaveApply apply = leaveApplyMapper.findById(applyId);
-        if (apply == null) throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
-        LeaveStatus current = LeaveStatus.of(apply.getStatus());
-        if (current != LeaveStatus.APPROVED) {
-            throw new BusinessException("只有已批准的申请才能销假，当前状态: " + current.getText());
-        }
-        // 销假由辅导员操作（dean 兜底放行）
-        requireRole(userId, "counselor", "销假由辅导员操作");
-        StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
-        if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
-        assertApproverScope(userId, student.getClassId());
-        if (!current.canTransitTo(LeaveStatus.RETURNED)) {
-            throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + LeaveStatus.RETURNED.getText());
-        }
-        leaveApplyMapper.updateReturn(applyId, LeaveStatus.RETURNED.getCode(), LocalDateTime.now(), dto.getReturnRemark());
-        notifyStudent(apply, LeaveStatus.RETURNED, dto.getReturnRemark());
-    }
-
-    @Override
     public PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query) {
         // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（dean/书记本院/辅导员本班）
         applyScope(query);
@@ -304,7 +282,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
     }
 
-    /** 审批/销假后站内通知学生（跨模块只走 SysMessageService 接口） */
+    /** 审批后站内通知学生（跨模块只走 SysMessageService 接口） */
     private void notifyStudent(LeaveApply apply, LeaveStatus next, String opinion) {
         StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         if (student == null) return;
@@ -313,7 +291,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         switch (next) {
             case APPROVED -> {
                 title = "请假审批通过";
-                content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays() + " 天）已批准，请按时返校销假。";
+                content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays() + " 天）已批准。";
             }
             case REJECTED -> {
                 title = "请假申请被驳回";
@@ -323,10 +301,6 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
             case PENDING_SECRETARY -> {
                 title = "请假进入二级审批";
                 content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays() + " 天）超过 3 天，已转学工书记审批。";
-            }
-            case RETURNED -> {
-                title = "请假已销假";
-                content = "你的请假申请（ID=" + apply.getId() + "）已销假。";
             }
             default -> {
                 return;

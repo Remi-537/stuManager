@@ -13,7 +13,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyQuery;
-import com.kk.stumanager.module.leave.dto.LeaveReturnCreate;
+import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.entity.LeaveApply;
 import com.kk.stumanager.module.leave.entity.LeaveApprove;
 import com.kk.stumanager.module.leave.entity.LeaveStatus;
@@ -305,42 +305,6 @@ class LeaveApproveServiceTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> leaveApplyService.approve(applyId, approveDto(1, null)));
         assertThat(ex.getMessage()).contains("当前状态不允许审批");
-    }
-
-    @Test
-    @DisplayName("销假-已批准销假成功回填时间并通知")
-    void returnBack_approved_shouldReturnAndNotify() {
-        Long counselorId = createAccount("counselor", 1, null);
-        setCounselorOfClass1(counselorId);
-        StudentPair s = createStudent(1L);
-        Long applyId = apply(s, 1);
-
-        StpUtil.login(counselorId);
-        leaveApplyService.approve(applyId, approveDto(1, null));
-        LeaveReturnCreate dto = new LeaveReturnCreate();
-        dto.setReturnRemark("按时返校");
-        leaveApplyService.returnBack(applyId, dto);
-
-        LeaveApply row = leaveApplyMapper.findById(applyId);
-        assertThat(row.getStatus()).isEqualTo(LeaveStatus.RETURNED.getCode());
-        assertThat(row.getReturnTime()).isNotNull();
-        StpUtil.login(s.userId());
-        PageResult<?> msgs = sysMessageService.myPage(1, 10, null);
-        assertThat(msgs.getTotal()).isEqualTo(2);   // 审批通过 + 销假两条
-    }
-
-    @Test
-    @DisplayName("销假-待审批状态销假应 400")
-    void returnBack_pending_shouldThrow() {
-        Long counselorId = createAccount("counselor", 1, null);
-        setCounselorOfClass1(counselorId);
-        StudentPair s = createStudent(1L);
-        Long applyId = apply(s, 1);     // 待辅导员审批
-
-        StpUtil.login(counselorId);
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> leaveApplyService.returnBack(applyId, new LeaveReturnCreate()));
-        assertThat(ex.getMessage()).contains("只有已批准的申请才能销假");
     }
 
     @Test

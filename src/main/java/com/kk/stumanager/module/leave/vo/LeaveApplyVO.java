@@ -41,15 +41,11 @@ public class LeaveApplyVO {
 
     private String reason;
 
-    /** 状态机码：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 5已销假 6超期未销假 7已撤销 */
+    /** 状态机码：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 7已撤销 */
     private Integer status;
 
     /** 状态文案（Service 用 LeaveStatus 枚举翻译，如 待辅导员审批） */
     private String statusText;
-
-    private LocalDateTime returnTime;
-
-    private String returnRemark;
 
     private LocalDateTime createTime;
 

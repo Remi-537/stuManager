@@ -331,7 +331,11 @@ const searchStudents = async (kw) => {
   studentOptions.value = data.records
 }
 const submitReport = async () => {
-  await reportIncident({ ...reportForm })
+  // 空串会被后端 Long 转换失败（"请求体缺失或格式错误"）——统一转成不传该字段
+  const payload = { ...reportForm }
+  if (payload.studentId === '' || payload.studentId === undefined) delete payload.studentId
+  if (payload.involveStudentIds === '') delete payload.involveStudentIds
+  await reportIncident(payload)
   ElMessage.success('上报成功（重大事件已自动通知书记/管理员）')
   reportDialog.value = false
   load()

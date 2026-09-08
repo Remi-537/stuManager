@@ -443,9 +443,18 @@ public class AwardServiceImpl implements AwardService {
         }
 
         // ── ③ 学生存在 + 写路径数据范围复核 ────────────────────────
-        StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
+        // 【学生自荐】不传 studentId → 从登录态推导自己的档案；推导不出来说明不是学生
+        Long targetStudentId = dto.getStudentId();
+        if (targetStudentId == null) {
+            StuStudent self = stuStudentService.findByUserId(userId);
+            if (self == null) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "学生档案不存在，无法自荐");
+            }
+            targetStudentId = self.getId();
+        }
+        StuStudent student = stuStudentService.findByIdAny(targetStudentId);
         if (student == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + targetStudentId);
         }
         assertStudentInScope(userId, student.getUserId(), student.getClassId());
 
@@ -463,26 +472,26 @@ public class AwardServiceImpl implements AwardService {
         }
 
         // ── ⑤ 重复申请拦截（唯一键是最后防线）──────────────────────
-        if (awardApplicationMapper.findByItemAndStudent(dto.getItemId(), dto.getStudentId()) != null) {
+        if (awardApplicationMapper.findByItemAndStudent(dto.getItemId(), targetStudentId) != null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已申请此奖项，不能重复申请");
         }
 
         // ── ⑥ ★资格线一：无未解除处分（跨模块 disc）────────────────
         if (item.getRequireNoDiscipline() != null && item.getRequireNoDiscipline() == 1
-                && discService.hasActiveDiscipline(dto.getStudentId())) {
+                && discService.hasActiveDiscipline(targetStudentId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该生存在未解除的处分，不符合评选条件");
         }
 
         // ── ⑦ ★资格线二：已通过困难认定（跨模块 aid）───────────────
         if (item.getRequireDifficulty() != null && item.getRequireDifficulty() == 1
-                && aidService.findApprovedDifficultyLevel(dto.getStudentId()) == null) {
+                && aidService.findApprovedDifficultyLevel(targetStudentId) == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该生未通过困难认定，不符合评选条件");
         }
 
         // ── ⑧ ★资格线三：综测排名（跨模块 assess）──────────────────
         // 【知识点】三种"不满足"要分开报错，否则学生不知道是没算、没发布、还是排名不够。
         if (item.getAssessSchemeId() != null) {
-            AssessResult result = assessService.findResult(item.getAssessSchemeId(), dto.getStudentId());
+            AssessResult result = assessService.findResult(item.getAssessSchemeId(), targetStudentId);
             if (result == null) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该生无综测结果，不符合评选条件");
             }
@@ -504,7 +513,7 @@ public class AwardServiceImpl implements AwardService {
         // ── ⑨ 落库（推荐人才写 recommendBy）────────────────────────
         AwardApplication application = new AwardApplication();
         application.setItemId(dto.getItemId());
-        application.setStudentId(dto.getStudentId());
+        application.setStudentId(targetStudentId);
         application.setApplyType(dto.getApplyType());
         application.setReason(dto.getReason());
         application.setMaterials(dto.getMaterials());
@@ -512,7 +521,7 @@ public class AwardServiceImpl implements AwardService {
         application.setCreateTime(LocalDateTime.now());
         awardApplicationMapper.insert(application);
         log.info("用户[{}] 申请奖项[{}] 学生={} 申请id={}", userId, dto.getItemId(),
-                dto.getStudentId(), application.getId());
+                targetStudentId, application.getId());
         return application.getId();
     }
 
@@ -564,7 +573,8 @@ public class AwardServiceImpl implements AwardService {
         if (level == AwardReviewLevel.COLLEGE) {
             requireAnyRole(userId, List.of("dean", "secretary"), "学院审核由院长/书记操作");
         } else {
-            requireAdmin(userId, "学校审定由管理员操作");
+            // 第 29 课整改：校级审定下放至院长/书记（业务权限最高到院长和书记）
+            requireAnyRole(userId, List.of("dean", "secretary"), "学校审定由院长/书记操作");
         }
 
         // ── ② 申请存在 ────────────────────────────────────────────

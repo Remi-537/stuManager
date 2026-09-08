@@ -416,9 +416,11 @@ const saving = ref(false)
 
 onMounted(() => {
   loadCases()
-  loadAppeals()
-  loadRemoves()
-  loadStudentOptions()
+  // 按权限条件加载：申诉处理/解除审批接口本身要求对应权限，
+  // 无条件加载会让辅导员/学生一进页面就弹"无权限"（第 29 课整改）
+  if (store.hasPerm('disc:appeal:handle')) loadAppeals()
+  if (store.hasPerm('disc:remove:approve')) loadRemoves()
+  if (store.hasPerm('disc:case:add') || store.hasPerm('disc:decision:add')) loadStudentOptions()
 })
 </script>
 

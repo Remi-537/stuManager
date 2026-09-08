@@ -1,5 +1,6 @@
 package com.kk.stumanager.module.student.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.annotation.OperationLog;
@@ -42,6 +43,26 @@ public class EduCollegeController {
 
     public EduCollegeController(EduCollegeService eduCollegeService) {
         this.eduCollegeService = eduCollegeService;
+    }
+
+    /**
+     * 学院下拉选项（登录即可，供业务页面筛选/表单使用）
+     *
+     * 权限要求：仅需登录。**不要用 system:college:list 替代**——那是"系统管理"菜单权限，
+     * 业务角色（辅导员/书记/院长/学生）没有它，若业务页调分页接口会在控制台弹"无权限"。
+     *
+     * @return 统一返回体，data 为学院列表（最多 500 条）
+     * @apiNote GET /edu/college/options（需登录）
+     */
+    @SaCheckLogin
+    @GetMapping("/options")
+    public Result<List<EduCollegeVO>> options(HttpServletRequest request) {
+        log.info("用户[{}] 请求[学院下拉选项], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        EduCollegeQuery query = new EduCollegeQuery();
+        query.setPageNum(1);
+        query.setPageSize(500);
+        PageResult<EduCollege> page = eduCollegeService.page(query);
+        return Result.success(page.getRecords().stream().map(EduCollegeVO::from).toList());
     }
 
     /**

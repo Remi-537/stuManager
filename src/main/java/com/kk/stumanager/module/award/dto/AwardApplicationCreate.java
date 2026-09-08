@@ -21,7 +21,11 @@ public class AwardApplicationCreate {
     @Min(value = 1, message = "奖项ID不合法")
     private Long itemId;
 
-    @NotNull(message = "学生ID不能为空")
+    /**
+     * 学生档案ID。
+     * 【学生自荐时可空】由后端从登录态推导（前端不需要知道自己的档案 id）；
+     * 辅导员推荐时必须传，且必须是本人带班学生。
+     */
     @Min(value = 1, message = "学生ID不合法")
     private Long studentId;
 

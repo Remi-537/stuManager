@@ -20,8 +20,6 @@ public enum LeaveStatus {
     PENDING_SECRETARY(2, "待书记审批"),
     APPROVED(3, "已批准"),
     REJECTED(4, "已驳回"),
-    RETURNED(5, "已销假"),
-    OVERDUE(6, "超期未销假"),
     CANCELED(7, "已撤销");
 
     private final int code;
@@ -58,16 +56,15 @@ public enum LeaveStatus {
      * 状态转移表：声明"从哪个状态能走到哪些状态"。
      * 状态机的规则集中在这一张表里——改业务规则只改这里，Service 不用翻 if-else。
      *
-     * 说明：Map.of 最多 10 个键值对（这里 8 个键），返回的是不可变 Map——规则定义后不允许改。
+     * 说明：Map.of 最多 10 个键值对，返回的是不可变 Map——规则定义后不允许改。
+     * 第 29 课整改：移除销假（RETURNED/OVERDUE），已批准即为终态。
      */
     private static final Map<LeaveStatus, Set<LeaveStatus>> ALLOWED = Map.of(
             DRAFT, Set.of(PENDING_COUNSELOR),                                        // 提交申请
             PENDING_COUNSELOR, Set.of(PENDING_SECRETARY, APPROVED, REJECTED, CANCELED), // 辅导员审批/驳回/学生撤销
             PENDING_SECRETARY, Set.of(APPROVED, REJECTED, CANCELED),                 // 书记审批/驳回/学生撤销
-            APPROVED, Set.of(RETURNED, OVERDUE),                                     // 销假/超期未销假
+            APPROVED, Set.of(),                                                      // 终态
             REJECTED, Set.of(),                                                      // 终态
-            RETURNED, Set.of(),                                                      // 终态
-            OVERDUE, Set.of(),                                                       // 终态
             CANCELED, Set.of()                                                       // 终态
     );
 

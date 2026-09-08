@@ -9,7 +9,6 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyQuery;
-import com.kk.stumanager.module.leave.dto.LeaveReturnCreate;
 import com.kk.stumanager.module.leave.service.LeaveApplyService;
 import com.kk.stumanager.module.leave.vo.LeaveApplyVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -108,28 +107,6 @@ public class LeaveApplyController {
         log.info("用户[{}] 请求[审批请假 id={} result={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), id, dto.getResult(), IPUtils.getClientIp(request));
         leaveApplyService.approve(id, dto);
-        return Result.success();
-    }
-
-    /**
-     * 请假销假（已批准 → 已销假）
-     *
-     * 权限要求：需登录且拥有 leave:approve 权限；由辅导员操作（dean 兜底），且只能销本班学生。
-     *
-     * @param id  申请 ID
-     * @param dto 销假入参：returnRemark 销假备注（可空）
-     * @return 统一返回体（data 恒为 null）；非"已批准"状态时 code=400
-     * @apiNote PUT /leave/return/{id}（需登录且拥有 leave:approve 权限）
-     */
-    @SaCheckPermission("leave:approve")
-    @OperationLog(module = "请假管理", action = "请假销假")
-    @PutMapping("/return/{id}")
-    public Result<Void> returnBack(@PathVariable @Min(1) Long id,
-                                   @RequestBody @Valid LeaveReturnCreate dto,
-                                   HttpServletRequest request) {
-        log.info("用户[{}] 请求[销假 id={}], IP地址为 {}",
-                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        leaveApplyService.returnBack(id, dto);
         return Result.success();
     }
 

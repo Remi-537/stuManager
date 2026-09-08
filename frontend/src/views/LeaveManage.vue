@@ -27,9 +27,6 @@
           <el-tag size="small" :type="statusInfo(row.status).type">{{ row.statusText || statusInfo(row.status).text }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="销假时间" width="160">
-        <template #default="{ row }">{{ fmt(row.returnTime) }}</template>
-      </el-table-column>
       <el-table-column label="提交时间" width="160">
         <template #default="{ row }">{{ fmt(row.createTime) }}</template>
       </el-table-column>
@@ -81,8 +78,6 @@ const STATUS_MAP = {
   2: { text: '待书记审批', type: 'warning' },
   3: { text: '已批准', type: 'success' },
   4: { text: '已驳回', type: 'danger' },
-  5: { text: '已销假', type: 'success' },
-  6: { text: '超期未销假', type: 'danger' },
   7: { text: '已撤销', type: 'info' },
 }
 const statusInfo = (code) => STATUS_MAP[code] || { text: '未知', type: 'info' }

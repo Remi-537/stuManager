@@ -1,5 +1,6 @@
 package com.kk.stumanager.module.student.controller;
 
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
@@ -51,6 +52,25 @@ public class EduClassController {
 
     public EduClassController(EduClassService eduClassService) {
         this.eduClassService = eduClassService;
+    }
+
+    /**
+     * 班级下拉选项（登录即可，供业务页面筛选/表单使用）
+     *
+     * 权限要求：仅需登录。**不要用 system:class:list 替代**——业务角色没有该菜单权限，
+     * 业务页调分页接口会弹"无权限"（第 29 课整改：学生/辅导员/书记/院长打开学生管理报错即此因）。
+     *
+     * @return 统一返回体，data 为班级列表（含学院/专业名，最多 500 条）
+     * @apiNote GET /edu/class/options（需登录）
+     */
+    @SaCheckLogin
+    @GetMapping("/options")
+    public Result<List<EduClassVO>> options(HttpServletRequest request) {
+        log.info("用户[{}] 请求[班级下拉选项], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        EduClassQuery query = new EduClassQuery();
+        query.setPageNum(1);
+        query.setPageSize(500);
+        return Result.success(eduClassService.page(query).getRecords());
     }
 
     /**

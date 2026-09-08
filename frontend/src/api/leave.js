@@ -1,8 +1,9 @@
 import http from './http'
 
 /**
- * 请假管理 API（学生端：提交申请 + 我的申请分页；审批端：审批列表/审批/销假）。
+ * 请假管理 API（学生端：提交申请 + 我的申请分页；审批端：审批列表/审批）。
  * 后端数据权限：身份从登录态推导，前端不传任何"我是谁"的参数。
+ * 第 29 课整改：销假功能已移除。
  */
 
 /** 提交请假申请（leaveType 字典值 / startTime endTime ISO / reason），返回新申请 ID */
@@ -18,6 +19,3 @@ export const pageApproveLeaves = (params) => http.get('/leave/approve/page', { p
 
 /** 审批（result：1同意 0驳回；opinion 意见） */
 export const approveLeave = (id, data) => http.post(`/leave/approve/${id}`, data)
-
-/** 销假（已批准 → 已销假；returnRemark 备注可空） */
-export const returnLeave = (id, data) => http.put(`/leave/return/${id}`, data)

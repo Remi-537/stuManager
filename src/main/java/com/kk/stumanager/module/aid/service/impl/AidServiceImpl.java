@@ -167,7 +167,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可创建资助项目");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可创建资助项目");
+        requireAnyRole(userId, List.of("secretary", "counselor"), "仅院长/书记/辅导员可创建资助项目");
 
         // ── ② 日期先后 ──────────────────────────────────────────
         // dto.getEndDate().isBefore(dto.getStartDate()) → 400"申请截止日期不能早于开始日期"
@@ -232,7 +232,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可编辑资助项目");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可编辑资助项目");
+        requireAnyRole(userId, List.of("secretary", "counselor"), "仅院长/书记/辅导员可编辑资助项目");
 
         // ── ② 存在性 ────────────────────────────────────────────
         // AidFundItem item = aidFundItemMapper.findById(id)
@@ -309,7 +309,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可删除资助项目");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可删除资助项目");
+        requireAnyRole(userId, List.of("secretary"), "仅院长/书记可删除资助项目");
 
         // ── ② 存在性 ────────────────────────────────────────────
         // findById(id) → null 404"资助项目不存在: id=" + id
@@ -350,7 +350,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可发布资助项目");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可发布资助项目");
+        requireAnyRole(userId, List.of("secretary"), "仅院长/书记可发布资助项目");
 
         // ── ② 存在性 ────────────────────────────────────────────
         // findById(id) → null 404"资助项目不存在: id=" + id
@@ -393,7 +393,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可开始评审");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可开始评审");
+        requireAnyRole(userId, List.of("secretary"), "仅院长/书记可开始评审");
 
         // ── ② 存在性 ────────────────────────────────────────────
         // findById(id) → null 404"资助项目不存在: id=" + id
@@ -445,7 +445,7 @@ public class AidServiceImpl implements AidService {
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "仅院长可结束资助项目");
         Long userId = StpUtil.getLoginIdAsLong();
-        requireRole(userId, "dean", "仅院长可结束资助项目");
+        requireAnyRole(userId, List.of("secretary"), "仅院长/书记可结束资助项目");
 
         // ── ② 存在性 ────────────────────────────────────────────
         // findById(id) → null 404"资助项目不存在: id=" + id
@@ -1054,6 +1054,16 @@ public class AidServiceImpl implements AidService {
         if (!roles.contains("admin") && !roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
+    }
+
+    /** 多角色闸：admin/dean 恒放行；命中任一角色即放行（第 29 课：书记/辅导员参与资助管理） */
+    private void requireAnyRole(Long userId, List<String> roleCodes, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin") || roles.contains("dean")) return;
+        for (String roleCode : roleCodes) {
+            if (roles.contains(roleCode)) return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
     /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 2） */

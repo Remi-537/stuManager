@@ -468,7 +468,10 @@ const searchStudents = async (kw) => {
   studentOptions.value = data.records
 }
 const submitApply = async () => {
-  await apply({ ...applyForm })
+  // 学生自荐：不传 studentId，由后端从登录态推导（前端传空串会被 @NotNull/类型转换拦下）
+  const payload = { ...applyForm }
+  if (isStudent.value) delete payload.studentId
+  await apply(payload)
   ElMessage.success('提交成功')
   applyDialog.value = false
   loadApplications()

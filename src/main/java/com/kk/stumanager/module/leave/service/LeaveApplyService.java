@@ -4,7 +4,6 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.module.leave.dto.LeaveApplyQuery;
-import com.kk.stumanager.module.leave.dto.LeaveReturnCreate;
 import com.kk.stumanager.module.leave.vo.LeaveApplyVO;
 
 /**
@@ -21,16 +20,13 @@ public interface LeaveApplyService {
     /** 我的申请分页（登录学生本人，最新在前） */
     PageResult<LeaveApplyVO> myPage(int pageNum, int pageSize);
 
-    // ===== 第 12 课：多级审批 + 销假 =====
+    // ===== 第 12 课：多级审批 =====
 
     /**
      * 审批（辅导员一级 / 书记二级）：
      * 状态机三重校验（状态可转移 + 级别匹配 + 数据范围），落审批记录，发站内消息。
      */
     void approve(Long applyId, LeaveApproveCreate dto);
-
-    /** 销假（已批准 → 已销假，回填销假时间与备注） */
-    void returnBack(Long applyId, LeaveReturnCreate dto);
 
     /** 审批列表分页（按当前登录角色自动附加数据范围：dean/书记本院 / 辅导员本班） */
     PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query);

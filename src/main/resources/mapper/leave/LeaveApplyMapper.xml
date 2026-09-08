@@ -4,7 +4,7 @@
 
     <!-- 第 11 课：请假申请 Mapper XML（手写 SQL，单表）。
          resultType 写短名 LeaveApply：application.yml 的 type-aliases-package 已包含 leave 实体包。
-         下划线列（return_time）→ 驼峰字段（returnTime）：map-underscore-to-camel-case=true 自动映射。 -->
+         第 29 课整改：销假功能已移除（列 return_time/return_remark 同步下线）。 -->
 
     <!-- 新增申请：useGeneratedKeys + keyProperty 回填自增主键
          （对比第 3 课 JdbcTemplate 手写 KeyHolder，MyBatis 一行属性搞定） -->
@@ -16,7 +16,7 @@
     <!-- 按主键查询（只查未删除） -->
     <select id="findById" resultType="LeaveApply">
         SELECT id, student_id, leave_type, start_time, end_time, days, reason,
-               status, return_time, return_remark, deleted, create_time
+               status, deleted, create_time
         FROM leave_apply
         WHERE id = #{id} AND deleted = 0
     </select>
@@ -26,7 +26,7 @@
     <select id="findPageByStudentId" resultType="com.kk.stumanager.module.leave.vo.LeaveApplyVO">
         SELECT l.id, l.student_id, l.leave_type, d.dict_label AS leave_type_text,
                l.start_time, l.end_time, l.days, l.reason, l.status,
-               l.return_time, l.return_remark, l.create_time
+               l.create_time
         FROM leave_apply l
         LEFT JOIN sys_dict_data d ON d.dict_code = 'leave_type' AND d.dict_value = l.leave_type
         WHERE l.student_id = #{studentId} AND l.deleted = 0
@@ -48,7 +48,7 @@
         SELECT l.id, l.student_id, s.name AS student_name, c.class_name,
                l.leave_type, d.dict_label AS leave_type_text,
                l.start_time, l.end_time, l.days, l.reason, l.status,
-               l.return_time, l.return_remark, l.create_time
+               l.create_time
         FROM leave_apply l
         LEFT JOIN stu_student s ON s.id = l.student_id
         LEFT JOIN edu_class c ON c.id = s.class_id
@@ -88,13 +88,6 @@
     <!-- 审批：只改状态（转移合法性由 Service 用 LeaveStatus 状态机校验） -->
     <update id="updateStatus">
         UPDATE leave_apply SET status = #{status} WHERE id = #{id}
-    </update>
-
-    <!-- 销假：状态 + 销假时间 + 备注（同一 UPDATE 原子完成，无需多次回表） -->
-    <update id="updateReturn">
-        UPDATE leave_apply
-        SET status = #{status}, return_time = #{returnTime}, return_remark = #{returnRemark}
-        WHERE id = #{id}
     </update>
 
 </mapper>

@@ -38,14 +38,8 @@ public class LeaveApply {
     /** 请假事由 */
     private String reason;
 
-    /** 状态机码：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 5已销假 6超期未销假 7已撤销 */
+    /** 状态机码：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 7已撤销 */
     private Integer status;
-
-    /** 销假时间（销假时回填） */
-    private LocalDateTime returnTime;
-
-    /** 销假备注 */
-    private String returnRemark;
 
     /** 逻辑删除：0正常 1已删除 */
     private Integer deleted;

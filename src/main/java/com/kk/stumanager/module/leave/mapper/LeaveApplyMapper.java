@@ -43,9 +43,4 @@ public interface LeaveApplyMapper {
 
     /** 审批：只改状态（状态机转移由 Service 校验后调用） */
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
-
-    /** 销假：改状态 + 回填销假时间与备注 */
-    int updateReturn(@Param("id") Long id, @Param("status") Integer status,
-                     @Param("returnTime") LocalDateTime returnTime,
-                     @Param("returnRemark") String returnRemark);
 }

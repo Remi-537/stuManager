@@ -8,7 +8,7 @@
           <el-option label="待书记审批" :value="2" />
           <el-option label="已批准" :value="3" />
           <el-option label="已驳回" :value="4" />
-          <el-option label="已销假" :value="5" />
+          <el-option label="已撤销" :value="7" />
         </el-select>
       </el-form-item>
       <el-form-item label="学生姓名">
@@ -43,13 +43,11 @@
       </el-table-column>
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <!-- 待辅导员/待书记：同意/驳回 -->
+          <!-- 待辅导员/待书记：同意/驳回（第 29 课整改：销假功能已移除） -->
           <template v-if="row.status === 1 || row.status === 2">
             <el-button link type="success" @click="openApprove(row, 1)">同意</el-button>
             <el-button link type="danger" @click="openApprove(row, 0)">驳回</el-button>
           </template>
-          <!-- 已批准：销假 -->
-          <el-button v-if="row.status === 3" link type="primary" @click="openReturn(row)">销假</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -69,23 +67,13 @@
                    @click="submitApprove">确认{{ approveAction === 1 ? '同意' : '驳回' }}</el-button>
       </template>
     </el-dialog>
-
-    <!-- 销假对话框：PUT /leave/return/{id} -->
-    <el-dialog v-model="returnVisible" title="销假" width="480px">
-      <p class="dlg-student">学生：{{ current.studentName }}（{{ current.className }}），请假 {{ current.days }} 天</p>
-      <el-input v-model="returnRemark" type="textarea" :rows="2" maxlength="500" placeholder="销假备注（可空）" />
-      <template #footer>
-        <el-button @click="returnVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitReturn">确认销假</el-button>
-      </template>
-    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { pageApproveLeaves, approveLeave, returnLeave } from '../api/leave'
+import { pageApproveLeaves, approveLeave } from '../api/leave'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -96,8 +84,6 @@ const STATUS_MAP = {
   2: { text: '待书记审批', type: 'warning' },
   3: { text: '已批准', type: 'success' },
   4: { text: '已驳回', type: 'danger' },
-  5: { text: '已销假', type: 'success' },
-  6: { text: '超期未销假', type: 'danger' },
   7: { text: '已撤销', type: 'info' },
 }
 const statusInfo = (code) => STATUS_MAP[code] || { text: '未知', type: 'info' }
@@ -144,12 +130,10 @@ function resetQuery() {
 
 // ===== 审批 =====
 const approveVisible = ref(false)
-const returnVisible = ref(false)
 const saving = ref(false)
 const current = ref({})
 const approveAction = ref(1)
 const opinion = ref('')
-const returnRemark = ref('')
 
 function openApprove(row, result) {
   current.value = row
@@ -173,24 +157,7 @@ async function submitApprove() {
   }
 }
 
-// ===== 销假 =====
-function openReturn(row) {
-  current.value = row
-  returnRemark.value = ''
-  returnVisible.value = true
-}
-
-async function submitReturn() {
-  saving.value = true
-  try {
-    await returnLeave(current.value.id, { returnRemark: returnRemark.value.trim() })
-    ElMessage.success('已销假')
-    returnVisible.value = false
-    loadRows()
-  } finally {
-    saving.value = false
-  }
-}
+// ===== 销假（第 29 课已移除：业务与数据库同步下线） =====
 
 onMounted(loadRows)
 </script>

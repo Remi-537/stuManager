@@ -232,14 +232,14 @@ class AidServiceTest {
     }
 
     @Test
-    @DisplayName("项目-非dean创建403；截止早于开始400")
+    @DisplayName("项目-学生/学生管理员创建403；截止早于开始400")
     void createFundItem_byNonDeanOrBadDate_shouldThrow() {
-        // 书记（本院）也没有项目创建权——requireRole("dean") 唯一放行 dean
-        Long secretaryId = createAccount("secretary", 1, 1L);
-        StpUtil.login(secretaryId);
+        // 第 29 课整改后书记/辅导员可建项目；学生/学生管理员仍无权限（requireAnyRole 只放行 dean/书记/辅导员）
+        Long stuadminId = createAccount("student_admin", 1, 1L);
+        StpUtil.login(stuadminId);
         BusinessException ex1 = assertThrows(BusinessException.class,
-                () -> aidService.createFundItem(fundItemDto("书记建项目", 1, null, new BigDecimal("100"))));
-        assertThat(ex1.getMessage()).contains("仅院长");
+                () -> aidService.createFundItem(fundItemDto("学生管理员建项目", 1, null, new BigDecimal("100"))));
+        assertThat(ex1.getMessage()).contains("仅院长/书记/辅导员");
 
         // dean 建，但日期先后不合法 → 400
         loginDean();

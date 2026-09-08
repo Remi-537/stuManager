@@ -3,6 +3,9 @@ import http from './http'
 /** 分页查询学院（支持 keyword/pageNum/pageSize） */
 export const pageColleges = (params) => http.get('/edu/college/page', { params })
 
+/** 学院下拉选项（登录即可；业务页筛选/表单用，避免因缺系统权限报错） */
+export const collegeOptions = () => http.get('/edu/college/options')
+
 /** 学院详情 */
 export const getCollege = (id) => http.get(`/edu/college/${id}`)
 

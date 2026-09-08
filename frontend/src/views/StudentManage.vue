@@ -152,8 +152,8 @@ import {
   pageStudents, createStudent, updateStudent, deleteStudent, hardDeleteStudent,
   importStudents, checkImportStudents, importTemplateUrl, buildExportUrl,
 } from '../api/student'
-import { pageColleges } from '../api/college'
-import { pageClasses } from '../api/class'
+import { collegeOptions } from '../api/college'
+import { classOptions } from '../api/class'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -188,8 +188,8 @@ async function loadStudents() {
 
 async function loadColleges() {
   try {
-    const page = await pageColleges({ pageNum: 1, pageSize: 100 })
-    colleges.value = page.records
+    // 用 /options（登录即可）：业务角色没有 system:college:list，调分页接口会弹"无权限"
+    colleges.value = await collegeOptions()
   } catch (e) {
     colleges.value = []   // 无权限时静默降级（只影响下拉，不阻塞列表）
   }
@@ -197,8 +197,7 @@ async function loadColleges() {
 
 async function loadClasses() {
   try {
-    const page = await pageClasses({ pageNum: 1, pageSize: 100 })
-    classes.value = page.records
+    classes.value = await classOptions()
   } catch (e) {
     classes.value = []
   }

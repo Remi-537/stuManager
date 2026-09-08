@@ -3,6 +3,9 @@ import http from './http'
 /** 分页查询班级（支持 keyword/collegeId/majorId/grade/pageNum/pageSize） */
 export const pageClasses = (params) => http.get('/edu/class/page', { params })
 
+/** 班级下拉选项（登录即可；业务页筛选/表单用，避免因缺系统权限报错） */
+export const classOptions = () => http.get('/edu/class/options')
+
 /** 班级详情（含学院名+专业名） */
 export const getClass = (id) => http.get(`/edu/class/${id}`)
 

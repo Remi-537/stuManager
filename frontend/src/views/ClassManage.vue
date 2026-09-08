@@ -81,6 +81,11 @@
             <el-option v-for="m in majors" :key="m.id" :label="m.majorName" :value="m.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="辅导员（绑定后该辅导员数据范围为该班）">
+          <el-select v-model="form.counselorId" filterable clearable placeholder="可选：选择教师账号" style="width: 100%">
+            <el-option v-for="t in teachers" :key="t.id" :label="`${t.realName || t.username}（${t.username}）`" :value="t.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="显示排序">
           <el-input-number v-model="form.sort" :min="0" />
         </el-form-item>
@@ -105,6 +110,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { pageClasses, createClass, updateClass, deleteClass, hardDeleteClass } from '../api/class'
 import { pageColleges } from '../api/college'
 import { pageMajors } from '../api/major'
+import { pageUsers } from '../api/user'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -164,30 +170,43 @@ function resetQuery() {
 // ===== 新增 / 编辑 =====
 const formVisible = ref(false)
 const saving = ref(false)
-const form = reactive({ id: null, classCode: '', className: '', grade: '', collegeId: null, majorId: null, sort: 0, status: 0 })
+const form = reactive({ id: null, classCode: '', className: '', grade: '', collegeId: null, majorId: null, counselorId: null, sort: 0, status: 0 })
+
+// 教师下拉（绑定辅导员用；仅系统管理页使用，admin 拥有 system:user:list）
+const teachers = ref([])
+async function loadTeachers() {
+  try {
+    const page = await pageUsers({ userType: 1, pageNum: 1, pageSize: 200 })
+    teachers.value = page.records
+  } catch (e) {
+    teachers.value = []
+  }
+}
 
 function openCreate() {
-  Object.assign(form, { id: null, classCode: '', className: '', grade: '', collegeId: null, majorId: null, sort: 0, status: 0 })
+  Object.assign(form, { id: null, classCode: '', className: '', grade: '', collegeId: null, majorId: null, counselorId: null, sort: 0, status: 0 })
+  loadTeachers()
   formVisible.value = true
 }
 
 function openEdit(row) {
   Object.assign(form, {
     id: row.id, classCode: row.classCode, className: row.className, grade: row.grade,
-    collegeId: row.collegeId, majorId: row.majorId, sort: row.sort, status: row.status,
+    collegeId: row.collegeId, majorId: row.majorId, counselorId: row.counselorId, sort: row.sort, status: row.status,
   })
+  loadTeachers()
   formVisible.value = true
 }
 
 async function handleSubmit() {
   saving.value = true
   try {
-    const { id, classCode, className, grade, collegeId, majorId, sort, status } = form
+    const { id, classCode, className, grade, collegeId, majorId, counselorId, sort, status } = form
     if (id) {
       // 编辑：classCode 仅占位随 DTO 必填提交，后端不生效
-      await updateClass(id, { classCode, className, grade, collegeId, majorId, sort, status })
+      await updateClass(id, { classCode, className, grade, collegeId, majorId, counselorId, sort, status })
     } else {
-      await createClass({ classCode, className, grade, collegeId, majorId, sort, status })
+      await createClass({ classCode, className, grade, collegeId, majorId, counselorId, sort, status })
     }
     ElMessage.success('保存成功')
     formVisible.value = false
