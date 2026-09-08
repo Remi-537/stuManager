@@ -7,6 +7,7 @@ import com.kk.stumanager.module.assess.dto.AssessResultQuery;
 import com.kk.stumanager.module.assess.dto.AssessSchemeCreate;
 import com.kk.stumanager.module.assess.dto.AssessSchemeQuery;
 import com.kk.stumanager.module.assess.entity.AssessRecord;
+import com.kk.stumanager.module.assess.entity.AssessResult;
 import com.kk.stumanager.module.assess.vo.AssessIndicatorVO;
 import com.kk.stumanager.module.assess.vo.AssessResultVO;
 import com.kk.stumanager.module.assess.vo.AssessSchemeVO;
@@ -77,4 +78,26 @@ public interface AssessService {
 
     /** 公示（结果 1→2，方案级批量；终态） */
     void resultPublicize(Long schemeId);
+
+    /**
+     * 某方案下某学生的测评结果（跨模块资格校验入口：award 评奖时查综测排名）。
+     *
+     * 【为什么开这个口子】评奖要校验"综测排名进前 N"，属于典型的跨模块业务规则；
+     * award 模块只依赖本接口，不碰 assess 的表/Mapper——**跨模块只走接口，不走表**，
+     * 这样 assess 内部换实现（比如排名改 SQL 窗口函数）时 award 完全无感。
+     *
+     * @return 结果行；null = 该生在该方案下无结果（未参与/未计算）
+     * @apiNote 调用方需自行判断结果是否已发布（status &lt; 1 表示还在草稿，不能作为评奖依据）
+     */
+    AssessResult findResult(Long schemeId, Long studentId);
+
+    /**
+     * 某方案的全部测评结果（跨模块批量取数入口：award 定名单时一次取全）。
+     *
+     * 【为什么要批量版】定名单要对候选池排序，若逐个候选调 findResult 就是 N+1；
+     * 先一次查全方案结果、在内存建 Map&lt;studentId, 结果&gt; 再排序，是跨模块协作的正确姿势。
+     *
+     * @return 结果行列表（可能为空）
+     */
+    List<AssessResult> findResults(Long schemeId);
 }

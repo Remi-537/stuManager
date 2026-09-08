@@ -1030,6 +1030,21 @@ public class AidServiceImpl implements AidService {
     }
 
     // ============================================================
+    // 方法 10：findApprovedDifficultyLevel —— 跨模块资格校验入口（第 25 课为 award 开放）
+    // ============================================================
+    @Override
+    public String findApprovedDifficultyLevel(Long studentId) {
+
+        // ── 复用已有查询：最近一次"已认定"记录 ────────────────────
+        // 【知识点】这个方法不是新写的 SQL，而是把 aid 内部已有的查询能力"开个口子"——
+        // 跨模块复用的第一步永远是"先看自己模块有没有现成的能力"，而不是另写一份。
+        // 返回 null 与返回 "" 的区别：null = 从未认定；空串 = 认定过但等级没填（脏数据）。
+        // 调用方按 null 判断即可，脏数据交给数据治理。
+        AidDifficultyApply apply = aidDifficultyApplyMapper.findLatestPassedByStudent(studentId);
+        return apply == null ? null : apply.getLevel();
+    }
+
+    // ============================================================
     // 私有助手（骨架已写好，读懂即可，不用写）
     // ============================================================
 

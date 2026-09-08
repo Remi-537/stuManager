@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.award.mapper.AwardItemMapper">
+
+    <!-- 第 25 课：奖项 Mapper XML。
+         【知识点】insert 里 status/deleted 写死 0：新奖项一律"草稿态、未删除"，
+         业务上不允许"建一个直接申报中"的奖项——状态只能通过 Service 的发布动作推进。
+         把默认值写死在 SQL 里，比让 Service 记得 set 更安全（少一个漏设的机会）。 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO award_item (item_name, item_type, award_level, amount, quota, academic_year,
+                                apply_start, apply_end, assess_scheme_id, max_class_rank, max_college_rank,
+                                require_no_discipline, require_difficulty, status, remark, deleted, create_time)
+        VALUES (#{itemName}, #{itemType}, #{awardLevel}, #{amount}, #{quota}, #{academicYear},
+                #{applyStart}, #{applyEnd}, #{assessSchemeId}, #{maxClassRank}, #{maxCollegeRank},
+                #{requireNoDiscipline}, #{requireDifficulty}, 0, #{remark}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑奖项：只改业务字段，不碰 status/deleted（状态走 updateStatus，删除走 softDelete） -->
+    <update id="update">
+        UPDATE award_item
+        SET item_name = #{itemName},
+            item_type = #{itemType},
+            award_level = #{awardLevel},
+            amount = #{amount},
+            quota = #{quota},
+            academic_year = #{academicYear},
+            apply_start = #{applyStart},
+            apply_end = #{applyEnd},
+            assess_scheme_id = #{assessSchemeId},
+            max_class_rank = #{maxClassRank},
+            max_college_rank = #{maxCollegeRank},
+            require_no_discipline = #{requireNoDiscipline},
+            require_difficulty = #{requireDifficulty},
+            remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="findById" resultType="AwardItem">
+        SELECT id, item_name, item_type, award_level, amount, quota, academic_year,
+               apply_start, apply_end, assess_scheme_id, max_class_rank, max_college_rank,
+               require_no_discipline, require_difficulty, status, remark, deleted, create_time
+        FROM award_item
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 分页列表：applied_count 用相关子查询带出"已申请人数"
+         （N 条列表只多 N 次索引命中，比在 Service 里循环查库干净；
+           若列表规模变大，再改成 LEFT JOIN 聚合子表——现在没必要提前优化） -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.award.vo.AwardItemVO">
+        SELECT i.id, i.item_name, i.item_type, i.award_level, i.amount, i.quota, i.academic_year,
+               i.apply_start, i.apply_end, i.assess_scheme_id, i.max_class_rank, i.max_college_rank,
+               i.require_no_discipline, i.require_difficulty, i.status, i.remark, i.create_time,
+               (SELECT COUNT(*) FROM award_application a
+                 WHERE a.item_id = i.id AND a.deleted = 0) AS applied_count
+        FROM award_item i
+        <where>
+            i.deleted = 0
+            <if test="itemType != null"> AND i.item_type = #{itemType}</if>
+            <if test="status != null"> AND i.status = #{status}</if>
+            <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
+            <if test="keyword != null and keyword != ''"> AND i.item_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+        ORDER BY i.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM award_item i
+        <where>
+            i.deleted = 0
+            <if test="itemType != null"> AND i.item_type = #{itemType}</if>
+            <if test="status != null"> AND i.status = #{status}</if>
+            <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
+            <if test="keyword != null and keyword != ''"> AND i.item_name LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+    </select>
+
+    <!-- 状态流转：合法转移由 Service 用 AwardItemStatus 状态机校验 -->
+    <update id="updateStatus">
+        UPDATE award_item SET status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE award_item SET deleted = 1 WHERE id = #{id}
+    </update>
+
+</mapper>

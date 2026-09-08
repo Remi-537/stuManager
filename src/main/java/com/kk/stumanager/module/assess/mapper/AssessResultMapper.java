@@ -31,6 +31,9 @@ public interface AssessResultMapper {
     AssessResult findBySchemeAndStudent(@Param("schemeId") Long schemeId,
                                         @Param("studentId") Long studentId);
 
+    /** 某方案全部结果（跨模块批量校验用：award 定名单时一次取全，避免循环查库 N+1） */
+    List<AssessResult> findByScheme(@Param("schemeId") Long schemeId);
+
     /** 方案级批量推进结果状态（发布 0→1 / 公示 1→2；一条 UPDATE 全方案生效） */
     int updateStatusByScheme(@Param("schemeId") Long schemeId,
                              @Param("fromStatus") Integer fromStatus,

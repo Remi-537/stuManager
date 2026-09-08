@@ -50,4 +50,11 @@
         UPDATE disc_decision SET expire_notified = 1 WHERE id = #{id}
     </update>
 
+    <!-- 某学生"未解除"的处分数量：0决定中 / 1已生效 都算在身；2已解除不算（第 25 课评奖资格校验用） -->
+    <select id="countActiveByStudent" resultType="long">
+        SELECT COUNT(*)
+        FROM disc_decision
+        WHERE student_id = #{studentId} AND status IN (0, 1)
+    </select>
+
 </mapper>

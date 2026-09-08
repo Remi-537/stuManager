@@ -426,6 +426,19 @@ public class DiscServiceImpl implements DiscService {
         query.setUserId(student != null ? student.getId() : -1L);
     }
 
+    // ============================================================
+    // 方法 13：hasActiveDiscipline —— 跨模块资格校验入口（第 25 课为 award 开放）
+    // ============================================================
+    @Override
+    public boolean hasActiveDiscipline(Long studentId) {
+
+        // ── 只数数量，不做鉴权（调用方已在自己的权限管道里校验过）────
+        // 【知识点】跨模块方法返回"事实"（有没有处分），不返回"该不该评奖"——
+        // 业务规则（有处分就不能评奖）属于调用方（award）的领域知识，
+        // disc 只负责回答"这个学生现在有没有未解除的处分"。**谁的业务规则谁负责**。
+        return discDecisionMapper.countActiveByStudent(studentId) > 0;
+    }
+
     // ===== 私有助手 =====
 
     /** 要求当前用户具备某角色（dean 恒放行——业务兜底；admin 只做系统管理），否则 403 */

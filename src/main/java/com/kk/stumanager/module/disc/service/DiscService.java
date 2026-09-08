@@ -49,4 +49,14 @@ public interface DiscService {
 
     /** 解除申请分页（dean/书记本院 / 学生本人） */
     PageResult<DiscRemoveVO> removePage(DiscRemoveQuery query);
+
+    /**
+     * 学生是否存在"未解除"的处分（跨模块资格校验入口：award 评奖前置校验）。
+     *
+     * 【口径】status 0决定中 / 1已生效 都算"处分在身"；2已解除不算。
+     * 为什么"决定中"也算：评奖是正向激励，宁可等处分落定后再评，也不让可能被处分的人先拿奖。
+     *
+     * @return true = 有未解除处分（不可评奖）
+     */
+    boolean hasActiveDiscipline(Long studentId);
 }

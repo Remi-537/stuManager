@@ -49,4 +49,13 @@ public interface AidService {
     // ===== 评审（两条业务共用） =====
 
     void review(AidReviewCreate dto);
+
+    // ===== 跨模块能力（第 25 课为 award 开放） =====
+
+    /**
+     * 学生最近一次"已认定"的困难等级（跨模块资格校验入口：award 评励志奖学金时查困难认定）。
+     *
+     * @return 困难等级字典值（如 "A" / "B" / "C"）；null = 从未通过困难认定
+     */
+    String findApprovedDifficultyLevel(Long studentId);
 }

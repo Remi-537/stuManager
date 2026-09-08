@@ -64,6 +64,13 @@
         WHERE scheme_id = #{schemeId} AND student_id = #{studentId} AND deleted = 0
     </select>
 
+    <!-- 某方案全部结果（跨模块批量取数：award 定名单时一次查全，内存建 Map 排序） -->
+    <select id="findByScheme" resultType="AssessResult">
+        SELECT id, scheme_id, student_id, total_score, class_rank, college_rank, status, deleted, create_time
+        FROM assess_result
+        WHERE scheme_id = #{schemeId} AND deleted = 0
+    </select>
+
     <!-- 方案级批量推进（发布 0→1 / 公示 1→2）：一条 UPDATE 全方案生效 -->
     <update id="updateStatusByScheme">
         UPDATE assess_result SET status = #{toStatus}

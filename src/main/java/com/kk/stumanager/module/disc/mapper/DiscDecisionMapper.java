@@ -34,4 +34,7 @@ public interface DiscDecisionMapper {
 
     /** 标记已提醒（幂等去重：每天定时任务只提醒一次） */
     int updateExpireNotified(Long id);
+
+    /** 某学生"未解除"的处分数量（status 0决定中/1已生效；跨模块评奖资格校验用） */
+    long countActiveByStudent(@Param("studentId") Long studentId);
 }
