@@ -10,3 +10,7 @@
 /target
 frontend/dist
 frontend/node_modules
+
+# 端到端测试产物（Playwright 报告/截图/录像）
+frontend/playwright-report
+frontend/test-results
