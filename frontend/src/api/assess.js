@@ -5,6 +5,19 @@ import http from './http'
  * 完整 URL = {context-path}/assess/...（dev=/api-dev）；数据范围由后端按角色过滤。
  */
 
+// 下载类 URL 不经过 axios，需要独立基址（与 student.js 同规则）
+const DOWNLOAD_BASE = import.meta.env.VITE_API_BASE_URL || '/api-dev'
+
+/** 打分导入模板下载地址（浏览器直接打开，Cookie 自动携带） */
+export const importTemplateUrl = `${DOWNLOAD_BASE}/assess/record/import-template`
+
+/** 打分模板导入（Excel，按学号+指标编码逐行 upsert） */
+export const importRecords = (schemeId, file) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  return http.post(`/assess/record/import?schemeId=${schemeId}`, fd)
+}
+
 // ===== 指标库 =====
 
 /** 指标树（两级：维度→叶子） */

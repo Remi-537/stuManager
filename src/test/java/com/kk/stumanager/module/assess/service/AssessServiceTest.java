@@ -555,4 +555,48 @@ class AssessServiceTest {
                 .anyMatch(vo -> vo.getStudentId().equals(a.studentId()))
                 .noneMatch(vo -> "外院学生".equals(vo.getStudentName()));
     }
+
+    @Test
+    @DisplayName("模板导入-按学号+指标编码 upsert；坏行只记错误不影响好行（第29课整改22）")
+    void importRecords_shouldUpsertAndReportBadRows() throws Exception {
+        // Arrange：启用中的方案 + 一名学生
+        Long schemeId = assessService.schemeCreate(schemeDto("导入方案",
+                LocalDate.now().minusDays(1), LocalDate.now().plusDays(10)));
+        assessService.schemeEnable(schemeId);
+        StudentPair s = createStudent(1L);
+        String studentNo = sysUserService.findById(s.userId()).getUsername();
+
+        // 两行：一行合法（指标编码 IDEO-11），一行指标编码不存在
+        com.kk.stumanager.module.assess.dto.AssessRecordImport ok =
+                new com.kk.stumanager.module.assess.dto.AssessRecordImport();
+        ok.setStudentNo(studentNo);
+        ok.setIndicatorCode("IDEO-11");
+        ok.setScorerTypeText("自评");
+        ok.setScore(new BigDecimal("90"));
+        ok.setRemark("导入-合法行");
+
+        com.kk.stumanager.module.assess.dto.AssessRecordImport bad =
+                new com.kk.stumanager.module.assess.dto.AssessRecordImport();
+        bad.setStudentNo(studentNo);
+        bad.setIndicatorCode("NOT-EXIST");
+        bad.setScorerTypeText("自评");
+        bad.setScore(new BigDecimal("80"));
+
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        com.alibaba.excel.EasyExcel.write(out,
+                com.kk.stumanager.module.assess.dto.AssessRecordImport.class).sheet().doWrite(List.of(ok, bad));
+
+        // Act：切到院长（dean 恒放行；辅导员/学生管理员为正式授权角色）
+        loginDean();
+        var result = assessService.importRecords(schemeId,
+                new java.io.ByteArrayInputStream(out.toByteArray()));
+
+        // Assert：1 成功 1 失败，错误信息定位到行号与原因；合法行已落库
+        assertThat(result.getTotal()).isEqualTo(2);
+        assertThat(result.getSuccess()).isEqualTo(1);
+        assertThat(result.getFail()).isEqualTo(1);
+        assertThat(result.getErrors()).hasSize(1);
+        assertThat(result.getErrors().get(0)).contains("第 3 行").contains("指标编码不存在");
+        assertThat(assessRecordMapper.findBySchemeAndStudent(schemeId, s.studentId())).hasSize(1);
+    }
 }

@@ -1,11 +1,14 @@
 package com.kk.stumanager.module.assess.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.assess.dto.AssessIndicatorCreate;
+import com.kk.stumanager.module.assess.dto.AssessImportResult;
 import com.kk.stumanager.module.assess.dto.AssessRecordCreate;
+import com.kk.stumanager.module.assess.dto.AssessRecordImport;
 import com.kk.stumanager.module.assess.dto.AssessResultQuery;
 import com.kk.stumanager.module.assess.dto.AssessSchemeCreate;
 import com.kk.stumanager.module.assess.dto.AssessSchemeQuery;
@@ -29,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -902,6 +906,105 @@ public class AssessServiceImpl implements AssessService {
 
         // ── ③ 返回该生该方案全部已有评分 ─────────────────────────
         return assessRecordMapper.findBySchemeAndStudent(schemeId, studentId);
+    }
+
+    // ============================================================
+    // 方法 12.5：importRecords —— 打分模板导入（第 29 课整改 22）
+    // ============================================================
+    // 【知识点：逐行独立容错】坏行只记错误、不影响好行——与学生批量导入（第 10 课）同一套思路。
+    // 因此本方法不加 @Transactional：每行自己的写操作独立提交，避免"一行失败全部回滚"。
+    @Override
+    public AssessImportResult importRecords(Long schemeId, InputStream inputStream) {
+
+        // ── ① 角色闸：辅导员/学生管理员可导入（dean/admin 恒放行）──
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "student_admin"), "仅辅导员/学生管理员可导入打分");
+
+        // ── ② 方案存在 + 启用中 ────────────────────────────────────
+        AssessScheme scheme = assessSchemeMapper.findById(schemeId);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+        if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以导入打分");
+        }
+
+        // ── ③ 读 Excel（EasyExcel 同步读，表头对应 AssessRecordImport 字段）──
+        List<AssessRecordImport> rows = EasyExcel.read(inputStream)
+                .head(AssessRecordImport.class).sheet().doReadSync();
+        AssessImportResult result = new AssessImportResult();
+        result.setTotal(rows.size());
+
+        // ── ④ 指标编码 → 叶子指标：小表一次查全建 Map（避免逐行查库 N+1）──
+        Map<String, AssessIndicator> indicatorByCode = assessIndicatorMapper.findAll().stream()
+                .filter(i -> i.getLevel() != null && i.getLevel() == 2)
+                .collect(Collectors.toMap(AssessIndicator::getCode, i -> i, (a, b) -> a));
+
+        // ── ⑤ 逐行 upsert ─────────────────────────────────────────
+        for (int i = 0; i < rows.size(); i++) {
+            AssessRecordImport row = rows.get(i);
+            int lineNo = i + 2;   // Excel 第 1 行是表头
+            try {
+                String studentNo = row.getStudentNo() == null ? null : row.getStudentNo().trim();
+                StuStudent student = stuStudentService.findByStudentNo(studentNo);
+                if (student == null) {
+                    throw new BusinessException("学号不存在: " + row.getStudentNo());
+                }
+                String code = row.getIndicatorCode() == null ? null : row.getIndicatorCode().trim();
+                AssessIndicator indicator = indicatorByCode.get(code);
+                if (indicator == null) {
+                    throw new BusinessException("指标编码不存在: " + row.getIndicatorCode());
+                }
+                int scorerType = parseScorerType(row.getScorerTypeText());
+                if (row.getScore() == null) {
+                    throw new BusinessException("分值不能为空");
+                }
+                if (row.getScore().compareTo(BigDecimal.ZERO) < 0
+                        || row.getScore().compareTo(indicator.getMaxScore()) > 0) {
+                    throw new BusinessException("分值必须在 0~" + indicator.getMaxScore().toPlainString() + " 之间");
+                }
+
+                AssessRecord exist = assessRecordMapper.findByUnique(
+                        schemeId, student.getId(), indicator.getId(), scorerType);
+                if (exist != null) {
+                    assessRecordMapper.updateScore(exist.getId(), row.getScore(), row.getRemark());
+                } else {
+                    AssessRecord record = new AssessRecord();
+                    record.setSchemeId(schemeId);
+                    record.setStudentId(student.getId());
+                    record.setIndicatorId(indicator.getId());
+                    record.setScorerType(scorerType);
+                    record.setScorerId(userId);
+                    record.setScore(row.getScore());
+                    record.setRemark(row.getRemark());
+                    record.setCreateTime(LocalDateTime.now());
+                    assessRecordMapper.insert(record);
+                }
+                result.setSuccess(result.getSuccess() + 1);
+            } catch (BusinessException e) {
+                result.setFail(result.getFail() + 1);
+                result.getErrors().add("第 " + lineNo + " 行：" + e.getMessage());
+            } catch (Exception e) {
+                result.setFail(result.getFail() + 1);
+                result.getErrors().add("第 " + lineNo + " 行：数据格式错误");
+            }
+        }
+        log.info("用户[{}] 方案[{}] 导入打分：总 {} 成功 {} 失败 {}",
+                userId, schemeId, result.getTotal(), result.getSuccess(), result.getFail());
+        return result;
+    }
+
+    /** 评分人类型解析：支持中文（自评/班评/辅导员评）与数字（1/2/3） */
+    private int parseScorerType(String text) {
+        if (text == null || text.isBlank()) {
+            throw new BusinessException("评分人类型不能为空");
+        }
+        return switch (text.trim()) {
+            case "1", "自评" -> AssessScorerType.SELF.getCode();
+            case "2", "班评" -> AssessScorerType.CLASS.getCode();
+            case "3", "辅导员评", "辅导员" -> AssessScorerType.COUNSELOR.getCode();
+            default -> throw new BusinessException("评分人类型只能是 自评/班评/辅导员评 或 1/2/3");
+        };
     }
 
     // ============================================================

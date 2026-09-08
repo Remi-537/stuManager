@@ -4,6 +4,7 @@ import com.kk.stumanager.module.student.dto.StuStudentQuery;
 import com.kk.stumanager.module.student.entity.StuStudent;
 import com.kk.stumanager.module.student.vo.StuStudentVO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -29,6 +30,9 @@ public interface StuStudentMapper {
 
     /** 按账号 ID 查档案（学生本人数据权限用） */
     StuStudent findByUserId(Long userId);
+
+    /** 按学号（=登录账号）查档案（第 29 课：综测模板导入按学号匹配） */
+    StuStudent findByStudentNo(@Param("studentNo") String studentNo);
 
     /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删） */
     List<String> findStudentNamesByClassId(Long classId);

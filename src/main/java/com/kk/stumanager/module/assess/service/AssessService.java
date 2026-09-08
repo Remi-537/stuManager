@@ -2,6 +2,7 @@ package com.kk.stumanager.module.assess.service;
 
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.module.assess.dto.AssessIndicatorCreate;
+import com.kk.stumanager.module.assess.dto.AssessImportResult;
 import com.kk.stumanager.module.assess.dto.AssessRecordCreate;
 import com.kk.stumanager.module.assess.dto.AssessResultQuery;
 import com.kk.stumanager.module.assess.dto.AssessSchemeCreate;
@@ -67,6 +68,9 @@ public interface AssessService {
 
     /** 打分面板回显（某方案+某学生已有评分；student 只能查本人、教师按范围） */
     List<AssessRecord> recordPanel(Long schemeId, Long studentId);
+
+    /** 打分模板导入（第 29 课整改 22）：按学号+指标编码逐行 upsert，坏行只记错误不影响好行 */
+    AssessImportResult importRecords(Long schemeId, java.io.InputStream inputStream);
 
     // ===== 结果 =====
 

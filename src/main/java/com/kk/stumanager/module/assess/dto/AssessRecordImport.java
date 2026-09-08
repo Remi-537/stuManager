@@ -1,0 +1,33 @@
+package com.kk.stumanager.module.assess.dto;
+
+import com.alibaba.excel.annotation.ExcelProperty;
+import lombok.Data;
+
+import java.math.BigDecimal;
+
+/**
+ * 综测打分导入行模型（第 29 课整改 22：模板导入）。
+ * 模板列：学号 / 姓名 / 指标编码 / 评分人类型 / 分值 / 备注
+ * 说明：姓名只作人工核对（不参与匹配，以学号为准）；评分人类型支持中文（自评/班评/辅导员评）或数字（1/2/3）。
+ */
+@Data
+public class AssessRecordImport {
+
+    @ExcelProperty("学号")
+    private String studentNo;
+
+    @ExcelProperty("姓名")
+    private String studentName;
+
+    @ExcelProperty("指标编码")
+    private String indicatorCode;
+
+    @ExcelProperty("评分人类型")
+    private String scorerTypeText;
+
+    @ExcelProperty("分值")
+    private BigDecimal score;
+
+    @ExcelProperty("备注")
+    private String remark;
+}

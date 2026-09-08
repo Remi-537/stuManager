@@ -103,6 +103,14 @@
               <el-option v-for="s in studentOptions" :key="s.id" :label="`${s.userNo} ${s.name}`" :value="s.id" />
             </el-select>
           </el-form-item>
+          <el-form-item>
+            <el-button @click="downloadImportTemplate">下载导入模板</el-button>
+            <el-upload :auto-upload="false" :limit="1" accept=".xlsx,.xls"
+                       :on-change="onImportFileChange" :show-file-list="false" class="upload-inline">
+              <el-button type="primary" plain>选择导入文件</el-button>
+            </el-upload>
+            <el-button v-if="importFile" type="success" plain @click="doImport">开始导入</el-button>
+          </el-form-item>
         </el-form>
 
         <el-table :data="scoreRows" border stripe v-loading="scoreLoading">
@@ -275,7 +283,7 @@ import {
   indicatorTree, saveIndicator, deleteIndicator,
   pageSchemes, createScheme, updateScheme, schemeIndicators,
   enableScheme, calculateScheme, lockScheme,
-  submitRecord, recordPanel,
+  submitRecord, recordPanel, importRecords, importTemplateUrl,
   pageResults, publishResult, publicizeResult, pageStudents,
 } from '../api/assess'
 import { useUserStore } from '../stores/user'
@@ -498,6 +506,41 @@ async function submitScore(row) {
   loadPanel()
 }
 
+// ===== 打分模板导入（第 29 课整改 22）=====
+const importFile = ref(null)
+
+function downloadImportTemplate() {
+  window.open(importTemplateUrl)   // 同源下载，Cookie 自动携带（含登录态）
+}
+
+function onImportFileChange(uploadFile) {
+  importFile.value = uploadFile.raw
+}
+
+async function doImport() {
+  if (!scoreSchemeId.value) return ElMessage.warning('请先选择测评方案')
+  if (!importFile.value) return ElMessage.warning('请先选择导入文件')
+  saving.value = true
+  try {
+    const r = await importRecords(scoreSchemeId.value, importFile.value)
+    if (r.fail === 0) {
+      ElMessage.success(`导入完成：成功 ${r.success} 行`)
+    } else {
+      ElMessage.warning(`成功 ${r.success} 行，失败 ${r.fail} 行`)
+      // 错误明细用弹窗展示（行号 + 原因）
+      ElMessageBox.alert(
+        `<div style="max-height:300px;overflow:auto">${r.errors.map((e) => `<div>${e}</div>`).join('')}</div>`,
+        '导入错误明细',
+        { dangerouslyUseHTMLString: true },
+      )
+    }
+    importFile.value = null
+    loadPanel()
+  } finally {
+    saving.value = false
+  }
+}
+
 // ===== Tab4 结果 =====
 const results = ref([])
 const resultTotal = ref(0)
@@ -527,6 +570,7 @@ onMounted(async () => {
 <style scoped>
 .toolbar { margin-bottom: 12px; }
 .add-btn { margin-left: auto; }
+.upload-inline { display: inline-block; margin: 0 8px; vertical-align: middle; }
 .pager { margin-top: 14px; justify-content: flex-end; }
 .tip { color: #909399; font-size: 13px; }
 .indicator-tree { margin-top: 8px; }

@@ -2,12 +2,15 @@ package com.kk.stumanager.module.assess.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.module.assess.dto.AssessIndicatorCreate;
+import com.kk.stumanager.module.assess.dto.AssessImportResult;
 import com.kk.stumanager.module.assess.dto.AssessRecordCreate;
+import com.kk.stumanager.module.assess.dto.AssessRecordImport;
 import com.kk.stumanager.module.assess.dto.AssessResultQuery;
 import com.kk.stumanager.module.assess.dto.AssessSchemeCreate;
 import com.kk.stumanager.module.assess.dto.AssessSchemeQuery;
@@ -17,6 +20,7 @@ import com.kk.stumanager.module.assess.vo.AssessIndicatorVO;
 import com.kk.stumanager.module.assess.vo.AssessResultVO;
 import com.kk.stumanager.module.assess.vo.AssessSchemeVO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +34,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -226,6 +234,42 @@ public class AssessController {
     }
 
     // ===== 打分 =====
+
+    /**
+     * 打分模板下载（Excel：学号/姓名/指标编码/评分人类型/分值/备注）
+     *
+     * 权限要求：需登录且拥有 assess:record:add 权限。
+     *
+     * @apiNote GET /assess/record/import-template（需登录且拥有 assess:record:add 权限）
+     */
+    @SaCheckPermission("assess:record:add")
+    @GetMapping("/record/import-template")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("综测打分导入模板", StandardCharsets.UTF_8);
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        EasyExcel.write(response.getOutputStream(), AssessRecordImport.class).sheet("打分导入").doWrite(List.of());
+    }
+
+    /**
+     * 打分模板导入（按学号+指标编码逐行 upsert；坏行只记错误不影响好行）
+     *
+     * 权限要求：需登录且拥有 assess:record:add 权限（辅导员/学生管理员；院长/管理员兜底）。
+     *
+     * @apiNote POST /assess/record/import?schemeId=1（multipart/form-data，file=Excel）
+     */
+    @SaCheckPermission("assess:record:add")
+    @OperationLog(module = "综合素质测评", action = "导入打分")
+    @PostMapping("/record/import")
+    public Result<AssessImportResult> importRecords(@RequestParam @Min(1) Long schemeId,
+                                                    @RequestParam("file") MultipartFile file,
+                                                    HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[导入打分 scheme={} file={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), schemeId, file.getOriginalFilename(),
+                IPUtils.getClientIp(request));
+        return Result.success(assessService.importRecords(schemeId, file.getInputStream()));
+    }
 
     /**
      * 打分提交（upsert：窗口期内可重评）。

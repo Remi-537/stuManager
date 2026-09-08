@@ -108,6 +108,12 @@ public class StuStudentServiceImpl implements StuStudentService {
     }
 
     @Override
+    public StuStudent findByStudentNo(String studentNo) {
+        // 跨模块面门（第 29 课加）：综测打分模板导入按学号匹配学生档案。只做转发。
+        return stuStudentMapper.findByStudentNo(studentNo);
+    }
+
+    @Override
     public StuStudent findByIdAny(Long id) {
         // 跨模块面门（第 12 课加）：审批/销假要拿到"档案的 userId/classId"做范围校验与发消息，
         // 不能用带数据权限的 findById（那会先抛 403，范围校验反而没法自己做）。只做转发。
