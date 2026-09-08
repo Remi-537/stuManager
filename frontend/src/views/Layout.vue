@@ -50,8 +50,8 @@ import { useUserStore } from '../stores/user'
 const router = useRouter()
 const store = useUserStore()
 
-// 学生视角：菜单文案切换为"我的信息/我的违纪/我的党团/我的综测"
-const isStudent = computed(() => store.roles.includes('student'))
+// 学生视角（含学生管理员，第 29 课口径：学生管理员 = 学生）：菜单文案切换为"我的信息/我的违纪/我的党团/我的综测"
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 
 // ===== 未读消息角标：进入布局拉一次 + 每 30 秒轮询（轻量方案，足够教学场景） =====
 const unread = ref(0)

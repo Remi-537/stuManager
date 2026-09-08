@@ -320,7 +320,7 @@ import {
 
 const store = useUserStore()
 const tab = ref('item')
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 
 const itemStatusOptions = [
   { label: '草稿', value: 0 },

@@ -389,7 +389,7 @@ function searchDiffs() { diffQuery.pageNum = 1; loadDiffs() }
 const diffApplyVisible = ref(false)
 const diffApplyForm = reactive({ reason: '', studentId: null })
 const diffStudentOptions = ref([])
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 
 async function searchStudentsForDiff(kw) {
   if (!kw) { diffStudentOptions.value = []; return }

@@ -22,7 +22,7 @@ import java.util.List;
  * 角色分工（第 21 课口径）：
  *   dean：方案全生命周期（建/配权重/启用/计算/锁定）+ 指标维护，数据范围本院；
  *   secretary：结果发布/公示（本院）；
- *   counselor/student_admin：打分（班评/辅导员评，本班）；
+ *   counselor：打分（班评/辅导员评，本班）；
  *   student：自评 + 查本人已发布结果。
  */
 public interface AssessService {

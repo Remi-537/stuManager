@@ -290,7 +290,7 @@ import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
 // 学生视角：本页只保留"结果查询"，方案与打分录入不对学生开放（学生走 /my-assess 只读页）
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 const tab = ref('scheme')
 const saving = ref(false)
 

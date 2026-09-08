@@ -167,7 +167,7 @@ import { useUserStore } from '../stores/user'
 const store = useUserStore()
 
 // 学生视角：我的党团（个人卡片；无档案显示"暂无党团信息"）
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 const myProfile = computed(() => (isStudent.value ? rows.value[0] : null))
 
 const PROFILE_TYPES = { 1: { text: '党员', type: 'success' }, 2: { text: '预备党员', type: 'warning' }, 3: { text: '团员', type: 'info' } }

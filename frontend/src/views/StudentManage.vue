@@ -185,7 +185,7 @@ import { useUserStore } from '../stores/user'
 const store = useUserStore()
 
 // 学生视角：页面渲染"我的信息"个人卡片（不是多行表格），导出的是个人信息
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 const myInfo = computed(() => (isStudent.value ? rows.value[0] : null))
 
 // ===== 字典对照（与后端 stu_student 的注释口径一致） =====

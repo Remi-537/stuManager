@@ -424,7 +424,7 @@ public class AwardServiceImpl implements AwardService {
 
         // ── ① 角色闸：学生自荐 / 辅导员推荐（dean 恒放行兜底）──────
         Long userId = StpUtil.getLoginIdAsLong();
-        requireAnyRole(userId, List.of("counselor", "student"), "仅学生自荐或辅导员推荐");
+        requireAnyRole(userId, List.of("counselor", "student", "student_admin"), "仅学生自荐或辅导员推荐");
 
         // ── ② 奖项存在 + 申报中 + 窗口期内 ─────────────────────────
         AwardItem item = awardItemMapper.findById(dto.getItemId());

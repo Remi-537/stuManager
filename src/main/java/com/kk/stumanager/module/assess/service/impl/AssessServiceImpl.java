@@ -850,8 +850,9 @@ public class AssessServiceImpl implements AssessService {
         assertStudentInScope(userId, student.getUserId(), student.getClassId());
 
         // ── ⑤ 评分人类型与角色匹配 ──────────────────────────────
+        // 第 29 课口径：学生管理员 = 学生（本人范围、只能自评）；只有教师侧可班评/辅导员评
         List<String> roles = sysUserService.findRoleCodes(userId);
-        boolean teacherSide = roles.contains("dean") || roles.contains("counselor") || roles.contains("student_admin");
+        boolean teacherSide = roles.contains("dean") || roles.contains("counselor");
         if (!teacherSide && dto.getScorerType() != AssessScorerType.SELF.getCode()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "学生只能提交自评");
         }
@@ -918,7 +919,7 @@ public class AssessServiceImpl implements AssessService {
 
         // ── ① 角色闸：辅导员/学生管理员可导入（dean/admin 恒放行）──
         Long userId = StpUtil.getLoginIdAsLong();
-        requireAnyRole(userId, List.of("counselor", "student_admin"), "仅辅导员/学生管理员可导入打分");
+        requireAnyRole(userId, List.of("counselor"), "仅辅导员可导入打分");
 
         // ── ② 方案存在 + 启用中 ────────────────────────────────────
         AssessScheme scheme = assessSchemeMapper.findById(schemeId);
@@ -1165,14 +1166,14 @@ public class AssessServiceImpl implements AssessService {
                 if (clazz != null && me.getCollegeId().equals(clazz.getCollegeId())) return;
             }
         }
-        if (roles.contains("counselor") || roles.contains("student_admin")) {
+        if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
         if (studentUserId.equals(userId)) return;
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
     }
 
-    /** 读路径数据范围：dean/书记本院 / 辅导员·学生管理员本班 / 学生本人（仅已发布） */
+    /** 读路径数据范围：dean/书记本院 / 辅导员本班 / 学生（含学生管理员）本人（仅已发布） */
     private void applyScope(AssessResultQuery query) {
         Long userId = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(userId);
@@ -1182,7 +1183,7 @@ public class AssessServiceImpl implements AssessService {
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
-        if (roles.contains("counselor") || roles.contains("student_admin")) {
+        if (roles.contains("counselor")) {
             query.setClassIds(classScopeOrNone(userId));
             return;
         }

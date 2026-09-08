@@ -238,7 +238,7 @@ import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
 // 学生视角：本页展示"我的违纪"（数据范围=本人），空列表显示"暂无违纪记录"
-const isStudent = computed(() => store.roles.includes('student'))
+const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 const tab = ref('case')
 
 const LEVELS = [

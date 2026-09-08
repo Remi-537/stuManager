@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * 测评结果分页查询条件。
  * userId/collegeId/classIds 是数据权限范围条件（Service 拼好再传）：
- * dean/secretary 本院 / counselor、student_admin 本班 / student 本人（仅已发布以上可见）。
+ * dean/secretary 本院 / counselor 本班 / student（含 student_admin）本人（仅已发布以上可见）。
  */
 @Data
 public class AssessResultQuery {
