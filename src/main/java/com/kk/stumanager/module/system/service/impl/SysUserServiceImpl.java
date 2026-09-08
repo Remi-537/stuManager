@@ -155,6 +155,13 @@ public class SysUserServiceImpl implements SysUserService {
         return sysUserMapper.findRoleCodesByUserId(userId);
     }
 
+    @Override
+    public List<Long> findUserIdsByRoleCode(String roleCode) {
+        // 跨模块能力（第 26 课加）：危机事件按等级即时通知书记/管理员，需要"角色 → 用户"反查。
+        // 只做转发，不掺业务判断——"该通知谁"是调用方（crisis）的规则。
+        return sysUserMapper.findUserIdsByRoleCode(roleCode);
+    }
+
     /**
      * 为用户分配角色（覆盖式分配）。
      *

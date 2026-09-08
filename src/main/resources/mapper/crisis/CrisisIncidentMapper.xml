@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.crisis.mapper.CrisisIncidentMapper">
+
+    <!-- 第 26 课：突发事件 Mapper XML。
+         【知识点：<sql> 片段复用】列表、计数、三条统计共用同一套筛选/范围条件，
+         抽成 <sql id="scope"> 后用 <include refid="scope"/> 引用——
+         改一处、五处生效，避免"加了个筛选条件忘了改统计"的经典事故。 -->
+
+    <sql id="scope">
+        AND i.deleted = 0
+        <if test="incidentType != null"> AND i.incident_type = #{incidentType}</if>
+        <if test="incidentLevel != null"> AND i.incident_level = #{incidentLevel}</if>
+        <if test="status != null"> AND i.status = #{status}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (i.title LIKE CONCAT('%', #{keyword}, '%')
+                 OR i.incident_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR s.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="dateFrom != null"> AND i.occur_time &gt;= #{dateFrom}</if>
+        <if test="dateTo != null"> AND i.occur_time &lt; DATE_ADD(#{dateTo}, INTERVAL 1 DAY)</if>
+        <if test="collegeId != null"> AND i.college_id = #{collegeId}</if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND i.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO crisis_incident (incident_no, incident_type, incident_level, title, occur_time,
+                                     location, description, student_id, class_id, college_id,
+                                     involve_student_ids, reporter_id, report_time, status, deleted, create_time)
+        VALUES (#{incidentNo}, #{incidentType}, #{incidentLevel}, #{title}, #{occurTime},
+                #{location}, #{description}, #{studentId}, #{classId}, #{collegeId},
+                #{involveStudentIds}, #{reporterId}, #{reportTime}, 0, 0, #{createTime})
+    </insert>
+
+    <select id="findById" resultType="CrisisIncident">
+        SELECT id, incident_no, incident_type, incident_level, title, occur_time, location, description,
+               student_id, class_id, college_id, involve_student_ids, reporter_id, report_time,
+               status, conclusion, deleted, create_time
+        FROM crisis_incident
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 详情：JOIN 学生/班级/学院/上报人（时间线与总结由 Service 另查两张表） -->
+    <select id="findDetailById" resultType="com.kk.stumanager.module.crisis.vo.CrisisIncidentDetailVO">
+        SELECT i.id, i.incident_no, i.incident_type, i.incident_level, i.title, i.occur_time, i.location,
+               i.description, i.student_id, s.name AS student_name, cl.class_name, co.college_name,
+               i.involve_student_ids, i.reporter_id, u.real_name AS reporter_name, i.report_time,
+               i.status, i.conclusion, i.create_time
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        LEFT JOIN edu_class cl ON cl.id = i.class_id
+        LEFT JOIN edu_college co ON co.id = i.college_id
+        LEFT JOIN sys_user u ON u.id = i.reporter_id
+        WHERE i.id = #{id} AND i.deleted = 0
+    </select>
+
+    <!-- 列表：action_count 用相关子查询带出处置进度 -->
+    <select id="findByQuery" resultType="com.kk.stumanager.module.crisis.vo.CrisisIncidentVO">
+        SELECT i.id, i.incident_no, i.incident_type, i.incident_level, i.title, i.occur_time, i.location,
+               i.student_id, s.name AS student_name, cl.class_name, co.college_name,
+               i.reporter_id, u.real_name AS reporter_name, i.report_time, i.status, i.conclusion, i.create_time,
+               (SELECT COUNT(*) FROM crisis_action a WHERE a.incident_id = i.id) AS action_count
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        LEFT JOIN edu_class cl ON cl.id = i.class_id
+        LEFT JOIN edu_college co ON co.id = i.college_id
+        LEFT JOIN sys_user u ON u.id = i.reporter_id
+        <where>
+            <include refid="scope"/>
+        </where>
+        ORDER BY i.occur_time DESC, i.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        <where>
+            <include refid="scope"/>
+        </where>
+    </select>
+
+    <update id="updateStatus">
+        UPDATE crisis_incident SET status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 标记已处置：状态 1→2 与结论一次写入（避免"状态变了结论没写"的中间态） -->
+    <update id="updateHandled">
+        UPDATE crisis_incident SET status = 2, conclusion = #{conclusion}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="countByNoPrefix" resultType="long">
+        SELECT COUNT(*) FROM crisis_incident WHERE incident_no LIKE CONCAT(#{prefix}, '%')
+    </select>
+
+    <!-- ===== 统计：三条 GROUP BY，共用 scope 片段 ===== -->
+
+    <select id="countGroupByType" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+        SELECT CAST(i.incident_type AS CHAR) AS code, COUNT(*) AS `count`
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        <where>
+            <include refid="scope"/>
+        </where>
+        GROUP BY i.incident_type
+        ORDER BY COUNT(*) DESC, i.incident_type ASC
+    </select>
+
+    <select id="countGroupByLevel" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+        SELECT CAST(i.incident_level AS CHAR) AS code, COUNT(*) AS `count`
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        <where>
+            <include refid="scope"/>
+        </where>
+        GROUP BY i.incident_level
+        ORDER BY i.incident_level ASC
+    </select>
+
+    <select id="countGroupByCollege" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+        SELECT CAST(i.college_id AS CHAR) AS code, COALESCE(co.college_name, '未知学院') AS name,
+               COUNT(*) AS `count`
+        FROM crisis_incident i
+        LEFT JOIN stu_student s ON s.id = i.student_id
+        LEFT JOIN edu_college co ON co.id = i.college_id
+        <where>
+            <include refid="scope"/>
+        </where>
+        GROUP BY i.college_id, co.college_name
+        ORDER BY COUNT(*) DESC
+    </select>
+
+</mapper>

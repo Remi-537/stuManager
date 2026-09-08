@@ -70,4 +70,7 @@ public interface SysUserMapper {
 
     /** 给用户插入一条角色绑定 */
     int insertUserRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
+
+    /** 按角色编码取未删除用户 id（跨模块通知用：危机事件通知书记/管理员） */
+    List<Long> findUserIdsByRoleCode(@Param("roleCode") String roleCode);
 }

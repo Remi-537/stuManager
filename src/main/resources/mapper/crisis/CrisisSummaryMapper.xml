@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.module.crisis.mapper.CrisisSummaryMapper">
+
+    <!-- 第 26 课：处置总结 Mapper XML。一对一关系（uk_incident），
+         Service 先查后决定 insert/update——XML 侧只管两条明确的写语句。 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO crisis_summary (incident_id, cause_analysis, handling_process, lesson, improvement,
+                                    summary_by, summary_time, create_time)
+        VALUES (#{incidentId}, #{causeAnalysis}, #{handlingProcess}, #{lesson}, #{improvement},
+                #{summaryBy}, #{summaryTime}, #{createTime})
+    </insert>
+
+    <!-- 覆盖式更新：同一事件重新复盘时整篇替换（四段内容都传，不做局部更新） -->
+    <update id="update">
+        UPDATE crisis_summary
+        SET cause_analysis = #{causeAnalysis},
+            handling_process = #{handlingProcess},
+            lesson = #{lesson},
+            improvement = #{improvement},
+            summary_by = #{summaryBy},
+            summary_time = #{summaryTime}
+        WHERE incident_id = #{incidentId}
+    </update>
+
+    <!-- 详情展示：JOIN 带出总结人姓名 -->
+    <select id="findByIncidentId" resultType="com.kk.stumanager.module.crisis.vo.CrisisSummaryVO">
+        SELECT s.id, s.incident_id, s.cause_analysis, s.handling_process, s.lesson, s.improvement,
+               s.summary_by, u.real_name AS summary_by_name, s.summary_time, s.create_time
+        FROM crisis_summary s
+        LEFT JOIN sys_user u ON u.id = s.summary_by
+        WHERE s.incident_id = #{incidentId}
+    </select>
+
+    <!-- 判断走 insert 还是 update 用（纯实体） -->
+    <select id="findEntityByIncidentId" resultType="CrisisSummary">
+        SELECT id, incident_id, cause_analysis, handling_process, lesson, improvement,
+               summary_by, summary_time, create_time
+        FROM crisis_summary
+        WHERE incident_id = #{incidentId}
+    </select>
+
+</mapper>

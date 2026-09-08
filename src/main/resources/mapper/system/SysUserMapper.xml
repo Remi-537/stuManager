@@ -119,4 +119,13 @@
         INSERT INTO sys_user_role (user_id, role_id) VALUES (#{userId}, #{roleId})
     </insert>
 
+    <!-- 按角色编码取用户 id（跨模块即时通知用：危机事件通知书记/管理员）；
+         过滤软删用户与软删/停用角色，口径与 findRoleCodesByUserId 保持一致 -->
+    <select id="findUserIdsByRoleCode" resultType="long">
+        SELECT u.id FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id
+        WHERE r.role_code = #{roleCode} AND r.deleted = 0 AND r.status = 0 AND u.deleted = 0
+    </select>
+
 </mapper>

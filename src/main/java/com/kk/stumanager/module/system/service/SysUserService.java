@@ -47,4 +47,10 @@ public interface SysUserService {
 
     /** 为用户分配角色（覆盖式：先清空旧角色再插入新角色） */
     void assignRoles(Long userId, List<Long> roleIds);
+
+    /**
+     * 按角色编码取用户 id 列表（跨模块能力：危机事件按等级即时通知书记/管理员）。
+     * 过滤软删用户与软删/停用角色——通知只发给"当前有效"的账号。
+     */
+    List<Long> findUserIdsByRoleCode(String roleCode);
 }

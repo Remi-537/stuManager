@@ -779,7 +779,6 @@ public class AwardServiceImpl implements AwardService {
 
     /**
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
-     *
      * 【踩坑 #22 的"空范围 = 全范围"陷阱】XML 里写的是
      * `&lt;if test="classIds != null and classIds.size() &gt; 0"&gt;`——空列表让条件不成立、
      * 整个范围过滤被跳过 = 辅导员看到全校数据。空范围必须显式变成"不可能匹配的值"。

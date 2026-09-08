@@ -62,7 +62,7 @@ mybatis-plus:
   # SQL 与 Java 分离：映射器 XML 的位置（classpath*: 允许 jar 内/多模块通配）
   mapper-locations: classpath*:mapper/**/*.xml
   # 别名包：XML 里 resultType 可直接写 SysUser（不用写全限定名）
-  type-aliases-package: com.kk.stumanager.module.system.entity,com.kk.stumanager.module.student.entity,com.kk.stumanager.module.leave.entity,com.kk.stumanager.module.disc.entity,com.kk.stumanager.module.aid.entity,com.kk.stumanager.module.party.entity,com.kk.stumanager.module.assess.entity,com.kk.stumanager.module.award.entity
+  type-aliases-package: com.kk.stumanager.module.system.entity,com.kk.stumanager.module.student.entity,com.kk.stumanager.module.leave.entity,com.kk.stumanager.module.disc.entity,com.kk.stumanager.module.aid.entity,com.kk.stumanager.module.party.entity,com.kk.stumanager.module.assess.entity,com.kk.stumanager.module.award.entity,com.kk.stumanager.module.crisis.entity
   configuration:
     # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
     map-underscore-to-camel-case: true

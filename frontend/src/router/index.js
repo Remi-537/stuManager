@@ -22,6 +22,7 @@ const routes = [
       { path: 'party', name: '党团管理', component: () => import('../views/PartyManage.vue'), meta: { perm: 'party:profile:list' } },
       { path: 'assess', name: '综合素质测评', component: () => import('../views/AssessManage.vue'), meta: { perm: 'assess:scheme:list' } },
       { path: 'award', name: '评奖评优', component: () => import('../views/AwardManage.vue'), meta: { perm: 'award:item:list' } },
+      { path: 'crisis', name: '危机处理', component: () => import('../views/CrisisManage.vue'), meta: { perm: 'crisis:incident:list' } },
       { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },
@@ -45,6 +46,7 @@ const PAGES = [
   { path: '/party', perm: 'party:profile:list' },
   { path: '/assess', perm: 'assess:scheme:list' },
   { path: '/award', perm: 'award:item:list' },
+  { path: '/crisis', perm: 'crisis:incident:list' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）
