@@ -1080,12 +1080,21 @@ public class AssessServiceImpl implements AssessService {
             return;
         }
         if (roles.contains("counselor") || roles.contains("student_admin")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+            query.setClassIds(classScopeOrNone(userId));
             return;
         }
         StuStudent student = stuStudentService.findByUserId(userId);
         query.setUserId(student != null ? student.getId() : -1L);
         query.setPublishedOnly(true);
+    }
+
+    /**
+     * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
+     * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
+     */
+    private List<Long> classScopeOrNone(Long userId) {
+        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
+        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
     }
 
     /** 计算过程行载体：学生 → 总分/班级/学院/名次（不落库，算完即弃） */

@@ -478,11 +478,20 @@ public class DiscServiceImpl implements DiscService {
             return;
         }
         if (roles.contains("counselor")) {
-            query.setClassIds(eduClassService.findClassIdsByCounselorId(userId));
+            query.setClassIds(classScopeOrNone(userId));
             return;
         }
         // student 角色（及一切其他角色）：只能看自己的事件——studentId = 登录人对应的档案 id
         StuStudent student = stuStudentService.findByUserId(userId);
         query.setUserId(student != null ? student.getId() : -1L);
+    }
+
+    /**
+     * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
+     * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
+     */
+    private List<Long> classScopeOrNone(Long userId) {
+        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
+        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
     }
 }

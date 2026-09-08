@@ -16,6 +16,7 @@
         <el-menu-item v-if="store.hasPerm('aid:fund:list')" index="/aid">💰 资助管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 党团管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('assess:scheme:list')" index="/assess">📊 综合素质测评</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('award:item:list')" index="/award">🏆 评奖评优</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
       </el-menu>
     </el-aside>
