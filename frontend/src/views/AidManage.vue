@@ -49,8 +49,12 @@
               <el-button v-if="row.status === 1 && store.hasPerm('aid:fund:operate')" link type="warning" @click="handleFundAction(startReviewFundItem, row.id, '开始评审')">开始评审</el-button>
               <el-button v-if="row.status === 2 && store.hasPerm('aid:fund:operate')" link type="info" @click="handleFundAction(finishFundItem, row.id, '结束')">结束</el-button>
               <el-button v-if="row.status === 0 && store.hasPerm('aid:fund:delete')" link type="danger" @click="handleFundDelete(row)">删除</el-button>
-              <!-- 学生报名入口：报名中的项目可直接申请（第 29 课整改 3） -->
-              <el-button v-if="row.status === 1 && store.hasPerm('aid:apply:apply')" link type="success" @click="openApplyFromFund(row)">申请</el-button>
+              <!-- 学生报名入口：报名中的项目可直接申请；已申请过的显示"已申请"（第 29 课整改） -->
+              <template v-if="isStudent">
+                <el-tag v-if="myAppliedItemIds.has(row.id)" type="success" size="small">已申请</el-tag>
+                <el-button v-else-if="row.status === 1 && store.hasPerm('aid:apply:apply')"
+                           link type="success" @click="openApplyFromFund(row)">申请</el-button>
+              </template>
             </template>
           </el-table-column>
         </el-table>
@@ -120,6 +124,9 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="searchApplies">查询</el-button>
+          </el-form-item>
+          <el-form-item class="tip-item">
+            <span class="tip">评审入口在本页行内「评审」按钮：待评议=辅导员 → 待学院审核=书记 → 待学校审定=院长</span>
           </el-form-item>
           <el-form-item class="add-btn">
             <el-button v-if="store.hasPerm('aid:apply:apply')" type="primary" plain @click="openApplyCreate">申请资助</el-button>
@@ -307,6 +314,20 @@ const funds = ref([])
 const fundTotal = ref(0)
 const fundLoading = ref(false)
 const fundQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+
+// 学生已申请的项目 id 集合（用于项目列表显示"已申请"）
+const myAppliedItemIds = ref(new Set())
+
+async function loadMyApplied() {
+  if (!isStudent.value) return
+  try {
+    // 学生查自己的申请列表（aid:apply:list 数据范围为本人），建 fundItemId 集合
+    const page = await pageAidApplications({ pageNum: 1, pageSize: 200 })
+    myAppliedItemIds.value = new Set((page.records || []).map((a) => a.fundItemId))
+  } catch (e) {
+    myAppliedItemIds.value = new Set()
+  }
+}
 
 async function loadFunds() {
   fundLoading.value = true
@@ -499,8 +520,11 @@ async function submitApplyCreate() {
   try {
     await applyAid({ fundItemId: applyForm.fundItemId, reason: applyForm.reason.trim() })
     ElMessage.success('申请已提交（金额与等级已按当前数据快照）')
+    // 立刻把该项目标记为"已申请"（无需刷新页面）
+    myAppliedItemIds.value = new Set([...myAppliedItemIds.value, applyForm.fundItemId])
     applyCreateVisible.value = false
     loadApplies()
+    loadMyApplied()
   } finally { saving.value = false }
 }
 
@@ -531,6 +555,7 @@ async function submitApplyReview() {
 
 onMounted(() => {
   loadFunds()
+  loadMyApplied()   // 学生：标记已申请过的项目
   if (store.hasPerm('aid:difficulty:list')) loadDiffs()
   if (store.hasPerm('aid:apply:list')) loadApplies()
 })
