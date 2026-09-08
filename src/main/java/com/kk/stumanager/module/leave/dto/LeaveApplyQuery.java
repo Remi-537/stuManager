@@ -26,6 +26,14 @@ public class LeaveApplyQuery {
     /** 每页条数（默认 10，上限 100） */
     private Integer pageSize;
 
+    // ===== 前端筛选条件（与数据范围分开命名，避免被 applyScope 覆盖） =====
+
+    /** 学院筛选 */
+    private Long filterCollegeId;
+
+    /** 班级筛选 */
+    private Long filterClassId;
+
     // ===== 以下为 Service 内部字段（数据权限范围条件，不由前端直接传） =====
 
     /** 学院范围（书记"本院"） */

@@ -35,6 +35,8 @@
             <if test="status != null"> r.status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="userId != null"> AND r.student_id = #{userId}</if>
+            <if test="filterCollegeId != null"> AND cl.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
         </where>
         ORDER BY r.id DESC
@@ -51,6 +53,8 @@
             <if test="status != null"> r.status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="userId != null"> AND r.student_id = #{userId}</if>
+            <if test="filterCollegeId != null"> AND cl.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND cl.college_id = #{collegeId}</if>
         </where>
     </select>

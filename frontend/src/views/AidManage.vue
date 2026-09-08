@@ -70,6 +70,16 @@
           <el-form-item label="学生姓名">
             <el-input v-model="diffQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchDiffs" />
           </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="diffQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="diffQuery.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="diffQuery.status" placeholder="全部" clearable style="width: 120px">
               <el-option v-for="(t, c) in DIFF_STATUS" :key="c" :label="t.text" :value="Number(c)" />
@@ -116,6 +126,16 @@
         <el-form inline class="toolbar">
           <el-form-item label="学生姓名">
             <el-input v-model="applyQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchApplies" />
+          </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="applyQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="applyQuery.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
           </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="applyQuery.status" placeholder="全部" clearable style="width: 120px">
@@ -297,6 +317,7 @@ import {
 } from '../api/aid'
 import { useUserStore } from '../stores/user'
 import { pageStudents } from '../api/student'
+import { useStudentFilters } from '../composables/useStudentFilters'
 
 const store = useUserStore()
 const tab = ref('fund')
@@ -391,7 +412,16 @@ async function handleFundDelete(row) {
 const diffs = ref([])
 const diffTotal = ref(0)
 const diffLoading = ref(false)
-const diffQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const diffQuery = reactive({ keyword: '', status: null, filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
+
+// 学院/班级筛选下拉（第 30 课整改 1）
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+  clearStudentFilters,
+} = useStudentFilters()
 
 async function loadDiffs() {
   diffLoading.value = true
@@ -399,6 +429,7 @@ async function loadDiffs() {
     const params = { pageNum: diffQuery.pageNum, pageSize: diffQuery.pageSize }
     if (diffQuery.keyword) params.keyword = diffQuery.keyword
     if (diffQuery.status !== null && diffQuery.status !== undefined) params.status = diffQuery.status
+    appendStudentFilters(params, diffQuery)
     const page = await pageDifficulties(params)
     diffs.value = page.records
     diffTotal.value = page.total
@@ -473,7 +504,7 @@ async function submitDiffReview() {
 const applies = ref([])
 const applyTotal = ref(0)
 const applyLoading = ref(false)
-const applyQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const applyQuery = reactive({ keyword: '', status: null, filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
 const openFunds = ref([])
 
 async function loadApplies() {
@@ -482,6 +513,7 @@ async function loadApplies() {
     const params = { pageNum: applyQuery.pageNum, pageSize: applyQuery.pageSize }
     if (applyQuery.keyword) params.keyword = applyQuery.keyword
     if (applyQuery.status !== null && applyQuery.status !== undefined) params.status = applyQuery.status
+    appendStudentFilters(params, applyQuery)
     const page = await pageAidApplications(params)
     applies.value = page.records
     applyTotal.value = page.total
@@ -554,6 +586,7 @@ async function submitApplyReview() {
 }
 
 onMounted(() => {
+  loadFilterOptions()
   loadFunds()
   loadMyApplied()   // 学生：标记已申请过的项目
   if (store.hasPerm('aid:difficulty:list')) loadDiffs()

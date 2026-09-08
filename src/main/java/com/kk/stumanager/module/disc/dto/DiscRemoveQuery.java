@@ -24,4 +24,12 @@ public class DiscRemoveQuery {
     private Long collegeId;
 
     private Long offset;
+
+    // ===== 前端筛选条件（与数据范围字段分开命名，避免被 applyScope 覆盖） =====
+
+    /** 学院筛选 */
+    private Long filterCollegeId;
+
+    /** 班级筛选 */
+    private Long filterClassId;
 }

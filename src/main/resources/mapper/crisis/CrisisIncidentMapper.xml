@@ -19,6 +19,8 @@
         </if>
         <if test="dateFrom != null"> AND i.occur_time &gt;= #{dateFrom}</if>
         <if test="dateTo != null"> AND i.occur_time &lt; DATE_ADD(#{dateTo}, INTERVAL 1 DAY)</if>
+        <if test="filterCollegeId != null"> AND i.college_id = #{filterCollegeId}</if>
+        <if test="filterClassId != null"> AND i.class_id = #{filterClassId}</if>
         <if test="collegeId != null"> AND i.college_id = #{collegeId}</if>
         <if test="classIds != null and classIds.size() > 0">
             AND i.class_id IN

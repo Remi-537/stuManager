@@ -22,6 +22,16 @@
               <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
             </el-select>
           </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="query.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="query.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="发生时间">
             <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="起" end-placeholder="止" style="width: 240px" />
           </el-form-item>
@@ -241,6 +251,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '../stores/user'
+import { useStudentFilters } from '../composables/useStudentFilters'
 import {
   addAction,
   finishIncident,
@@ -283,13 +294,22 @@ const loading = ref(false)
 const dateRange = ref([])
 const query = reactive({
   keyword: '', incidentType: null, incidentLevel: null, status: null,
+  filterCollegeId: null, filterClassId: null,
   pageNum: 1, pageSize: 10,
 })
+
+// 学院/班级筛选下拉（第 30 课整改 1）
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+} = useStudentFilters()
 
 const load = async () => {
   loading.value = true
   try {
-    const params = { ...query }
+    const params = appendStudentFilters({ ...query }, query)
     if (dateRange.value && dateRange.value.length === 2) {
       params.dateFrom = dateRange.value[0]
       params.dateTo = dateRange.value[1]
@@ -413,6 +433,7 @@ const levelTagType = (l) => ({ 1: 'info', 2: 'warning', 3: 'danger', 4: 'danger'
 const statusTagType = (s) => ({ 0: 'danger', 1: 'warning', 2: 'primary', 3: 'success' }[s] || '')
 
 onMounted(() => {
+  loadFilterOptions()
   load()
   if (store.hasPerm('crisis:incident:stats')) loadStats()
 })

@@ -233,6 +233,11 @@ public class StuStudentController {
         sample.setClassCode("SE2401");
         sample.setEnrollYear("2024");
         sample.setPhone("13800000000");
+        sample.setIdCard("370102200601011234");
+        sample.setNativePlace("山东济南");
+        sample.setDormBuilding("1号楼");
+        sample.setDormRoom("302");
+        sample.setStatusText("在读");
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         String fileName = URLEncoder.encode("学生导入模板.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");

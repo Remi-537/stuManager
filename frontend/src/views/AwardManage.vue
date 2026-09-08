@@ -92,6 +92,16 @@
           <el-form-item label="学生姓名">
             <el-input v-model="appQuery.keyword" placeholder="姓名模糊" clearable style="width: 130px" @keyup.enter="searchApplications" />
           </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="appQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="appQuery.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="状态">
             <el-select v-model="appQuery.status" placeholder="全部" clearable style="width: 120px">
               <el-option v-for="s in appStatusOptions" :key="s.value" :label="s.label" :value="s.value" />
@@ -137,6 +147,16 @@
           </el-form-item>
           <el-form-item label="学生姓名">
             <el-input v-model="reviewQuery.keyword" placeholder="姓名模糊" clearable style="width: 130px" @keyup.enter="loadReviewList" />
+          </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="reviewQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="reviewQuery.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="loadReviewList">查询</el-button>
@@ -300,6 +320,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '../stores/user'
+import { useStudentFilters } from '../composables/useStudentFilters'
 import {
   apply,
   cancelItem,
@@ -437,15 +458,24 @@ const handleDelete = async (row) => {
 const applications = ref([])
 const appTotal = ref(0)
 const appLoading = ref(false)
-const appQuery = reactive({ itemId: null, keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const appQuery = reactive({ itemId: null, keyword: '', status: null, filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
 const applyDialog = ref(false)
 const applyForm = reactive({ itemId: null, studentId: null, applyType: 1, reason: '', materials: '' })
 const studentOptions = ref([])
 
+// 学院/班级筛选下拉（第 30 课整改 1）
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+  clearStudentFilters,
+} = useStudentFilters()
+
 const loadApplications = async () => {
   appLoading.value = true
   try {
-    const data = await pageApplications(appQuery)
+    const data = await pageApplications(appendStudentFilters({ ...appQuery }, appQuery))
     applications.value = data.records
     appTotal.value = data.total
   } finally {
@@ -481,13 +511,13 @@ const submitApply = async () => {
 const reviewList = ref([])
 const reviewTotal = ref(0)
 const reviewLoading = ref(false)
-const reviewQuery = reactive({ itemId: null, keyword: '', pageNum: 1, pageSize: 10 })
+const reviewQuery = reactive({ itemId: null, keyword: '', filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
 
 const loadReviewList = async () => {
   reviewLoading.value = true
   try {
     // 学院级待审（0）+ 学校级待审（1）都要展示，这里按奖项+姓名过滤，状态由前端按行判断
-    const data = await pageApplications({ ...reviewQuery, status: null })
+    const data = await pageApplications(appendStudentFilters({ ...reviewQuery, status: null }, reviewQuery))
     reviewList.value = data.records.filter((r) => r.status === 0 || r.status === 1)
     reviewTotal.value = reviewList.value.length
   } finally {
@@ -532,6 +562,7 @@ const appStatusType = (s) =>
 const resultStatusType = (s) => ({ 0: 'info', 1: 'warning', 2: 'success' }[s] || '')
 
 onMounted(() => {
+  loadFilterOptions()
   loadItems()
   loadApplications()
   loadResults()

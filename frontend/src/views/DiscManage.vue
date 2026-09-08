@@ -7,6 +7,16 @@
           <el-form-item label="学生姓名">
             <el-input v-model="caseQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchCases" />
           </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="caseQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 160px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="caseQuery.filterClassId" placeholder="全部" clearable filterable style="width: 180px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="事件状态">
             <el-select v-model="caseQuery.status" placeholder="全部" clearable style="width: 130px">
               <el-option label="待处理" :value="0" />
@@ -235,6 +245,7 @@ import {
   pageAppeals, handleAppeal, pageRemoves, approveRemove, pageStudents,
 } from '../api/disc'
 import { useUserStore } from '../stores/user'
+import { useStudentFilters } from '../composables/useStudentFilters'
 
 const store = useUserStore()
 // 学生视角：本页展示"我的违纪"（数据范围=本人），空列表显示"暂无违纪记录"
@@ -256,8 +267,17 @@ const fmt = (s) => (s ? String(s).replace('T', ' ') : '-')
 const cases = ref([])
 const caseTotal = ref(0)
 const caseLoading = ref(false)
-const caseQuery = reactive({ keyword: '', status: null, pageNum: 1, pageSize: 10 })
+const caseQuery = reactive({ keyword: '', status: null, filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
 const studentOptions = ref([])
+
+// 学院/班级筛选下拉（第 30 课整改 1）；本页已有 loadStudentOptions（学生下拉），故别名区分
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+  clearStudentFilters,
+} = useStudentFilters()
 
 async function loadCases() {
   caseLoading.value = true
@@ -265,6 +285,7 @@ async function loadCases() {
     const params = { pageNum: caseQuery.pageNum, pageSize: caseQuery.pageSize }
     if (caseQuery.keyword) params.keyword = caseQuery.keyword
     if (caseQuery.status !== null && caseQuery.status !== undefined) params.status = caseQuery.status
+    appendStudentFilters(params, caseQuery)
     const page = await pageDiscCases(params)
     cases.value = page.records
     caseTotal.value = page.total
@@ -274,7 +295,11 @@ async function loadCases() {
 }
 
 function searchCases() { caseQuery.pageNum = 1; loadCases() }
-function resetCaseQuery() { Object.assign(caseQuery, { keyword: '', status: null, pageNum: 1 }); loadCases() }
+function resetCaseQuery() {
+  Object.assign(caseQuery, { keyword: '', status: null, pageNum: 1 })
+  clearStudentFilters(caseQuery)
+  loadCases()
+}
 
 async function loadStudentOptions() {
   try {
@@ -418,6 +443,7 @@ async function submitRemoveApprove() {
 const saving = ref(false)
 
 onMounted(() => {
+  loadFilterOptions()
   loadCases()
   // 按权限条件加载：申诉处理/解除审批接口本身要求对应权限，
   // 无条件加载会让辅导员/学生一进页面就弹"无权限"（第 29 课整改）

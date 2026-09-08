@@ -11,6 +11,11 @@
           <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
         </el-select>
       </el-form-item>
+      <el-form-item label="班级">
+        <el-select v-model="query.filterClassId" placeholder="全部" clearable filterable style="width: 180px">
+          <el-option v-for="c in classes" :key="c.id" :label="c.className" :value="c.id" />
+        </el-select>
+      </el-form-item>
       <el-form-item label="学籍状态">
         <el-select v-model="query.status" placeholder="全部" clearable style="width: 130px">
           <el-option v-for="(text, code) in STATUS_MAP" :key="code" :label="text" :value="Number(code)" />
@@ -199,7 +204,7 @@ const colleges = ref([])
 const classes = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ keyword: '', collegeId: null, status: null, pageNum: 1, pageSize: 10 })
+const query = reactive({ keyword: '', collegeId: null, filterClassId: null, status: null, pageNum: 1, pageSize: 10 })
 
 async function loadStudents() {
   loading.value = true
@@ -207,6 +212,7 @@ async function loadStudents() {
     const params = { pageNum: query.pageNum, pageSize: query.pageSize }
     if (query.keyword) params.keyword = query.keyword
     if (query.collegeId !== null && query.collegeId !== undefined) params.collegeId = query.collegeId
+    if (query.filterClassId) params.filterClassId = query.filterClassId
     if (query.status !== null && query.status !== undefined) params.status = query.status
     const page = await pageStudents(params)
     rows.value = page.records
@@ -239,7 +245,7 @@ function search() {
 }
 
 function resetQuery() {
-  Object.assign(query, { keyword: '', collegeId: null, status: null, pageNum: 1 })
+  Object.assign(query, { keyword: '', collegeId: null, filterClassId: null, status: null, pageNum: 1 })
   loadStudents()
 }
 

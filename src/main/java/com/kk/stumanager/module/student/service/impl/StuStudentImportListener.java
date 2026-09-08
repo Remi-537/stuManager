@@ -95,6 +95,13 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             return;
         }
 
+        // ①.7 学籍状态翻译（第 30 课补齐模板列）：支持 在读/休学/退学/毕业/入伍保留学籍 或 0~4
+        Integer status = translateStatus(row.getStatusText());
+        if (row.getStatusText() != null && !row.getStatusText().isBlank() && status == null) {
+            fail(excelRowNum, row, "学籍状态只能填 在读/休学/退学/毕业/入伍保留学籍 或 0~4");
+            return;
+        }
+
         // ② dry-run 校验模式（第 10.5 课）：只体检不建档——
         //    班级编码能查到且未软删就算通过；真正的建档交给正式导入
         if (dryRun) {
@@ -121,6 +128,12 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         dto.setClassCode(row.getClassCode().trim());   // 编码交给 Service 解析成班级 id
         dto.setEnrollYear(row.getEnrollYear());
         dto.setPhone(row.getPhone());
+        // 第 30 课补齐的模板列
+        dto.setIdCard(trimToNull(row.getIdCard()));
+        dto.setNativePlace(trimToNull(row.getNativePlace()));
+        dto.setDormBuilding(trimToNull(row.getDormBuilding()));
+        dto.setDormRoom(trimToNull(row.getDormRoom()));
+        dto.setStatus(status);
 
         // ④ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
         //    create() 自带 @Transactional → 这一行要么全部成功提交、要么全部回滚
@@ -147,6 +160,26 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         if ("女".equals(s) || "2".equals(s)) return 2;
         if ("0".equals(s)) return 0;
         return null;
+    }
+
+    /** 学籍状态文本 → 编码：在读→0 休学→1 退学→2 毕业→3 入伍保留学籍→4；非法 → null（由调用方报错） */
+    private static Integer translateStatus(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        return switch (raw.trim()) {
+            case "在读", "0" -> 0;
+            case "休学", "1" -> 1;
+            case "退学", "2" -> 2;
+            case "毕业", "3" -> 3;
+            case "入伍保留学籍", "4" -> 4;
+            default -> null;
+        };
+    }
+
+    /** 空白字符串归一成 null（避免把 "" 写进库，影响后续判空逻辑） */
+    private static String trimToNull(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        return s.isEmpty() ? null : s;
     }
 
     /** 全部行读完后回调：收尾逻辑写这里（比如发站内信通知导入完成——后续课的作业） */

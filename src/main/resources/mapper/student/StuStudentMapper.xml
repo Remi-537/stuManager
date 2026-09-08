@@ -25,6 +25,8 @@
                      OR u.username LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="classId != null"> AND s.class_id = #{classId}</if>
+            <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
             <if test="status != null"> AND s.status = #{status}</if>
             <if test="userId != null"> AND s.user_id = #{userId}</if>
@@ -50,6 +52,8 @@
                      OR u.username LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="classId != null"> AND s.class_id = #{classId}</if>
+            <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
             <if test="status != null"> AND s.status = #{status}</if>
             <if test="userId != null"> AND s.user_id = #{userId}</if>

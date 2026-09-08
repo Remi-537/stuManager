@@ -209,8 +209,12 @@ class StuStudentServiceTest {
         stuStudentService.create(out);
 
         // 院长（计算机学院 1）视角断言：本院全见、外院不可见（范围断言，踩坑 #24）
+        // 【pageSize 显式放大】默认 10 条分页 + ORDER BY id ASC：库里学生变多后，
+        // 本用例新造的学生会掉出第一页 → 断言假失败（用户导入真实学生后果然踩到）
         loginDean();
-        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        StuStudentQuery q = new StuStudentQuery();
+        q.setPageSize(100);
+        PageResult<StuStudentVO> page = stuStudentService.page(q);
         List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
         assertThat(nos).contains(no1, no2);          // 本院学生全见
         assertThat(nos).doesNotContain(noOut);       // 外院学生不可见
@@ -285,7 +289,10 @@ class StuStudentServiceTest {
 
         StpUtil.logout();
         StpUtil.login(secretaryId);
-        PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
+        // 同上：显式放大 pageSize，避免被默认 10 条分页截断
+        StuStudentQuery q = new StuStudentQuery();
+        q.setPageSize(100);
+        PageResult<StuStudentVO> page = stuStudentService.page(q);
         assertThat(page.getRecords()).allMatch(vo -> vo.getCollegeId() != null && vo.getCollegeId() == 1L);
         List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
         assertThat(nos).contains(noE).doesNotContain(noF);

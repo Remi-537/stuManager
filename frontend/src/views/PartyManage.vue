@@ -15,6 +15,16 @@
           <el-option label="学生" :value="2" />
         </el-select>
       </el-form-item>
+      <el-form-item label="学院">
+        <el-select v-model="query.filterCollegeId" placeholder="全部" clearable filterable style="width: 160px">
+          <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="班级">
+        <el-select v-model="query.filterClassId" placeholder="全部" clearable filterable style="width: 180px">
+          <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetQuery">重置</el-button>
@@ -162,6 +172,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { pagePartyProfiles, createPartyProfile, advancePartyProfile, branchOptions, updatePartyProfile, deletePartyProfile } from '../api/party'
 import { pageStudents } from '../api/disc'
 import { userOptions } from '../api/user'
+import { useStudentFilters } from '../composables/useStudentFilters'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -177,7 +188,16 @@ const STAGE_TEXTS = { 1: '入党申请人', 2: '积极分子', 3: '发展对象'
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ keyword: '', profileType: null, personType: null, pageNum: 1, pageSize: 10 })
+const query = reactive({ keyword: '', profileType: null, personType: null, filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
+
+// 学院/班级筛选下拉（第 30 课整改 1）
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+  clearStudentFilters,
+} = useStudentFilters()
 
 async function loadRows() {
   loading.value = true
@@ -186,13 +206,14 @@ async function loadRows() {
     if (query.keyword) params.keyword = query.keyword
     if (query.profileType !== null && query.profileType !== undefined) params.profileType = query.profileType
     if (query.personType !== null && query.personType !== undefined) params.personType = query.personType
+    appendStudentFilters(params, query)
     const page = await pagePartyProfiles(params)
     rows.value = page.records
     total.value = page.total
   } finally { loading.value = false }
 }
 function search() { query.pageNum = 1; loadRows() }
-function resetQuery() { Object.assign(query, { keyword: '', profileType: null, personType: null, pageNum: 1 }); loadRows() }
+function resetQuery() { Object.assign(query, { keyword: '', profileType: null, personType: null, pageNum: 1 }); clearStudentFilters(query); loadRows() }
 
 // ===== 建档 =====
 const createVisible = ref(false)
@@ -281,7 +302,10 @@ async function submitAdvance() {
   } finally { saving.value = false }
 }
 
-onMounted(loadRows)
+onMounted(() => {
+  loadFilterOptions()
+  loadRows()
+})
 </script>
 
 <style scoped>

@@ -57,6 +57,8 @@
             l.deleted = 0
             <if test="status != null"> AND l.status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN
@@ -77,6 +79,8 @@
             l.deleted = 0
             <if test="status != null"> AND l.status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
+            <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
             <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN

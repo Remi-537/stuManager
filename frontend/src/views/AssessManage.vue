@@ -162,6 +162,16 @@
           <el-form-item label="学生姓名">
             <el-input v-model="resultQuery.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="searchResults" />
           </el-form-item>
+          <el-form-item label="学院">
+            <el-select v-model="resultQuery.filterCollegeId" placeholder="全部" clearable filterable style="width: 150px">
+              <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="班级">
+            <el-select v-model="resultQuery.filterClassId" placeholder="全部" clearable filterable style="width: 170px">
+              <el-option v-for="c in filterClasses" :key="c.id" :label="c.className" :value="c.id" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" @click="searchResults">查询</el-button>
           </el-form-item>
@@ -287,6 +297,7 @@ import {
   pageResults, publishResult, publicizeResult, pageStudents,
 } from '../api/assess'
 import { useUserStore } from '../stores/user'
+import { useStudentFilters } from '../composables/useStudentFilters'
 
 const store = useUserStore()
 // 学生视角：本页只保留"结果查询"，方案与打分录入不对学生开放（学生走 /my-assess 只读页）
@@ -545,7 +556,15 @@ async function doImport() {
 const results = ref([])
 const resultTotal = ref(0)
 const resultLoading = ref(false)
-const resultQuery = reactive({ schemeId: null, keyword: '', pageNum: 1, pageSize: 10 })
+const resultQuery = reactive({ schemeId: null, keyword: '', filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
+
+// 学院/班级筛选下拉（第 30 课整改 1）
+const {
+  colleges: filterColleges,
+  classes: filterClasses,
+  loadStudentOptions: loadFilterOptions,
+  appendStudentFilters,
+} = useStudentFilters()
 
 async function loadResults() {
   if (!resultQuery.schemeId) { results.value = []; resultTotal.value = 0; return }
@@ -553,6 +572,7 @@ async function loadResults() {
   try {
     const params = { schemeId: resultQuery.schemeId, pageNum: resultQuery.pageNum, pageSize: resultQuery.pageSize }
     if (resultQuery.keyword) params.keyword = resultQuery.keyword
+    appendStudentFilters(params, resultQuery)
     const page = await pageResults(params)
     results.value = page.records
     resultTotal.value = page.total
@@ -561,6 +581,7 @@ async function loadResults() {
 function searchResults() { resultQuery.pageNum = 1; loadResults() }
 
 onMounted(async () => {
+  loadFilterOptions()
   await loadSchemes()
   await loadTree()
   await loadStudents()

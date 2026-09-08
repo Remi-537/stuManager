@@ -43,4 +43,24 @@ public class StuStudentImport {
     /** 联系电话。第 6 列 */
     @ExcelProperty(value = "联系电话", index = 5)
     private String phone;
+
+    /** 身份证号（可空，最长 18 位）。第 7 列 */
+    @ExcelProperty(value = "身份证号", index = 6)
+    private String idCard;
+
+    /** 生源地（可空，如 山东济南）。第 8 列 */
+    @ExcelProperty(value = "生源地", index = 7)
+    private String nativePlace;
+
+    /** 宿舍楼（可空）。第 9 列 */
+    @ExcelProperty(value = "宿舍楼", index = 8)
+    private String dormBuilding;
+
+    /** 宿舍号（可空）。第 10 列 */
+    @ExcelProperty(value = "宿舍号", index = 9)
+    private String dormRoom;
+
+    /** 学籍状态：在读/休学/退学/毕业/入伍保留学籍（可空，默认在读）。第 11 列 */
+    @ExcelProperty(value = "学籍状态", index = 10)
+    private String statusText;
 }

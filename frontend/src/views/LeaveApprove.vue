@@ -14,6 +14,16 @@
       <el-form-item label="学生姓名">
         <el-input v-model="query.keyword" placeholder="姓名模糊" clearable style="width: 140px" @keyup.enter="search" />
       </el-form-item>
+      <el-form-item label="学院">
+        <el-select v-model="query.filterCollegeId" placeholder="全部" clearable filterable style="width: 160px">
+          <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="班级">
+        <el-select v-model="query.filterClassId" placeholder="全部" clearable filterable style="width: 180px">
+          <el-option v-for="c in classes" :key="c.id" :label="c.className" :value="c.id" />
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="resetQuery">重置</el-button>
@@ -74,6 +84,8 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { pageApproveLeaves, approveLeave } from '../api/leave'
+import { collegeOptions } from '../api/college'
+import { classOptions } from '../api/class'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -93,7 +105,15 @@ const fmt = (s) => (s ? String(s).replace('T', ' ') : '-')
 const rows = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ status: defaultStatus(), keyword: '', pageNum: 1, pageSize: 10 })
+const query = reactive({ status: defaultStatus(), keyword: '', filterCollegeId: null, filterClassId: null, pageNum: 1, pageSize: 10 })
+
+// 学院/班级下拉（登录即可的 options 接口）
+const colleges = ref([])
+const classes = ref([])
+async function loadOptions() {
+  try { colleges.value = await collegeOptions() } catch (e) { colleges.value = [] }
+  try { classes.value = await classOptions() } catch (e) { classes.value = [] }
+}
 
 function defaultStatus() {
   if (store.roles.includes('dean')) return null
@@ -108,6 +128,8 @@ async function loadRows() {
     const params = { pageNum: query.pageNum, pageSize: query.pageSize }
     if (query.status !== null && query.status !== undefined) params.status = query.status
     if (query.keyword) params.keyword = query.keyword
+    if (query.filterCollegeId) params.filterCollegeId = query.filterCollegeId
+    if (query.filterClassId) params.filterClassId = query.filterClassId
     const page = await pageApproveLeaves(params)
     rows.value = page.records
     total.value = page.total
@@ -124,6 +146,8 @@ function search() {
 function resetQuery() {
   query.status = defaultStatus()
   query.keyword = ''
+  query.filterCollegeId = null
+  query.filterClassId = null
   query.pageNum = 1
   loadRows()
 }
@@ -159,7 +183,10 @@ async function submitApprove() {
 
 // ===== 销假（第 29 课已移除：业务与数据库同步下线） =====
 
-onMounted(loadRows)
+onMounted(() => {
+  loadOptions()
+  loadRows()
+})
 </script>
 
 <style scoped>

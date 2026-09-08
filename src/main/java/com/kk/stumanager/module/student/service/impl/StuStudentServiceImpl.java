@@ -168,6 +168,11 @@ public class StuStudentServiceImpl implements StuStudentService {
             }
             // 数据权限复核（写路径）：只能把学生建到自己范围内的班级（评审修复：防辅导员把学生建到别人班）
             assertClassInScope(dto.getClassId());
+            // ⑤.5 归属学院同步（第 30 课修复）：sys_user.college_id ← 班级所属学院
+            // 否则导入/建档出来的学生，用户管理里"归属学院"是空的（学生档案能看到学院是因为五表 JOIN 出来的）
+            SysUserUpdate collegeUpd = new SysUserUpdate();
+            collegeUpd.setCollegeId(c.getCollegeId());
+            sysUserService.update(userId, collegeUpd);
         }
         // ⑥ 组装档案实体并落库（gender/status 空→默认 0）
         StuStudent s = new StuStudent();
@@ -202,6 +207,10 @@ public class StuStudentServiceImpl implements StuStudentService {
             }
             // 数据权限复核（写路径）：转班目标必须在自己范围内（评审修复：防把学生转出本院/本班）
             assertClassInScope(dto.getClassId());
+            // ⑤.5 转班时同步账号归属学院（第 30 课修复）：与班级保持一致，避免用户管理与档案两处学院漂移
+            SysUserUpdate collegeUpd = new SysUserUpdate();
+            collegeUpd.setCollegeId(c.getCollegeId());
+            sysUserService.update(vo.getUserId(), collegeUpd);
         }
         // ③ 「基于查出的实体改造」：只覆盖可改字段；userId 是引用键，故意不 set
         StuStudent s = stuStudentMapper.findByIdAny(id);
