@@ -321,7 +321,8 @@ const openReport = () => {
   Object.assign(reportForm, emptyReport())
   const now = new Date()
   const pad = (n) => String(n).padStart(2, '0')
-  reportForm.occurTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:00`
+  // 默认值必须与后端契约一致：LocalDateTime 用 ISO-8601（T 分隔），不能用空格（踩坑 #29）
+  reportForm.occurTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:00`
   studentOptions.value = []
   reportDialog.value = true
 }
@@ -356,7 +357,8 @@ const openAction = (row) => {
   Object.assign(actionForm, { incidentId: row.id, actionTime: '', measure: '', effect: '' })
   const now = new Date()
   const pad = (n) => String(n).padStart(2, '0')
-  actionForm.actionTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:00`
+  // 同上：ISO-8601（T 分隔）
+  actionForm.actionTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:00`
   actionDialog.value = true
 }
 const submitAction = async () => {
