@@ -53,6 +53,11 @@
         DELETE FROM sys_user_role WHERE role_id = #{roleId}
     </delete>
 
+    <!-- 清理角色-菜单关联（彻底删除角色前调用；角色 id 不复用，但孤儿行会污染审计与统计） -->
+    <delete id="deleteRoleMenuByRoleId">
+        DELETE FROM sys_role_menu WHERE role_id = #{roleId}
+    </delete>
+
     <!-- 用户拥有角色：过滤软删角色（软删后权限立即失效） -->
     <select id="findRolesByUserId" resultType="SysRole">
         SELECT r.id, r.role_code, r.role_name, r.sort, r.status, r.deleted, r.remark, r.create_time

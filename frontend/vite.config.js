@@ -11,9 +11,6 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
         configure: (proxy) => {
-          proxy.on('proxyReq', (proxyReq, req) => {
-            console.log('[Proxy]', req.url, '→', 'http://localhost:8080' + proxyReq.path)
-          })
           proxy.on('error', (err, req, res) => {
             console.error('[Proxy Error]', err)
           })

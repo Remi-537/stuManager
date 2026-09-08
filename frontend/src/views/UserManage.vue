@@ -24,6 +24,7 @@
         <el-button @click="resetQuery">重置</el-button>
       </el-form-item>
       <el-form-item class="batch-btns">
+        <el-button v-if="store.hasPerm('system:user:add')" type="primary" plain @click="openCreate">新增用户</el-button>
         <el-button type="danger" plain :disabled="!selectedIds.length" @click="handleBatchSoft">批量删除</el-button>
         <el-button type="danger" :disabled="!selectedIds.length" @click="handleBatchHard">批量彻底删除</el-button>
       </el-form-item>
@@ -41,6 +42,11 @@
           <el-tag :type="row.userType === 1 ? 'warning' : 'success'" size="small">
             {{ row.userType === 1 ? '教师' : '学生' }}
           </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="归属学院" width="130">
+        <template #default="{ row }">
+          {{ collegeName(row.collegeId) || '-' }}
         </template>
       </el-table-column>
       <el-table-column label="角色" min-width="140">
@@ -80,6 +86,7 @@
         <el-descriptions-item label="登录账号">{{ detail.username }}</el-descriptions-item>
         <el-descriptions-item label="姓名">{{ detail.realName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="类型">{{ detail.userType === 1 ? '教师' : '学生' }}</el-descriptions-item>
+        <el-descriptions-item label="归属学院">{{ collegeName(detail.collegeId) || '-' }}</el-descriptions-item>
         <el-descriptions-item label="角色">{{ detail.roles?.join('、') || '未分配' }}</el-descriptions-item>
         <el-descriptions-item label="联系电话">{{ detail.phone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="邮箱">{{ detail.email || '-' }}</el-descriptions-item>
@@ -103,6 +110,11 @@
         <el-form-item label="学号/工号">
           <el-input v-model="editForm.userNo" placeholder="学生填学号，教师填工号" />
         </el-form-item>
+        <el-form-item label="归属学院（教师数据范围依赖此字段）">
+          <el-select v-model="editForm.collegeId" placeholder="可不选" clearable style="width: 100%">
+            <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="联系电话">
           <el-input v-model="editForm.phone" placeholder="请输入联系电话" />
         </el-form-item>
@@ -119,6 +131,58 @@
       <template #footer>
         <el-button @click="editVisible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="handleEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新增用户：POST /system/user（可指定身份/学院/初始角色） -->
+    <el-dialog v-model="createVisible" title="新增用户" width="520px">
+      <el-form ref="createFormRef" :model="createForm" :rules="createRules" label-position="top">
+        <el-form-item label="登录账号" prop="username">
+          <el-input v-model="createForm.username" placeholder="3~50 位，唯一" />
+        </el-form-item>
+        <el-form-item label="初始密码" prop="password">
+          <el-input v-model="createForm.password" type="password" show-password placeholder="6~100 位" />
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="createForm.realName" placeholder="请输入姓名" />
+        </el-form-item>
+        <el-form-item label="用户类型">
+          <el-radio-group v-model="createForm.userType">
+            <el-radio :value="1">教师</el-radio>
+            <el-radio :value="2">学生</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="学号/工号">
+          <el-input v-model="createForm.userNo" placeholder="学生填学号，教师填工号" />
+        </el-form-item>
+        <el-form-item label="归属学院（教师数据范围依赖此字段）">
+          <el-select v-model="createForm.collegeId" placeholder="可不选" clearable style="width: 100%">
+            <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="联系电话">
+          <el-input v-model="createForm.phone" />
+        </el-form-item>
+        <el-form-item label="邮箱">
+          <el-input v-model="createForm.email" />
+        </el-form-item>
+        <el-form-item label="初始角色（可多选，也可稍后分配）">
+          <el-checkbox-group v-model="createForm.roleIds">
+            <el-checkbox v-for="r in roles" :key="r.id" :value="r.id" class="role-item">
+              {{ r.roleName }}（{{ r.roleCode }}）
+            </el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-radio-group v-model="createForm.status">
+            <el-radio :value="0">正常</el-radio>
+            <el-radio :value="1">停用</el-radio>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="handleCreate">创建</el-button>
       </template>
     </el-dialog>
 
@@ -141,10 +205,11 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  pageUsers, getUser, updateUser, assignRoles,
+  pageUsers, getUser, updateUser, createUser, assignRoles,
   deleteUser, hardDeleteUser, batchDeleteUsers, batchHardDeleteUsers,
 } from '../api/user'
 import { listRoles } from '../api/role'
+import { pageColleges } from '../api/college'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -213,6 +278,46 @@ async function handleBatchHard() {
   loadUsers()
 }
 
+// ===== 新增用户 =====
+const createVisible = ref(false)
+const createFormRef = ref()
+const colleges = ref([])
+const emptyCreateForm = () => ({
+  username: '', password: '', realName: '', userType: 1, userNo: '',
+  collegeId: null, phone: '', email: '', roleIds: [], status: 0,
+})
+const createForm = reactive(emptyCreateForm())
+const createRules = {
+  username: [
+    { required: true, message: '登录账号不能为空', trigger: 'blur' },
+    { min: 3, max: 50, message: '长度需在 3~50 之间', trigger: 'blur' },
+  ],
+  password: [
+    { required: true, message: '初始密码不能为空', trigger: 'blur' },
+    { min: 6, max: 100, message: '长度需在 6~100 之间', trigger: 'blur' },
+  ],
+}
+
+async function openCreate() {
+  Object.assign(createForm, emptyCreateForm())
+  if (!roles.value.length) roles.value = await listRoles()
+  await loadColleges()
+  createVisible.value = true
+}
+
+async function handleCreate() {
+  await createFormRef.value.validate()
+  saving.value = true
+  try {
+    await createUser({ ...createForm })
+    ElMessage.success('新增用户成功')
+    createVisible.value = false
+    search()
+  } finally {
+    saving.value = false
+  }
+}
+
 // ===== 详情 / 编辑 / 删除 =====
 const detailVisible = ref(false)
 const detail = ref(null)
@@ -223,20 +328,21 @@ async function openDetail(row) {
 
 const editVisible = ref(false)
 const saving = ref(false)
-const editForm = reactive({ id: null, realName: '', userType: 2, userNo: '', phone: '', email: '', status: 0 })
+const editForm = reactive({ id: null, realName: '', userType: 2, userNo: '', collegeId: null, phone: '', email: '', status: 0 })
 function openEdit(row) {
   Object.assign(editForm, {
     id: row.id, realName: row.realName, userType: row.userType, userNo: row.userNo,
-    phone: row.phone, email: row.email, status: row.status,
+    collegeId: row.collegeId, phone: row.phone, email: row.email, status: row.status,
   })
+  loadColleges()
   editVisible.value = true
 }
 
 async function handleEdit() {
   saving.value = true
   try {
-    const { id, realName, userType, userNo, phone, email, status } = editForm
-    await updateUser(id, { realName, userType, userNo, phone, email, status })
+    const { id, realName, userType, userNo, collegeId, phone, email, status } = editForm
+    await updateUser(id, { realName, userType, userNo, collegeId, phone, email, status })
     ElMessage.success('保存成功')
     editVisible.value = false
     loadUsers()
@@ -292,7 +398,24 @@ async function handleAssign() {
   }
 }
 
-onMounted(loadUsers)
+// ===== 学院下拉（教师"归属学院"用；无权限时静默降级为不可选） =====
+async function loadColleges() {
+  if (colleges.value.length) return
+  try {
+    const page = await pageColleges({ pageNum: 1, pageSize: 100 })
+    colleges.value = page.records || []
+  } catch (e) {
+    colleges.value = []
+  }
+}
+function collegeName(id) {
+  return colleges.value.find((c) => c.id === id)?.collegeName
+}
+
+onMounted(() => {
+  loadUsers()
+  loadColleges()
+})
 </script>
 
 <style scoped>

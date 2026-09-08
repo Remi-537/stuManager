@@ -89,7 +89,9 @@ public class SysRoleServiceImpl implements SysRoleService {
         }
         // 第一步：清理用户-角色关联（防止孤儿数据）
         sysRoleMapper.deleteUserRoleByRoleId(id);
-        // 第二步：物理删除角色（事务包住，两步同生共死）
+        // 第二步：清理角色-菜单关联（否则 sys_role_menu 留下指向已删角色的孤儿行）
+        sysRoleMapper.deleteRoleMenuByRoleId(id);
+        // 第三步：物理删除角色（事务包住，三步同生共死）
         sysRoleMapper.deleteById(id);
     }
 

@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.system.dto.SysUserCreate;
 import com.kk.stumanager.module.system.dto.SysUserLogin;
 import com.kk.stumanager.module.system.dto.SysUserQuery;
 import com.kk.stumanager.module.system.dto.SysUserRegister;
@@ -129,6 +130,40 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     public SysUser findByUsername(String username) {
         return sysUserMapper.findByUsername(username);
+    }
+
+    /**
+     * 管理员新增用户（第 27 课补齐）。
+     *
+     * 【知识点：为什么"建用户 + 绑角色"要放一个事务】
+     *   用户行和用户-角色关联行必须同时成功：只建了用户没绑角色，会出现"能登录但什么都看不到"
+     *   的半成品账号；只绑角色没建用户更不可能。@Transactional 把两步绑成一个原子操作。
+     */
+    @Override
+    @Transactional
+    public Long create(SysUserCreate dto) {
+        // ① 账号查重（数据库唯一键是最后防线，这里先给友好提示）
+        if (sysUserMapper.countByUsername(dto.getUsername()) > 0) {
+            throw new BusinessException("登录账号已存在: " + dto.getUsername());
+        }
+        // ② 组装并落库（密码必须 BCrypt 加密，明文永不入库）
+        SysUser user = new SysUser();
+        user.setUsername(dto.getUsername());
+        user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
+        user.setRealName(dto.getRealName());
+        user.setUserType(dto.getUserType() == null ? 1 : dto.getUserType());   // 默认教师
+        user.setUserNo(dto.getUserNo());
+        user.setCollegeId(dto.getCollegeId());
+        user.setPhone(dto.getPhone());
+        user.setEmail(dto.getEmail());
+        user.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
+        user.setCreateTime(LocalDateTime.now());
+        sysUserMapper.insert(user);
+        // ③ 可选初始角色（覆盖式绑定；不传则建一个无角色账号，稍后手动分配）
+        if (dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()) {
+            assignRoles(user.getId(), dto.getRoleIds());
+        }
+        return user.getId();
     }
 
     @Override

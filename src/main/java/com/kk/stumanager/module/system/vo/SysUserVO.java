@@ -23,6 +23,9 @@ public class SysUserVO {
     /** 业务编号：学生=学号，教师=工号 */
     private String userNo;
 
+    /** 归属学院ID（教师的数据范围依赖此字段；前端用学院下拉回显名称） */
+    private Long collegeId;
+
     /** 联系电话 */
     private String phone;
 

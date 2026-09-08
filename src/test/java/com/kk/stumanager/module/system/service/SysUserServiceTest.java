@@ -2,10 +2,12 @@ package com.kk.stumanager.module.system.service;
 
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.module.system.dto.SysUserCreate;
 import com.kk.stumanager.module.system.dto.SysUserLogin;
 import com.kk.stumanager.module.system.dto.SysUserQuery;
 import com.kk.stumanager.module.system.dto.SysUserRegister;
 import com.kk.stumanager.module.system.dto.SysUserUpdate;
+import com.kk.stumanager.module.system.entity.SysRole;
 import com.kk.stumanager.module.system.entity.SysUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,9 @@ class SysUserServiceTest {
 
     @Autowired
     private SysUserService sysUserService;   // 注入被测对象
+
+    @Autowired
+    private SysRoleService sysRoleService;   // 新增用户测试要绑定真实角色
 
     @Test
     @DisplayName("注册-应默认学生身份并加密密码")
@@ -165,5 +170,51 @@ class SysUserServiceTest {
         assertThat(user.getPhone()).isEqualTo("13800000000");
         assertThat(user.getUserType()).isEqualTo(2);
         assertThat(user.getStatus()).isZero();
+    }
+
+    @Test
+    @DisplayName("新增-管理员建号可指定身份/学院/初始角色，密码加密")
+    void create_shouldSetTypeCollegeAndRoles() {
+        // Arrange：找一个真实角色（辅导员）用于初始绑定
+        Long counselorRoleId = sysRoleService.findAll().stream()
+                .filter(r -> "counselor".equals(r.getRoleCode()))
+                .map(SysRole::getId).findFirst().orElseThrow();
+
+        String username = "ut_create_" + System.currentTimeMillis();
+        SysUserCreate dto = new SysUserCreate();
+        dto.setUsername(username);
+        dto.setPassword("123456");
+        dto.setRealName("新增教师");
+        dto.setUserType(1);
+        dto.setUserNo("T" + System.currentTimeMillis());
+        dto.setCollegeId(1L);
+        dto.setRoleIds(List.of(counselorRoleId));
+
+        // Act
+        Long id = sysUserService.create(dto);
+
+        // Assert：身份/学院/密码/角色全部落到位
+        assertThat(id).isNotNull();
+        SysUser user = sysUserService.findById(id);
+        assertThat(user.getUserType()).isEqualTo(1);              // 管理员建号默认教师（此处显式传 1）
+        assertThat(user.getCollegeId()).isEqualTo(1L);            // 教师数据范围依赖学院
+        assertThat(user.getStatus()).isZero();
+        assertThat(user.getPassword()).startsWith("$2a$");        // BCrypt 密文
+        assertThat(user.getPassword()).isNotEqualTo("123456");
+        assertThat(sysUserService.findRoleCodes(id)).contains("counselor");
+    }
+
+    @Test
+    @DisplayName("新增-重复账号应抛业务异常")
+    void create_duplicateUsername_shouldThrow() {
+        String username = "ut_create_dup_" + System.currentTimeMillis();
+        SysUserCreate dto = new SysUserCreate();
+        dto.setUsername(username);
+        dto.setPassword("123456");
+        sysUserService.create(dto);
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> sysUserService.create(dto));
+        assertThat(ex.getMessage()).contains("已存在");
     }
 }

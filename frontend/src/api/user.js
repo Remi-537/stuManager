@@ -9,6 +9,9 @@ export const getUser = (id) => http.get(`/system/user/${id}`)
 /** 管理员编辑用户 */
 export const updateUser = (id, data) => http.put(`/system/user/${id}`, data)
 
+/** 管理员新增用户（可指定身份/学院/初始角色） */
+export const createUser = (data) => http.post('/system/user', data)
+
 /** 覆盖式分配角色 */
 export const assignRoles = (id, roleIds) => http.post(`/system/user/${id}/roles`, roleIds)
 

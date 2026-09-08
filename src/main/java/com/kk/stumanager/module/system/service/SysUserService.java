@@ -2,6 +2,7 @@ package com.kk.stumanager.module.system.service;
 
 import com.kk.stumanager.module.system.dto.SysUserLogin;
 import com.kk.stumanager.module.system.dto.SysUserQuery;
+import com.kk.stumanager.module.system.dto.SysUserCreate;
 import com.kk.stumanager.module.system.dto.SysUserRegister;
 import com.kk.stumanager.module.system.dto.SysUserUpdate;
 import com.kk.stumanager.common.result.PageResult;
@@ -35,6 +36,14 @@ public interface SysUserService {
     SysUser findById(Long id);
 
     Long register(SysUserRegister dto);
+
+    /**
+     * 管理员新增用户（第 27 课补齐）：账号查重 + BCrypt 加密 + 可选初始角色。
+     * 与 register 的区别：可指定身份/学院/角色，且需 system:user:add 权限（Controller 注解）。
+     *
+     * @return 新用户 id；账号已存在抛 400
+     */
+    Long create(SysUserCreate dto);
 
     SysUser findByUsername(String username);
 

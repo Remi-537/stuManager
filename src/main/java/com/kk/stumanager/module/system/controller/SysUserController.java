@@ -7,6 +7,7 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.module.system.dto.SysUserCreate;
 import com.kk.stumanager.module.system.dto.SysUserQuery;
 import com.kk.stumanager.module.system.dto.SysUserUpdate;
 import com.kk.stumanager.module.system.entity.SysUser;
@@ -46,6 +47,24 @@ public class SysUserController {
 
     public SysUserController(SysUserService sysUserService) {
         this.sysUserService = sysUserService;
+    }
+
+    /**
+     * 新增用户（管理员建号：可指定身份/学院/初始角色）
+     *
+     * 权限要求：需登录且拥有 system:user:add 权限。
+     *
+     * @param dto 新增入参：username/password 必填，realName/userType/userNo/collegeId/phone/email/roleIds/status 可选
+     * @return 统一返回体，data 为新用户 ID；账号已存在时 code=400
+     * @apiNote POST /system/user（需登录且拥有 system:user:add 权限）
+     */
+    @SaCheckPermission("system:user:add")
+    @OperationLog(module = "系统管理", action = "新增用户")
+    @PostMapping("/user")
+    public Result<Long> create(@RequestBody @Valid SysUserCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[新增用户 {}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getUsername(), IPUtils.getClientIp(request));
+        return Result.success(sysUserService.create(dto));
     }
 
     /**

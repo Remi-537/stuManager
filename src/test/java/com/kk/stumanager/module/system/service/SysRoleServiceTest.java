@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -24,6 +25,9 @@ class SysRoleServiceTest {
 
     @Autowired
     private SysRoleService sysRoleService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     @DisplayName("查询-初始六个角色")
@@ -84,5 +88,31 @@ class SysRoleServiceTest {
     void findRolesByUserId_shouldReturnAdminForAdminUser() {
         List<SysRole> roles = sysRoleService.findRolesByUserId(1L);
         assertThat(roles).extracting(SysRole::getRoleCode).contains("admin");
+    }
+
+    @Test
+    @DisplayName("彻底删除-清理角色菜单关联（不留孤儿授权行）")
+    void deleteHard_shouldCleanRoleMenu() {
+        // Arrange：建角色并手工挂一条菜单授权
+        String code = "ut_role_hard_" + System.currentTimeMillis();
+        SysRoleCreate dto = new SysRoleCreate();
+        dto.setRoleCode(code);
+        dto.setRoleName("待彻底删除");
+        Long id = sysRoleService.create(dto);
+        jdbcTemplate.update("INSERT INTO sys_role_menu (role_id, menu_id) VALUES (?, ?)", id, 1L);
+        assertThat(countRoleMenu(id)).isEqualTo(1);
+
+        // Act
+        sysRoleService.deleteHard(id);
+
+        // Assert：角色行没了，授权行也没了（否则 sys_role_menu 留下孤儿）
+        assertThat(countRoleMenu(id)).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_role WHERE id = ?", Long.class, id)).isZero();
+    }
+
+    private long countRoleMenu(Long roleId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sys_role_menu WHERE role_id = ?", Long.class, roleId);
     }
 }
