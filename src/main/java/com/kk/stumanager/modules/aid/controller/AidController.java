@@ -32,14 +32,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 资助工作/资助项目
- *
- * @module 学工管理系统
- *
- * 资助项目（发布/评审/结束状态机）、困难认定、资助申请与多级评审。
- * 完整 URL = {context-path}/aid/...（dev=/api-dev，prod=/api）。
- */
+/** 资助项目 */
 @Slf4j
 @Validated
 @RestController
@@ -54,12 +47,11 @@ public class AidController {
 
     // ===== 资助项目 =====
 
+    // 权限：需登录且拥有 aid:fund:list 权限（全员可见项目）。
     /**
      * 查询资助项目列表
      *
      * 分页返回，records 为当前页的资助项目。
-     *
-     * 权限要求：需登录且拥有 aid:fund:list 权限（全员可见项目）。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 项目名称模糊匹配（可空）；
      *              fundType 项目类型筛选（可空，字典 fund_type 编码）；status 项目状态筛选（可空，0草稿 1报名中 2评审中 3已结束，不传=全部）；
@@ -74,10 +66,9 @@ public class AidController {
         return Result.success(aidService.fundPage(query));
     }
 
+    // 权限：需登录且拥有 aid:fund:add 权限（管理员）。
     /**
      * 创建资助项目
-     *
-     * 权限要求：需登录且拥有 aid:fund:add 权限（管理员）。
      *
      * @param dto 创建入参（必填）：itemName 项目名称（必填，≤100 字符）；
      *            fundType 项目类型（必填，字典 fund_type：grant助学金/inspire励志奖学金/subsidy困难补助/reduction学费减免/loan助学贷款，≤50 字符）；
@@ -97,12 +88,11 @@ public class AidController {
         return Result.success(aidService.createFundItem(dto));
     }
 
+    // 权限：需登录且拥有 aid:fund:update 权限（管理员）。
     /**
      * 编辑资助项目
      *
      * 仅草稿状态可编辑。
-     *
-     * 权限要求：需登录且拥有 aid:fund:update 权限（管理员）。
      *
      * @param id  项目 ID（必填，路径参数，取值 ≥1）
      * @param dto 可编辑字段（必填，同创建接口字段与约束）：itemName/fundType/academicYear/quota/amount/difficultyLevel/startDate/endDate/remark
@@ -120,12 +110,11 @@ public class AidController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 aid:fund:delete 权限（管理员）。
     /**
      * 删除资助项目
      *
      * 软删除；已有学生申请该项目时禁止删除。
-     *
-     * 权限要求：需登录且拥有 aid:fund:delete 权限（管理员）。
      *
      * @param id 项目 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；已有学生申请该项目时 code=400，项目不存在时 code=404
@@ -140,12 +129,11 @@ public class AidController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 aid:fund:operate 权限（管理员）。
     /**
      * 发布资助项目
      *
      * 状态由草稿流转为报名中。
-     *
-     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
      * @param id 项目 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；项目不存在 code=404，状态非草稿（非法流转）时 code=400
@@ -160,12 +148,11 @@ public class AidController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 aid:fund:operate 权限（管理员）。
     /**
      * 开始评审
      *
      * 状态由报名中流转为评审中，须已过申请截止日期。
-     *
-     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
      * @param id 项目 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；项目不存在 code=404，申请尚未截止或状态非"报名中"时 code=400
@@ -180,12 +167,11 @@ public class AidController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 aid:fund:operate 权限（管理员）。
     /**
      * 结束资助项目
      *
      * 状态由评审中流转为已结束。
-     *
-     * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
      * @param id 项目 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；项目不存在 code=404，状态非"评审中"时 code=400
@@ -202,10 +188,9 @@ public class AidController {
 
     // ===== 困难认定 =====
 
+    // 权限：需登录且拥有 aid:difficulty:apply 权限（学生）；已有进行中的认定时 code=400。
     /**
      * 申请困难认定
-     *
-     * 权限要求：需登录且拥有 aid:difficulty:apply 权限（学生）；已有进行中的认定时 code=400。
      *
      * @param dto 申请入参（必填）：reason 申请理由（必填，≤1000 字符）；
      *            studentId 学生档案 ID（可空，教师代申请时必传且 ≥1，目标学生须在本人数据范围内；学生本人申请不传，由登录态推导）
@@ -220,12 +205,11 @@ public class AidController {
         return Result.success(aidService.applyDifficulty(dto));
     }
 
+    // 权限：需登录且拥有 aid:difficulty:list 权限。
     /**
      * 查询困难认定列表
      *
      * 分页返回，records 为当前页的困难认定申请。
-     *
-     * 权限要求：需登录且拥有 aid:difficulty:list 权限。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
      *              status 认定状态筛选（可空，0待评议 1待学院审核 2已认定 3未通过，不传=全部）；
@@ -245,13 +229,12 @@ public class AidController {
 
     // ===== 资助申请 =====
 
+    // 权限：需登录且拥有 aid:apply:apply 权限（学生）。
     /**
      * 申请资助
      *
      * 资格校验：项目处于报名中、在申请窗口期内、困难等级满足要求、同一项目未重复申请。
      * 通过后按提交时的项目金额与本人困难等级保存快照。
-     *
-     * 权限要求：需登录且拥有 aid:apply:apply 权限（学生）。
      *
      * @param dto 申请入参（必填）：fundItemId 资助项目 ID（必填，取值 ≥1，项目须为"报名中"且在申请窗口期内）；
      *            reason 申请理由（必填，≤1000 字符）
@@ -266,12 +249,11 @@ public class AidController {
         return Result.success(aidService.applyAid(dto));
     }
 
+    // 权限：需登录且拥有 aid:apply:list 权限。
     /**
      * 查询资助申请列表
      *
      * 分页返回，records 为当前页的资助申请。
-     *
-     * 权限要求：需登录且拥有 aid:apply:list 权限。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
      *              fundItemId 资助项目筛选（可空，取值 ≥1）；status 申请状态筛选（可空，0待评议 1待学院审核 2待学校审定 3已通过 4未通过，不传=全部）；
@@ -291,13 +273,11 @@ public class AidController {
 
     // ===== 评审 =====
 
+    // 权限：需登录且拥有 aid:review:add 权限； 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由院长执行。
     /**
      * 提交评审
      *
      * 困难认定与资助申请共用。
-     *
-     * 权限要求：需登录且拥有 aid:review:add 权限；
-     * 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由院长执行。
      *
      * @param dto 评审入参（必填）：bizType 业务类型（必填，取值 difficulty困难认定/aid资助申请，其他值 code=400）；
      *            bizId 业务对象 ID（必填，取值 ≥1，须为当前级别待评审状态）；

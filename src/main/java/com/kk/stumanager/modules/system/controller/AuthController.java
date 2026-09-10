@@ -20,13 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 系统维护/认证
- *
- * @module 学工管理系统
- *
- * 注册、登录、注销、获取当前登录用户信息。
- */
+/** 认证 */
 @Slf4j
 @RestController
 @RequestMapping("/auth")
@@ -40,12 +34,11 @@ public class AuthController {
         this.sysMenuService = sysMenuService;
     }
 
+    // 权限：公开接口，无需登录。注册成功即创建学生身份账号（userType=2）。
     /**
      * 注册用户
      *
      * 自助注册，账号密码由用户自行填写。
-     *
-     * 权限要求：公开接口，无需登录。注册成功即创建学生身份账号（userType=2）。
      *
      * @param dto 注册入参 `SysUserRegister`（JSON 请求体，必填）：username 登录账号（必填，3~50 位，需全局唯一）、
      *            password 登录密码（必填，6~100 位，入库前 BCrypt 加密）、realName 真实姓名（可空，最长 50 字符）、
@@ -59,10 +52,9 @@ public class AuthController {
         return Result.success(sysUserService.register(dto));
     }
 
+    // 权限：公开接口。登录态写入 Cookie（apptoken），响应体不返回 token。
     /**
      * 用户登录
-     *
-     * 权限要求：公开接口。登录态写入 Cookie（apptoken），响应体不返回 token。
      *
      * @param dto 登录入参 `SysUserLogin`（JSON 请求体，必填）：username 登录账号（必填）、password 登录密码（必填）
      * @return 统一返回体；成功时 code=200 且 data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/roles/perms，不含密码）；
@@ -81,10 +73,9 @@ public class AuthController {
         return Result.success(userVO);
     }
 
+    // 权限：需登录。
     /**
      * 退出登录
-     *
-     * 权限要求：需登录。
      *
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（服务端登录态已清除，Cookie 由前端清理）
      */
@@ -100,10 +91,9 @@ public class AuthController {
         return Result.success();
     }
 
+    // 权限：需登录。
     /**
      * 查询当前登录用户信息
-     *
-     * 权限要求：需登录。
      *
      * @return 统一返回体；成功时 code=200 且 data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/deleted/createTime，含 roles 角色编码与 perms 权限标识，不含密码）；
      *         未登录或登录已过期时 code=401

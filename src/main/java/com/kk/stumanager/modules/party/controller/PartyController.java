@@ -26,16 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 党团管理/党团档案
- *
- * @module 学工管理系统
- *
- * 党团员档案建档、入党五阶段流程推进。
- * 完整 URL = {context-path}/party/...（dev=/api-dev，prod=/api）。
- *
- * Controller 是薄层：注解即配置（路径/权限/日志），方法体只做转发——已代建。
- */
+/** 党团档案 */
 @Slf4j
 @Validated
 @RestController
@@ -48,11 +39,11 @@ public class PartyController {
         this.partyService = partyService;
     }
 
+    // 权限：需登录且拥有 party:profile:add 权限（辅导员本班/书记本院/管理员）。
     /**
      * 党团员建档
      *
      * 同事务创建档案并初始化入党流程的首个阶段。
-     * 权限要求：需登录且拥有 party:profile:add 权限（辅导员本班/书记本院/管理员）。
      *
      * @param dto 建档入参：personType 人员类型（可空，默认 2 学生）、
      *            studentId 学生档案ID（personType=2 时必填）、userId 教师账号ID（personType=1 时必填）、
@@ -71,11 +62,11 @@ public class PartyController {
         return Result.success(partyService.createProfile(dto));
     }
 
+    // 权限：需登录且拥有 party:process:advance 权限（书记本院/院长）。
     /**
      * 推进入党流程
      *
      * 完成当前阶段并进入下一阶段。
-     * 权限要求：需登录且拥有 party:process:advance 权限（书记本院/院长）。
      *
      * @param id  档案 ID（路径参数，必填，≥1）
      * @param dto 推进入参：opinion 阶段意见（可空，≤500 字）
@@ -93,11 +84,9 @@ public class PartyController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 party:profile:list 权限。 数据范围：院长/书记本院、辅导员本班、学生本人。
     /**
      * 分页查询党团档案
-     *
-     * 权限要求：需登录且拥有 party:profile:list 权限。
-     * 数据范围：院长/书记本院、辅导员本班、学生本人。
      *
      * @param query 查询条件（全部可空）：keyword 学生姓名模糊、profileType 档案身份 1党员 2预备党员 3团员、
      *              personType 人员类型 1教师 2学生、filterCollegeId 学院筛选、filterClassId 班级筛选、
@@ -113,11 +102,11 @@ public class PartyController {
         return Result.success(partyService.profilePage(query));
     }
 
+    // 权限：需登录且拥有 party:profile:list 权限。
     /**
      * 查询支部下拉选项
      *
      * 已存在支部名称去重。
-     * 权限要求：需登录且拥有 party:profile:list 权限。
      *
      * @return 统一返回体，data 为支部名称字符串数组（无数据时为空数组）
      */
@@ -129,11 +118,11 @@ public class PartyController {
         return Result.success(partyService.branchOptions());
     }
 
+    // 权限：需登录且拥有 party:profile:update 权限（辅导员本班 / 书记·院长本院）。
     /**
      * 编辑党团档案
      *
      * 可修改档案身份、支部、入团/入党日期、备注。
-     * 权限要求：需登录且拥有 party:profile:update 权限（辅导员本班 / 书记·院长本院）。
      *
      * @param id  档案 ID（路径参数，必填，≥1）
      * @param dto 编辑入参，字段同建档：personType 人员类型、studentId 学生档案ID、
@@ -154,10 +143,9 @@ public class PartyController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 party:profile:delete 权限。
     /**
      * 软删除党团档案
-     *
-     * 权限要求：需登录且拥有 party:profile:delete 权限。
      *
      * @param id 档案 ID（路径参数，必填，≥1）
      * @return 统一返回体（data 恒为 null）；档案不存在或已删除 code=404，超出数据范围 code=403
@@ -172,11 +160,11 @@ public class PartyController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 party:profile:delete 权限（仅院长/管理员）。
     /**
      * 彻底删除党团档案
      *
      * 物理删除，不可恢复。
-     * 权限要求：需登录且拥有 party:profile:delete 权限（仅院长/管理员）。
      *
      * @param id 档案 ID（路径参数，必填，≥1）
      * @return 统一返回体（data 恒为 null）；档案不存在 code=404

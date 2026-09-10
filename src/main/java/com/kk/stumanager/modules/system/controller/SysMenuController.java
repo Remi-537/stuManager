@@ -17,13 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 系统维护/菜单权限
- *
- * @module 学工管理系统
- *
- * 菜单树查询、角色已分配菜单回显、覆盖式分配权限。
- */
+/** 菜单权限 */
 @Slf4j
 @RestController
 @RequestMapping("/system/menu")
@@ -35,10 +29,9 @@ public class SysMenuController {
         this.sysMenuService = sysMenuService;
     }
 
+    // 权限：需登录且拥有 system:role:assign 权限。
     /**
      * 查询菜单树
-     *
-     * 权限要求：需登录且拥有 system:role:assign 权限。
      *
      * @return 统一返回体；成功时 code=200 且 data 为 `SysMenuVO` 树形列表（节点字段 id/parentId/menuName/menuType/path/perms/sort/createTime，根节点 parentId=0，子节点递归嵌套在 children 中）
      */
@@ -49,10 +42,9 @@ public class SysMenuController {
         return Result.success(sysMenuService.tree().stream().map(SysMenuVO::from).toList());
     }
 
+    // 权限：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。
     /**
      * 查询角色已分配的菜单 ID 集合
-     *
-     * 权限要求：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。
      *
      * @param roleId 角色 ID（路径参数，必填）
      * @return 统一返回体；成功时 code=200 且 data 为菜单 ID 列表（如 [1,2,4]；角色未分配任何菜单时为空数组）
@@ -64,10 +56,9 @@ public class SysMenuController {
         return Result.success(sysMenuService.findMenuIdsByRoleId(roleId));
     }
 
+    // 权限：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。
     /**
      * 覆盖式分配角色菜单权限
-     *
-     * 权限要求：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。
      *
      * @param roleId  角色 ID（路径参数，必填）
      * @param menuIds 菜单 ID 列表（JSON 请求体数组，必填且不能为空，覆盖式写入）

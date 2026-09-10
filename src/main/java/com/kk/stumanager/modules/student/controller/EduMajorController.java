@@ -23,15 +23,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 系统维护/专业管理
- *
- * @module 学工管理系统
- *
- * 专业分页查询、详情、新增、修改、软删除、彻底删除。
- *
- * 专业挂在学院下（逻辑外键）：新增/修改时 Service 会校验 collegeId 对应学院存在。
- */
+/** 专业管理 */
 @Slf4j
 @RestController
 @RequestMapping("/edu/major")
@@ -43,10 +35,9 @@ public class EduMajorController {
         this.eduMajorService = eduMajorService;
     }
 
+    // 权限：需登录且拥有 system:major:list 权限。
     /**
      * 分页查询专业
-     *
-     * 权限要求：需登录且拥有 system:major:list 权限。
      *
      * @param query 分页查询条件（所有字段可空）：keyword 专业编码/名称模糊匹配；collegeId 所属学院 ID；
      *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10）；
@@ -62,10 +53,9 @@ public class EduMajorController {
         return Result.success(eduMajorService.page(query));
     }
 
+    // 权限：需登录且拥有 system:major:list 权限。
     /**
      * 按 ID 查询专业
-     *
-     * 权限要求：需登录且拥有 system:major:list 权限。
      *
      * @param id 专业 ID（路径参数，必须为正整数）
      * @return 统一返回体，data 为 `EduMajorVO`（含学院名 collegeName）；不存在时 code=404
@@ -78,10 +68,9 @@ public class EduMajorController {
         return Result.success(eduMajorService.findById(id));
     }
 
+    // 权限：需登录且拥有 system:major:add 权限。
     /**
      * 新增专业
-     *
-     * 权限要求：需登录且拥有 system:major:add 权限。
      *
      * @param dto 专业入参（JSON，字段详见 `EduMajorCreate`）：majorCode 编码（必填，2~20 位，全局唯一）；
      *            majorName 名称（必填，≤50 字）；collegeId 所属学院 ID（必填，学院必须存在）；
@@ -97,10 +86,9 @@ public class EduMajorController {
         return Result.success(eduMajorService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:major:update 权限。专业编码不可修改，可调整所属学院。
     /**
      * 修改专业
-     *
-     * 权限要求：需登录且拥有 system:major:update 权限。专业编码不可修改，可调整所属学院。
      *
      * @param id  专业 ID（路径参数，必须为正整数）
      * @param dto 专业入参（JSON，字段同新增）：majorCode 编码仅作占位、不生效；
@@ -117,12 +105,11 @@ public class EduMajorController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:major:delete 权限。专业下存在班级时 code=400。
     /**
      * 软删除专业
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
-     *
-     * 权限要求：需登录且拥有 system:major:delete 权限。专业下存在班级时 code=400。
      *
      * @param id 专业 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -136,12 +123,11 @@ public class EduMajorController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:major:delete 权限。操作不可恢复，前端需弹窗二次确认；专业下存在班级时 code=400。
     /**
      * 彻底删除专业
      *
      * 物理删除，无需先软删除。
-     *
-     * 权限要求：需登录且拥有 system:major:delete 权限。操作不可恢复，前端需弹窗二次确认；专业下存在班级时 code=400。
      *
      * @param id 专业 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

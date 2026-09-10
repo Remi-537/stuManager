@@ -18,13 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 系统维护/站内消息
- *
- * @module 学工管理系统
- *
- * 我的消息分页、未读数、单条/全部已读。权限要求：登录即可（@SaCheckLogin），数据恒为本人。
- */
+/** 站内消息 */
 @Slf4j
 @Validated
 @RestController
@@ -37,10 +31,9 @@ public class SysMessageController {
         this.sysMessageService = sysMessageService;
     }
 
+    // 权限：登录即可；数据恒为本人（Service 从登录态推导）。
     /**
      * 分页查询我的消息
-     *
-     * 权限要求：登录即可；数据恒为本人（Service 从登录态推导）。
      *
      * @param pageNum  页码（可选，≥1，默认 1）
      * @param pageSize 每页条数（可选，≥1，默认 10，上限 100）
@@ -59,10 +52,9 @@ public class SysMessageController {
         return Result.success(sysMessageService.myPage(pageNum, pageSize, read));
     }
 
+    // 权限：登录即可。
     /**
      * 查询我的未读消息数
-     *
-     * 权限要求：登录即可。
      *
      * @return 统一返回体，data 为本人未读消息数（Long，顶栏铃铛角标用）
      */
@@ -73,10 +65,9 @@ public class SysMessageController {
         return Result.success(sysMessageService.unreadCount());
     }
 
+    // 权限：登录即可；只能标自己的消息（Service 归属校验，越权 403）。
     /**
      * 标记单条消息为已读
-     *
-     * 权限要求：登录即可；只能标自己的消息（Service 归属校验，越权 403）。
      *
      * @param id 消息 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；消息不存在时 code=404，非本人消息时 code=403
@@ -89,10 +80,9 @@ public class SysMessageController {
         return Result.success();
     }
 
+    // 权限：登录即可。
     /**
      * 标记全部消息为已读
-     *
-     * 权限要求：登录即可。
      *
      * @return 统一返回体（data 恒为 null）；仅把本人未读消息置为已读，无未读消息时也返回成功
      */

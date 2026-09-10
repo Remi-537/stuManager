@@ -33,13 +33,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 违纪处分/违纪事件
- *
- * @module 学工管理系统
- *
- * 违纪事件登记、处分决定与告知生效，含申诉与解除处分。
- */
+/** 违纪事件 */
 @Slf4j
 @Validated
 @RestController
@@ -52,10 +46,9 @@ public class DiscController {
         this.discService = discService;
     }
 
+    // 权限：需登录且拥有 disc:case:add 权限；仅辅导员（本班）/书记（本院）/管理员可登记。
     /**
      * 登记违纪事件
-     *
-     * 权限要求：需登录且拥有 disc:case:add 权限；仅辅导员（本班）/书记（本院）/管理员可登记。
      *
      * @param dto 登记入参（必填）：studentId 违纪学生档案 ID（必填，取值 ≥1）；
      *            occurTime 违纪发生时间（必填，ISO-8601，不能晚于当前时间，否则 code=400）；
@@ -71,13 +64,11 @@ public class DiscController {
         return Result.success(discService.createCase(dto));
     }
 
+    // 权限：需登录且拥有 disc:case:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人。
     /**
      * 查询违纪事件列表
      *
      * 分页返回。
-     *
-     * 权限要求：需登录且拥有 disc:case:list 权限。
-     * 数据范围：dean/书记本院 / 辅导员本班 / 学生本人。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
      *              status 事件状态筛选（0待处理 1已处分，不传=全部）；
@@ -94,11 +85,9 @@ public class DiscController {
         return Result.success(discService.page(query));
     }
 
+    // 权限：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可作出决定。 决定落库为"决定中"，告知生效走 PUT /disc/decision/{id}/effect。
     /**
      * 作出处分决定
-     *
-     * 权限要求：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可作出决定。
-     * 决定落库为"决定中"，告知生效走 PUT /disc/decision/{id}/effect。
      *
      * @param caseId 违纪事件 ID（必填，路径参数，取值 ≥1，须为"待处理"状态，重复处分 code=400）
      * @param dto    决定入参（必填）：discLevel 处分级别（必填，取值 1警告/2严重警告/3记过/4留校察看/5开除学籍）；
@@ -118,13 +107,11 @@ public class DiscController {
         return Result.success(discService.createDecision(caseId, dto));
     }
 
+    // 权限：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可执行。 状态机：决定中(0) → 已生效(1)；非法流转 code=400。
     /**
      * 生效处分决定
      *
      * 即告知生效。
-     *
-     * 权限要求：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可执行。
-     * 状态机：决定中(0) → 已生效(1)；非法流转 code=400。
      *
      * @param id 处分决定 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；处分决定不存在 code=404；状态机非法流转（非"决定中"）code=400；越权 code=403
@@ -141,10 +128,9 @@ public class DiscController {
 
     // ==================== 申诉 + 解除申请 ====================
 
+    // 权限：需登录且拥有 disc:appeal:add 权限；仅学生可申诉，且只能申诉本人"已生效"的处分。
     /**
      * 提交申诉
-     *
-     * 权限要求：需登录且拥有 disc:appeal:add 权限；仅学生可申诉，且只能申诉本人"已生效"的处分。
      *
      * @param dto 申诉入参（必填）：decisionId 被申诉的处分决定 ID（必填，取值 ≥1）；
      *            reason 申诉理由（必填，≤1000 字符）
@@ -159,10 +145,9 @@ public class DiscController {
         return Result.success(discService.appeal(dto));
     }
 
+    // 权限：需登录且拥有 disc:remove:add 权限；仅学生可申请，且只能申请解除本人"已生效"的处分。
     /**
      * 申请解除处分
-     *
-     * 权限要求：需登录且拥有 disc:remove:add 权限；仅学生可申请，且只能申请解除本人"已生效"的处分。
      *
      * @param dto 解除申请入参（必填）：decisionId 处分决定 ID（必填，取值 ≥1）；
      *            reason 表现总结/解除理由（必填，≤1000 字符）
@@ -177,11 +162,9 @@ public class DiscController {
         return Result.success(discService.removeApply(dto));
     }
 
+    // 权限：需登录且拥有 disc:remove:approve 权限；仅书记（本院）/院长可审批。 批准时联动处分状态机（已生效→已解除）；驳回仅结束本次申请，可重新提交。
     /**
      * 审批解除申请
-     *
-     * 权限要求：需登录且拥有 disc:remove:approve 权限；仅书记（本院）/院长可审批。
-     * 批准时联动处分状态机（已生效→已解除）；驳回仅结束本次申请，可重新提交。
      *
      * @param id  解除申请 ID（必填，路径参数，取值 ≥1）
      * @param dto 审批入参（必填）：result 审批结果（必填，1批准 0驳回）；remark 审批意见（可空，≤500 字符）
@@ -198,11 +181,9 @@ public class DiscController {
         return Result.success(discService.approveRemove(id, dto));
     }
 
+    // 权限：需登录且拥有 disc:appeal:handle 权限；仅书记（本院）/管理员可处理。 撤销处分时联动决定状态机（已生效→已解除）。
     /**
      * 处理申诉
-     *
-     * 权限要求：需登录且拥有 disc:appeal:handle 权限；仅书记（本院）/管理员可处理。
-     * 撤销处分时联动决定状态机（已生效→已解除）。
      *
      * @param id  申诉 ID（必填，路径参数，取值 ≥1）
      * @param dto 处理入参（必填）：result 处理结果（必填，1维持原决定 0撤销处分）；remark 处理意见（可空，≤500 字符）
@@ -219,13 +200,11 @@ public class DiscController {
         return Result.success(discService.handleAppeal(id, dto));
     }
 
+    // 权限：需登录且拥有 disc:appeal:handle 权限。 数据范围：dean/书记本院 / 学生本人。
     /**
      * 查询申诉列表
      *
      * 分页返回。
-     *
-     * 权限要求：需登录且拥有 disc:appeal:handle 权限。
-     * 数据范围：dean/书记本院 / 学生本人。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
      *              status 申诉状态筛选（0待处理 1已处理，不传=全部）；
@@ -242,13 +221,11 @@ public class DiscController {
         return Result.success(discService.appealPage(query));
     }
 
+    // 权限：需登录且拥有 disc:remove:approve 权限。 数据范围：dean/书记本院 / 学生本人。
     /**
      * 查询解除申请列表
      *
      * 分页返回。
-     *
-     * 权限要求：需登录且拥有 disc:remove:approve 权限。
-     * 数据范围：dean/书记本院 / 学生本人。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
      *              status 申请状态筛选（0待审批 1已批准 2已驳回，不传=全部）；

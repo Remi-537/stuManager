@@ -35,15 +35,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/**
- * 学生信息/学生档案
- *
- * @module 学工管理系统
- *
- * 学生分页查询（按角色自动附加数据范围）、详情（越权 403）、建档（跨模块事务双写）、编辑、软删/硬删。
- *
- * 另含 Excel 批量导入、导入前校验（dry-run，直接下载校验报告）、导入模板下载、花名册导出。
- */
+/** 学生档案 */
 @Slf4j
 @RestController
 @RequestMapping("/student")
@@ -55,11 +47,9 @@ public class StuStudentController {
         this.stuStudentService = stuStudentService;
     }
 
+    // 权限：需登录且拥有 system:student:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
     /**
      * 分页查询学生
-     *
-     * 权限要求：需登录且拥有 system:student:list 权限。
-     * 数据范围：dean/书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
      *
      * @param query 分页查询条件（所有字段可空）：keyword 姓名/学号/账号模糊匹配；classId 班级 ID；
      *              filterCollegeId 学院筛选、filterClassId 班级筛选（前端筛选推荐用这两个，不会被数据权限覆盖）；
@@ -76,10 +66,9 @@ public class StuStudentController {
         return Result.success(stuStudentService.page(query));
     }
 
+    // 权限：需登录且拥有 system:student:list 权限。越权访问（学生查别人）时 code=403。
     /**
      * 按 ID 查询学生详情
-     *
-     * 权限要求：需登录且拥有 system:student:list 权限。越权访问（学生查别人）时 code=403。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
      * @return 统一返回体，data 为 `StuStudentVO`（含账号与班级链信息，身份证已脱敏）；不存在时 code=404
@@ -91,12 +80,11 @@ public class StuStudentController {
         return Result.success(stuStudentService.findById(id));
     }
 
+    // 权限：需登录且拥有 system:student:add 权限。
     /**
      * 学生建档
      *
      * 同时自动创建登录账号、学生角色与档案（跨模块事务双写）。
-     *
-     * 权限要求：需登录且拥有 system:student:add 权限。
      *
      * @param dto 建档入参（JSON，字段详见 `StuStudentCreate`）：studentNo 学号（必填，3~50 位，
      *            同时作为登录账号 username，初始密码 123456）；name 姓名（必填，≤50 字）；
@@ -113,10 +101,9 @@ public class StuStudentController {
         return Result.success(stuStudentService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:student:update 权限。学号/账号不可修改，班级可改（转班）。越权时 code=403。
     /**
      * 编辑学生档案
-     *
-     * 权限要求：需登录且拥有 system:student:update 权限。学号/账号不可修改，班级可改（转班）。越权时 code=403。
      *
      * @param id  学生档案 ID（路径参数，必须为正整数）
      * @param dto 编辑入参（JSON，字段同建档 `StuStudentCreate`）：studentNo 学号仅作占位、不生效；
@@ -132,12 +119,11 @@ public class StuStudentController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:student:delete 权限。越权时 code=403。
     /**
      * 软删除学生
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
-     *
-     * 权限要求：需登录且拥有 system:student:delete 权限。越权时 code=403。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -151,13 +137,11 @@ public class StuStudentController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:student:delete 权限。操作不可恢复，前端需弹窗二次确认。越权时 code=403。 说明：只删除档案；登录账号（sys_user）生命周期独立，需在用户管理里另行删除。
     /**
      * 彻底删除学生
      *
      * 物理删除，记录从库中移除。
-     *
-     * 权限要求：需登录且拥有 system:student:delete 权限。操作不可恢复，前端需弹窗二次确认。越权时 code=403。
-     * 说明：只删除档案；登录账号（sys_user）生命周期独立，需在用户管理里另行删除。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -173,12 +157,11 @@ public class StuStudentController {
 
     // ===== Excel 导入导出 =====
 
+    // 权限：需登录且拥有 system:student:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
     /**
      * 批量导入学生
      *
      * 上传 Excel（.xlsx/.xls）批量建档。
-     *
-     * 权限要求：需登录且拥有 system:student:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
      *             单文件 ≤10MB；表头与列含义见「下载导入模板」接口
@@ -195,14 +178,11 @@ public class StuStudentController {
         return Result.success(stuStudentService.importExcel(file.getInputStream()));
     }
 
+    // 权限：需登录且拥有 system:student:add 权限。 报告内容：有错误时每行 = 行号/学号/失败原因；全部通过时单行"全部校验通过（共 N 行）"。 用法：先校验拿报告 → 照报告改 Excel → 再正式 POST /import。
     /**
      * 导入前校验
      *
      * dry-run：不建档，只校验并返回「导入校验报告.xlsx」下载。
-     *
-     * 权限要求：需登录且拥有 system:student:add 权限。
-     * 报告内容：有错误时每行 = 行号/学号/失败原因；全部通过时单行"全部校验通过（共 N 行）"。
-     * 用法：先校验拿报告 → 照报告改 Excel → 再正式 POST /import。
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
      *             单文件 ≤10MB；只校验不建档，校验规则与正式导入完全一致
@@ -232,12 +212,11 @@ public class StuStudentController {
         EasyExcel.write(response.getOutputStream(), StuStudentImportResult.ImportError.class).sheet("校验报告").doWrite(errors);
     }
 
+    // 权限：需登录且拥有 system:student:add 权限。
     /**
      * 下载导入模板
      *
      * 生成「学生导入模板.xlsx」：表头 + 一行示例数据，用户照着填。
-     *
-     * 权限要求：需登录且拥有 system:student:add 权限。
      *
      * 无请求参数（无路径参数、无 query 参数、无请求体）。
      *
@@ -267,12 +246,11 @@ public class StuStudentController {
         EasyExcel.write(response.getOutputStream(), StuStudentImport.class).sheet("学生导入").doWrite(List.of(sample));
     }
 
+    // 权限：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。
     /**
      * 导出花名册
      *
      * 直接下载 Excel 文件「学生花名册.xlsx」。
-     *
-     * 权限要求：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。
      *
      * @param query 导出筛选条件（所有字段可空）：keyword 姓名/学号/账号模糊匹配；classId 班级 ID；
      *              filterCollegeId 学院筛选、filterClassId 班级筛选（前端筛选推荐用这两个）；

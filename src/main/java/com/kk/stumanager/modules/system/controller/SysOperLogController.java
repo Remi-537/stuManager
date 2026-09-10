@@ -18,13 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询�
 
 import java.util.List;
 
-/**
- * 系统维护/日志管理
- *
- * @module 学工管理系统
- *
- * 操作日志分页查询（只读数据）。日志由 AOP 切面自动写入。
- */
+/** 日志管理 */
 @Slf4j
 @RestController
 @RequestMapping("/system/operlog")
@@ -36,10 +30,9 @@ public class SysOperLogController {
         this.sysOperLogService = sysOperLogService;
     }
 
+    // 权限：需登录且拥有 system:operlog:list 权限。
     /**
      * 分页查询操作日志
-     *
-     * 权限要求：需登录且拥有 system:operlog:list 权限。
      *
      * @param query 查询条件：keyword（可空，模块/动作/操作人模糊匹配）、pageNum（可空，默认 1）、
      *              pageSize（可空，默认 10，上限 100）

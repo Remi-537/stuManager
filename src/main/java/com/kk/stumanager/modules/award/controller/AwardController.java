@@ -33,16 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 评奖评优/奖项管理
- *
- * @module 学工管理系统
- *
- * 奖项全生命周期：草稿→申报→学院审核→学校审定→公示→发文。
- * 申请/推荐时自动校验资格（跨模块查综测排名、违纪、困难认定）。
- * 两级审核 append-only 留痕；按名额竞争确定获奖名单，公示后发文。
- * 完整 URL = {context-path}/award/...（dev=/api-dev，prod=/api）。
- */
+/** 奖项管理 */
 @Slf4j
 @Validated
 @RestController
@@ -57,12 +48,11 @@ public class AwardController {
 
     // ===== 奖项 =====
 
+    // 权限：需登录且拥有 award:item:list 权限。
     /**
      * 分页查询奖项
      *
      * 全校发布数据，不按学院过滤，无数据范围限制。
-     *
-     * 权限要求：需登录且拥有 award:item:list 权限。
      *
      * @param query 查询条件（URL 查询串，全部可空）：itemType 奖项类型 1奖学金 2荣誉称号 3单项奖、
      *              status 状态 0草稿 1申报中 2学院审核中 3学校审定中 4公示中 5已结束 6已取消、
@@ -79,12 +69,11 @@ public class AwardController {
         return Result.success(awardService.itemPage(query));
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限（院长/管理员）。
     /**
      * 新建或编辑奖项
      *
      * id 为空为新建；编辑仅限草稿态奖项。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限（院长/管理员）。
      *
      * @param dto 奖项入参（JSON 请求体，必填）：id 奖项ID（新建时为空）、itemName 奖项名称（必填，≤100 字）、
      *            itemType 类型 1奖学金 2荣誉称号 3单项奖（必填）、awardLevel 级别 1国家级 2省级 3校级 4院级（必填）、
@@ -105,12 +94,11 @@ public class AwardController {
         return Result.success(awardService.itemSave(dto));
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限。
     /**
      * 删除奖项
      *
      * 仅草稿态且无申请记录时可删（引用保护）。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为草稿态且无申请记录）
      * @return 统一返回体（data 恒为 null）；不存在/非草稿/已有申请 code=400
@@ -125,12 +113,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限。
     /**
      * 发布奖项申报
      *
      * 草稿 → 申报中：校验申报起止日期合法后开放学生申请。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为草稿态且申报起止日期合法）
      * @return 统一返回体（data 恒为 null）；非草稿/日期不合法 code=400
@@ -145,12 +132,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限。
     /**
      * 开始学院审核
      *
      * 申报中 → 学院审核中。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「申报中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
@@ -165,12 +151,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限。
     /**
      * 开始学校审定
      *
      * 学院审核中 → 学校审定中。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「学院审核中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
@@ -185,12 +170,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:result:publish 权限（院长/书记）。
     /**
      * 定名单并进入公示
      *
      * 学校审定中 → 公示中：按名额竞争确定获奖名单。
-     *
-     * 权限要求：需登录且拥有 award:result:publish 权限（院长/书记）。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「学校审定中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符/无通过申请 code=400
@@ -205,12 +189,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:result:publish 权限。
     /**
      * 发文结束奖项
      *
      * 公示中 → 已结束：获奖结果生效并回填发文号。
-     *
-     * 权限要求：需登录且拥有 award:result:publish 权限。
      *
      * @param id    奖项 ID（路径参数，必填，≥1；须为「公示中」状态）
      * @param docNo 发文号（查询参数，必填，不能为空白；如「校学字〔2026〕8号」，回填到获奖结果）
@@ -228,12 +211,11 @@ public class AwardController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 award:item:manage 权限。
     /**
      * 取消奖项
      *
      * 申报中/学院审核中/学校审定中 → 已取消；进入公示后不可取消。
-     *
-     * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为申报中/学院审核中/学校审定中之一）
      * @return 统一返回体（data 恒为 null）；已公示及之后状态不可取消，code=400
@@ -250,12 +232,11 @@ public class AwardController {
 
     // ===== 申请 / 推荐 =====
 
+    // 权限：需登录且拥有 award:apply:add 权限（学生自荐 / 辅导员推荐）。
     /**
      * 提交奖项申请或推荐
      *
      * 自动资格校验：综测排名、处分是否已解除、困难认定结果（跨模块查询）。
-     *
-     * 权限要求：需登录且拥有 award:apply:add 权限（学生自荐 / 辅导员推荐）。
      *
      * @param dto 申请入参（JSON 请求体，必填）：itemId 奖项ID（必填，≥1，须为申报中的奖项）、
      *            studentId 学生档案ID（可空：学生自荐时由登录态推导，辅导员推荐时必填且须为本人带班学生）、
@@ -273,12 +254,11 @@ public class AwardController {
         return Result.success(awardService.apply(dto));
     }
 
+    // 权限：需登录且拥有 award:item:list 权限。
     /**
      * 分页查询奖项申请
      *
      * 数据权限：院长/书记本院、辅导员本班、学生本人。
-     *
-     * 权限要求：需登录且拥有 award:item:list 权限。
      *
      * @param query 查询条件（URL 查询串，全部可空）：itemId 奖项ID（不传=全部奖项）、status 申请状态、
      *              keyword 学生姓名模糊、filterCollegeId 学院筛选、filterClassId 班级筛选、
@@ -296,12 +276,11 @@ public class AwardController {
 
     // ===== 审核 =====
 
+    // 权限：需登录且拥有 award:review:handle 权限（学院级=院长/书记；学校级=管理员）。
     /**
      * 审核奖项申请
      *
      * 学院、学校两级共用；校验状态机并追加审核记录（append-only）。
-     *
-     * 权限要求：需登录且拥有 award:review:handle 权限（学院级=院长/书记；学校级=管理员）。
      *
      * @param dto 审核入参（JSON 请求体，必填）：applicationId 申请ID（必填，≥1）、
      *            reviewLevel 审核层级 1学院 2学校（必填）、result 审核结论 1通过 2驳回（必填）、
@@ -321,12 +300,11 @@ public class AwardController {
 
     // ===== 结果 =====
 
+    // 权限：需登录且拥有 award:result:list 权限。
     /**
      * 分页查询获奖结果
      *
      * 数据权限：院长/书记本院、辅导员本班、学生本人且仅已公示。
-     *
-     * 权限要求：需登录且拥有 award:result:list 权限。
      *
      * @param query 查询条件（URL 查询串，全部可空）：itemId 奖项ID（不传=全部）、
      *              status 结果状态 0待公示 1公示中 2已生效、keyword 学生姓名模糊、
@@ -343,12 +321,11 @@ public class AwardController {
         return Result.success(awardService.resultPage(query));
     }
 
+    // 权限：需登录且拥有 award:result:publish 权限（院长/书记）。
     /**
      * 开始公示获奖结果
      *
      * 结果状态 0待公示 → 1公示中；按奖项批量处理，同时写入公示起止日期。
-     *
-     * 权限要求：需登录且拥有 award:result:publish 权限（院长/书记）。
      *
      * @param itemId 奖项 ID（路径参数，必填，≥1；须为「公示中」状态且已有定名单结果）
      * @return 统一返回体（data 恒为 null）；状态不符/无待公示结果 code=400

@@ -29,13 +29,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询�
 
 import java.util.List;
 
-/**
- * 系统维护/字典管理/字典数据
- *
- * @module 学工管理系统
- *
- * 字典数据分页查询、详情、新增、修改、删除；下拉接口（全员可用）。
- */
+/** 字典数据 */
 @Slf4j
 @Validated
 @RestController
@@ -48,10 +42,9 @@ public class SysDictDataController {
         this.sysDictDataService = sysDictDataService;
     }
 
+    // 权限：需登录且拥有 system:dict:list 权限。
     /**
      * 分页查询字典数据
-     *
-     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param query 查询条件：dictCode（可空，所属类型编码精确匹配，如 gender）、
      *              keyword（可空，标签/值模糊匹配）、pageNum（可空，默认 1）、pageSize（可空，默认 10，上限 100）
@@ -67,10 +60,9 @@ public class SysDictDataController {
         return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
+    // 权限：需登录且拥有 system:dict:list 权限。
     /**
      * 按 ID 查询字典数据
-     *
-     * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param id 数据 ID（路径参数，最小 1）
      * @return 统一返回体，data 为 `SysDictDataVO`（id/dictCode/dictLabel/dictValue/sort/status/remark/createTime）；不存在时 code=404
@@ -82,10 +74,9 @@ public class SysDictDataController {
         return Result.success(SysDictDataVO.from(sysDictDataService.findById(id)));
     }
 
+    // 权限：需登录且拥有 system:dict:add 权限。
     /**
      * 新增字典数据
-     *
-     * 权限要求：需登录且拥有 system:dict:add 权限。
      *
      * @param dto 数据入参 `SysDictDataCreate`：dictCode 所属类型编码（必填）、dictLabel 展示标签（必填）、
      *            dictValue 存储值（必填，同类型下唯一）、sort 排序（可空，默认 0）、
@@ -100,10 +91,9 @@ public class SysDictDataController {
         return Result.success(sysDictDataService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:dict:update 权限。dictCode/dictValue 为业务引用键，不可修改。
     /**
      * 修改字典数据
-     *
-     * 权限要求：需登录且拥有 system:dict:update 权限。dictCode/dictValue 为业务引用键，不可修改。
      *
      * @param id  数据 ID（路径参数，最小 1）
      * @param dto 数据入参 `SysDictDataCreate`：dictLabel/sort/status/remark 生效；
@@ -119,10 +109,9 @@ public class SysDictDataController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:dict:delete 权限。
     /**
      * 删除字典数据
-     *
-     * 权限要求：需登录且拥有 system:dict:delete 权限。
      *
      * @param id 数据 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -136,12 +125,11 @@ public class SysDictDataController {
         return Result.success();
     }
 
+    // 权限：仅需登录（全员可用，无权限点限制）。所有模块表单下拉框的数据源。
     /**
      * 查询字典下拉选项
      *
      * 按字典类型编码查询启用中的字典项。
-     *
-     * 权限要求：仅需登录（全员可用，无权限点限制）。所有模块表单下拉框的数据源。
      *
      * @param dictCode 字典类型编码（路径参数，必填，如 gender / leave_type）
      * @return 统一返回体，data 为 `SysDictDataVO` 列表（仅 status=0 的启用项，按 sort 升序；

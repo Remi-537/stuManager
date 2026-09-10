@@ -12,10 +12,10 @@
 
 | Java 位置 | Apifox 中的位置 | 解析方式 |
 |---|---|---|
-| 类级 Javadoc **第一行** | 接口的**目录**（支持 `父目录/子目录`） | 按 `/` 拆分多级目录 |
-| 类级 Javadoc 中的 `@module` | 项目的**模块名** | 标签直取 |
+| 类级 Javadoc（**整条只有一行**） | 接口的**目录**（单级名） | 官方 demo 机制：第一行 → 自动建目录 |
+| ~~类级 Javadoc 中的 `@module`~~ | **已停用**：与首行目录冲突，实测会让插件每个类弹一次「选择模块」对话框 | —— |
 | 方法级 Javadoc **第一行** | **接口名称** | 动宾短语，例如「分页查询学生档案」 |
-| 方法级 Javadoc 正文 | 接口**说明**（支持补充段落） | 保留段落，`权限要求：…` 段落会显示 |
+| 方法级 Javadoc 其余正文 | 接口**说明**（补充段落） | 保留段落；**权限信息不放这里**，用方法上方 `// 权限：…` 行注释（插件不读 `//`） |
 | `@param` | 参数（路径/查询/表单/请求体）的**说明** | 按方法签名里的参数种类归类 |
 | `@return` | 接口**返回说明** | 业务含义 + 失败码 |
 | DTO/VO 字段的 `/** */` | 数据模型（Schema）的**字段说明** | 只解析 Javadoc，**不解析 `//` 行注释** |
@@ -28,28 +28,22 @@
 
 ## 二、编写规范（照着写就不会错）
 
-### 2.1 类级 Javadoc
+### 2.1 类级 Javadoc（2025 版整改：只留一行）
 
 ```java
-/**
- * 系统维护/字典管理/字典类型          <-- 第一行：Apifox 目录（父/子，可多级）
- *
- * @module 学工管理系统                <-- 模块名，本项目统一为「学工管理系统」
- *
- * 字典类型分页查询、详情、新增、修改、删除（删除前检查关联数据）。
- *                                     <-- 之后是业务说明段落
- */
+/** 字典类型 */
 @Slf4j
 @RestController
 @RequestMapping("/system/dict/type")
 public class SysDictTypeController { ... }
 ```
 
-规则：
-1. 第一行只能是目录，**不要**再写「XXX控制器」之类的类名（目录里出现类名会显得很冗余）。
-2. 目录名与 `sys_menu` 里的菜单父子关系保持一致（例如「系统维护/学院管理」），这样接口文档和系统菜单能对上。
-3. `@module` 必写，值统一 `学工管理系统`。
-4. 教学性注释（「第 X 课知识点」）**不要**放在 API 类/DTO 的 Javadoc 第一行；确需保留就放到业务说明之后的段落里。
+规则（对齐 Apifox Helper 官方示例——demo 里类注释就是一行）：
+1. **类注释只写一行，内容 = 单级目录名**（如「字典类型」「用户管理」）。这是官方 demo 的目录机制：第一行 → Apifox 自动建目录。
+2. **不要写 `@module`**：它与首行目录抢「模块归属」，实测会让插件**反复弹「选择模块」对话框**（每个类弹一次）。
+3. **目录名不要用 `/` 分层**（如 `系统维护/字典管理/字典类型`）：目录名里的斜杠会被当成名字的一部分，不会自动嵌套。需要层级就在导入后把目录拖到父目录下（一次性）。
+4. 类注释里**不要**再写业务说明段落——它会干扰插件的目录/标题解析；这类信息放本文件第五章的目录表里。
+5. 第一行**不要**写「XXX控制器」之类的类名。
 5. **不要用任何 HTML 标签**（`<p>`/`<ul>`/`<li>`/`<br>`/`<pre>`）：Apifox 按纯文本渲染，标签会原样显示成噪音。
    分段直接用**空注释行**（` *`），列表用 `- ` 开头（Markdown 项目符号）。
 6. API 相关的 Javadoc（Controller/DTO/VO/Query）里**不要写 HTML 实体**（`&lt;`/`&gt;`/`&amp;`）：
@@ -182,43 +176,46 @@ PageResult<T>    { total: Long, records: T[] }
 
 ---
 
-## 五、Apifox 目录结构（20 个目录 / 20 个 Controller / 151 个接口）
+## 五、Apifox 目录结构（2025 版整改：单级目录名，20 个目录 / 20 个 Controller / 151 个接口）
 
-| Apifox 目录 | Controller | 基础路径 | 接口数 |
+目录名 = 类注释那一行（单级，无 `/`）。原「系统维护/…」等父级前缀已去除；
+导入后如需层级，在 Apifox 里把目录**拖到父目录下**即可（学院/专业/班级管理 3 个拖到「系统维护」下）。
+
+| Apifox 目录（= 类注释） | Controller | 基础路径 | 接口数 |
 |---|---|---|---|
-| 系统维护/认证 | `AuthController` | `/auth` | 4 |
-| 系统维护/用户管理 | `SysUserController` | `/system` | 10 |
-| 系统维护/角色管理 | `SysRoleController` | `/system/role` | 6 |
-| 系统维护/菜单权限 | `SysMenuController` | `/system/menu` | 3 |
-| 系统维护/字典管理/字典类型 | `SysDictTypeController` | `/system/dict/type` | 5 |
-| 系统维护/字典管理/字典数据 | `SysDictDataController` | `/system/dict/data` | 6 |
-| 系统维护/参数管理 | `SysConfigController` | `/system/config` | 6 |
-| 系统维护/站内消息 | `SysMessageController` | `/system/message` | 4 |
-| 系统维护/日志管理 | `SysOperLogController` | `/system/operlog` | 1 |
-| 系统维护/学院管理 | `EduCollegeController` | `/edu/college` | 7 |
-| 系统维护/专业管理 | `EduMajorController` | `/edu/major` | 6 |
-| 系统维护/班级管理 | `EduClassController` | `/edu/class` | 11 |
-| 学生信息/学生档案 | `StuStudentController` | `/student` | 10 |
-| 请假管理/请假申请 | `LeaveApplyController` | `/leave` | 4 |
-| 违纪处分/违纪事件 | `DiscController` | `/disc` | 10 |
-| 资助工作/资助项目 | `AidController` | `/aid` | 12 |
-| 党团管理/党团档案 | `PartyController` | `/party` | 7 |
-| 综合素质测评/测评方案 | `AssessController` | `/assess` | 17 |
-| 评奖评优/奖项管理 | `AwardController` | `/award` | 14 |
-| 危机处理/突发事件 | `CrisisController` | `/crisis` | 8 |
+| 认证 | `AuthController` | `/auth` | 4 |
+| 用户管理 | `SysUserController` | `/system` | 10 |
+| 角色管理 | `SysRoleController` | `/system/role` | 6 |
+| 菜单权限 | `SysMenuController` | `/system/menu` | 3 |
+| 字典类型 | `SysDictTypeController` | `/system/dict/type` | 5 |
+| 字典数据 | `SysDictDataController` | `/system/dict/data` | 6 |
+| 参数管理 | `SysConfigController` | `/system/config` | 6 |
+| 站内消息 | `SysMessageController` | `/system/message` | 4 |
+| 日志管理 | `SysOperLogController` | `/system/operlog` | 1 |
+| 学院管理 | `EduCollegeController` | `/edu/college` | 7 |
+| 专业管理 | `EduMajorController` | `/edu/major` | 6 |
+| 班级管理 | `EduClassController` | `/edu/class` | 11 |
+| 学生档案 | `StuStudentController` | `/student` | 10 |
+| 请假申请 | `LeaveApplyController` | `/leave` | 4 |
+| 违纪事件 | `DiscController` | `/disc` | 10 |
+| 资助项目 | `AidController` | `/aid` | 12 |
+| 党团档案 | `PartyController` | `/party` | 7 |
+| 测评方案 | `AssessController` | `/assess` | 17 |
+| 奖项管理 | `AwardController` | `/award` | 14 |
+| 突发事件 | `CrisisController` | `/crisis` | 8 |
 
-> 「系统维护/学院管理、专业管理、班级管理」三个目录刻意挂在「系统维护」下，
-> 与 `sys_menu` 里 21/25/29 号菜单的父级保持一致（而「学生信息/学生档案」是业务菜单，单独一级目录）。
+> 原父级归属（备查）：认证/用户/角色/菜单/字典/参数/站内消息/日志/学院/专业/班级管理 → 「系统维护」；
+> 学生档案、请假、违纪、资助、党团、测评、评奖、危机 → 各自的业务域一级目录。
 
 导入后的自查：Apifox 左侧应出现 **20 个目录**，接口总数 **151**；
-随机点开「学生信息/学生档案 → 分页查询学生档案」，应看到 `filterCollegeId`/`filterClassId` 说明、
-以及非内部字段标注的 `userId`/`classIds`/`offset`（这些带「前端勿传」前缀）。
+随机点开「学生档案 → 分页查询学生档案」，应看到 `filterCollegeId`/`filterClassId` 说明；
+`offset`/`userId`/`classIds` 等内部字段带 `@ignore`，不应出现在参数表里。
 
 ---
 
 ## 六、新增/修改接口时的维护清单
 
-1. 类上目录、`@module` 是否与菜单一致？
+1. 类注释是否只有一行、且内容 = 单级目录名（无 `@module`、无 `/`）？
 2. **方法首行是不是「纯动宾短语」且 ≤ 15 个汉字**？括号说明、`★`、教学标记（「第 X 课」）、数据范围长串，全部挪到首行后的描述段落。
 3. 每个参数是否有 `@param`（含参数种类、必填/可空、取值范围）？
 4. `@return` 是否写明 data 内容与失败码（404/403/400 别写反）？
@@ -282,18 +279,31 @@ Apifox Helper 有**两条**把代码变成 Apifox 文档的通路，能力完全
 
 ### 8.2 `@ignore`：让插件跳过某些模型/字段
 
-`@ignore` 是插件内核 easy-api 的标签（本项目已在用同族的 `@module`），写在 Javadoc 里即可：
+`@ignore` 是插件内核 easy-api 的标签，写在 Javadoc 里即可：
 
 ```java
 /**
- * @ignore EasyExcel 花名册导出行模型：不是接口请求/响应模型，不参与 API 文档
+ * EasyExcel 花名册导出行模型：不是接口请求/响应模型，不参与 API 文档
+ * @ignore
  */
 public class StuStudentExport { ... }
 
-/** 内部字段（前端勿传，Service 填充）：本院数据范围
- *  @ignore */
+/**
+ * 内部字段（前端勿传，Service 填充）：本院数据范围
+ *
+ * @ignore
+ */
 private Long collegeId;
 ```
 
-用途：**清理 Apifox「数据模型」树**（当前 8 个 EasyExcel 行模型 + 各 Query 的内部字段都属于噪音）。
+用途：**清理 Apifox「数据模型」树**（EasyExcel 行模型 + 各 Query 的内部字段都属于噪音）。
 若同步后发现 `@ignore` 未生效，退路有三：① 插件设置里按类名/字段名忽略；② 加 Swagger 的 `@Schema(hidden = true)`（需引入 `io.swagger.core.v3:swagger-annotations-jakarta`，纯注解无 UI）；③ 建一个专门的内部查询 DTO。
+
+### 8.3 实录：两个导入故障与根因（2025 版整改）
+
+| 症状 | 根因 | 修复 |
+|---|---|---|
+| 已配置过一次模块，**每个 Controller 上传时都弹一次「选择模块」对话框** | 类注释里同时存在「首行目录 + `@module` + 业务正文」三个候选，插件无法确定目录归属，只能逐类人工指定 | 类注释压成一行（只留目录名）、删除 `@module`、正文段落移出 Javadoc |
+| **接口标题很长很复杂** | 接口名并非总取"第一行"；整段方法注释（含权限段落等）都可能被拼进标题 | 方法注释 = 首行动宾短语 + `@param`/`@return` 标签，正文段落移出；权限信息改放方法上方 `// 权限：…` 行注释（插件不读 `//`，信息保留在代码里） |
+
+**教训：Apifox Helper 的注释公式是"极简"的——类注释一行、方法注释一行，剩下的交给 Spring 注解、校验注解和 `@param`/`@return`。往 Javadoc 里塞的每一段"额外内容"，都可能变成插件眼里的噪音。**

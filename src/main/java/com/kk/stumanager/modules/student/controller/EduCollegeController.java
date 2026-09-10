@@ -27,15 +27,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.util.List;
 
-/**
- * 系统维护/学院管理
- *
- * @module 学工管理系统
- *
- * 学院分页查询、详情、新增、修改、删除（逻辑删除）、彻底删除。
- *
- * 另含「下拉选项」接口（仅需登录，供业务页面筛选/表单使用，最多返回 100 条）。
- */
+/** 学院管理 */
 @Slf4j
 @RestController
 @RequestMapping("/edu/college")
@@ -47,13 +39,11 @@ public class EduCollegeController {
         this.eduCollegeService = eduCollegeService;
     }
 
+    // 权限：仅需登录。**不要用 system:college:list 替代**——那是"系统管理"菜单权限， 业务角色（辅导员/书记/院长/学生）没有它，若业务页调分页接口会在控制台弹"无权限"。
     /**
      * 查询学院下拉选项
      *
      * 登录即可，供业务页面筛选/表单使用。
-     *
-     * 权限要求：仅需登录。**不要用 system:college:list 替代**——那是"系统管理"菜单权限，
-     * 业务角色（辅导员/书记/院长/学生）没有它，若业务页调分页接口会在控制台弹"无权限"。
      *
      * 无请求参数（无路径参数、无 query 参数、无请求体）；最多返回 100 条。
      *
@@ -70,10 +60,9 @@ public class EduCollegeController {
         return Result.success(page.getRecords().stream().map(EduCollegeVO::from).toList());
     }
 
+    // 权限：需登录且拥有 system:college:list 权限。
     /**
      * 分页查询学院
-     *
-     * 权限要求：需登录且拥有 system:college:list 权限。
      *
      * @param query 分页查询条件（所有字段可空）：keyword 学院编码/名称模糊匹配；pageNum 页码（默认 1）；
      *              pageSize 每页条数（默认 10）；deleted 删除状态（0正常 1已删除；当前接口仅返回未删除数据）
@@ -89,10 +78,9 @@ public class EduCollegeController {
         return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
+    // 权限：需登录且拥有 system:college:list 权限。
     /**
      * 按 ID 查询学院
-     *
-     * 权限要求：需登录且拥有 system:college:list 权限。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体，data 为 `EduCollegeVO`；不存在时 code=404
@@ -105,10 +93,9 @@ public class EduCollegeController {
         return Result.success(EduCollegeVO.from(eduCollegeService.findById(id)));
     }
 
+    // 权限：需登录且拥有 system:college:add 权限。
     /**
      * 新增学院
-     *
-     * 权限要求：需登录且拥有 system:college:add 权限。
      *
      * @param dto 学院入参（JSON，字段详见 `EduCollegeCreate`）：collegeCode 编码（必填，2~20 位，
      *            全局唯一）；collegeName 名称（必填，≤50 字）；sort 排序（可空，默认 0）；status 状态（0正常 1停用，默认 0）
@@ -123,10 +110,9 @@ public class EduCollegeController {
         return Result.success(eduCollegeService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:college:update 权限。学院编码不可修改。
     /**
      * 修改学院
-     *
-     * 权限要求：需登录且拥有 system:college:update 权限。学院编码不可修改。
      *
      * @param id  学院 ID（路径参数，必须为正整数）
      * @param dto 学院入参（JSON，字段同新增）：collegeCode 编码仅作占位、不生效；
@@ -143,12 +129,11 @@ public class EduCollegeController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:college:delete 权限。学院下存在专业时 code=400。
     /**
      * 软删除学院
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
-     *
-     * 权限要求：需登录且拥有 system:college:delete 权限。学院下存在专业时 code=400。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
@@ -162,12 +147,11 @@ public class EduCollegeController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:college:delete 权限。操作不可恢复，前端需弹窗二次确认；学院下存在专业时 code=400。
     /**
      * 彻底删除学院
      *
      * 物理删除，无需先软删除。
-     *
-     * 权限要求：需登录且拥有 system:college:delete 权限。操作不可恢复，前端需弹窗二次确认；学院下存在专业时 code=400。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

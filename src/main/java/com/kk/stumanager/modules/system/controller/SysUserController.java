@@ -32,13 +32,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询�
 
 import java.util.List;
 
-/**
- * 系统维护/用户管理
- *
- * @module 学工管理系统
- *
- * 用户分页查询、详情、编辑、分配角色、软删/硬删（含批量）、回收站视图。
- */
+/** 用户管理 */
 @Slf4j
 @Validated
 @RestController
@@ -51,12 +45,11 @@ public class SysUserController {
         this.sysUserService = sysUserService;
     }
 
+    // 权限：需登录且拥有 system:user:add 权限。
     /**
      * 新增用户
      *
      * 管理员建号，可指定身份、归属学院与初始角色。
-     *
-     * 权限要求：需登录且拥有 system:user:add 权限。
      *
      * @param dto 新增入参 `SysUserCreate`（JSON 请求体，必填）：username 登录账号（必填，3~50 位且唯一）、
      *            password 初始密码（必填，6~100 位，BCrypt 加密入库）、realName 真实姓名（可空，最长 50 字符）、
@@ -75,10 +68,9 @@ public class SysUserController {
         return Result.success(sysUserService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:user:list 权限。
     /**
      * 分页查询用户列表
-     *
-     * 权限要求：需登录且拥有 system:user:list 权限。
      *
      * @param query 查询条件（全部以 query string 传入，均可空）：keyword 登录账号/姓名模糊关键字、
      *              userType 用户身份（1教师/2学生）、status 状态（0正常/1停用）、
@@ -99,10 +91,9 @@ public class SysUserController {
         return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
+    // 权限：需登录且拥有 system:user:list 权限。
     /**
      * 按 ID 查询用户详情
-     *
-     * 权限要求：需登录且拥有 system:user:list 权限。
      *
      * @param id 用户 ID（路径参数，必填，必须为正数）
      * @return 统一返回体；成功时 code=200 且 data 为 `SysUserVO`（不含密码，含 roles 角色编码）；用户不存在时 code=404
@@ -116,12 +107,11 @@ public class SysUserController {
         return Result.success(vo);
     }
 
+    // 权限：仅需登录。**不要用 system:user:list 替代**——业务角色没有该菜单权限。
     /**
      * 查询用户下拉选项
      *
      * 登录即可访问；供党团等业务页选择教师/学生账号。
-     *
-     * 权限要求：仅需登录。**不要用 system:user:list 替代**——业务角色没有该菜单权限。
      *
      * @param userType 用户身份过滤（query 参数，可空，1教师/2学生，不传默认 1）
      * @return 统一返回体；成功时 code=200 且 data 为用户列表（`SysUserVO`，最多 100 条——传 500 被 Service 分页上限收敛，不含密码、不填充 roles）
@@ -140,10 +130,9 @@ public class SysUserController {
         return Result.success(page.getRecords().stream().map(SysUserVO::from).toList());
     }
 
+    // 权限：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。
     /**
      * 编辑用户
-     *
-     * 权限要求：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。
      *
      * @param id  用户 ID（路径参数，必填，必须为正数）
      * @param dto 编辑入参 `SysUserUpdate`（JSON 请求体，字段均可空，仅更新非 null 字段）：realName 真实姓名（最长 50 字符）、
@@ -161,12 +150,11 @@ public class SysUserController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。
     /**
      * 软删除用户
      *
      * 删除后进回收站，数据保留可恢复。
-     *
-     * 权限要求：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。
      *
      * @param id 用户 ID（路径参数，必填，必须为正数）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；用户不存在时 code=404，删除对象为当前登录用户时 code=400
@@ -181,12 +169,11 @@ public class SysUserController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
     /**
      * 彻底删除用户
      *
      * 物理删除，无需先软删除。
-     *
-     * 权限要求：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
      * @param id 用户 ID（路径参数，必填，必须为正数）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色关联）；用户不存在时 code=404，删除对象为当前登录用户时 code=400
@@ -201,10 +188,9 @@ public class SysUserController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。
     /**
      * 批量软删除
-     *
-     * 权限要求：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。
      *
      * @param ids 用户 ID 列表（JSON 请求体数组，必填且不能为空）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；数组为空时 code=400，ID 列表包含当前登录用户时 code=400
@@ -219,12 +205,11 @@ public class SysUserController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
     /**
      * 批量彻底删除用户
      *
      * 物理删除，无需先软删除。
-     *
-     * 权限要求：需登录且拥有 system:user:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
      * @param ids 用户 ID 列表（JSON 请求体数组，必填且不能为空）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色关联）；数组为空时 code=400，ID 列表包含当前登录用户时 code=400
@@ -239,10 +224,9 @@ public class SysUserController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:user:assign 权限。覆盖式：先清空旧角色再写入新角色。
     /**
      * 为用户分配角色
-     *
-     * 权限要求：需登录且拥有 system:user:assign 权限。覆盖式：先清空旧角色再写入新角色。
      *
      * @param id      用户 ID（路径参数，必填，必须为正数）
      * @param roleIds 角色 ID 列表（JSON 请求体数组，必填且不能为空，覆盖式写入）

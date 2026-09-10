@@ -30,13 +30,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询�
 
 import java.util.List;
 
-/**
- * 系统维护/参数管理
- *
- * @module 学工管理系统
- *
- * 系统参数分页查询、详情、按 key 读取、新增、修改、删除。
- */
+/** 参数管理 */
 @Slf4j
 @Validated
 @RestController
@@ -49,10 +43,9 @@ public class SysConfigController {
         this.sysConfigService = sysConfigService;
     }
 
+    // 权限：需登录且拥有 system:config:list 权限。
     /**
      * 分页查询系统参数
-     *
-     * 权限要求：需登录且拥有 system:config:list 权限。
      *
      * @param query 查询条件：keyword（可空，参数键/值模糊匹配）、pageNum（可空，默认 1）、
      *              pageSize（可空，默认 10，上限 100）
@@ -68,10 +61,9 @@ public class SysConfigController {
         return Result.success(new PageResult<>(page.getTotal(), records));
     }
 
+    // 权限：需登录且拥有 system:config:list 权限。
     /**
      * 按 ID 查询系统参数
-     *
-     * 权限要求：需登录且拥有 system:config:list 权限。
      *
      * @param id 参数 ID（路径参数，最小 1）
      * @return 统一返回体，data 为 `SysConfigVO`（id/configKey/configValue/remark/createTime）；不存在时 code=404
@@ -83,10 +75,9 @@ public class SysConfigController {
         return Result.success(SysConfigVO.from(sysConfigService.findById(id)));
     }
 
+    // 权限：仅需登录（前端展示系统名称/默认页大小等配置）。
     /**
      * 按参数键读取参数值
-     *
-     * 权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。
      *
      * @param configKey 参数键（路径参数，必填，如 system.name）
      * @return 统一返回体，data 为 `SysConfigVO`（id/configKey/configValue/remark/createTime）；参数不存在时 code=404
@@ -102,10 +93,9 @@ public class SysConfigController {
         return Result.success(SysConfigVO.from(config));
     }
 
+    // 权限：需登录且拥有 system:config:add 权限。
     /**
      * 新增系统参数
-     *
-     * 权限要求：需登录且拥有 system:config:add 权限。
      *
      * @param dto 参数入参 `SysConfigCreate`：configKey 参数键（必填，2~50 位，全局唯一）、
      *            configValue 参数值（必填，允许空字符串）、remark 备注（可空）
@@ -119,10 +109,9 @@ public class SysConfigController {
         return Result.success(sysConfigService.create(dto));
     }
 
+    // 权限：需登录且拥有 system:config:update 权限。参数键不可修改。
     /**
      * 修改系统参数
-     *
-     * 权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。
      *
      * @param id  参数 ID（路径参数，最小 1）
      * @param dto 参数入参 `SysConfigCreate`：configValue/remark 生效；configKey 仍需按 2~50 位校验传入，但不参与更新
@@ -137,10 +126,9 @@ public class SysConfigController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 system:config:delete 权限。
     /**
      * 删除系统参数
-     *
-     * 权限要求：需登录且拥有 system:config:delete 权限。
      *
      * @param id 参数 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

@@ -25,13 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 请假管理/请假申请
- *
- * @module 学工管理系统
- *
- * 学生提交请假申请、查看自己的申请记录；辅导员/书记/管理员审批与销假。
- */
+/** 请假申请 */
 @Slf4j
 @Validated
 @RestController
@@ -44,10 +38,9 @@ public class LeaveApplyController {
         this.leaveApplyService = leaveApplyService;
     }
 
+    // 权限：需登录且拥有 leave:apply 权限；仅学生可提交（Service 按登录态推导学生档案）。
     /**
      * 提交请假申请
-     *
-     * 权限要求：需登录且拥有 leave:apply 权限；仅学生可提交（Service 按登录态推导学生档案）。
      *
      * @param dto 申请入参（必填）：leaveType 请假类型（必填，字典：sick病假/personal事假/official公假）；
      *            startTime 开始时间（必填，ISO-8601）；endTime 结束时间（必填，须晚于 startTime）；
@@ -64,13 +57,11 @@ public class LeaveApplyController {
         return Result.success(leaveApplyService.apply(dto));
     }
 
+    // 权限：需登录且拥有 leave:apply 权限；数据范围恒为"本人" （Service 从登录态推导，不信任前端参数）。
     /**
      * 查询我的请假申请
      *
      * 分页返回本人请假记录。
-     *
-     * 权限要求：需登录且拥有 leave:apply 权限；数据范围恒为"本人"
-     * （Service 从登录态推导，不信任前端参数）。
      *
      * @param pageNum  页码（可空，默认 1；取值 ≥1，<1 时收敛为 1）
      * @param pageSize 每页条数（可空，默认 10；取值 1~100，>100 时收敛为 100）
@@ -86,14 +77,11 @@ public class LeaveApplyController {
         return Result.success(leaveApplyService.myPage(pageNum, pageSize));
     }
 
+    // 权限：需登录且拥有 leave:approve 权限；另有三重业务校验： 状态机（可转移）、级别匹配（一级辅导员/二级书记）、数据范围（本班/本院）。 同意且天数超过 leave.maxDays 阈值时，一级审批转入"待书记审批"。
     /**
      * 审批请假申请
      *
      * 一级由辅导员审批，二级由书记审批。
-     *
-     * 权限要求：需登录且拥有 leave:approve 权限；另有三重业务校验：
-     * 状态机（可转移）、级别匹配（一级辅导员/二级书记）、数据范围（本班/本院）。
-     * 同意且天数超过 leave.maxDays 阈值时，一级审批转入"待书记审批"。
      *
      * @param id  申请 ID（必填，路径参数，≥1）
      * @param dto 审批入参（必填）：result 审批结果（必填，1同意 0驳回）；opinion 审批意见（可空，驳回时建议填写，≤500 字符）
@@ -111,12 +99,11 @@ public class LeaveApplyController {
         return Result.success();
     }
 
+    // 权限：需登录且拥有 leave:approve 权限。数据范围：dean/书记本院 / 辅导员本班。
     /**
      * 查询请假审批列表
      *
      * 分页返回。
-     *
-     * 权限要求：需登录且拥有 leave:approve 权限。数据范围：dean/书记本院 / 辅导员本班。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
      *              status 状态筛选（1待辅导员 2待书记，不传=全部）；
