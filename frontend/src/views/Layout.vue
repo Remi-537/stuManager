@@ -10,8 +10,9 @@
         <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 {{ isStudent ? '我的信息' : '学生管理' }}</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('leave:apply') && store.roles.includes('student')" index="/leave">📝 我的请假</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('leave:approve') && !store.roles.includes('student')" index="/approve">✅ 请假审批</el-menu-item>
+        <!-- isStudent 已包含 student_admin（学生管理员 = 学生，第 29 课口径）；不要写 roles.includes('student')，那会漏掉学生管理员 -->
+        <el-menu-item v-if="store.hasPerm('leave:apply') && isStudent" index="/leave">📝 我的请假</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('leave:approve') && !isStudent" index="/approve">✅ 请假审批</el-menu-item>
         <el-menu-item v-if="store.hasPerm('disc:case:list')" index="/disc">⚠️ {{ isStudent ? '我的违纪' : '违纪管理' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('aid:fund:list')" index="/aid">💰 资助管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 {{ isStudent ? '我的党团' : '党团管理' }}</el-menu-item>
