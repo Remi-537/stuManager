@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.org.mapper.OrgApplyMapper">
+
+    <!-- 第 35 课：组织申请 Mapper XML（org_apply）。
+         【知识点】审批 UPDATE 带"状态前置条件"（AND status = 0）：
+         两个院团委管理员同时点"通过"，只有一条 UPDATE 生效（返回受影响行数 1），
+         另一条返回 0 → Service 报"该申请已被处理"。并发安全靠 WHERE 条件，不靠先查后判。 -->
+
+    <sql id="applyVoColumns">
+        a.id, a.apply_type, a.target_unit_id, a.applicant_student_id,
+        s.name AS applicant_name,
+        a.unit_type, a.unit_name, a.parent_id, a.college_id, c.college_name,
+        a.advisor, a.reason, a.status,
+        a.reviewer_id, ru.real_name AS reviewer_name,
+        a.review_opinion, a.review_time, a.apply_time,
+        t.unit_name AS target_unit_name
+    </sql>
+
+    <sql id="applyWhere">
+        a.deleted = 0
+        <if test="applicantStudentId != null"> AND a.applicant_student_id = #{applicantStudentId}</if>
+        <if test="collegeId != null"> AND a.college_id = #{collegeId}</if>
+        <if test="applyType != null"> AND a.apply_type = #{applyType}</if>
+        <if test="status != null"> AND a.status = #{status}</if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO org_apply (apply_type, target_unit_id, applicant_student_id,
+                               unit_type, unit_name, parent_id, college_id, advisor, reason,
+                               status, apply_time, deleted, create_time)
+        VALUES (#{applyType}, #{targetUnitId}, #{applicantStudentId},
+                #{unitType}, #{unitName}, #{parentId}, #{collegeId}, #{advisor}, #{reason},
+                #{status}, #{applyTime}, 0, #{createTime})
+    </insert>
+
+    <select id="findByIdAny" resultType="com.kk.stumanager.modules.org.entity.OrgApply">
+        SELECT id, apply_type, target_unit_id, applicant_student_id, unit_type, unit_name,
+               parent_id, college_id, advisor, reason, status, reviewer_id, review_opinion,
+               review_time, apply_time, create_time, deleted
+        FROM org_apply WHERE id = #{id}
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.org.vo.OrgApplyVO">
+        SELECT <include refid="applyVoColumns"/>
+        FROM org_apply a
+        JOIN stu_student s ON s.id = a.applicant_student_id
+        LEFT JOIN sys_user ru ON ru.id = a.reviewer_id
+        LEFT JOIN edu_college c ON c.id = a.college_id
+        LEFT JOIN org_unit t ON t.id = a.target_unit_id
+        <where>
+            <include refid="applyWhere"/>
+        </where>
+        ORDER BY a.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM org_apply a
+        <where>
+            <include refid="applyWhere"/>
+        </where>
+    </select>
+
+    <!-- 通过/驳回都带 status=0 前置条件：返回 0 = 已被别人处理（并发双击/双管理员同点） -->
+    <update id="updateApprove">
+        UPDATE org_apply
+        SET status = 1, reviewer_id = #{reviewerId}, review_opinion = #{opinion}, review_time = NOW()
+        WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+    <update id="updateReject">
+        UPDATE org_apply
+        SET status = 2, reviewer_id = #{reviewerId}, review_opinion = #{opinion}, review_time = NOW()
+        WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+</mapper>

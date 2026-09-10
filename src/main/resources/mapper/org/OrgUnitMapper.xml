@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.org.mapper.OrgUnitMapper">
+
+    <!-- 第 35 课：组织 Mapper XML（org_unit）。
+         【知识点】负责人不在主表落单列（主席团 3 人，正职可多人），
+         负责人/在册人数用标量子查询从 org_member 推导——主表永远只存"自己的事实"。 -->
+
+    <!-- 树/详情联查列：组织 → 学院名 + 上级名 + 负责人拼接 + 在册人数（子查询，免 GROUP BY） -->
+    <sql id="unitVoColumns">
+        t.id, t.unit_code, t.unit_name, t.unit_type, t.parent_id, t.college_id,
+        c.college_name, p.unit_name AS parent_name,
+        t.advisor, t.description, t.founded_date, t.status, t.sort, t.create_time,
+        (SELECT GROUP_CONCAT(s.name ORDER BY s.id SEPARATOR '、')
+           FROM org_member m JOIN stu_student s ON s.id = m.student_id
+          WHERE m.unit_id = t.id AND m.status = 1 AND m.deleted = 0
+            AND m.member_role IN (1, 3)) AS leader_names,
+        (SELECT COUNT(*) FROM org_member m
+          WHERE m.unit_id = t.id AND m.status = 1 AND m.deleted = 0) AS member_count
+    </sql>
+
+    <!-- 查询条件：树查询共用（无分页，total 与列表对不上的坑不存在，但条件仍抽片段保持习惯） -->
+    <sql id="unitWhere">
+        t.deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (t.unit_name LIKE CONCAT('%', #{keyword}, '%') OR t.unit_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="unitType != null"> AND t.unit_type = #{unitType}</if>
+        <if test="status != null"> AND t.status = #{status}</if>
+        <!-- 数据范围：除 admin 外只看本院（院级口径）。collegeId 为空 = admin 全量 -->
+        <if test="collegeId != null"> AND t.college_id = #{collegeId}</if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id,
+                              advisor, description, founded_date, status, sort, deleted, create_time)
+        VALUES (#{unitCode}, #{unitName}, #{unitType}, #{parentId}, #{collegeId},
+                #{advisor}, #{description}, #{foundedDate}, #{status}, #{sort}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：只覆盖"可变字段"。编号/类型/上级/学院建后不可改（改了会破坏外部引用与层级语义） -->
+    <update id="update">
+        UPDATE org_unit
+        SET unit_name = #{unitName}, advisor = #{advisor}, description = #{description},
+            founded_date = #{foundedDate}, sort = #{sort}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE org_unit SET status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE org_unit SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <select id="findByIdAny" resultType="com.kk.stumanager.modules.org.entity.OrgUnit">
+        SELECT id, unit_code, unit_name, unit_type, parent_id, college_id, advisor,
+               description, founded_date, status, sort, create_time, update_time, deleted
+        FROM org_unit WHERE id = #{id}
+    </select>
+
+    <select id="findDetailById" resultType="com.kk.stumanager.modules.org.vo.OrgUnitVO">
+        SELECT <include refid="unitVoColumns"/>
+        FROM org_unit t
+        LEFT JOIN edu_college c ON c.id = t.college_id
+        LEFT JOIN org_unit p ON p.id = t.parent_id
+        WHERE t.id = #{id} AND t.deleted = 0
+    </select>
+
+    <select id="findList" resultType="com.kk.stumanager.modules.org.vo.OrgUnitTreeVO">
+        SELECT <include refid="unitVoColumns"/>
+        FROM org_unit t
+        LEFT JOIN edu_college c ON c.id = t.college_id
+        LEFT JOIN org_unit p ON p.id = t.parent_id
+        <where>
+            <include refid="unitWhere"/>
+        </where>
+        ORDER BY t.sort ASC, t.id ASC
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(*) FROM org_unit
+        WHERE unit_code = #{unitCode} AND deleted = 0
+        <if test="excludeId != null"> AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countSameName" resultType="int">
+        SELECT COUNT(*) FROM org_unit
+        WHERE unit_name = #{unitName} AND college_id = #{collegeId} AND deleted = 0
+        <if test="excludeId != null"> AND id != #{excludeId}</if>
+    </select>
+
+    <select id="countChildUnits" resultType="int">
+        SELECT COUNT(*) FROM org_unit WHERE parent_id = #{parentId} AND deleted = 0
+    </select>
+
+    <select id="findChildUnitIds" resultType="java.lang.Long">
+        SELECT id FROM org_unit
+        WHERE deleted = 0 AND parent_id IN
+        <foreach collection="parentIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+    </select>
+
+</mapper>

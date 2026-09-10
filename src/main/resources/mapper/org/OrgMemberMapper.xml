@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.org.mapper.OrgMemberMapper">
+
+    <!-- 第 35 课：组织成员 Mapper XML（org_member）。
+         【知识点】findManagedUnitIds 是"本组织数据范围"的来源：
+         正职(1)/副职(2)/团委副书记(3) → 组织 ID 集合；空集合在 Service 落 [-1]，绝不能不拼条件。 -->
+
+    <sql id="memberVoColumns">
+        m.id, m.unit_id, m.student_id, s.name AS student_name, u.user_no AS student_no,
+        cl.class_name, m.member_role, m.join_date, m.quit_date, m.status, m.remark
+    </sql>
+
+    <sql id="memberWhere">
+        m.deleted = 0
+        AND m.unit_id = #{unitId}
+        <if test="keyword != null and keyword != ''">
+            AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null"> AND m.status = #{status}</if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO org_member (unit_id, student_id, member_role, join_date, quit_date, status, remark, deleted, create_time)
+        VALUES (#{unitId}, #{studentId}, #{memberRole}, #{joinDate}, #{quitDate}, #{status}, #{remark}, 0, #{createTime})
+    </insert>
+
+    <!-- 编辑：身份/状态/退出日期/备注。学生与组织不可换行（换组织=退旧加新，两条记录） -->
+    <update id="update">
+        UPDATE org_member
+        SET member_role = #{memberRole}, status = #{status}, quit_date = #{quitDate}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE org_member SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <select id="findByIdAny" resultType="com.kk.stumanager.modules.org.entity.OrgMember">
+        SELECT id, unit_id, student_id, member_role, join_date, quit_date, status, remark, create_time, deleted
+        FROM org_member WHERE id = #{id}
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.org.vo.OrgMemberVO">
+        SELECT <include refid="memberVoColumns"/>
+        FROM org_member m
+        JOIN stu_student s ON s.id = m.student_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        <where>
+            <include refid="memberWhere"/>
+        </where>
+        ORDER BY m.member_role ASC, m.id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM org_member m
+        JOIN stu_student s ON s.id = m.student_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        <where>
+            <include refid="memberWhere"/>
+        </where>
+    </select>
+
+    <select id="countActiveByUnit" resultType="int">
+        SELECT COUNT(*) FROM org_member
+        WHERE unit_id = #{unitId} AND status = 1 AND deleted = 0
+    </select>
+
+    <select id="findActiveByUnitAndStudent" resultType="com.kk.stumanager.modules.org.entity.OrgMember">
+        SELECT id, unit_id, student_id, member_role, join_date, quit_date, status, remark, create_time, deleted
+        FROM org_member
+        WHERE unit_id = #{unitId} AND student_id = #{studentId} AND status = 1 AND deleted = 0
+    </select>
+
+    <!-- 我的组织：以成员表为驱动表，只看正常状态的组织（已解散的不出现） -->
+    <select id="findByStudent" resultType="com.kk.stumanager.modules.org.vo.MyOrgVO">
+        SELECT t.id AS unit_id, t.unit_code, t.unit_name, t.unit_type, c.college_name,
+               m.member_role AS my_role, m.join_date AS join_date,
+               (SELECT COUNT(*) FROM org_member m2
+                 WHERE m2.unit_id = t.id AND m2.status = 1 AND m2.deleted = 0) AS member_count
+        FROM org_member m
+        JOIN org_unit t ON t.id = m.unit_id AND t.status = 1 AND t.deleted = 0
+        LEFT JOIN edu_college c ON c.id = t.college_id
+        WHERE m.student_id = #{studentId} AND m.status = 1 AND m.deleted = 0
+        ORDER BY t.unit_type ASC, t.sort ASC, t.id ASC
+    </select>
+
+    <!-- 本组织数据范围的来源：正职(1)/副职(2)/团委副书记(3) → 组织 ID 集合 -->
+    <select id="findManagedUnitIds" resultType="java.lang.Long">
+        SELECT DISTINCT unit_id FROM org_member
+        WHERE student_id = #{studentId} AND status = 1 AND deleted = 0
+        AND member_role IN
+        <foreach collection="roles" item="r" open="(" separator="," close=")">#{r}</foreach>
+    </select>
+
+    <!-- 解散：全部在册成员置退出（quit_date=今天），保留行留痕 -->
+    <update id="dissolveMembers">
+        UPDATE org_member
+        SET status = 2, quit_date = CURDATE()
+        WHERE unit_id = #{unitId} AND status = 1 AND deleted = 0
+    </update>
+
+</mapper>

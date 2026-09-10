@@ -150,7 +150,7 @@ class StuStudentExcelTest {
         assertThat(r.getSuccess()).isEqualTo(1);
         // 翻译验证："男" → 编码 1 → 导出文案"男"
         List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
-        assertThat(list).anyMatch(e -> e.getUserNo().equals(no1) && "男".equals(e.getGenderText()));
+        assertThat(list).anyMatch(e -> no1.equals(e.getUserNo()) && "男".equals(e.getGenderText()));
     }
 
     @Test
@@ -202,7 +202,7 @@ class StuStudentExcelTest {
         stuStudentService.importExcel(new ByteArrayInputStream(buildExcel(rows)));
 
         List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
-        assertThat(list).anyMatch(e -> e.getUserNo().equals(no1)
+        assertThat(list).anyMatch(e -> no1.equals(e.getUserNo())
                 && "男".equals(e.getGenderText())          // 编码 1 → 文案"男"
                 && "在读".equals(e.getStatusText())        // 编码 0 → 文案"在读"
                 && "2024级软件工程1班".equals(e.getClassName()));   // 种子班联查名称

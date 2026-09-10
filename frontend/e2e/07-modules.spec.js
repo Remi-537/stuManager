@@ -23,6 +23,7 @@ const PAGES = [
   { path: '/#/assess', name: '综合素质测评', expect: '测评方案' },
   { path: '/#/award', name: '评奖评优', expect: '奖项管理' },
   { path: '/#/crisis', name: '危机处理', expect: '事件列表' },
+  { path: '/#/org', name: '社团与学生会', expect: '组织树' },
   { path: '/#/message', name: '我的消息', expect: '标为已读' },
 ]
 
@@ -49,7 +50,7 @@ test.describe('07 全模块页面巡检', () => {
 
   test('dean 访问业务模块全部可达', async ({ browser }) => {
     const { context, page } = await loginAs(browser, 'dean')
-    for (const path of ['/#/student', '/#/approve', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/crisis']) {
+    for (const path of ['/#/student', '/#/approve', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/crisis', '/#/org']) {
       await page.goto(path)
       await expect(page.locator('.main')).toBeVisible()
       await expect(page.locator('.el-message--error')).toHaveCount(0)
@@ -59,7 +60,7 @@ test.describe('07 全模块页面巡检', () => {
 
   test('student 访问学生端模块全部可达', async ({ browser }) => {
     const { context, page } = await loginAs(browser, 'student')
-    for (const path of ['/#/leave', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/message']) {
+    for (const path of ['/#/leave', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/org', '/#/my-org', '/#/message']) {
       await page.goto(path)
       await expect(page.locator('.main')).toBeVisible()
       await expect(page.locator('.el-message--error')).toHaveCount(0)

@@ -26,6 +26,8 @@ const routes = [
       { path: 'crisis', name: '危机处理', component: () => import('../views/CrisisManage.vue'), meta: { perm: 'crisis:incident:list' } },
       { path: 'activity', name: '活动管理', component: () => import('../views/ActivityManage.vue'), meta: { perm: 'activity:list' } },
       { path: 'my-activity', name: '我的活动', component: () => import('../views/MyActivity.vue'), meta: { perm: 'activity:signup' } },
+      { path: 'org', name: '社团与学生会', component: () => import('../views/OrgManage.vue'), meta: { perm: 'org:list' } },
+      { path: 'my-org', name: '我的组织', component: () => import('../views/MyOrg.vue'), meta: { perm: 'org:my' } },
       { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },
@@ -53,6 +55,8 @@ const PAGES = [
   { path: '/crisis', perm: 'crisis:incident:list' },
   { path: '/activity', perm: 'activity:list' },
   { path: '/my-activity', perm: 'activity:signup' },
+  { path: '/org', perm: 'org:list' },
+  { path: '/my-org', perm: 'org:my' },
 ]
 
 // 路由守卫：没登录只能去 /login；没权限的页面不准进（真正的拦截还在后端注解）

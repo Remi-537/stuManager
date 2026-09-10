@@ -284,7 +284,7 @@ foreach ($f in (Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java)
         Fail ("{0}：权限注解 {1} 处但 // 权限 注释仅 {2} 处" -f $f.Name, $permAnn, $permCmt)
     }
 }
-if ($styleBad -eq 0) { Pass '20 个 Controller 均为单行目录 + // 权限 注释' }
+if ($styleBad -eq 0) { Pass ("{0} 个 Controller 均为单行目录 + // 权限 注释" -f $ctrlCount) }
 # ------------------------------------------------------------- 汇总
 Write-Host ''
 if ($script:fail -eq 0) {

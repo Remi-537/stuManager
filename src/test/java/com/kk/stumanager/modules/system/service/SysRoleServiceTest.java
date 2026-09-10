@@ -30,12 +30,12 @@ class SysRoleServiceTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    @DisplayName("查询-初始六个角色")
-    void findAll_shouldContainSixSeededRoles() {
+    @DisplayName("查询-种子角色（第 35 课新增 club_leader，共 7 个）")
+    void findAll_shouldContainSeededRoles() {
         List<SysRole> roles = sysRoleService.findAll();
-        assertThat(roles).hasSize(6);   // 种子：admin/dean/secretary/counselor/student_admin/student
+        assertThat(roles).hasSize(7);   // 种子：admin/dean/secretary/counselor/student_admin/student + club_leader
         assertThat(roles).extracting(SysRole::getRoleCode)
-                .contains("admin", "dean", "student");
+                .contains("admin", "dean", "student", "club_leader");
     }
 
     @Test

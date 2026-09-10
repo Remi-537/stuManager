@@ -77,9 +77,21 @@ DELETE FROM sys_role_menu
 DELETE FROM sys_user WHERE username LIKE 'e2euser%';
 DELETE FROM sys_role WHERE role_code LIKE 'E2EROLE%';
 
+-- ── 7) 组织（第 35 课）：入社/任职申请 → 成立/解散申请 → 成员 → 组织 ────────
+-- 顺序：先子后主（E2E 用例造的组织都用 E2E 前缀命名，见 e2e/09-org.spec.js）
+DELETE FROM org_member_apply
+ WHERE unit_id IN (SELECT id FROM (SELECT id FROM org_unit WHERE unit_name LIKE 'E2E%') t);
+
+DELETE FROM org_apply WHERE unit_name LIKE 'E2E%';
+
+DELETE FROM org_member
+ WHERE unit_id IN (SELECT id FROM (SELECT id FROM org_unit WHERE unit_name LIKE 'E2E%') t);
+
+DELETE FROM org_unit WHERE unit_name LIKE 'E2E%';
+
 SET FOREIGN_KEY_CHECKS = 1;
 
--- ── 7) 清理结果自检（正常应全为 0）──────────────────────────────────────────
+-- ── 8) 清理结果自检（正常应全为 0）──────────────────────────────────────────
 SELECT 'assess_scheme' AS tbl, COUNT(*) AS left_rows FROM assess_scheme WHERE name LIKE 'E2E%'
 UNION ALL SELECT 'award_item',        COUNT(*) FROM award_item        WHERE item_name  LIKE 'E2E%'
 UNION ALL SELECT 'award_application', COUNT(*) FROM award_application WHERE reason     LIKE 'E2E%'
@@ -88,4 +100,6 @@ UNION ALL SELECT 'crisis_incident',   COUNT(*) FROM crisis_incident   WHERE titl
 UNION ALL SELECT 'act_activity',      COUNT(*) FROM act_activity      WHERE title      LIKE 'E2E%'
 UNION ALL SELECT 'leave_apply',       COUNT(*) FROM leave_apply       WHERE reason     LIKE 'E2E%'
 UNION ALL SELECT 'sys_user',          COUNT(*) FROM sys_user          WHERE username   LIKE 'e2euser%'
-UNION ALL SELECT 'sys_role',          COUNT(*) FROM sys_role          WHERE role_code  LIKE 'E2EROLE%';
+UNION ALL SELECT 'sys_role',          COUNT(*) FROM sys_role          WHERE role_code  LIKE 'E2EROLE%'
+UNION ALL SELECT 'org_unit',          COUNT(*) FROM org_unit          WHERE unit_name  LIKE 'E2E%'
+UNION ALL SELECT 'org_member',        COUNT(*) FROM org_member m JOIN org_unit t ON t.id = m.unit_id WHERE t.unit_name LIKE 'E2E%';

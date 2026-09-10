@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.org.mapper.OrgMemberApplyMapper">
+
+    <!-- 第 35 课：入社/任职申请 Mapper XML（org_member_apply）。
+         【知识点】三个视角共用一份 where：我的申请（student_id）、组织待审（unitIds）、
+         院级待审（college_id）——Service 按登录身份只填其中一个，绝不能三个都不填（会变成全量）。 -->
+
+    <sql id="applyVoColumns">
+        a.id, a.apply_type, a.unit_id, t.unit_name, t.unit_type,
+        a.student_id, s.name AS student_name,
+        a.target_role, a.reason, a.status,
+        a.reviewer_id, ru.real_name AS reviewer_name,
+        a.review_opinion, a.review_time, a.apply_time
+    </sql>
+
+    <sql id="applyWhere">
+        a.deleted = 0
+        <if test="applicantStudentId != null"> AND a.student_id = #{applicantStudentId}</if>
+        <if test="unitIds != null">
+            AND a.unit_id IN
+            <foreach collection="unitIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+        </if>
+        <if test="collegeId != null"> AND t.college_id = #{collegeId}</if>
+        <if test="applyType != null"> AND a.apply_type = #{applyType}</if>
+        <if test="status != null"> AND a.status = #{status}</if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO org_member_apply (apply_type, unit_id, student_id, target_role, reason,
+                                      status, apply_time, deleted, create_time)
+        VALUES (#{applyType}, #{unitId}, #{studentId}, #{targetRole}, #{reason},
+                #{status}, #{applyTime}, 0, #{createTime})
+    </insert>
+
+    <select id="findByIdAny" resultType="com.kk.stumanager.modules.org.entity.OrgMemberApply">
+        SELECT id, apply_type, unit_id, student_id, target_role, reason, status,
+               reviewer_id, review_opinion, review_time, apply_time, create_time, deleted
+        FROM org_member_apply WHERE id = #{id}
+    </select>
+
+    <select id="findPendingByUnitAndStudent" resultType="com.kk.stumanager.modules.org.entity.OrgMemberApply">
+        SELECT id, apply_type, unit_id, student_id, target_role, reason, status,
+               reviewer_id, review_opinion, review_time, apply_time, create_time, deleted
+        FROM org_member_apply
+        WHERE unit_id = #{unitId} AND student_id = #{studentId} AND status = 0 AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.org.vo.OrgMemberApplyVO">
+        SELECT <include refid="applyVoColumns"/>
+        FROM org_member_apply a
+        JOIN org_unit t ON t.id = a.unit_id
+        JOIN stu_student s ON s.id = a.student_id
+        LEFT JOIN sys_user ru ON ru.id = a.reviewer_id
+        <where>
+            <include refid="applyWhere"/>
+        </where>
+        ORDER BY a.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM org_member_apply a
+        JOIN org_unit t ON t.id = a.unit_id
+        <where>
+            <include refid="applyWhere"/>
+        </where>
+    </select>
+
+    <!-- 通过/驳回都带 status=0 前置条件：返回 0 = 已被别人处理 -->
+    <update id="updateApprove">
+        UPDATE org_member_apply
+        SET status = 1, reviewer_id = #{reviewerId}, review_opinion = #{opinion}, review_time = NOW()
+        WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+    <update id="updateReject">
+        UPDATE org_member_apply
+        SET status = 2, reviewer_id = #{reviewerId}, review_opinion = #{opinion}, review_time = NOW()
+        WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+</mapper>
