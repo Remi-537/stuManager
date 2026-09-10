@@ -57,7 +57,7 @@ class SysDictTypeServiceTest {
     @Test
     @DisplayName("删除-有数据的类型禁止删除")
     void delete_shouldRefuseWhenDataExists() {
-        // Arrange：gender 类型下有"男/女"两条数据 → 查它的 id
+        // Arrange：gender 类型下有"未知/男/女"三条数据（第 31 课口径）→ 查它的 id
         PageResult<SysDictType> page = sysDictTypeService.page(new SysDictTypeQuery());
         Long genderId = page.getRecords().stream()
                 .filter(t -> "gender".equals(t.getDictCode()))

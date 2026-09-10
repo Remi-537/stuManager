@@ -45,6 +45,20 @@
         </where>
     </select>
 
+    <!-- 下拉专用：查全部未删除班级（不分页、无 LIMIT、无动态条件）。
+         下拉要「全量 + 输入即模糊匹配」，不能复用 findByQuery——那里 pageSize 会被 Service 收敛到 100，
+         全校班级超 100 时下拉会静默截断。联查列与 findByQuery 完全一致（学院名/专业名/辅导员名）。
+         排序：学院 → 专业 → 年级 → 班级编码（与 findByQuery 的分组口径一致，下拉顺序稳定可预期）。 -->
+    <select id="findAllOptions" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+        SELECT <include refid="classVoColumns"/>
+        FROM edu_class c
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user u ON u.id = c.counselor_id
+        WHERE c.deleted = 0
+        ORDER BY c.college_id ASC, c.major_id ASC, c.grade ASC, c.class_code ASC
+    </select>
+
     <!-- 按主键查询（联查带名称，只查未删除） -->
     <select id="findById" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
         SELECT <include refid="classVoColumns"/>

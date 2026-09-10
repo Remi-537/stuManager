@@ -217,8 +217,8 @@ PageResult<T>    { total: Long, records: T[] }
 |---|---|
 | `StudentManage.vue` 学院下拉绑定 `collegeId`（数据范围字段），被 `applyScope` 覆盖 → dean/书记/辅导员**学院筛选静默失效** | **已修**：改用 `filterCollegeId`，导出同步补 `filterCollegeId/filterClassId` |
 | 学院/专业/班级/学生四个 Service 恒定 `setDeleted(0)`，但注释称「回收站视图显式传 deleted=1」 | **已修**：注释改为如实描述（这些模块无回收站入口，仅用户管理有） |
-| 三个 options 接口 `setPageSize(500)`，被 Service 上限收敛为 100，文档写「最多 500 条」 | **已修文档**（改 100）；若全校班级 >100 条则下拉会截断 → 待决策是否加专用查询 |
-| `sys_dict_data` 的 gender 为 男`0`/女`1`，与 `stu_student.gender`（0未知/1男/2女）及前端 `GENDER_MAP` 冲突 | **待决策**：该字典当前无代码消费 |
-| `phone` 全项目未脱敏（仅 `StuStudentVO.idCard` 做了保留前4后4） | **待决策**：如需「敏感信息脱敏」章节佐证，建议补齐 |
+| 三个 options 接口 `setPageSize(500)`，被 Service 上限收敛为 100，文档写「最多 500 条」 | **已修文档**（改 100）；**已修代码（班级下拉）**：`/edu/class/options` 改用专用全量查询（`EduClassMapper#findAllOptions`，不分页、无 LIMIT、无条数上限），前端班级 `el-select` 用 `filterable` 做本地模糊匹配；学院/用户 options 仍走分页（100 条上限），本次需求范围外未改 |
+| `sys_dict_data` 的 gender 为 男`0`/女`1`，与 `stu_student.gender`（0未知/1男/2女）及前端 `GENDER_MAP` 冲突 | **已修**：`lesson31-gender-dict-fix.sql` 已执行（未知=0/男=1/女=2），`init.sql` 同步修正 |
+| `phone` 全项目未脱敏（仅 `StuStudentVO.idCard` 做了保留前4后4） | **已修**：新增 `common/utils/MaskUtils`（`maskPhone` 前3后4 / `maskIdCard` 前4后4 / `isMasked` 写路径防污）。学生列表+详情、用户 `SysUserVO` 全部脱敏；**花名册导出按业务需要保留明文**（授权下载，辅导员要能联系学生） |
 | `AidDifficultyApplyQuery` 复用于「进行中申请去重」时必须显式 `setOffset(0L)`，否则 `LIMIT null` 触发 SQL 语法错 | 当前调用点已 `setOffset(0L)`；属脆弱写法，建议后续抽出统一分页助手 |
 | `AidApplicationVO.remark` 库列存在但无任何写入路径（恒 null）；`AidFundItemQuery.deleted` 字段已不参与 SQL | 已知，字段保留待定 |

@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.module.system.dto.SysUserCreate;
 import com.kk.stumanager.module.system.dto.SysUserLogin;
 import com.kk.stumanager.module.system.dto.SysUserQuery;
@@ -57,7 +58,9 @@ public class SysUserServiceImpl implements SysUserService {
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
         if (dto.getUserNo() != null) user.setUserNo(dto.getUserNo());
         if (dto.getCollegeId() != null) user.setCollegeId(dto.getCollegeId());
-        if (dto.getPhone() != null) user.setPhone(dto.getPhone());
+        // 手机号：前端编辑表单回显的是脱敏值（138****0001），原样提交回来时必须保持原值，
+        // 否则会把脱敏串当真实手机号写库（第 31 课整改 3 的配套防护）
+        if (dto.getPhone() != null && !MaskUtils.isMasked(dto.getPhone())) user.setPhone(dto.getPhone());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
         if (dto.getStatus() != null) user.setStatus(dto.getStatus());
         sysUserMapper.update(user);

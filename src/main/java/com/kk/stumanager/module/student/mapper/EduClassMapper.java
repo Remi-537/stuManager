@@ -23,6 +23,15 @@ public interface EduClassMapper {
     /** 同条件统计总数 */
     long findCountByQuery(EduClassQuery query);
 
+    /**
+     * 下拉专用：查全部未删除班级（不分页、无上限、无动态条件）。
+     *
+     * 与 findByQuery 的区别：固定 WHERE c.deleted = 0，不拼任何过滤条件、不拼 LIMIT——
+     * 分页接口有 100 条上限（架构文档 9.2），全校班级超过 100 时下拉会静默丢数据，故单独开此方法。
+     * 三表 JOIN 口径与 findByQuery 一致，同样带出 college_name / major_name / counselor_name。
+     */
+    List<EduClassVO> findAllOptions();
+
     /** 按主键查询（三表 JOIN 名称，只查未删除） */
     EduClassVO findById(Long id);
 

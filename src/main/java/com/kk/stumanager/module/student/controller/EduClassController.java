@@ -62,19 +62,20 @@ public class EduClassController {
      * 权限要求：仅需登录。**不要用 system:class:list 替代**——业务角色没有该菜单权限，
      * 业务页调分页接口会弹"无权限"（第 29 课整改：学生/辅导员/书记/院长打开学生管理报错即此因）。
      *
-     * 无请求参数（无路径参数、无 query 参数、无请求体；分页固定取前 500 条，但 Service 分页上限收敛为 100）。
+     * 无请求参数（无路径参数、无 query 参数、无请求体；返回全部未删除班级，不分页、无上限）。
      *
-     * @return 统一返回体，data 为班级列表（含学院/专业名，最多 100 条——传 500 被 Service 分页上限收敛，元素为 {@code EduClassVO}）
+     * 数据范围与排序：全部未删除班级，按学院 → 专业 → 年级 → 班级编码排序；
+     * 前端下拉用 filterable 做本地模糊匹配即可（不走远程搜索接口）。
+     *
+     * @return 统一返回体，data 为班级列表（含学院/专业名，全部未删除班级、无条数上限，元素为 {@code EduClassVO}）
      * @apiNote GET /edu/class/options（需登录）
      */
     @SaCheckLogin
     @GetMapping("/options")
     public Result<List<EduClassVO>> options(HttpServletRequest request) {
         log.info("用户[{}] 请求[班级下拉选项], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        EduClassQuery query = new EduClassQuery();
-        query.setPageNum(1);
-        query.setPageSize(500);
-        return Result.success(eduClassService.page(query).getRecords());
+        // 下拉专用全量查询（不分页）：分页接口有 100 条上限，用作下拉会静默截断
+        return Result.success(eduClassService.listOptions());
     }
 
     /**

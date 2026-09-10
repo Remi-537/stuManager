@@ -190,6 +190,41 @@ class StuStudentServiceTest {
         assertThat(vo.getIdCard()).isEqualTo("1101********1234");   // 前4后4，中间打码
     }
 
+    @Test
+    @DisplayName("详情-手机号脱敏输出")
+    void findById_shouldMaskPhone() {
+        StuStudentCreate d = dto(uniqueNo());
+        d.setPhone("13800001234");
+        Long sid = stuStudentService.create(d);
+
+        StuStudentVO vo = stuStudentService.findById(sid);
+        assertThat(vo.getPhone()).isEqualTo("138****1234");   // 前3后4，中间打码
+
+        // 列表接口同样脱敏（列表是最容易泄露的出口）
+        StuStudentQuery q = new StuStudentQuery();
+        q.setKeyword(d.getStudentNo());
+        q.setPageSize(100);
+        List<StuStudentVO> rows = stuStudentService.page(q).getRecords();
+        assertThat(rows).isNotEmpty();
+        assertThat(rows).allSatisfy(row -> assertThat(row.getPhone()).isEqualTo("138****1234"));
+    }
+
+    @Test
+    @DisplayName("编辑-回传脱敏手机号不写库（保持原值）")
+    void update_shouldIgnoreMaskedPhone() {
+        StuStudentCreate d = dto(uniqueNo());
+        d.setPhone("13800005678");
+        Long sid = stuStudentService.create(d);
+
+        // 模拟前端把「列表/详情里的脱敏值」原样提交回来（用户只改了别的字段）
+        StuStudentCreate up = dto(d.getStudentNo());
+        up.setPhone("138****5678");
+        stuStudentService.update(sid, up);
+
+        // 明文原值必须还在，不能被 "138****5678" 覆盖
+        assertThat(stuStudentService.findByIdAny(sid).getPhone()).isEqualTo("13800005678");
+    }
+
     // ===== 数据权限第一版 =====
 
     @Test

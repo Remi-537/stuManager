@@ -126,7 +126,8 @@
           <el-input v-model="form.idCard" placeholder="18 位身份证号（列表接口自动脱敏展示）" />
         </el-form-item>
         <el-form-item label="联系电话">
-          <el-input v-model="form.phone" placeholder="联系电话" />
+          <!-- 列表/详情返回的是脱敏值（如 138****0001）：保持原样提交=后端跳过不修改；填完整新号码才会更新 -->
+          <el-input v-model="form.phone" placeholder="已脱敏显示；不改请保持原样，填写完整新号码即修改" />
         </el-form-item>
         <el-form-item label="籍贯">
           <el-input v-model="form.nativePlace" placeholder="如 山东济南" />

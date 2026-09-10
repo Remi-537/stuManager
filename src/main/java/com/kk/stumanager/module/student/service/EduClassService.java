@@ -22,6 +22,14 @@ public interface EduClassService {
     /** 分页查询（keyword 模糊 + collegeId/majorId/grade 过滤，默认只查未删除；记录带学院名+专业名） */
     PageResult<EduClassVO> page(EduClassQuery query);
 
+    /**
+     * 下拉专用：全部未删除班级（不分页、无上限；记录带学院名+专业名）。
+     *
+     * 供 /edu/class/options 使用：前端下拉需要全量选项做本地模糊匹配，
+     * 而 page() 的分页上限是 100 条（架构文档 9.2），全校班级超过 100 时下拉会丢数据。
+     */
+    List<EduClassVO> listOptions();
+
     /** 按 ID 查询（不存在抛 404；带学院名+专业名） */
     EduClassVO findById(Long id);
 

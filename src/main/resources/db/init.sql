@@ -544,9 +544,12 @@ INSERT IGNORE INTO sys_dict_type (dict_code, dict_name, remark) VALUES
     ('difficulty_level','困难等级',     '困难认定结果等级');
 
 -- 字典数据
+-- 注意：gender 的取值口径必须与 stu_student.gender 列注释、StuStudent 实体、前端 GENDER_MAP 完全一致
+--      —— 0未知 1男 2女（第 31 课修正：原为「男=0 女=1」，与学生表口径冲突，且缺「未知」）
 INSERT IGNORE INTO sys_dict_data (dict_code, dict_label, dict_value, sort) VALUES
-    ('gender',          '男',       '0',  1),
-    ('gender',          '女',       '1',  2),
+    ('gender',          '未知',     '0',  1),
+    ('gender',          '男',       '1',  2),
+    ('gender',          '女',       '2',  3),
     ('user_status',     '正常',     '0',  1),
     ('user_status',     '停用',     '1',  2),
     ('leave_type',      '病假',     'sick',     1),

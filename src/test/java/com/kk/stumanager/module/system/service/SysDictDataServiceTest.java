@@ -28,31 +28,32 @@ class SysDictDataServiceTest {
     private SysDictDataService sysDictDataService;
 
     @Test
-    @DisplayName("分页-性别字典两条")
-    void page_shouldReturnTwoForGender() {
+    @DisplayName("分页-性别字典三条")
+    void page_shouldReturnThreeForGender() {
         SysDictDataQuery query = new SysDictDataQuery();
         query.setDictCode("gender");
         PageResult<SysDictData> page = sysDictDataService.page(query);
-        assertThat(page.getTotal()).isEqualTo(2);    // 男 / 女
+        // 第 31 课修正后与 stu_student.gender 口径一致：未知 / 男 / 女
+        assertThat(page.getTotal()).isEqualTo(3);
         assertThat(page.getRecords()).extracting(SysDictData::getDictLabel)
-                .contains("男", "女");
+                .contains("未知", "男", "女");
     }
 
     @Test
     @DisplayName("新增-同编码下值唯一")
     void create_shouldRejectDuplicateValue() {
-        // Arrange：给 gender 增加"保密"=2
+        // Arrange：给 gender 增加"保密"=9（0/1/2 已被 未知/男/女 占用）
         SysDictDataCreate dto = new SysDictDataCreate();
         dto.setDictCode("gender");
         dto.setDictLabel("保密");
-        dto.setDictValue("2");
+        dto.setDictValue("9");
         Long id = sysDictDataService.create(dto);
         assertThat(id).isNotNull();
 
-        // Act + Assert：重复值 0（男的值）→ 拒绝
+        // Act + Assert：重复值 0（"未知"的值）→ 拒绝
         SysDictDataCreate dup = new SysDictDataCreate();
         dup.setDictCode("gender");
-        dup.setDictLabel("男二号");
+        dup.setDictLabel("未知二号");
         dup.setDictValue("0");
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> sysDictDataService.create(dup));
@@ -85,8 +86,13 @@ class SysDictDataServiceTest {
     @DisplayName("下拉-按 sort 升序返回启用项")
     void findByDictCode_shouldReturnSortedEnabledItems() {
         List<SysDictData> list = sysDictDataService.findByDictCode("gender");
-        assertThat(list).hasSize(2);
-        assertThat(list.get(0).getDictLabel()).isEqualTo("男");   // sort=1 在前
-        assertThat(list.get(1).getDictLabel()).isEqualTo("女");   // sort=2 在后
+        assertThat(list).hasSize(3);
+        // sort 1/2/3 → 未知(0) / 男(1) / 女(2)，与 stu_student.gender 编码一一对应
+        assertThat(list.get(0).getDictLabel()).isEqualTo("未知");
+        assertThat(list.get(0).getDictValue()).isEqualTo("0");
+        assertThat(list.get(1).getDictLabel()).isEqualTo("男");
+        assertThat(list.get(1).getDictValue()).isEqualTo("1");
+        assertThat(list.get(2).getDictLabel()).isEqualTo("女");
+        assertThat(list.get(2).getDictValue()).isEqualTo("2");
     }
 }

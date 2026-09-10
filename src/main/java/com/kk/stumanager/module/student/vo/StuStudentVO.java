@@ -37,11 +37,13 @@ public class StuStudentVO {
     /** 出生日期：格式 yyyy-MM-dd（LocalDate，序列化为 ISO-8601）；来自 stu_student.birth_date，可为 null（未填写） */
     private LocalDate birthDate;
 
-    /** 身份证号：已脱敏——保留前 4 位与后 4 位，中间 8 位以 ******** 替代（StuStudentServiceImpl.maskIdCard）；
+    /** 身份证号：已脱敏——保留前 4 位与后 4 位，中间 8 位以 ******** 替代（common/utils/MaskUtils.maskIdCard）；
      *  来自 stu_student.id_card，可为 null（未填写），原值长度小于 8 时原样返回不脱敏 */
     private String idCard;
 
-    /** 联系电话（来自 stu_student.phone，可为 null；当前未做脱敏，原文输出） */
+    /** 联系电话：已脱敏——保留前 3 位与后 4 位，中间 4 位以 **** 替代（MaskUtils.maskPhone）；
+     *  来自 stu_student.phone，可为 null；长度不足 7 位整体打码为 ***。
+     *  注意：花名册导出（StuStudentExport.phone）保留明文，导出是授权下载、需要能直接联系学生 */
     private String phone;
     /** 籍贯（来自 stu_student.native_place，可为 null） */
     private String nativePlace;

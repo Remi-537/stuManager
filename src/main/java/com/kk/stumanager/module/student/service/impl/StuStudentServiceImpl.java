@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.module.student.dto.StuStudentCreate;
 import com.kk.stumanager.module.student.dto.StuStudentImport;
 import com.kk.stumanager.module.student.dto.StuStudentImportResult;
@@ -84,8 +85,11 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ③ 先查总数再查当前页（XML 五表 JOIN 一次带全展示字段，避免 N+1）
         long total = stuStudentMapper.findCountByQuery(query);
         List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
-        // ④ 身份证脱敏输出（安全红线：敏感字段不出网）
-        list.forEach(vo -> vo.setIdCard(maskIdCard(vo.getIdCard())));
+        // ④ 敏感字段脱敏输出（安全红线：敏感字段不出网）：身份证前4后4、手机号前3后4
+        list.forEach(vo -> {
+            vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
+            vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+        });
         return new PageResult<>(total, list);
     }
 
@@ -96,7 +100,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         // 越权防护：详情也必须过数据权限复核（不能只信前端传的 id）
         assertVisible(vo.getUserId(), vo.getClassId());
-        vo.setIdCard(maskIdCard(vo.getIdCard()));
+        // 详情同样脱敏（第 31 课整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
+        vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
+        vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
         return vo;
     }
 
@@ -218,7 +224,10 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setGender(dto.getGender());
         s.setBirthDate(dto.getBirthDate());
         s.setIdCard(dto.getIdCard());
-        s.setPhone(dto.getPhone());
+        // 手机号可能是「列表/详情脱敏后原样提交回来」的占位值（138****0001）——
+        // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null and phone != ''"> 跳过该列），
+        // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）
+        s.setPhone(MaskUtils.isMasked(dto.getPhone()) ? null : dto.getPhone());
         s.setNativePlace(dto.getNativePlace());
         s.setClassId(dto.getClassId());
         s.setEnrollYear(dto.getEnrollYear());
@@ -319,11 +328,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
     }
 
-    /** 身份证脱敏：保留前 4 后 4，中间打码（安全红线：敏感字段不出网） */
-    private static String maskIdCard(String idCard) {
-        if (idCard == null || idCard.length() < 8) return idCard;
-        return idCard.substring(0, 4) + "********" + idCard.substring(idCard.length() - 4);
-    }
+    // 身份证脱敏已抽到 common/utils/MaskUtils（第 31 课：脱敏规则统一一处，避免各模块各写一份）
 
     /** 数据权限复核（写路径，评审修复）：目标班级必须落在操作者的数据范围内 */
     private void assertClassInScope(Long classId) {
@@ -428,6 +433,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         row.setMajorName(vo.getMajorName());
         row.setEnrollYear(vo.getEnrollYear());
         row.setStatusText(statusText(vo.getStatus()));
+        // 联系电话：导出是「已授权的一次性下载」，花名册要能直接联系学生，故这里保留明文
+        // （第 31 课整改 3 的口径：接口出参一律脱敏；导出文件按业务需要保留明文。
+        //  若答辩要求导出也脱敏，只需把下一行改成 MaskUtils.maskPhone(vo.getPhone())）
         row.setPhone(vo.getPhone());
         return row;
     }

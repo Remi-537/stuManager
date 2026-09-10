@@ -87,6 +87,13 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    public List<EduClassVO> listOptions() {
+        // 下拉专用（只做转发，不引入分页）：走不分页的 findAllOptions，查全部未删除班级。
+        // 不复用 page()——page() 会把 pageSize 收敛到 100（架构文档 9.2），全校班级超 100 时下拉会静默丢数据。
+        return eduClassMapper.findAllOptions();
+    }
+
+    @Override
     public EduClassVO findById(Long id) {
         // XML 里是联查（学院+专业+辅导员）后按主键查（只查未删除），查不到返回 null
         EduClassVO vo = eduClassMapper.findById(id);

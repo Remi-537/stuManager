@@ -37,5 +37,5 @@ public class StuStudentExport {
     private String statusText;   // 在读/休学/退学/毕业/入伍保留学籍
 
     @ExcelProperty("联系电话")
-    private String phone;
+    private String phone;   // 明文（第 31 课：接口出参一律脱敏，但导出是授权下载、花名册要能直接联系学生）
 }
