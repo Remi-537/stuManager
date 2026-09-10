@@ -11,21 +11,21 @@ import lombok.Data;
 @Data
 public class SysRoleCreate {
 
-    /** 角色编码（唯一） */
+    /** 角色编码（必填，2~50 位，全局唯一；修改接口不参与变更） */
     @NotBlank(message = "角色编码不能为空")
     @Size(min = 2, max = 50, message = "角色编码长度需在 2~50 之间")
     private String roleCode;
 
-    /** 角色名称 */
+    /** 角色名称（必填） */
     @NotBlank(message = "角色名称不能为空")
     private String roleName;
 
-    /** 显示排序（默认 0） */
+    /** 显示排序（可空，默认 0，值越小越靠前） */
     private Integer sort;
 
-    /** 状态：0 正常，1 停用（默认 0） */
+    /** 状态：0 正常，1 停用（可空，默认 0） */
     private Integer status;
 
-    /** 备注 */
+    /** 备注（可空） */
     private String remark;
 }

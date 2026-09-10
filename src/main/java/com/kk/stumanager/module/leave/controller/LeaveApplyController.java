@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 请假管理
+ * 请假管理/请假申请
  *
  * @module 学工管理系统
  *
@@ -50,9 +50,11 @@ public class LeaveApplyController {
      *
      * 权限要求：需登录且拥有 leave:apply 权限；仅学生可提交（Service 按登录态推导学生档案）。
      *
-     * @param dto 申请入参：leaveType（字典 sick病假/personal事假/official公假）、
-     *            startTime/endTime（ISO-8601，如 2026-09-01T08:00:00）、reason 事由
-     * @return 统一返回体，data 为新申请 ID；非学生提交时 code=403；结束时间不晚于开始时间时 code=400
+     * @param dto 申请入参（必填）：leaveType 请假类型（必填，字典 leave_type：sick病假/personal事假/official公假，≤50 字符）；
+     *            startTime 开始时间（必填，ISO-8601，如 2026-09-01T08:00:00）；
+     *            endTime 结束时间（必填，ISO-8601，须晚于 startTime，否则 code=400）；
+     *            reason 请假事由（必填，≤500 字符）
+     * @return 统一返回体，data 为新申请 ID；非学生提交时 code=403；结束时间不晚于开始时间、请假类型不在字典 leave_type 中时 code=400
      * @apiNote POST /leave/apply（需登录且拥有 leave:apply 权限）
      */
     @SaCheckPermission("leave:apply")
@@ -66,14 +68,14 @@ public class LeaveApplyController {
     }
 
     /**
-     * 我的请假申请（分页）
+     * 查询我的请假申请（分页）
      *
      * 权限要求：需登录且拥有 leave:apply 权限；数据范围恒为"本人"
      * （Service 从登录态推导，不信任前端参数）。
      *
-     * @param pageNum  页码（≥1，默认 1）
-     * @param pageSize 每页条数（≥1，默认 10，上限 100）
-     * @return 统一返回体，data 为 {total, records}，records 为 LeaveApplyVO（含状态文案与类型文案）
+     * @param pageNum  页码（可空，默认 1；取值 ≥1，<1 时收敛为 1）
+     * @param pageSize 每页条数（可空，默认 10；取值 1~100，>100 时收敛为 100）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 LeaveApplyVO（含类型文案 leaveTypeText、状态文案 statusText、请假天数 days）
      * @apiNote GET /leave/my/page?pageNum=1&pageSize=10（需登录且拥有 leave:apply 权限）
      */
     @SaCheckPermission("leave:apply")
@@ -87,15 +89,15 @@ public class LeaveApplyController {
     }
 
     /**
-     * 请假审批（一级辅导员 / 二级书记）
+     * 审批请假申请（一级辅导员/二级书记）
      *
      * 权限要求：需登录且拥有 leave:approve 权限；另有三重业务校验：
      * 状态机（可转移）、级别匹配（一级辅导员/二级书记）、数据范围（本班/本院）。
      * 同意且天数超过 leave.maxDays 阈值时，一级审批转入"待书记审批"。
      *
-     * @param id  申请 ID
-     * @param dto 审批入参：result（1同意 0驳回）、opinion 审批意见（驳回建议填写）
-     * @return 统一返回体（data 恒为 null）；状态不允许/级别不足/越权时 code=400/403
+     * @param id  申请 ID（必填，路径参数，≥1）
+     * @param dto 审批入参（必填）：result 审批结果（必填，1同意 0驳回）；opinion 审批意见（可空，驳回时建议填写，≤500 字符）
+     * @return 统一返回体（data 恒为 null）；申请不存在 code=404；当前状态不允许审批或状态流转不合法 code=400；审批级别不匹配/越出数据范围 code=403
      * @apiNote POST /leave/approve/{id}（需登录且拥有 leave:approve 权限）
      */
     @SaCheckPermission("leave:approve")
@@ -111,13 +113,16 @@ public class LeaveApplyController {
     }
 
     /**
-     * 请假审批列表（分页，按数据权限过滤）
+     * 查询请假审批列表（分页）
      *
      * 权限要求：需登录且拥有 leave:approve 权限。数据范围：dean/书记本院 / 辅导员本班。
      *
-     * @param query 查询条件：keyword（学生姓名模糊）、status（1待辅导员/2待书记，不传=全部）、
-     *              pageNum（页码）、pageSize（每页条数）
-     * @return 统一返回体，data 为 {total, records}，records 为 LeaveApplyVO（含学生姓名/班级/状态文案）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
+     *              status 状态筛选（可空，1待辅导员 2待书记，不传=全部）；
+     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
+     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 LeaveApplyVO（含学生姓名/班级/状态文案）；
+     *         数据范围限定为 dean/书记本院、辅导员本班，辅导员无班级时返回空页
      * @apiNote GET /leave/approve/page?status=1&pageNum=1&pageSize=10（需登录且拥有 leave:approve 权限）
      */
     @SaCheckPermission("leave:approve")

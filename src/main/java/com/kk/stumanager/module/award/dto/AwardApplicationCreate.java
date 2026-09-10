@@ -17,28 +17,30 @@ import lombok.Data;
 @Data
 public class AwardApplicationCreate {
 
+    /** 奖项ID（必填；≥1，须为「申报中」状态的奖项且当前在申报期内） */
     @NotNull(message = "奖项ID不能为空")
     @Min(value = 1, message = "奖项ID不合法")
     private Long itemId;
 
     /**
-     * 学生档案ID。
+     * 学生档案ID（可空，≥1）。
      * 【学生自荐时可空】由后端从登录态推导（前端不需要知道自己的档案 id）；
      * 辅导员推荐时必须传，且必须是本人带班学生。
      */
     @Min(value = 1, message = "学生ID不合法")
     private Long studentId;
 
-    /** 1自荐 2辅导员推荐 */
+    /** 申请方式：1自荐 2辅导员推荐（必填；≥1，决定 service 的越权复核口径） */
     @NotNull(message = "申请方式不能为空")
     @Min(value = 1, message = "申请方式不合法")
     private Integer applyType;
 
+    /** 申请理由（必填；最长 1000 个字符） */
     @NotBlank(message = "申请理由不能为空")
     @Size(max = 1000, message = "申请理由最长 1000 个字符")
     private String reason;
 
-    /** 证明材料说明（附件清单/路径） */
+    /** 证明材料说明（可空；附件清单/路径，最长 500 个字符） */
     @Size(max = 500, message = "证明材料说明最长 500 个字符")
     private String materials;
 }

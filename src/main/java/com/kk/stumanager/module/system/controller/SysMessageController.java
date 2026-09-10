@@ -38,14 +38,15 @@ public class SysMessageController {
     }
 
     /**
-     * 我的消息分页
+     * 分页查询我的消息
      *
      * 权限要求：登录即可；数据恒为本人（Service 从登录态推导）。
      *
-     * @param pageNum  页码（≥1，默认 1）
-     * @param pageSize 每页条数（≥1，默认 10，上限 100）
-     * @param read     已读筛选（0未读 / 1已读；不传=全部）
-     * @return 统一返回体，data 为 {total, records}
+     * @param pageNum  页码（可选，≥1，默认 1）
+     * @param pageSize 每页条数（可选，≥1，默认 10，上限 100）
+     * @param read     已读筛选（可选，0 未读 / 1 已读；不传 = 全部）
+     * @return 统一返回体，data 为分页结果：total=本人消息总数，records=当前页 {@code SysMessage} 列表
+     *         （id/userId/title/content/isRead/createTime；isRead=0 未读 / 1 已读，按 id 倒序）
      * @apiNote GET /system/message/my/page?pageNum=1&pageSize=10&read=0
      */
     @SaCheckLogin
@@ -60,11 +61,11 @@ public class SysMessageController {
     }
 
     /**
-     * 我的未读消息数
+     * 查询我的未读消息数
      *
      * 权限要求：登录即可。
      *
-     * @return 统一返回体，data 为未读数（顶栏铃铛角标用）
+     * @return 统一返回体，data 为本人未读消息数（Long，顶栏铃铛角标用）
      * @apiNote GET /system/message/unread-count
      */
     @SaCheckLogin
@@ -75,12 +76,12 @@ public class SysMessageController {
     }
 
     /**
-     * 单条消息标为已读
+     * 标记单条消息为已读
      *
      * 权限要求：登录即可；只能标自己的消息（Service 归属校验，越权 403）。
      *
-     * @param id 消息 ID
-     * @return 统一返回体（data 恒为 null）
+     * @param id 消息 ID（路径参数，最小 1）
+     * @return 统一返回体（data 恒为 null）；消息不存在时 code=404，非本人消息时 code=403
      * @apiNote PUT /system/message/{id}/read
      */
     @SaCheckLogin
@@ -92,11 +93,11 @@ public class SysMessageController {
     }
 
     /**
-     * 全部消息标为已读
+     * 标记全部消息为已读
      *
      * 权限要求：登录即可。
      *
-     * @return 统一返回体（data 恒为 null）
+     * @return 统一返回体（data 恒为 null）；仅把本人未读消息置为已读，无未读消息时也返回成功
      * @apiNote PUT /system/message/read-all
      */
     @SaCheckLogin

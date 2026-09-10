@@ -11,6 +11,7 @@ import lombok.Data;
 @Data
 public class CrisisFinishCreate {
 
+    /** 处置结论（必填；最长 500 个字符，会拼进事件的最终说明） */
     @NotBlank(message = "处置结论不能为空")
     @Size(max = 500, message = "处置结论最长 500 个字符")
     private String conclusion;

@@ -1,13 +1,15 @@
 <template>
   <el-card shadow="never">
-    <!-- 查询条件：GET /student/page?keyword=&collegeId=&status=&pageNum=&pageSize=（数据权限自动过滤行范围） -->
+    <!-- 查询条件：GET /student/page?keyword=&filterCollegeId=&filterClassId=&status=&pageNum=&pageSize=
+         （数据权限自动过滤行范围；学院/班级筛选必须用 filterCollegeId/filterClassId，
+          collegeId/classId 是 Service 的数据范围字段，会被 applyScope 覆盖导致筛选失效） -->
     <el-form v-if="!isStudent" inline class="toolbar">
       <el-form-item label="关键字">
         <el-input v-model="query.keyword" placeholder="姓名/学号/账号" clearable style="width: 180px"
                   @keyup.enter="search" />
       </el-form-item>
       <el-form-item label="所属学院">
-        <el-select v-model="query.collegeId" placeholder="全部" clearable filterable style="width: 170px">
+        <el-select v-model="query.filterCollegeId" placeholder="全部" clearable filterable style="width: 170px">
           <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
         </el-select>
       </el-form-item>
@@ -204,14 +206,14 @@ const colleges = ref([])
 const classes = ref([])
 const total = ref(0)
 const loading = ref(false)
-const query = reactive({ keyword: '', collegeId: null, filterClassId: null, status: null, pageNum: 1, pageSize: 10 })
+const query = reactive({ keyword: '', filterCollegeId: null, filterClassId: null, status: null, pageNum: 1, pageSize: 10 })
 
 async function loadStudents() {
   loading.value = true
   try {
     const params = { pageNum: query.pageNum, pageSize: query.pageSize }
     if (query.keyword) params.keyword = query.keyword
-    if (query.collegeId !== null && query.collegeId !== undefined) params.collegeId = query.collegeId
+    if (query.filterCollegeId !== null && query.filterCollegeId !== undefined) params.filterCollegeId = query.filterCollegeId
     if (query.filterClassId) params.filterClassId = query.filterClassId
     if (query.status !== null && query.status !== undefined) params.status = query.status
     const page = await pageStudents(params)
@@ -245,7 +247,7 @@ function search() {
 }
 
 function resetQuery() {
-  Object.assign(query, { keyword: '', collegeId: null, filterClassId: null, status: null, pageNum: 1 })
+  Object.assign(query, { keyword: '', filterCollegeId: null, filterClassId: null, status: null, pageNum: 1 })
   loadStudents()
 }
 
@@ -353,7 +355,7 @@ function downloadTemplate() {
 }
 
 function exportStudents() {
-  window.open(buildExportUrl({ keyword: query.keyword, collegeId: query.collegeId, status: query.status }))
+  window.open(buildExportUrl({ keyword: query.keyword, filterCollegeId: query.filterCollegeId, filterClassId: query.filterClassId, status: query.status }))
 }
 
 onMounted(() => {

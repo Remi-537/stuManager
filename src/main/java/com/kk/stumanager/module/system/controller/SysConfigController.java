@@ -54,8 +54,10 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:list 权限。
      *
-     * @param query 查询条件：keyword（参数键/值模糊）、pageNum（页码）、pageSize（每页条数）
+     * @param query 查询条件：keyword（可空，参数键/值模糊匹配）、pageNum（可空，默认 1）、
+     *              pageSize（可空，默认 10，上限 100）
      * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysConfigVO} 列表
+     *         （id/configKey/configValue/remark/createTime；按 id 升序）
      * @apiNote GET /system/config/page（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
@@ -72,8 +74,8 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:list 权限。
      *
-     * @param id 参数 ID
-     * @return 统一返回体，data 为 {@code SysConfigVO}；不存在时 code=404
+     * @param id 参数 ID（路径参数，最小 1）
+     * @return 统一返回体，data 为 {@code SysConfigVO}（id/configKey/configValue/remark/createTime）；不存在时 code=404
      * @apiNote GET /system/config/{id}（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
@@ -88,8 +90,8 @@ public class SysConfigController {
      *
      * 权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。
      *
-     * @param configKey 参数键，如 system.name
-     * @return 统一返回体，data 为 {@code SysConfigVO}；参数不存在时 code=404
+     * @param configKey 参数键（路径参数，必填，如 system.name）
+     * @return 统一返回体，data 为 {@code SysConfigVO}（id/configKey/configValue/remark/createTime）；参数不存在时 code=404
      * @apiNote GET /system/config/value/{configKey}（需登录）
      */
     @SaCheckLogin
@@ -108,7 +110,8 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:add 权限。
      *
-     * @param dto 参数入参：configKey 参数键（2~50位，唯一）、configValue 参数值、remark 备注
+     * @param dto 参数入参 {@code SysConfigCreate}：configKey 参数键（必填，2~50 位，全局唯一）、
+     *            configValue 参数值（必填，允许空字符串）、remark 备注（可空）
      * @return 统一返回体，data 为新参数 ID；键已存在时 code=400
      * @apiNote POST /system/config（需登录且拥有 system:config:add 权限）
      */
@@ -125,8 +128,8 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。
      *
-     * @param id  参数 ID
-     * @param dto 参数入参（仅值/备注生效）
+     * @param id  参数 ID（路径参数，最小 1）
+     * @param dto 参数入参 {@code SysConfigCreate}：configValue/remark 生效；configKey 仍需按 2~50 位校验传入，但不参与更新
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
      * @apiNote PUT /system/config/{id}（需登录且拥有 system:config:update 权限）
      */
@@ -144,7 +147,7 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:delete 权限。
      *
-     * @param id 参数 ID
+     * @param id 参数 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
      * @apiNote DELETE /system/config/{id}（需登录且拥有 system:config:delete 权限）
      */

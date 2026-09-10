@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 资助工作
+ * 资助工作/资助项目
  *
  * @module 学工管理系统
  *
@@ -55,12 +55,14 @@ public class AidController {
     // ===== 资助项目 =====
 
     /**
-     * 资助项目分页
+     * 查询资助项目列表（分页）
      *
      * 权限要求：需登录且拥有 aid:fund:list 权限（全员可见项目）。
      *
-     * @param query 查询条件：keyword 项目名模糊、fundType 类型、status 状态、pageNum、pageSize
-     * @return 统一返回体，data 为 {total, records}，records 为 AidFundItemVO（含状态文案）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 项目名称模糊匹配（可空）；
+     *              fundType 项目类型筛选（可空，字典 fund_type 编码）；status 项目状态筛选（可空，0草稿 1报名中 2评审中 3已结束，不传=全部）；
+     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 AidFundItemVO（含项目名/类型/学年/名额/金额/起止日期与状态文案）
      * @apiNote GET /aid/fund/page?status=1&pageNum=1&pageSize=10（需登录且拥有 aid:fund:list 权限）
      */
     @SaCheckPermission("aid:fund:list")
@@ -76,8 +78,14 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:fund:add 权限（管理员）。
      *
-     * @param dto 入参：项目名/类型/学年/名额/金额/困难等级要求/起止日期
-     * @return 统一返回体，data 为新项目 ID（初始状态=草稿）
+     * @param dto 创建入参（必填）：itemName 项目名称（必填，≤100 字符）；
+     *            fundType 项目类型（必填，字典 fund_type：grant助学金/inspire励志奖学金/subsidy困难补助/reduction学费减免/loan助学贷款，≤50 字符）；
+     *            academicYear 学年（必填，如 2025-2026，≤20 字符）；quota 名额（必填，取值 0~100000）；
+     *            amount 人均金额/元（必填，>0，整数最多 8 位、小数最多 2 位）；
+     *            difficultyLevel 所需困难等级（可空，字典 difficulty_level：special特别困难/comparative比较困难/general一般困难，null=不限，≤50 字符）；
+     *            startDate 申请开始日期（必填，格式 yyyy-MM-dd）；endDate 申请截止日期（必填，格式 yyyy-MM-dd，不能早于 startDate，否则 code=400）；
+     *            remark 备注（可空，≤500 字符）
+     * @return 统一返回体，data 为新项目 ID（初始状态=草稿 0）；截止日期早于开始日期时 code=400，越权 code=403
      * @apiNote POST /aid/fund（需登录且拥有 aid:fund:add 权限）
      */
     @SaCheckPermission("aid:fund:add")
@@ -94,9 +102,9 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:fund:update 权限（管理员）。
      *
-     * @param id  项目 ID
-     * @param dto 可编辑字段（同创建）
-     * @return 统一返回体（data 恒为 null）；非草稿状态 code=400
+     * @param id  项目 ID（必填，路径参数，取值 ≥1）
+     * @param dto 可编辑字段（必填，同创建接口字段与约束）：itemName/fundType/academicYear/quota/amount/difficultyLevel/startDate/endDate/remark
+     * @return 统一返回体（data 恒为 null）；项目不存在 code=404，非草稿状态 code=400，截止日期早于开始日期或开始日期为空 code=400
      * @apiNote PUT /aid/fund/{id}（需登录且拥有 aid:fund:update 权限）
      */
     @SaCheckPermission("aid:fund:update")
@@ -116,8 +124,8 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:fund:delete 权限（管理员）。
      *
-     * @param id 项目 ID
-     * @return 统一返回体（data 恒为 null）；已有申请 code=400
+     * @param id 项目 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；已有学生申请该项目时 code=400，项目不存在时 code=404
      * @apiNote DELETE /aid/fund/{id}（需登录且拥有 aid:fund:delete 权限）
      */
     @SaCheckPermission("aid:fund:delete")
@@ -131,12 +139,12 @@ public class AidController {
     }
 
     /**
-     * 发布项目（草稿 → 报名中）
+     * 发布资助项目（草稿→报名中）
      *
      * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
-     * @param id 项目 ID
-     * @return 统一返回体（data 恒为 null）；非法流转 code=400
+     * @param id 项目 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；项目不存在 code=404，状态非草稿（非法流转）时 code=400
      * @apiNote PUT /aid/fund/{id}/publish（需登录且拥有 aid:fund:operate 权限）
      */
     @SaCheckPermission("aid:fund:operate")
@@ -154,8 +162,8 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
-     * @param id 项目 ID
-     * @return 统一返回体（data 恒为 null）；未截止/非法流转 code=400
+     * @param id 项目 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；项目不存在 code=404，申请尚未截止或状态非"报名中"时 code=400
      * @apiNote PUT /aid/fund/{id}/start-review（需登录且拥有 aid:fund:operate 权限）
      */
     @SaCheckPermission("aid:fund:operate")
@@ -169,12 +177,12 @@ public class AidController {
     }
 
     /**
-     * 结束项目（评审中 → 已结束）
+     * 结束资助项目（评审中→已结束）
      *
      * 权限要求：需登录且拥有 aid:fund:operate 权限（管理员）。
      *
-     * @param id 项目 ID
-     * @return 统一返回体（data 恒为 null）；非法流转 code=400
+     * @param id 项目 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；项目不存在 code=404，状态非"评审中"时 code=400
      * @apiNote PUT /aid/fund/{id}/finish（需登录且拥有 aid:fund:operate 权限）
      */
     @SaCheckPermission("aid:fund:operate")
@@ -194,8 +202,9 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:difficulty:apply 权限（学生）；已有进行中的认定时 code=400。
      *
-     * @param dto 入参：reason 申请理由
-     * @return 统一返回体，data 为新申请 ID（初始状态=待评议）
+     * @param dto 申请入参（必填）：reason 申请理由（必填，≤1000 字符）；
+     *            studentId 学生档案 ID（可空，教师代申请时必传且 ≥1，目标学生须在本人数据范围内；学生本人申请不传，由登录态推导）
+     * @return 统一返回体，data 为新申请 ID（初始状态=待评议 0）；已有进行中的认定时 code=400，非学生本人/越权代申请时 code=403，代申请目标学生不存在时 code=404
      * @apiNote POST /aid/difficulty（需登录且拥有 aid:difficulty:apply 权限）
      */
     @SaCheckPermission("aid:difficulty:apply")
@@ -208,12 +217,16 @@ public class AidController {
     }
 
     /**
-     * 困难认定分页（数据权限：dean/书记本院 / 辅导员本班 / 学生本人）
+     * 查询困难认定列表（分页）
      *
      * 权限要求：需登录且拥有 aid:difficulty:list 权限。
      *
-     * @param query 查询条件：keyword 学生姓名、status 状态、pageNum、pageSize
-     * @return 统一返回体，data 为 {total, records}，records 为 AidDifficultyApplyVO
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
+     *              status 认定状态筛选（可空，0待评议 1待学院审核 2已认定 3未通过，不传=全部）；
+     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
+     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 AidDifficultyApplyVO（含学生姓名/班级/等级与状态文案）；
+     *         数据范围限定为 dean/书记本院、辅导员本班、学生本人
      * @apiNote GET /aid/difficulty/page?status=0&pageNum=1&pageSize=10（需登录且拥有 aid:difficulty:list 权限）
      */
     @SaCheckPermission("aid:difficulty:list")
@@ -232,8 +245,9 @@ public class AidController {
      *
      * 权限要求：需登录且拥有 aid:apply:apply 权限（学生）。
      *
-     * @param dto 入参：fundItemId 项目 ID、reason 申请理由
-     * @return 统一返回体，data 为新申请 ID（初始状态=待评议）
+     * @param dto 申请入参（必填）：fundItemId 资助项目 ID（必填，取值 ≥1，项目须为"报名中"且在申请窗口期内）；
+     *            reason 申请理由（必填，≤1000 字符）
+     * @return 统一返回体，data 为新申请 ID（初始状态=待评议 0）；项目不存在时 code=404；项目非报名中/不在申请窗口期/困难等级不满足/同项目重复申请时 code=400；非学生提交时 code=403
      * @apiNote POST /aid/apply（需登录且拥有 aid:apply:apply 权限）
      */
     @SaCheckPermission("aid:apply:apply")
@@ -246,12 +260,16 @@ public class AidController {
     }
 
     /**
-     * 资助申请分页（数据权限同困难认定）
+     * 查询资助申请列表（分页）
      *
      * 权限要求：需登录且拥有 aid:apply:list 权限。
      *
-     * @param query 查询条件：keyword 学生姓名、fundItemId 项目、status 状态、pageNum、pageSize
-     * @return 统一返回体，data 为 {total, records}，records 为 AidApplicationVO（含项目名/文案翻译）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
+     *              fundItemId 资助项目筛选（可空，取值 ≥1）；status 申请状态筛选（可空，0待评议 1待学院审核 2待学校审定 3已通过 4未通过，不传=全部）；
+     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
+     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 AidApplicationVO（含学生姓名/项目名/金额与状态文案）；
+     *         数据范围限定为 dean/书记本院、辅导员本班、学生本人
      * @apiNote GET /aid/apply/page?status=0&pageNum=1&pageSize=10（需登录且拥有 aid:apply:list 权限）
      */
     @SaCheckPermission("aid:apply:list")
@@ -266,13 +284,17 @@ public class AidController {
     // ===== 评审 =====
 
     /**
-     * 评审（困难认定/资助申请共用；级别匹配 + 状态机 + 名额校验）
+     * 提交评审（困难认定/资助申请共用）
      *
      * 权限要求：需登录且拥有 aid:review:add 权限；
      * 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由院长执行。
      *
-     * @param dto 入参：bizType、bizId、reviewLevel、result（1通过 0不通过）、level（认定等级，仅 difficulty）、opinion
-     * @return 统一返回体（data 恒为 null）；级别不足 code=403，非法流转/名额已满 code=400
+     * @param dto 评审入参（必填）：bizType 业务类型（必填，取值 difficulty困难认定/aid资助申请，其他值 code=400）；
+     *            bizId 业务对象 ID（必填，取值 ≥1，须为当前级别待评审状态）；
+     *            reviewLevel 评审级别（必填，1班级评议 2学院审核 3学校审定，须与登录角色匹配，否则 code=403）；
+     *            result 评审结论（必填，1通过 0不通过）；level 认定等级（可空，仅 bizType=difficulty 且学院审核通过时使用，字典 difficulty_level：special特别困难/comparative比较困难/general一般困难，≤50 字符）；
+     *            opinion 评审意见（可空，≤500 字符）
+     * @return 统一返回体（data 恒为 null）；级别不足 code=403，状态非法流转/名额已满/未知业务类型 code=400
      * @apiNote POST /aid/review（需登录且拥有 aid:review:add 权限）
      */
     @SaCheckPermission("aid:review:add")

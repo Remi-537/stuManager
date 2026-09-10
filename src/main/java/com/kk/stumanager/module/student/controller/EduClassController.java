@@ -42,6 +42,8 @@ import java.util.List;
  * @module 学工管理系统
  *
  * <p>班级分页查询、详情、新增、修改、软删除、彻底删除。三级组织（学院→专业→班级）的最后一环。</p>
+ *
+ * <p>另含 Excel 批量导入、导入前校验（dry-run，直接下载校验报告）、导入模板下载、班级导出，以及下拉选项接口。</p>
  */
 @Slf4j
 @RestController
@@ -60,7 +62,9 @@ public class EduClassController {
      * 权限要求：仅需登录。**不要用 system:class:list 替代**——业务角色没有该菜单权限，
      * 业务页调分页接口会弹"无权限"（第 29 课整改：学生/辅导员/书记/院长打开学生管理报错即此因）。
      *
-     * @return 统一返回体，data 为班级列表（含学院/专业名，最多 500 条）
+     * 无请求参数（无路径参数、无 query 参数、无请求体；分页固定取前 500 条，但 Service 分页上限收敛为 100）。
+     *
+     * @return 统一返回体，data 为班级列表（含学院/专业名，最多 100 条——传 500 被 Service 分页上限收敛，元素为 {@code EduClassVO}）
      * @apiNote GET /edu/class/options（需登录）
      */
     @SaCheckLogin
@@ -78,8 +82,11 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:list 权限。
      *
-     * @param query 查询条件：keyword（编码/名称模糊）、collegeId、majorId、grade、pageNum、pageSize
-     * @return 统一返回体，data 为分页结果：records 含 collegeName、majorName（三表联查带出）
+     * @param query 分页查询条件（所有字段可空）：keyword 班级编码/名称模糊匹配；collegeId 所属学院 ID；
+     *              majorId 所属专业 ID；grade 年级（如 2024）；pageNum 页码（默认 1）；
+     *              pageSize 每页条数（默认 10）；deleted 删除状态（0正常 1已删除，
+     *              但 Service 恒定按 0 查询、传 1 无效——本模块暂无回收站视图）
+     * @return 统一返回体，data 为分页结果：total 总条数 + records {@code EduClassVO} 列表（含 collegeName、majorName，三表联查带出）
      * @apiNote GET /edu/class/page?collegeId=1&majorId=1&grade=2024（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")
@@ -96,8 +103,8 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:list 权限。
      *
-     * @param id 班级 ID
-     * @return 统一返回体，data 为 {@code EduClassVO}（含学院名+专业名）；不存在时 code=404
+     * @param id 班级 ID（路径参数，必须为正整数）
+     * @return 统一返回体，data 为 {@code EduClassVO}（含学院名 collegeName + 专业名 majorName）；不存在时 code=404
      * @apiNote GET /edu/class/{id}（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")
@@ -113,7 +120,10 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:add 权限。
      *
-     * @param dto 班级入参：classCode 编码（唯一）、className 名称、grade 年级、collegeId 学院、majorId 专业（必须属于该学院）、sort、status
+     * @param dto 班级入参（JSON，字段详见 {@code EduClassCreate}）：classCode 编码（必填，2~20 位，全局唯一）；
+     *            className 名称（必填，≤50 字）；grade 年级（必填，4~10 字符，如 2024）；
+     *            collegeId 学院 ID（必填）；majorId 专业 ID（必填，必须属于该学院）；
+     *            counselorId 辅导员用户 ID（可空）；sort 排序（可空，默认 0）；status 状态（0正常 1停用，默认 0）
      * @return 统一返回体，data 为新班级 ID；编码重复/学院或专业不存在/专业不属于学院时 code=400
      * @apiNote POST /edu/class（需登录且拥有 system:class:add 权限）
      */
@@ -131,8 +141,9 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:update 权限。班级编码不可修改，可调整学院/专业/年级。
      *
-     * @param id  班级 ID
-     * @param dto 班级入参（编码仅作占位，不生效）
+     * @param id  班级 ID（路径参数，必须为正整数）
+     * @param dto 班级入参（JSON，字段同新增）：classCode 编码仅作占位、不生效；
+     *            className/grade/collegeId/majorId（必填）与 counselorId/sort/status（可空）按需覆盖
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
      * @apiNote PUT /edu/class/{id}（需登录且拥有 system:class:update 权限）
      */
@@ -151,7 +162,7 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:delete 权限。班级下存在未删除的学生时 code=400（返回学生名单）。
      *
-     * @param id 班级 ID
+     * @param id 班级 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
      * @apiNote DELETE /edu/class/{id}（需登录且拥有 system:class:delete 权限）
      */
@@ -169,7 +180,7 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:delete 权限。操作不可恢复，前端需弹窗二次确认。
      *
-     * @param id 班级 ID
+     * @param id 班级 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
      * @apiNote DELETE /edu/class/{id}/hard（需登录且拥有 system:class:delete 权限）
      */
@@ -189,8 +200,11 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
      *
-     * @param file Excel 文件（multipart/form-data，表单字段名 file）
-     * @return 统一返回体，data 为 {@code EduClassImportResult}（total/success/fail/errors）
+     * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
+     *             单文件 ≤10MB（spring.servlet.multipart.max-file-size）；表头与列含义见
+     *             「下载导入模板」接口；逐行容错，坏行不影响好行
+     * @return 统一返回体，data 为 {@code EduClassImportResult}（total 总行数 / success 成功行数 /
+     *         fail 失败行数 / errors 逐行错误明细：rowNum、classCode、reason）
      * @apiNote POST /edu/class/import（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
@@ -208,7 +222,10 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:add 权限。
      *
-     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
+     *             单文件 ≤10MB；只校验不建档，校验规则与正式导入完全一致
+     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
+     *         无 data 字段，data 恒为 null；文件名「导入校验报告.xlsx」
      * @apiNote POST /edu/class/import/check（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
@@ -240,6 +257,10 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:add 权限。
      *
+     * 无请求参数（无路径参数、无 query 参数、无请求体）。
+     *
+     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
+     *         无 data 字段，data 恒为 null；文件名「班级导入模板.xlsx」
      * @apiNote GET /edu/class/import-template（需登录且拥有 system:class:add 权限）
      */
     @SaCheckPermission("system:class:add")
@@ -265,7 +286,10 @@ public class EduClassController {
      *
      * 权限要求：需登录且拥有 system:class:list 权限。班级无数据权限（不做范围过滤）。
      *
-     * @param query 查询条件：keyword、collegeId、majorId、grade（导出忽略分页参数，全量导出）
+     * @param query 导出筛选条件（所有字段可空）：keyword 班级编码/名称模糊匹配；collegeId 所属学院 ID；
+     *              majorId 所属专业 ID；grade 年级（如 2024）；忽略 pageNum/pageSize，按条件全量导出
+     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
+     *         无 data 字段，data 恒为 null；文件名「班级信息.xlsx」
      * @apiNote GET /edu/class/export?collegeId=1（需登录且拥有 system:class:list 权限）
      */
     @SaCheckPermission("system:class:list")

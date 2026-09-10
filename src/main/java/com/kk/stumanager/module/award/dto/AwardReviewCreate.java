@@ -16,20 +16,22 @@ import lombok.Data;
 @Data
 public class AwardReviewCreate {
 
+    /** 申请ID（必填；≥1，须处于该审核层级对应的审核中状态） */
     @NotNull(message = "申请ID不能为空")
     @Min(value = 1, message = "申请ID不合法")
     private Long applicationId;
 
-    /** 审核层级：1学院 2学校 */
+    /** 审核层级：1学院 2学校（必填；≥1，决定权限点与目标状态流转） */
     @NotNull(message = "审核层级不能为空")
     @Min(value = 1, message = "审核层级不合法")
     private Integer reviewLevel;
 
-    /** 审核结论：1通过 2驳回 */
+    /** 审核结论：1通过 2驳回（必填；≥1，驳回时意见建议填写） */
     @NotNull(message = "审核结论不能为空")
     @Min(value = 1, message = "审核结论不合法")
     private Integer result;
 
+    /** 审核意见（可空；最长 500 个字符，append-only 留痕） */
     @Size(max = 500, message = "审核意见最长 500 个字符")
     private String opinion;
 }

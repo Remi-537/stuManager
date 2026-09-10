@@ -41,13 +41,14 @@ public class AuthController {
     }
 
     /**
-     * 注册
+     * 注册用户（自助注册）
      *
      * 权限要求：公开接口，无需登录。注册成功即创建学生身份账号（userType=2）。
      *
-     * @param dto 注册入参：username 登录账号（3~50位）、password 密码（6~100位）、
-     *            realName 姓名（可选）、phone 电话（可选）、email 邮箱（可选）
-     * @return 统一返回体，data 为新用户 ID；账号已存在时 code=400
+     * @param dto 注册入参 {@code SysUserRegister}（JSON 请求体，必填）：username 登录账号（必填，3~50 位，需全局唯一）、
+     *            password 登录密码（必填，6~100 位，入库前 BCrypt 加密）、realName 真实姓名（可空，最长 50 字符）、
+     *            phone 联系电话（可空，最长 20 字符）、email 邮箱（可空，最长 100 字符且需符合邮箱格式）
+     * @return 统一返回体；成功时 code=200 且 data 为新用户 ID（Long）；登录账号已存在时 code=400
      * @apiNote POST /auth/register
      */
     @OperationLog(module = "认证", action = "注册用户")
@@ -58,13 +59,13 @@ public class AuthController {
     }
 
     /**
-     * 登录
+     * 用户登录
      *
      * 权限要求：公开接口。登录态写入 Cookie（apptoken），响应体不返回 token。
      *
-     * @param dto 登录入参：username 登录账号、password 密码
-     * @return 统一返回体，data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/roles/perms，不含密码）；
-     *         账号密码错误时 code=401
+     * @param dto 登录入参 {@code SysUserLogin}（JSON 请求体，必填）：username 登录账号（必填）、password 登录密码（必填）
+     * @return 统一返回体；成功时 code=200 且 data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/roles/perms，不含密码）；
+     *         用户名或密码错误时 code=401，账号已停用时 code=403
      * @apiNote POST /auth/login
      */
     @OperationLog(module = "认证", action = "用户登录")
@@ -81,11 +82,11 @@ public class AuthController {
     }
 
     /**
-     * 注销
+     * 退出登录
      *
      * 权限要求：需登录。
      *
-     * @return 统一返回体（data 恒为 null）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null（服务端登录态已清除，Cookie 由前端清理）
      * @apiNote POST /auth/logout（需登录）
      */
     @SaCheckLogin
@@ -101,11 +102,12 @@ public class AuthController {
     }
 
     /**
-     * 获取当前登录用户信息
+     * 查询当前登录用户信息
      *
      * 权限要求：需登录。
      *
-     * @return 统一返回体，data 为当前用户信息（含角色与权限标识，不含密码）；未登录时 code=401
+     * @return 统一返回体；成功时 code=200 且 data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/deleted/createTime，含 roles 角色编码与 perms 权限标识，不含密码）；
+     *         未登录或登录已过期时 code=401
      * @apiNote GET /auth/me（需登录）
      */
     @SaCheckLogin

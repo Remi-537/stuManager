@@ -36,11 +36,11 @@ public class SysMenuController {
     }
 
     /**
-     * 获取菜单树
+     * 查询菜单树
      *
      * 权限要求：需登录且拥有 system:role:assign 权限。
      *
-     * @return 统一返回体，data 为 {@code SysMenuVO} 树形列表（根节点 children 递归嵌套）
+     * @return 统一返回体；成功时 code=200 且 data 为 {@code SysMenuVO} 树形列表（节点字段 id/parentId/menuName/menuType/path/perms/sort/createTime，根节点 parentId=0，子节点递归嵌套在 children 中）
      * @apiNote GET /system/menu/tree（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
@@ -51,12 +51,12 @@ public class SysMenuController {
     }
 
     /**
-     * 获取角色已分配的菜单 ID 集合
+     * 查询角色已分配的菜单 ID 集合
      *
      * 权限要求：需登录且拥有 system:role:assign 权限。授权页面勾选回显用。
      *
-     * @param roleId 角色 ID
-     * @return 统一返回体，data 为菜单 ID 列表（如 [1,2,4]）
+     * @param roleId 角色 ID（路径参数，必填）
+     * @return 统一返回体；成功时 code=200 且 data 为菜单 ID 列表（如 [1,2,4]；角色未分配任何菜单时为空数组）
      * @apiNote GET /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
@@ -71,9 +71,9 @@ public class SysMenuController {
      *
      * 权限要求：需登录且拥有 system:role:assign 权限。覆盖式：先清空旧关联再写入新关联。
      *
-     * @param roleId  角色 ID
-     * @param menuIds 菜单 ID 列表（JSON 数组，非空）
-     * @return 统一返回体（data 恒为 null）；menuIds 为空时 code=400
+     * @param roleId  角色 ID（路径参数，必填）
+     * @param menuIds 菜单 ID 列表（JSON 请求体数组，必填且不能为空，覆盖式写入）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；菜单 ID 列表为空时 code=400（防误清空）
      * @apiNote PUT /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")

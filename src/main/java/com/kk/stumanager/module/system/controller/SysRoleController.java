@@ -45,7 +45,7 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:list 权限。
      *
-     * @return 统一返回体，data 为 {@code SysRoleVO} 列表（按排序升序）
+     * @return 统一返回体；成功时 code=200 且 data 为角色列表（{@code SysRoleVO}：id/roleCode/roleName/sort/status/remark/createTime，按 sort 升序，不含已软删角色）
      * @apiNote GET /system/role/list（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
@@ -60,8 +60,8 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:list 权限。
      *
-     * @param id 角色 ID
-     * @return 统一返回体，data 为 {@code SysRoleVO}；角色不存在时 code=404
+     * @param id 角色 ID（路径参数，必填）
+     * @return 统一返回体；成功时 code=200 且 data 为 {@code SysRoleVO}（id/roleCode/roleName/sort/status/remark/createTime）；角色不存在或已软删时 code=404
      * @apiNote GET /system/role/{id}（需登录且拥有 system:role:list 权限）
      */
     @SaCheckPermission("system:role:list")
@@ -76,9 +76,10 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:add 权限。
      *
-     * @param dto 角色入参：roleCode 编码（2~50位，唯一）、roleName 名称、
-     *            sort 排序（可空默认0）、status 状态（0正常/1停用，可空默认0）、remark 备注
-     * @return 统一返回体，data 为新角色 ID；编码已存在时 code=400
+     * @param dto 角色入参 {@code SysRoleCreate}（JSON 请求体，必填）：roleCode 角色编码（必填，2~50 位且唯一）、
+     *            roleName 角色名称（必填）、sort 显示排序（可空，默认 0）、status 状态（可空，0正常/1停用，默认 0）、
+     *            remark 备注（可空）
+     * @return 统一返回体；成功时 code=200 且 data 为新角色 ID（Long）；角色编码已存在时 code=400
      * @apiNote POST /system/role（需登录且拥有 system:role:add 权限）
      */
     @SaCheckPermission("system:role:add")
@@ -94,9 +95,11 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:update 权限。角色编码不可修改。
      *
-     * @param id  角色 ID
-     * @param dto 角色入参（仅名称/排序/状态/备注生效）
-     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
+     * @param id  角色 ID（路径参数，必填）
+     * @param dto 角色入参 {@code SysRoleCreate}（JSON 请求体）：roleCode 角色编码（校验必填但服务端不参与修改，传原值即可）、
+     *            roleName 角色名称（必填）、sort 显示排序（可空，默认 0）、status 状态（可空，0正常/1停用，默认 0）、
+     *            remark 备注（可空）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；角色不存在或已软删时 code=404
      * @apiNote PUT /system/role/{id}（需登录且拥有 system:role:update 权限）
      */
     @SaCheckPermission("system:role:update")
@@ -113,8 +116,8 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:delete 权限。软删后角色的权限立即失效（权限聚合过滤已删角色）。
      *
-     * @param id 角色 ID
-     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
+     * @param id 角色 ID（路径参数，必填）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null（关联的用户-角色数据保留，可恢复）；角色不存在或已软删时 code=404
      * @apiNote DELETE /system/role/{id}（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")
@@ -131,8 +134,8 @@ public class SysRoleController {
      *
      * 权限要求：需登录且拥有 system:role:delete 权限。删除前自动清理用户-角色关联；操作不可恢复，前端需弹窗二次确认。
      *
-     * @param id 角色 ID
-     * @return 统一返回体（data 恒为 null）；角色不存在时 code=404
+     * @param id 角色 ID（路径参数，必填，无论是否已软删都可彻底删除）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色、角色-菜单关联）；角色不存在时 code=404
      * @apiNote DELETE /system/role/{id}/hard（需登录且拥有 system:role:delete 权限）
      */
     @SaCheckPermission("system:role:delete")

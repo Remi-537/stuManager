@@ -42,7 +42,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
- * 综合素质测评
+ * 综合素质测评/测评方案
  *
  * @module 学工管理系统
  *
@@ -65,11 +65,11 @@ public class AssessController {
     // ===== 指标库 =====
 
     /**
-     * 指标树（两级：维度→叶子）。
+     * 查询指标树（两级：维度→叶子）。
      *
      * 权限要求：需登录且拥有 assess:scheme:list 权限（页面基础数据）。
      *
-     * @return 统一返回体，data 为树形列表（一级维度含 children 叶子）
+     * @return 统一返回体，data 为指标树列表（一级维度 AssessIndicatorVO 含 children 叶子）
      * @apiNote GET /assess/indicator/tree（需登录且拥有 assess:scheme:list 权限）
      */
     @SaCheckPermission("assess:scheme:list")
@@ -81,10 +81,15 @@ public class AssessController {
     }
 
     /**
-     * 新建/编辑指标（id null=新建；level 由 parentId 推导）。
+     * 新建或编辑指标（id 为空=新建；level 由 parentId 推导）
      *
      * 权限要求：需登录且拥有 assess:indicator:manage 权限（院长）。
      *
+     * @param dto 指标入参（JSON 请求体，必填）：id 指标ID（新建时为空）、
+     *            parentId 父指标ID（必填，0=一级维度，其余=二级叶子）、
+     *            name 指标名称（必填，≤100 字）、code 指标编码（必填，≤50 字，须唯一）、
+     *            maxScore 满分（必填，大于 0，仅叶子生效）、sort 排序号（可空）
+     * @return 统一返回体，data 为指标 ID（新建=新ID；编辑=原ID）
      * @apiNote POST /assess/indicator（需登录且拥有 assess:indicator:manage 权限）
      */
     @SaCheckPermission("assess:indicator:manage")
@@ -97,10 +102,12 @@ public class AssessController {
     }
 
     /**
-     * 删除指标（被方案引用或有子指标禁止删除）。
+     * 删除指标（被方案引用或有子指标禁止删除）
      *
      * 权限要求：需登录且拥有 assess:indicator:manage 权限（院长）。
      *
+     * @param id 指标 ID（路径参数，必填，≥1；须为叶子指标且未被方案引用）
+     * @return 统一返回体（data 恒为 null）；不存在/有子指标/被方案引用 code=400
      * @apiNote DELETE /assess/indicator/{id}（需登录且拥有 assess:indicator:manage 权限）
      */
     @SaCheckPermission("assess:indicator:manage")
@@ -116,10 +123,14 @@ public class AssessController {
     // ===== 测评方案 =====
 
     /**
-     * 方案分页（全院统一，无数据范围）。
+     * 分页查询测评方案（全院统一，无数据范围）
      *
      * 权限要求：需登录且拥有 assess:scheme:list 权限。
      *
+     * @param query 查询条件（URL 查询串，全部可空）：name 方案名称模糊、academicYear 学年（如 2025-2026）、
+     *              term 学期 1上 2下、status 状态 0草稿 1启用 2锁定、
+     *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
+     * @return 统一返回体，data 为 {total, records}，records 为 AssessSchemeVO（含学年/学期/状态/起止日期）
      * @apiNote GET /assess/scheme/page?status=1&pageNum=1&pageSize=10（需登录且拥有 assess:scheme:list 权限）
      */
     @SaCheckPermission("assess:scheme:list")
@@ -132,10 +143,15 @@ public class AssessController {
     }
 
     /**
-     * 建方案（初始=草稿）+ 批量落权重。
+     * 新建测评方案（初始为草稿）+ 批量落权重
      *
      * 权限要求：需登录且拥有 assess:scheme:manage 权限（院长）。
      *
+     * @param dto 方案入参（JSON 请求体，必填）：name 方案名称（必填，≤100 字）、
+     *            academicYear 学年（必填，如 2025-2026）、term 学期 1上 2下（必填）、
+     *            startDate 打分开始日期（必填，yyyy-MM-dd）、endDate 打分截止日期（必填，yyyy-MM-dd）、
+     *            indicators 指标权重列表（必填，至少一项；每项 indicatorId 叶子指标ID + weight 权重，须大于 0）
+     * @return 统一返回体，data 为新方案 ID（Long）
      * @apiNote POST /assess/scheme（需登录且拥有 assess:scheme:manage 权限）
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -148,10 +164,14 @@ public class AssessController {
     }
 
     /**
-     * 编辑方案（仅草稿：清旧权重重建）。
+     * 编辑测评方案（仅草稿可改：清旧权重重建）
      *
      * 权限要求：需登录且拥有 assess:scheme:manage 权限（院长）。
      *
+     * @param id  方案 ID（路径参数，必填，≥1；须为草稿态）
+     * @param dto 方案入参（JSON 请求体，必填，字段同新建）：name、academicYear、term、startDate、
+     *            endDate、indicators 指标权重列表（整批替换，不能为空）
+     * @return 统一返回体（data 恒为 null）；方案不存在/非草稿 code=400
      * @apiNote PUT /assess/scheme/{id}（需登录且拥有 assess:scheme:manage 权限）
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -167,10 +187,12 @@ public class AssessController {
     }
 
     /**
-     * 方案权重明细（编辑回显 / 详情展示）。
+     * 查询方案权重明细（编辑回显 / 详情展示）
      *
      * 权限要求：需登录且拥有 assess:scheme:list 权限。
      *
+     * @param id 方案 ID（路径参数，必填，≥1）
+     * @return 统一返回体，data 为权重行列表（AssessSchemeVO.IndicatorWeightVO：指标ID/名称/编码/权重）
      * @apiNote GET /assess/scheme/{id}/indicators（需登录且拥有 assess:scheme:list 权限）
      */
     @SaCheckPermission("assess:scheme:list")
@@ -183,10 +205,12 @@ public class AssessController {
     }
 
     /**
-     * 启用方案（草稿→启用；权重和=100 + 截止日在未来）。
+     * 启用测评方案（草稿→启用；要求权重和=100 且截止日在未来）
      *
      * 权限要求：需登录且拥有 assess:scheme:manage 权限（院长）。
      *
+     * @param id 方案 ID（路径参数，必填，≥1；须为草稿态）
+     * @return 统一返回体（data 恒为 null）；非草稿/权重和≠100/截止日已过 code=400
      * @apiNote PUT /assess/scheme/{id}/enable（需登录且拥有 assess:scheme:manage 权限）
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -200,10 +224,12 @@ public class AssessController {
     }
 
     /**
-     * 计算总分与排名（启用态+已截止；清旧全量重算，事务包裹）。
+     * 计算测评总分与排名（启用态且已截止；清旧全量重算，事务包裹）
      *
      * 权限要求：需登录且拥有 assess:scheme:manage 权限（院长）。
      *
+     * @param id 方案 ID（路径参数，必填，≥1；须为启用态且打分已截止）
+     * @return 统一返回体（data 恒为 null）；状态不符/未截止 code=400
      * @apiNote PUT /assess/scheme/{id}/calculate（需登录且拥有 assess:scheme:manage 权限）
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -217,10 +243,12 @@ public class AssessController {
     }
 
     /**
-     * 锁定方案（启用→锁定；须已计算；锁定后禁止打分/重算）。
+     * 锁定测评方案（启用→锁定；须已计算；锁定后禁止打分/重算）
      *
      * 权限要求：需登录且拥有 assess:scheme:manage 权限（院长）。
      *
+     * @param id 方案 ID（路径参数，必填，≥1；须为启用态且已计算）
+     * @return 统一返回体（data 恒为 null）；未计算/状态不符 code=400
      * @apiNote PUT /assess/scheme/{id}/lock（需登录且拥有 assess:scheme:manage 权限）
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -236,10 +264,13 @@ public class AssessController {
     // ===== 打分 =====
 
     /**
-     * 打分模板下载（Excel：学号/姓名/指标编码/评分人类型/分值/备注）
+     * 下载打分导入模板（Excel：学号/姓名/指标编码/评分人类型/分值/备注）
      *
      * 权限要求：需登录且拥有 assess:record:add 权限。
      *
+     * @return 文件流写入响应，data 恒为 null（无统一返回体）。响应 Content-Type =
+     *         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet，
+     *         附件名「综测打分导入模板.xlsx」，内容为仅含表头的空模板
      * @apiNote GET /assess/record/import-template（需登录且拥有 assess:record:add 权限）
      */
     @SaCheckPermission("assess:record:add")
@@ -253,10 +284,15 @@ public class AssessController {
     }
 
     /**
-     * 打分模板导入（按学号+指标编码逐行 upsert；坏行只记错误不影响好行）
+     * 导入打分数据（Excel 按 学号+指标编码 逐行 upsert；坏行只记错误不影响好行）
      *
      * 权限要求：需登录且拥有 assess:record:add 权限（辅导员/学生管理员；院长/管理员兜底）。
      *
+     * @param schemeId 测评方案 ID（表单参数，必填，≥1；须为启用中且处于打分窗口期内）
+     * @param file     打分 Excel 文件（multipart/form-data 文件字段，必填；列顺序：学号/姓名/指标编码/
+     *                 评分人类型/分值/备注，评分人类型支持中文「自评/班评/辅导员评」或数字 1/2/3）
+     * @return 统一返回体，data 为导入结果 AssessImportResult：total 总行数 / success 成功行数 /
+     *         fail 失败行数 / errors 错误明细（行号 + 原因）
      * @apiNote POST /assess/record/import?schemeId=1（multipart/form-data，file=Excel）
      */
     @SaCheckPermission("assess:record:add")
@@ -272,11 +308,15 @@ public class AssessController {
     }
 
     /**
-     * 打分提交（upsert：窗口期内可重评）。
+     * 提交打分（upsert：窗口期内可重评）
      *
      * 权限要求：需登录且拥有 assess:record:add 权限（学生自评 / 辅导员 / 学生管理员）；
      * 纯学生角色只能提交自评（scorerType=1）。
      *
+     * @param dto 打分入参（JSON 请求体，必填）：schemeId 方案ID（必填）、studentId 学生档案ID（必填）、
+     *            indicatorId 叶子指标ID（必填）、scorerType 评分人类型 1自评 2班评 3辅导员评（必填）、
+     *            score 分值（必填，≥0 且不超过指标满分）、remark 评分备注（可空，≤500 字）
+     * @return 统一返回体（data 恒为 null）；不在窗口期/越权/指标不属于方案 code=400
      * @apiNote POST /assess/record（需登录且拥有 assess:record:add 权限）
      */
     @SaCheckPermission("assess:record:add")
@@ -291,10 +331,13 @@ public class AssessController {
     }
 
     /**
-     * 打分面板回显（某方案+某学生已有评分；学生只能查本人、教师按范围）。
+     * 查询打分面板回显（某方案+某学生已有评分；学生只能查本人、教师按数据范围）
      *
      * 权限要求：需登录且拥有 assess:record:add 权限。
      *
+     * @param schemeId  测评方案 ID（查询参数，必填，≥1）
+     * @param studentId 学生档案 ID（查询参数，必填，≥1）
+     * @return 统一返回体，data 为打分记录列表（AssessRecord：指标ID/评分人类型/分值/备注，无记录时为空数组）
      * @apiNote GET /assess/record/panel?schemeId=1&studentId=2（需登录且拥有 assess:record:add 权限）
      */
     @SaCheckPermission("assess:record:add")
@@ -310,10 +353,14 @@ public class AssessController {
     // ===== 结果 =====
 
     /**
-     * 结果分页（数据权限：dean/书记本院、辅导员本班、学生本人且仅已发布）。
+     * 分页查询测评结果（数据权限：dean/书记本院、辅导员本班、学生本人且仅已发布）
      *
      * 权限要求：需登录且拥有 assess:result:list 权限。
      *
+     * @param query 查询条件（URL 查询串）：schemeId 方案ID（必填）、keyword 学生姓名模糊（可空）、
+     *              filterCollegeId 学院筛选（可空）、filterClassId 班级筛选（可空）、
+     *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
+     * @return 统一返回体，data 为 {total, records}，records 为 AssessResultVO（总分/排名/各指标得分）
      * @apiNote GET /assess/result/page?schemeId=1&pageNum=1&pageSize=10（需登录且拥有 assess:result:list 权限）
      */
     @SaCheckPermission("assess:result:list")
@@ -326,10 +373,12 @@ public class AssessController {
     }
 
     /**
-     * 发布结果（0→1，方案级批量；学生对本人可见自此开始）。
+     * 发布测评结果（0→1，方案级批量；学生对本人可见自此开始）
      *
      * 权限要求：需登录且拥有 assess:result:publish 权限（书记/院长）。
      *
+     * @param id 方案 ID（路径参数，必填，≥1；结果须已计算）
+     * @return 统一返回体（data 恒为 null）；未计算/状态不符 code=400
      * @apiNote PUT /assess/scheme/{id}/publish（需登录且拥有 assess:result:publish 权限）
      */
     @SaCheckPermission("assess:result:publish")
@@ -343,10 +392,12 @@ public class AssessController {
     }
 
     /**
-     * 公示结果（1→2，方案级批量；终态）。
+     * 公示测评结果（1→2，方案级批量；终态）
      *
      * 权限要求：需登录且拥有 assess:result:publish 权限（书记/院长）。
      *
+     * @param id 方案 ID（路径参数，必填，≥1；结果须已发布）
+     * @return 统一返回体（data 恒为 null）；未发布/状态不符 code=400
      * @apiNote PUT /assess/scheme/{id}/publicize（需登录且拥有 assess:result:publish 权限）
      */
     @SaCheckPermission("assess:result:publish")

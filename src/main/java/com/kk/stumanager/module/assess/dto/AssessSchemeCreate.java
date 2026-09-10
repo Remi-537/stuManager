@@ -12,32 +12,36 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 方案创建/编辑入参。
+ * 测评方案创建/编辑入参。
  * 指标+权重一起提交（整批重建：编辑 = 删旧权重 + 批量插新）；
  * 启用时由 Service 校验全部叶子权重之和 = 100（DTO 校验不了跨行规则）。
  */
 @Data
 public class AssessSchemeCreate {
 
+    /** 方案名称（必填；最长 100 个字符，同名校验由 Service 负责） */
     @NotBlank(message = "方案名称不能为空")
     @Size(max = 100, message = "方案名称最长 100 个字符")
     private String name;
 
+    /** 评选学年（必填；格式如 2025-2026，最长 20 个字符） */
     @NotBlank(message = "学年不能为空")
     @Size(max = 20, message = "学年最长 20 个字符")
     private String academicYear;
 
-    /** 学期：1上 2下 */
+    /** 学期：1上学期 2下学期（必填） */
     @NotNull(message = "学期不能为空")
     private Integer term;
 
+    /** 打分开始日期（必填；格式 yyyy-MM-dd） */
     @NotNull(message = "打分开始日期不能为空")
     private LocalDate startDate;
 
+    /** 打分截止日期（必填；格式 yyyy-MM-dd，须晚于打分开始日期，启用时须晚于当天） */
     @NotNull(message = "打分截止日期不能为空")
     private LocalDate endDate;
 
-    /** 选定的叶子指标与权重（至少一项） */
+    /** 选定的叶子指标与权重列表（必填，至少一项；权重和须为 100 才能启用） */
     @NotEmpty(message = "至少配置一个指标")
     private List<IndicatorWeight> indicators;
 
@@ -47,10 +51,11 @@ public class AssessSchemeCreate {
     @Data
     public static class IndicatorWeight {
 
+        /** 叶子指标ID（必填；须为二级叶子指标，一级维度不可打分） */
         @NotNull(message = "指标不能为空")
         private Long indicatorId;
 
-        /** 权重（百分数，如 12.50 = 12.5%；启用时校验总和=100） */
+        /** 权重（必填；百分数，如 12.50 = 12.5%；须大于 0，启用时校验全部叶子权重之和 = 100） */
         @NotNull(message = "权重不能为空")
         @DecimalMin(value = "0.01", message = "权重必须大于 0")
         private BigDecimal weight;

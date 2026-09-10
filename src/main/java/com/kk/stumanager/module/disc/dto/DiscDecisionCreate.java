@@ -23,27 +23,27 @@ import java.time.LocalDate;
 @Data
 public class DiscDecisionCreate {
 
-    /** 处分级别：1警告 2严重警告 3记过 4留校察看 5开除学籍 */
+    /** 处分级别（必填，取值：1警告 2严重警告 3记过 4留校察看 5开除学籍） */
     @NotNull(message = "处分级别不能为空")
     @Min(value = 1, message = "处分级别只能为 1~5")
     @Max(value = 5, message = "处分级别只能为 1~5")
     private Integer discLevel;
 
-    /** 处分决定文号 */
+    /** 处分决定文号（必填，≤50 字符） */
     @NotBlank(message = "处分文号不能为空")
     @Size(max = 50, message = "处分文号最长 50 个字符")
     private String decisionNo;
 
-    /** 决定日期 */
+    /** 决定日期（必填，格式 yyyy-MM-dd） */
     @NotNull(message = "决定日期不能为空")
     private LocalDate decisionDate;
 
-    /** 处分期限（月）；开除学籍可不传=NULL */
+    /** 处分期限/月（可空，取值 1~120；开除学籍可不传=NULL，表示无期限） */
     @Min(value = 1, message = "处分期限至少 1 个月")
     @Max(value = 120, message = "处分期限最长 120 个月")
     private Integer validPeriod;
 
-    /** 备注 */
+    /** 备注（可空，≤500 字符） */
     @Size(max = 500, message = "备注最长 500 个字符")
     private String remark;
 }

@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 党团管理
+ * 党团管理/党团档案
  *
  * @module 学工管理系统
  *
@@ -53,8 +53,12 @@ public class PartyController {
      *
      * 权限要求：需登录且拥有 party:profile:add 权限（辅导员本班/书记本院/管理员）。
      *
-     * @param dto 入参：studentId 学生、profileType 身份（可空默认团员）、branchName、joinDate、remark
-     * @return 统一返回体，data 为新档案 ID
+     * @param dto 建档入参（JSON 请求体，必填）：personType 人员类型（可空，默认 2 学生）、
+     *            studentId 学生档案ID（personType=2 时必填）、userId 教师账号ID（personType=1 时必填）、
+     *            profileType 档案身份 1~3（可空，默认 3 团员）、branchName 支部名称（可空，≤100 字）、
+     *            joinDate 入团/入党日期（可空，yyyy-MM-dd）、remark 备注（可空，≤500 字）、
+     *            currentStage 当前阶段 1~5（可空，默认 1 入党申请人）
+     * @return 统一返回体，data 为新档案 ID（Long）
      * @apiNote POST /party/profile（需登录且拥有 party:profile:add 权限）
      */
     @SaCheckPermission("party:profile:add")
@@ -71,9 +75,9 @@ public class PartyController {
      *
      * 权限要求：需登录且拥有 party:process:advance 权限（书记本院/院长）。
      *
-     * @param id  档案 ID
-     * @param dto 入参：opinion 阶段意见
-     * @return 统一返回体（data 恒为 null）；无进行中阶段/已走完 code=400
+     * @param id  档案 ID（路径参数，必填，≥1）
+     * @param dto 推进入参（JSON 请求体，必填）：opinion 阶段意见（可空，≤500 字）
+     * @return 统一返回体（data 恒为 null）；无进行中的阶段（未开始或已全部走完）code=400
      * @apiNote PUT /party/profile/{id}/advance（需登录且拥有 party:process:advance 权限）
      */
     @SaCheckPermission("party:process:advance")
@@ -89,12 +93,14 @@ public class PartyController {
     }
 
     /**
-     * 党团档案分页
+     * 分页查询党团档案
      *
      * 权限要求：需登录且拥有 party:profile:list 权限。
      * 数据范围：dean/书记本院 / 辅导员本班 / 学生本人。
      *
-     * @param query 查询条件：keyword 学生姓名、profileType 身份、pageNum、pageSize
+     * @param query 查询条件（URL 查询串，全部可空）：keyword 学生姓名模糊、profileType 档案身份 1~3、
+     *              personType 人员类型 1教师 2学生、filterCollegeId 学院筛选、filterClassId 班级筛选、
+     *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 PartyProfileVO（含当前阶段）
      * @apiNote GET /party/profile/page?keyword=张&pageNum=1&pageSize=10（需登录且拥有 party:profile:list 权限）
      */
@@ -108,11 +114,11 @@ public class PartyController {
     }
 
     /**
-     * 支部下拉选项（已存在支部名称去重）
+     * 查询支部下拉选项（已存在支部名称去重）
      *
      * 权限要求：需登录且拥有 party:profile:list 权限。
      *
-     * @return 统一返回体，data 为支部名称字符串列表
+     * @return 统一返回体，data 为支部名称字符串数组（无数据时为空数组）
      * @apiNote GET /party/branch/options（需登录且拥有 party:profile:list 权限）
      */
     @SaCheckPermission("party:profile:list")
@@ -128,6 +134,11 @@ public class PartyController {
      *
      * 权限要求：需登录且拥有 party:profile:update 权限（辅导员本班 / 书记·院长本院）。
      *
+     * @param id  档案 ID（路径参数，必填，≥1）
+     * @param dto 编辑入参（JSON 请求体，必填，字段同建档）：personType 人员类型、studentId 学生档案ID、
+     *            userId 教师账号ID、profileType 档案身份 1~3、branchName 支部名称（≤100 字）、
+     *            joinDate 入团/入党日期（yyyy-MM-dd）、remark 备注（≤500 字）、currentStage 当前阶段 1~5
+     * @return 统一返回体（data 恒为 null）；档案不存在 code=404，超出数据范围 code=403
      * @apiNote PUT /party/profile/{id}（需登录且拥有 party:profile:update 权限）
      */
     @SaCheckPermission("party:profile:update")
@@ -147,6 +158,8 @@ public class PartyController {
      *
      * 权限要求：需登录且拥有 party:profile:delete 权限。
      *
+     * @param id 档案 ID（路径参数，必填，≥1）
+     * @return 统一返回体（data 恒为 null）；档案不存在或已删除 code=404，超出数据范围 code=403
      * @apiNote DELETE /party/profile/{id}（需登录且拥有 party:profile:delete 权限）
      */
     @SaCheckPermission("party:profile:delete")
@@ -164,6 +177,8 @@ public class PartyController {
      *
      * 权限要求：需登录且拥有 party:profile:delete 权限（仅院长/管理员）。
      *
+     * @param id 档案 ID（路径参数，必填，≥1）
+     * @return 统一返回体（data 恒为 null）；档案不存在 code=404
      * @apiNote DELETE /party/profile/{id}/hard（需登录且拥有 party:profile:delete 权限）
      */
     @SaCheckPermission("party:profile:delete")
