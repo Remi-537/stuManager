@@ -18,6 +18,9 @@
         <el-menu-item v-if="store.hasPerm('assess:scheme:list')" :index="isStudent ? '/my-assess' : '/assess'">📊 {{ isStudent ? '我的综测' : '综合素质测评' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('award:item:list')" index="/award">🏆 评奖评优</el-menu-item>
         <el-menu-item v-if="store.hasPerm('crisis:incident:list')" index="/crisis">🚨 危机处理</el-menu-item>
+        <!-- 活动：能管理的（学生管理员/管理员）与管理岗走管理页；学生走"我的活动"（浏览+报名+我的报名） -->
+        <el-menu-item v-if="store.hasPerm('activity:list') && (store.hasPerm('activity:manage') || !isStudent)" index="/activity">🎪 活动管理</el-menu-item>
+        <el-menu-item v-if="isStudent && store.hasPerm('activity:signup')" index="/my-activity">🎫 我的活动</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
       </el-menu>
     </el-aside>

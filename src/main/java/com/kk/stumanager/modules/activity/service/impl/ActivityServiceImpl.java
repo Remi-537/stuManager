@@ -10,6 +10,7 @@ import com.kk.stumanager.modules.activity.dto.SignupQuery;
 import com.kk.stumanager.modules.activity.entity.ActActivity;
 import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
 import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.activity.entity.ActSignup;
 import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
@@ -137,7 +138,8 @@ public class ActivityServiceImpl implements ActivityService {
     /**
      * 发布活动（草稿 → 报名中）。
      *
-     * <p>【这个由你来写】把草稿活动公开放出来，让学生能看见并报名。
+     * <p>草稿是"管理者的工作台"，发布 = 把它推到学生面前；
+     * 状态流转问枚举的转移表，另外拦住"报名截止时间已过"的草稿。
      */
     @Override
     @Transactional
@@ -149,12 +151,15 @@ public class ActivityServiceImpl implements ActivityService {
         // 【分步说明】
         // 第 1 步｜角色闸：requireManager(StpUtil.getLoginIdAsLong());
         //          少了这一步，任何登录用户都能发布活动。
-        //
+        requireManager(StpUtil.getLoginIdAsLong());
         // 第 2 步｜取实体：ActActivity a = actActivityMapper.findByIdAny(id);
         //          a == null → throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id)
         //          （为什么用 findByIdAny 而不是 findById？后者返回的是 VO，
         //            这里要做状态判断，用实体更直接——列表/展示层才用 VO。）
-        //
+        ActActivity a = actActivityMapper.findByIdAny(id);
+        if (a == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
         // 第 3 步｜状态机校验（本课核心，务必用枚举而不是 if (status == 0)）：
         //          ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
         //          if (!cur.canTransitTo(ActActivityStatus.OPEN)) {
@@ -163,6 +168,10 @@ public class ActivityServiceImpl implements ActivityService {
         //          这样写的好处：合法/非法流转的规则只存在于枚举的转移表里，
         //          以后加"报名结束/进行中/已结束"同样一句话搞定，Service 不会攒出一堆 if。
         //
+        ActActivityStatus cur =  ActActivityStatus.of(a.getStatus());
+        if (!cur.canTransitTo(ActActivityStatus.OPEN)){
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许发布");
+        }
         // 第 4 步｜补一条业务校验：报名截止时间必须还没过。
         //          草稿可能放很久才发布，如果 deadline 已经是过去时间，
         //          发布出去学生一秒都报不了名——这种数据要在发布时拦下：
@@ -170,6 +179,9 @@ public class ActivityServiceImpl implements ActivityService {
         //              throw new BusinessException(ErrorCode.BAD_REQUEST, "报名截止时间已过，请先编辑活动时间");
         //          }
         //
+        if (LocalDateTime.now().isAfter(a.getSignupDeadline())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "报名截止时间已过，请先编辑活动时间");
+        }
         // 第 5 步｜落库（只改状态，别顺手改别的字段）：
         //          actActivityMapper.updateStatus(id, ActActivityStatus.OPEN.getCode());
         //
@@ -177,6 +189,7 @@ public class ActivityServiceImpl implements ActivityService {
         //  · 发布成功后，学生调 GET /activity/page 能看到它（status=1 在可见范围 1,2,3,4 内）；
         //  · 再调一次发布 → 应返回 400：转移表里"报名中"没有指向"报名中"的边。
         // ────────────────────────────────────────────────────────────────
+        actActivityMapper.updateStatus(id, ActActivityStatus.OPEN.getCode());
     }
 
     /** 编辑活动：仅草稿 / 报名中可改；收窄名额时不能少于已报名人数 */
@@ -253,7 +266,7 @@ public class ActivityServiceImpl implements ActivityService {
     /**
      * 学生报名。
      *
-     * <p>【这个由你来写】本课最"硬"的一个方法：资格校验 + 名额占用 + 并发兜底。
+     * <p>本课最"硬"的一个方法：资格校验 + 原子占名额 + 并发兜底（唯一键 + 事务回滚）。
      */
     @Override
     @Transactional
@@ -270,20 +283,37 @@ public class ActivityServiceImpl implements ActivityService {
         //          注意：stuStudentService 是跨模块面门（只能调 Service 接口，不能碰 stu_student 的 Mapper），
         //          这是全项目铁律，第 11 课就定下了。
         //
+        Long uid = StpUtil.getLoginIdAsLong();
+        StuStudent stu = stuStudentService.findByUserId(uid);
+        if (stu == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可报名活动");
+        }
         // 第 2 步｜取活动实体：
         //          ActActivity a = actActivityMapper.findByIdAny(activityId);
         //          a == null → 404（"活动不存在: id=" + activityId）
         //
+        ActActivity a = actActivityMapper.findByIdAny(activityId);
+        if (a == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
+        }
         // 第 3 步｜状态校验：只有"报名中"能报名。
         //          ActActivityStatus st = ActActivityStatus.of(a.getStatus());
         //          if (st != ActActivityStatus.OPEN) → 400 "活动当前状态（xxx）不可报名"
         //          这里不是"流转"，而是"当前状态是否允许这个动作"，所以直接 != 比较即可，
         //          不必用 canTransitTo（那是给状态变更用的）。
         //
+        ActActivityStatus st = ActActivityStatus.of(a.getStatus());
+        if (st != ActActivityStatus.OPEN) {
+            // 用 getText() 而不是 st 本身：枚举直接拼接会输出 "OPEN" 这种英文枚举名，前端提示会很难看
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前活动状态（" + st.getText() + "）不可报名");
+        }
         // 第 4 步｜截止时间校验：
         //          if (LocalDateTime.now().isAfter(a.getSignupDeadline())) → 400 "报名已截止"
         //          状态是 OPEN 但时间已过，也要拦住（手动关报名之前的时间窗保护）。
         //
+        if (LocalDateTime.now().isAfter(a.getSignupDeadline())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "报名已截止！");
+        }
         // 第 5 步｜重复报名校验（先查，为了给出友好提示）：
         //          ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
         //          · old != null && ActSignupStatus.of(old.getStatus()).isActive()
@@ -295,6 +325,15 @@ public class ActivityServiceImpl implements ActivityService {
         //                 （注意：这条路径不需要 insert，但**同样要占名额**——见第 6 步）
         //          · old == null → 走"新增报名"（第 7 步）
         //
+        ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
+        if (old != null && ActSignupStatus.of(old.getStatus()).isActive()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
+        }else if (old != null && ActSignupStatus.of(old.getStatus()) == ActSignupStatus.CANCELED) {
+            old.setStatus(ActSignupStatus.SIGNED.getCode());
+            old.setCancelTime(null);
+            old.setRemark(null);
+            actSignupMapper.updateStatus(old);
+        }
         // 第 6 步｜★ 原子占名额（本课最关键的工程点，顺序不能颠倒）：
         //          int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
         //          if (got == 0) throw new BusinessException(ErrorCode.BAD_REQUEST, "名额已满");
@@ -306,6 +345,10 @@ public class ActivityServiceImpl implements ActivityService {
         //            返回 1 = 抢到，0 = 满了。
         //          放在第 5 步之后、第 7 步之前：先确认自己有资格，再去抢名额。
         //
+        int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
+        if (got == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "名额已满");
+        }
         // 第 7 步｜写报名记录（仅"新增报名"这条路需要；恢复报名的在第 5 步已改完状态）：
         //          ActSignup sg = new ActSignup();
         //          sg.setActivityId(activityId);
@@ -322,6 +365,23 @@ public class ActivityServiceImpl implements ActivityService {
         //          为什么抛异常就安全？——本方法有 @Transactional，
         //          异常会让整个事务回滚，第 6 步占掉的名额会自动"还回去"，不会漏名额。
         //
+        // 只有"从未报过名"（old == null）才需要插新记录；
+        // "取消过再报名"在上面 else if 分支里已经改好状态了，再插一条会撞唯一键 uk_activity_student。
+        if (old == null) {
+            ActSignup sg = new ActSignup();
+            sg.setActivityId(activityId);          // 报名表靠 activity_id + student_id 定位，别把活动 ID 当主键
+            sg.setStudentId(stu.getId());
+            sg.setStatus(ActSignupStatus.SIGNED.getCode());
+            sg.setSignupTime(LocalDateTime.now());
+            try {
+                actSignupMapper.insert(sg);
+            } catch (DuplicateKeyException e) {
+                // 只捕唯一键冲突：两个请求几乎同时通过了第 5 步的"先查"（先查只是友好提示，不是并发保证）。
+                // 抛业务异常 → @Transactional 回滚 → 第 6 步占掉的名额自动"还回去"，不会漏名额。
+                // 注意不要 catch (Exception)：那会把"列不能为空""SQL 写错"这类真 bug 也伪装成"你已报名"。
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "你已报名该活动");
+            }
+        }
         // 【自测】（写完把 ActivityServiceTest 里对应用例的 @Disabled 去掉）
         //  · 正常报名：signup_count +1，报名表新增一条 status=1；
         //  · 报名满（capacity=1 已有 1 人）：返回 400 且计数仍是 1；
@@ -333,7 +393,7 @@ public class ActivityServiceImpl implements ActivityService {
     /**
      * 学生取消报名。
      *
-     * <p>【这个由你来写】要点：活动一旦开始（进行中/已结束）就不能取消；取消必须释放名额。
+     * <p>要点：活动一旦开始（进行中/已结束）就不能取消；取消改状态不删行，并原子释放名额。
      */
     @Override
     @Transactional
@@ -348,12 +408,24 @@ public class ActivityServiceImpl implements ActivityService {
         //          StuStudent stu = stuStudentService.findByUserId(uid);
         //          stu == null → 403 "仅学生可取消报名"
         //
+        Long uid = StpUtil.getLoginIdAsLong();
+        StuStudent stu = stuStudentService.findByUserId(uid);
+        if (stu == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可取消报名");
+        }
         // 第 2 步｜查我的报名记录：
         //          ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
         //          if (old == null || !ActSignupStatus.of(old.getStatus()).isActive())
         //              → 400 "你还没有报名该活动"
         //          （isActive() 已封装"1已报名或3已签到"，不用自己写 == 1 || == 3）
         //
+        ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
+        // 判断方向：只有"没记录"或"记录不是有效状态（已取消）"才该拒绝。
+        // 写成 old != null && isActive() 就反了——那等于"报过名的人不许取消"。
+        if (old == null || !ActSignupStatus.of(old.getStatus()).isActive()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "你还没有报名该活动");
+        }
+
         // 第 3 步｜时间窗校验：活动开始之后不允许退。
         //          ActActivity a = actActivityMapper.findByIdAny(activityId);
         //          ActActivityStatus st = ActActivityStatus.of(a.getStatus());
@@ -362,19 +434,32 @@ public class ActivityServiceImpl implements ActivityService {
         //          （想一想：为什么"已取消"的活动反而要允许退？—— 报名记录留着不影响，
         //            但让学生能清掉自己的待办更合理，取舍写进注释即可。）
         //
+        ActActivity a = actActivityMapper.findByIdAny(activityId);
+        if (a == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
+        }
+        ActActivityStatus st = ActActivityStatus.of(a.getStatus());
+        if (st == ActActivityStatus.ONGOING || st == ActActivityStatus.FINISHED){
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "活动已开始，无法取消报名");
+        }
         // 第 4 步｜改报名状态（不删行！保留行为痕迹）：
         //          old.setStatus(ActSignupStatus.CANCELED.getCode());
         //          old.setCancelTime(LocalDateTime.now());
         //          actSignupMapper.updateStatus(old);
         //
+        // ⚠️ 这里必须是 ActSignupStatus（报名状态，取消=2），
+        //    不能写成 ActActivityStatus.CANCELED（活动状态，取消=5）——
+        //    那会把报名行写成 status=5 这种"不存在的报名状态"，之后 ActSignupStatus.of(5) 直接抛异常。
+        old.setStatus(ActSignupStatus.CANCELED.getCode());
+        old.setCancelTime(LocalDateTime.now());
+        actSignupMapper.updateStatus(old);
         // 第 5 步｜★ 释放名额（与 signup 的占名额对称）：
-        //          actActivityMapper.decreaseSignupCount(activityId);
         //          它内部带 signup_count > 0 的护栏，返回 0 说明计数本来就是 0（数据异常），
-        //          记一条日志观察即可，不用抛异常打断学生操作：
-        //          if (actActivityMapper.decreaseSignupCount(activityId) == 0) {
-        //              log.warn("活动名额计数异常：activityId={} 释放时计数已为 0", activityId);
-        //          }
-        //
+        //          记一条日志观察即可，不用抛异常打断学生操作。
+        //          ⚠️ 有副作用的 SQL 只能调一次！用返回值判断，别"先调一次再判断一次"——那会减两次。
+        if (actActivityMapper.decreaseSignupCount(activityId) == 0) {
+            log.warn("活动名额计数异常：activityId={} 释放时计数已为 0", activityId);
+        }
         // 第 6 步｜思考题（写在注释里回答）：第 4、5 步都在同一个事务里，
         //          如果第 5 步之后又抛了异常，会怎样？—— 两步一起回滚，
         //          不会出现"报名取消了但名额没还"的不一致状态。

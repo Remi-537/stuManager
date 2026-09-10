@@ -13,6 +13,8 @@ import com.kk.stumanager.modules.activity.dto.ActivityCreate;
 import com.kk.stumanager.modules.activity.dto.ActivityQuery;
 import com.kk.stumanager.modules.activity.entity.ActActivity;
 import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
+import com.kk.stumanager.modules.activity.entity.ActSignup;
+import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
@@ -111,45 +113,58 @@ class ActivityServiceTest {
     // ===== 下面三个用例等你实现 Service 三个方法后启用 =====
 
     @Test
-    @Disabled("等你实现 ActivityServiceImpl#publish 后，删掉这一行")
     @DisplayName("发布活动-草稿→报名中；重复发布被状态机拦下")
     void publish_shouldOpenThenRejectSecondTime() {
-        // 【你来写】步骤：
-        // 1) Long id = activityService.create(newActivity(10));
-        // 2) activityService.publish(id);
-        // 3) 断言 actActivityMapper.findByIdAny(id).getStatus() == ActActivityStatus.OPEN.getCode()
-        // 4) 再调一次 publish → 期望抛 BusinessException 且消息含"不允许发布"
-        //    （提示：assertThrows 的用法见上面的用例）
+        Long id = activityService.create(newActivity(10));
+        activityService.publish(id);
+        assertThat(actActivityMapper.findByIdAny(id).getStatus()).isEqualTo(ActActivityStatus.OPEN.getCode());
+        BusinessException ex = assertThrows(BusinessException.class, () -> activityService.publish(id));
+        assertThat(ex.getMessage()).contains("不允许发布");
     }
 
     @Test
-    @Disabled("等你实现 ActivityServiceImpl#signup 后，删掉这一行")
     @DisplayName("报名-成功占名额；名额满/重复报名被拒")
     void signup_shouldTakeSeatAndRejectWhenFullOrDuplicate() {
-        // 【你来写】步骤：
-        // 1) 建一个"报名中"活动：先 create(newActivity(1))（名额 1 人）再 publish(id)
-        //    （这个助手 createAndPublishActivity(1) 已备好，直接调）
-        // 2) 切到学生 A：String noA = createStudentAccount(); loginByUsername(noA);
-        //    activityService.signup(id);
-        //    → 断言 actActivityMapper.findByIdAny(id).getSignupCount() == 1
-        //    → 断言 actSignupMapper.findByActivityAndStudent(id, studentIdOf(noA)).getStatus()
-        //       == ActSignupStatus.SIGNED.getCode()
-        // 3) 同一个学生再报一次 → 期望 BusinessException 且消息含"已报名"
-        // 4) 切到学生 B 报名（名额已满）→ 期望 BusinessException 且消息含"名额已满"，
-        //    并断言 signup_count 仍然是 1（没被撑破）
+        Long id = createAndPublishActivity(1);
+        String noA = createStudentAccount();
+        loginByUsername(noA);
+        activityService.signup(id);
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
+        assertThat(actSignupMapper.findByActivityAndStudent(id, studentIdOf(noA)).getStatus())
+                .isEqualTo(ActSignupStatus.SIGNED.getCode());
+
+        BusinessException dup = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        assertThat(dup.getMessage()).contains("报名");
+        // 重复报名不能改变计数，也不能多出一条记录
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
+
+        String noB = createStudentAccount();
+        loginByUsername(noB);
+        BusinessException full = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        assertThat(full.getMessage()).contains("名额已满");
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
     }
 
     @Test
-    @Disabled("等你实现 ActivityServiceImpl#cancelSignup 后，删掉这一行")
     @DisplayName("取消报名-释放名额，且名额可被其他学生抢到")
     void cancelSignup_shouldReleaseSeat() {
-        // 【你来写】步骤：
-        // 1) Long id = createAndPublishActivity(1);
-        // 2) 学生 A 报名成功后，调用 activityService.cancelSignup(id);
-        //    → 断言 signup_count == 0
-        //    → 断言报名记录 status == ActSignupStatus.CANCELED.getCode() 且 cancelTime 不为 null
-        // 3) 同一个学生再取消一次 → 期望 BusinessException（已经不是有效报名）
-        // 4) 学生 B 现在应该能报名成功（名额被让出来了）
+        Long id = createAndPublishActivity(1);
+        String noA = createStudentAccount();
+        loginByUsername(noA);
+        activityService.signup(id);
+
+        activityService.cancelSignup(id);
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isZero();
+        ActSignup sg = actSignupMapper.findByActivityAndStudent(id, studentIdOf(noA));
+        assertThat(sg.getStatus()).isEqualTo(ActSignupStatus.CANCELED.getCode());
+        assertThat(sg.getCancelTime()).isNotNull();
+
+        assertThrows(BusinessException.class, () -> activityService.cancelSignup(id));
+
+        String noB = createStudentAccount();
+        loginByUsername(noB);
+        activityService.signup(id);
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
     }
 
     // ===== 工具方法 =====
