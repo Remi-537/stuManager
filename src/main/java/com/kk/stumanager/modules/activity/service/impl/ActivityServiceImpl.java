@@ -1,0 +1,488 @@
+package com.kk.stumanager.modules.activity.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.activity.dto.ActivityCreate;
+import com.kk.stumanager.modules.activity.dto.ActivityQuery;
+import com.kk.stumanager.modules.activity.dto.SignupQuery;
+import com.kk.stumanager.modules.activity.entity.ActActivity;
+import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
+import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
+import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
+import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
+import com.kk.stumanager.modules.activity.service.ActivityService;
+import com.kk.stumanager.modules.activity.vo.ActivityVO;
+import com.kk.stumanager.modules.activity.vo.SignupVO;
+import com.kk.stumanager.modules.student.entity.StuStudent;
+import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;   // 你写 signup() 时会用到
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 活动业务实现类（第 32 课）。
+ *
+ * 【本课你要自己写的三个方法】publish / signup / cancelSignup ——
+ * 方法体里给了分步说明，照着填即可；写完后把 ActivityServiceTest 里三个用例的
+ * @Disabled 去掉，跑 mvn test 验收。
+ *
+ * 【本课两个关键工程点】
+ * ① 状态机集中在 ActActivityStatus 枚举的转移表里，Service 只"问"不"判断"；
+ * ② 名额控制压进一条原子 UPDATE（见 ActActivityMapper.increaseSignupCountIfAvailable），
+ *    而不是"先查再改"。
+ */
+@Slf4j
+@Service
+public class ActivityServiceImpl implements ActivityService {
+
+    /** 能管理活动的角色（admin 在 isManager 里恒放行，不重复列） */
+    private static final List<String> MANAGER_ROLES = List.of("student_admin");
+
+    private final ActActivityMapper actActivityMapper;
+    private final ActSignupMapper actSignupMapper;
+    private final SysUserService sysUserService;
+    private final StuStudentService stuStudentService;
+
+    public ActivityServiceImpl(ActActivityMapper actActivityMapper,
+                               ActSignupMapper actSignupMapper,
+                               SysUserService sysUserService,
+                               StuStudentService stuStudentService) {
+        this.actActivityMapper = actActivityMapper;
+        this.actSignupMapper = actSignupMapper;
+        this.sysUserService = sysUserService;
+        this.stuStudentService = stuStudentService;
+    }
+
+    // =======================================================================
+    // 一、活动管理（管理者）
+    // =======================================================================
+
+    /** 创建活动：落库即"草稿"，学生看不到（草稿是管理者的工作台） */
+    @Override
+    @Transactional
+    public Long create(ActivityCreate dto) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);              // 角色闸：只有学生管理员/admin 能建活动
+        validateTimes(dto);               // 跨字段时间校验：注解管不了"字段之间"的关系
+
+        ActActivity a = new ActActivity();
+        a.setTitle(dto.getTitle().trim());
+        a.setCategory(dto.getCategory());
+        a.setContent(dto.getContent());
+        a.setLocation(dto.getLocation());
+        a.setStartTime(dto.getStartTime());
+        a.setEndTime(dto.getEndTime());
+        a.setSignupDeadline(dto.getSignupDeadline());
+        // 名额可空：null 一律按 0（不限）处理，避免后续容量判断到处判空
+        a.setCapacity(dto.getCapacity() == null ? 0 : dto.getCapacity());
+        a.setStatus(ActActivityStatus.DRAFT.getCode());   // 状态只能从草稿起步
+        a.setPublisherId(uid);
+        a.setRemark(dto.getRemark());
+        a.setCreateTime(LocalDateTime.now());
+        actActivityMapper.insert(a);
+        return a.getId();
+    }
+
+    /** 分页查询：按角色自动决定可见范围（管理者看全部含草稿；其余人只看非草稿非已取消） */
+    @Override
+    public PageResult<ActivityVO> page(ActivityQuery query) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        if (!isManager(roles)) {
+            // 学生 / 管理岗（只读）统一走"学生可见范围"：status IN (1,2,3,4)
+            query.setStudentVisibleOnly(true);
+        }
+        applyPaging(query);
+        long total = actActivityMapper.findCountByQuery(query);
+        List<ActivityVO> records = actActivityMapper.findByQuery(query);
+        records.forEach(this::fillTexts);
+        return new PageResult<>(total, records);
+    }
+
+    /** 活动详情：非管理者看不到草稿/已取消（返回 404 而不是 403，避免被拿来探测 ID 是否存在） */
+    @Override
+    public ActivityVO findById(Long id) {
+        ActivityVO vo = actActivityMapper.findById(id);
+        if (vo == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        ActActivityStatus st = ActActivityStatus.of(vo.getStatus());
+        if (!isManager(roles) && (st == ActActivityStatus.DRAFT || st == ActActivityStatus.CANCELED)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
+        fillTexts(vo);
+
+        // 学生视角：回显"我报名了吗、什么状态"（管理视角不填，保持 null）
+        if (roles.contains("student") || roles.contains("student_admin")) {
+            StuStudent stu = stuStudentService.findByUserId(uid);
+            if (stu != null) {
+                Integer myStatus = actActivityMapper.findMySignupStatus(id, stu.getId());
+                vo.setMySignupStatus(myStatus);
+                vo.setSignedUp(myStatus != null && ActSignupStatus.of(myStatus).isActive());
+            }
+        }
+        return vo;
+    }
+
+    /**
+     * 发布活动（草稿 → 报名中）。
+     *
+     * <p>【这个由你来写】把草稿活动公开放出来，让学生能看见并报名。
+     */
+    @Override
+    @Transactional
+    public void publish(Long id) {
+        // ─────────────── 你来写：发布活动（草稿 → 报名中）───────────────
+        //
+        // 【要做什么】草稿是"管理者的工作台"，发布 = 把它推到学生面前。
+        //
+        // 【分步说明】
+        // 第 1 步｜角色闸：requireManager(StpUtil.getLoginIdAsLong());
+        //          少了这一步，任何登录用户都能发布活动。
+        //
+        // 第 2 步｜取实体：ActActivity a = actActivityMapper.findByIdAny(id);
+        //          a == null → throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id)
+        //          （为什么用 findByIdAny 而不是 findById？后者返回的是 VO，
+        //            这里要做状态判断，用实体更直接——列表/展示层才用 VO。）
+        //
+        // 第 3 步｜状态机校验（本课核心，务必用枚举而不是 if (status == 0)）：
+        //          ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
+        //          if (!cur.canTransitTo(ActActivityStatus.OPEN)) {
+        //              throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许发布");
+        //          }
+        //          这样写的好处：合法/非法流转的规则只存在于枚举的转移表里，
+        //          以后加"报名结束/进行中/已结束"同样一句话搞定，Service 不会攒出一堆 if。
+        //
+        // 第 4 步｜补一条业务校验：报名截止时间必须还没过。
+        //          草稿可能放很久才发布，如果 deadline 已经是过去时间，
+        //          发布出去学生一秒都报不了名——这种数据要在发布时拦下：
+        //          if (LocalDateTime.now().isAfter(a.getSignupDeadline())) {
+        //              throw new BusinessException(ErrorCode.BAD_REQUEST, "报名截止时间已过，请先编辑活动时间");
+        //          }
+        //
+        // 第 5 步｜落库（只改状态，别顺手改别的字段）：
+        //          actActivityMapper.updateStatus(id, ActActivityStatus.OPEN.getCode());
+        //
+        // 【自测】
+        //  · 发布成功后，学生调 GET /activity/page 能看到它（status=1 在可见范围 1,2,3,4 内）；
+        //  · 再调一次发布 → 应返回 400：转移表里"报名中"没有指向"报名中"的边。
+        // ────────────────────────────────────────────────────────────────
+    }
+
+    /** 编辑活动：仅草稿 / 报名中可改；收窄名额时不能少于已报名人数 */
+    @Override
+    @Transactional
+    public void update(Long id, ActivityCreate dto) {
+        requireManager(StpUtil.getLoginIdAsLong());
+        ActActivity old = actActivityMapper.findByIdAny(id);
+        if (old == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
+        ActActivityStatus st = ActActivityStatus.of(old.getStatus());
+        if (st != ActActivityStatus.DRAFT && st != ActActivityStatus.OPEN) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿或报名中的活动可以编辑");
+        }
+        validateTimes(dto);
+
+        int newCapacity = dto.getCapacity() == null ? 0 : dto.getCapacity();
+        // 收窄名额的护栏：把上限改到比已报名人数还小，会出现"已报 30 / 上限 20"的自相矛盾数据
+        if (newCapacity > 0 && newCapacity < old.getSignupCount()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "名额不能小于已报名人数（当前已报 " + old.getSignupCount() + " 人）");
+        }
+
+        ActActivity upd = new ActActivity();
+        upd.setId(id);
+        upd.setTitle(dto.getTitle().trim());
+        upd.setCategory(dto.getCategory());
+        upd.setContent(dto.getContent());
+        upd.setLocation(dto.getLocation());
+        upd.setStartTime(dto.getStartTime());
+        upd.setEndTime(dto.getEndTime());
+        upd.setSignupDeadline(dto.getSignupDeadline());
+        upd.setCapacity(newCapacity);
+        upd.setRemark(dto.getRemark());
+        actActivityMapper.update(upd);
+    }
+
+    /** 取消活动：任意非终态都能一步跳到"已取消"（转移表里已声明） */
+    @Override
+    @Transactional
+    public void cancel(Long id) {
+        requireManager(StpUtil.getLoginIdAsLong());
+        ActActivity a = actActivityMapper.findByIdAny(id);
+        if (a == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
+        ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
+        if (!cur.canTransitTo(ActActivityStatus.CANCELED)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许取消");
+        }
+        actActivityMapper.updateStatus(id, ActActivityStatus.CANCELED.getCode());
+    }
+
+    /** 删除活动：只有草稿能删（已发布的请用"取消"，否则学生的报名记录会指向不存在的活动） */
+    @Override
+    @Transactional
+    public void delete(Long id) {
+        requireManager(StpUtil.getLoginIdAsLong());
+        ActActivity a = actActivityMapper.findByIdAny(id);
+        if (a == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
+        if (ActActivityStatus.of(a.getStatus()) != ActActivityStatus.DRAFT) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿活动可以删除；已发布的活动请使用取消");
+        }
+        actActivityMapper.softDeleteById(id);
+    }
+
+    // =======================================================================
+    // 二、学生报名
+    // =======================================================================
+
+    /**
+     * 学生报名。
+     *
+     * <p>【这个由你来写】本课最"硬"的一个方法：资格校验 + 名额占用 + 并发兜底。
+     */
+    @Override
+    @Transactional
+    public void signup(Long activityId) {
+        // ─────────────── 你来写：学生报名 ───────────────
+        //
+        // 【要做什么】当前登录学生报名一个"报名中"的活动；名额满了要拒绝，重复报名要拒绝。
+        //
+        // 【分步说明】
+        // 第 1 步｜确认"我是谁"（学生档案 ID，不是登录账号 ID！）：
+        //          Long uid = StpUtil.getLoginIdAsLong();
+        //          StuStudent stu = stuStudentService.findByUserId(uid);
+        //          if (stu == null) throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可报名活动");
+        //          注意：stuStudentService 是跨模块面门（只能调 Service 接口，不能碰 stu_student 的 Mapper），
+        //          这是全项目铁律，第 11 课就定下了。
+        //
+        // 第 2 步｜取活动实体：
+        //          ActActivity a = actActivityMapper.findByIdAny(activityId);
+        //          a == null → 404（"活动不存在: id=" + activityId）
+        //
+        // 第 3 步｜状态校验：只有"报名中"能报名。
+        //          ActActivityStatus st = ActActivityStatus.of(a.getStatus());
+        //          if (st != ActActivityStatus.OPEN) → 400 "活动当前状态（xxx）不可报名"
+        //          这里不是"流转"，而是"当前状态是否允许这个动作"，所以直接 != 比较即可，
+        //          不必用 canTransitTo（那是给状态变更用的）。
+        //
+        // 第 4 步｜截止时间校验：
+        //          if (LocalDateTime.now().isAfter(a.getSignupDeadline())) → 400 "报名已截止"
+        //          状态是 OPEN 但时间已过，也要拦住（手动关报名之前的时间窗保护）。
+        //
+        // 第 5 步｜重复报名校验（先查，为了给出友好提示）：
+        //          ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
+        //          · old != null && ActSignupStatus.of(old.getStatus()).isActive()
+        //              → 已报名（1已报名/3已签到）→ 400 "你已报名该活动"
+        //          · old != null && 已取消（2）
+        //              → 走"恢复报名"：old.setStatus(SIGNED.getCode());
+        //                 old.setCancelTime(null); old.setRemark(null);
+        //                 actSignupMapper.updateStatus(old);
+        //                 （注意：这条路径不需要 insert，但**同样要占名额**——见第 6 步）
+        //          · old == null → 走"新增报名"（第 7 步）
+        //
+        // 第 6 步｜★ 原子占名额（本课最关键的工程点，顺序不能颠倒）：
+        //          int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
+        //          if (got == 0) throw new BusinessException(ErrorCode.BAD_REQUEST, "名额已满");
+        //          为什么必须用这个方法而不是"先查 signup_count 再 +1"？
+        //            因为两个学生同时报名时，双方都读到 49/50，双双放行 → 变成 51 人，超卖。
+        //            这一条 UPDATE 把"判断 + 自增"放进同一条 SQL，由 InnoDB 行锁保证原子性：
+        //            UPDATE ... SET signup_count = signup_count + 1
+        //            WHERE id = ? AND (capacity = 0 OR signup_count < capacity)
+        //            返回 1 = 抢到，0 = 满了。
+        //          放在第 5 步之后、第 7 步之前：先确认自己有资格，再去抢名额。
+        //
+        // 第 7 步｜写报名记录（仅"新增报名"这条路需要；恢复报名的在第 5 步已改完状态）：
+        //          ActSignup sg = new ActSignup();
+        //          sg.setActivityId(activityId);
+        //          sg.setStudentId(stu.getId());
+        //          sg.setStatus(ActSignupStatus.SIGNED.getCode());
+        //          sg.setSignupTime(LocalDateTime.now());
+        //          actSignupMapper.insert(sg);
+        //          并用 try-catch 兜住并发（第 5 步的"先查"只是友好提示，不是并发安全保证）：
+        //            try { actSignupMapper.insert(sg); }
+        //            catch (DuplicateKeyException e) {
+        //                // 撞唯一键 uk_activity_student：两个请求几乎同时通过了第 5 步
+        //                throw new BusinessException(ErrorCode.BAD_REQUEST, "你已报名该活动");
+        //            }
+        //          为什么抛异常就安全？——本方法有 @Transactional，
+        //          异常会让整个事务回滚，第 6 步占掉的名额会自动"还回去"，不会漏名额。
+        //
+        // 【自测】（写完把 ActivityServiceTest 里对应用例的 @Disabled 去掉）
+        //  · 正常报名：signup_count +1，报名表新增一条 status=1；
+        //  · 报名满（capacity=1 已有 1 人）：返回 400 且计数仍是 1；
+        //  · 重复报名：返回 400，且报名表仍只有一条、计数不变；
+        //  · 取消后再报名：复用同一条记录（不新增行），名额重新 +1。
+        // ────────────────────────────────────────────────
+    }
+
+    /**
+     * 学生取消报名。
+     *
+     * <p>【这个由你来写】要点：活动一旦开始（进行中/已结束）就不能取消；取消必须释放名额。
+     */
+    @Override
+    @Transactional
+    public void cancelSignup(Long activityId) {
+        // ─────────────── 你来写：取消报名 ───────────────
+        //
+        // 【要做什么】学生撤回报名，把名额让给别人。
+        //
+        // 【分步说明】
+        // 第 1 步｜确认"我是谁"：与 signup 第 1 步相同——
+        //          Long uid = StpUtil.getLoginIdAsLong();
+        //          StuStudent stu = stuStudentService.findByUserId(uid);
+        //          stu == null → 403 "仅学生可取消报名"
+        //
+        // 第 2 步｜查我的报名记录：
+        //          ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
+        //          if (old == null || !ActSignupStatus.of(old.getStatus()).isActive())
+        //              → 400 "你还没有报名该活动"
+        //          （isActive() 已封装"1已报名或3已签到"，不用自己写 == 1 || == 3）
+        //
+        // 第 3 步｜时间窗校验：活动开始之后不允许退。
+        //          ActActivity a = actActivityMapper.findByIdAny(activityId);
+        //          ActActivityStatus st = ActActivityStatus.of(a.getStatus());
+        //          if (st == ActActivityStatus.ONGOING || st == ActActivityStatus.FINISHED)
+        //              → 400 "活动已开始，无法取消报名"
+        //          （想一想：为什么"已取消"的活动反而要允许退？—— 报名记录留着不影响，
+        //            但让学生能清掉自己的待办更合理，取舍写进注释即可。）
+        //
+        // 第 4 步｜改报名状态（不删行！保留行为痕迹）：
+        //          old.setStatus(ActSignupStatus.CANCELED.getCode());
+        //          old.setCancelTime(LocalDateTime.now());
+        //          actSignupMapper.updateStatus(old);
+        //
+        // 第 5 步｜★ 释放名额（与 signup 的占名额对称）：
+        //          actActivityMapper.decreaseSignupCount(activityId);
+        //          它内部带 signup_count > 0 的护栏，返回 0 说明计数本来就是 0（数据异常），
+        //          记一条日志观察即可，不用抛异常打断学生操作：
+        //          if (actActivityMapper.decreaseSignupCount(activityId) == 0) {
+        //              log.warn("活动名额计数异常：activityId={} 释放时计数已为 0", activityId);
+        //          }
+        //
+        // 第 6 步｜思考题（写在注释里回答）：第 4、5 步都在同一个事务里，
+        //          如果第 5 步之后又抛了异常，会怎样？—— 两步一起回滚，
+        //          不会出现"报名取消了但名额没还"的不一致状态。
+        //
+        // 【自测】
+        //  · 取消成功：signup_count -1，报名行 status=2 且 cancel_time 有值；
+        //  · 再取消一次 → 400（已经不是有效报名）；
+        //  · 活动进入"进行中"后取消 → 400。
+        // ────────────────────────────────────────────────
+    }
+
+    // =======================================================================
+    // 三、名单与"我的报名"
+    // =======================================================================
+
+    /** 报名名单（管理者）：activityId 必传，分页返回学号/姓名/班级 */
+    @Override
+    public PageResult<SignupVO> signupPage(SignupQuery query) {
+        requireManager(StpUtil.getLoginIdAsLong());
+        if (query.getActivityId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请指定活动");
+        }
+        if (actActivityMapper.findByIdAny(query.getActivityId()) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + query.getActivityId());
+        }
+        int pageNum = (query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
+        int pageSize = (query.getPageSize() == null || query.getPageSize() < 1) ? 10 : Math.min(query.getPageSize(), 100);
+        query.setPageNum(pageNum);
+        query.setPageSize(pageSize);
+        query.setOffset((long) (pageNum - 1) * pageSize);
+
+        long total = actSignupMapper.findCountByActivity(query);
+        List<SignupVO> records = actSignupMapper.findByActivity(query);
+        records.forEach(r -> r.setStatusText(ActSignupStatus.textOf(r.getStatus())));
+        return new PageResult<>(total, records);
+    }
+
+    /** 我的报名（学生本人）：按学生档案 ID 关联报名表，每行带本人报名状态 */
+    @Override
+    public PageResult<ActivityVO> mySignups(ActivityQuery query) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(uid);
+        if (!roles.contains("student") && !roles.contains("student_admin")) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生可查看自己的报名");
+        }
+        StuStudent stu = stuStudentService.findByUserId(uid);
+        if (stu == null) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "当前账号没有学生档案");
+        }
+        query.setStudentId(stu.getId());     // 数据范围：只查自己的报名，不接受前端传 studentId
+        applyPaging(query);
+
+        long total = actActivityMapper.findCountBySignupStudent(query);
+        List<ActivityVO> records = actActivityMapper.findBySignupStudent(query);
+        records.forEach(v -> {
+            fillTexts(v);
+            Integer my = v.getMySignupStatus();
+            v.setSignedUp(my != null && ActSignupStatus.of(my).isActive());
+        });
+        return new PageResult<>(total, records);
+    }
+
+    // =======================================================================
+    // 私有助手
+    // =======================================================================
+
+    /** 是否"活动管理者"：admin 恒放行（系统最高权限），或持有 student_admin 角色 */
+    private boolean isManager(List<String> roles) {
+        if (roles.contains("admin")) {
+            return true;
+        }
+        for (String r : MANAGER_ROLES) {
+            if (roles.contains(r)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 角色闸：非管理者一律 403（写路径的入口都先过这道闸） */
+    private void requireManager(Long userId) {
+        if (!isManager(sysUserService.findRoleCodes(userId))) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生管理员可管理活动");
+        }
+    }
+
+    /** 跨字段时间校验：报名截止 ≤ 开始时间 &lt; 结束时间（注解只能校验单字段，字段之间的关系要手写） */
+    private void validateTimes(ActivityCreate dto) {
+        if (!dto.getStartTime().isBefore(dto.getEndTime())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "活动结束时间必须晚于开始时间");
+        }
+        if (dto.getSignupDeadline().isAfter(dto.getStartTime())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "报名截止时间不能晚于活动开始时间");
+        }
+    }
+
+    /** 分页兜底：页码 &lt;1 归 1；每页条数默认 10，上限 100（架构文档 9.2 防超大分页） */
+    private void applyPaging(ActivityQuery query) {
+        int pageNum = (query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
+        int pageSize = (query.getPageSize() == null || query.getPageSize() < 1) ? 10 : Math.min(query.getPageSize(), 100);
+        query.setPageNum(pageNum);
+        query.setPageSize(pageSize);
+        query.setOffset((long) (pageNum - 1) * pageSize);
+    }
+
+    /** 组装展示文案：编码入库、文案出库（前端不写死中文映射，改文案只改枚举） */
+    private void fillTexts(ActivityVO vo) {
+        vo.setCategoryText(ActCategory.textOf(vo.getCategory()));
+        vo.setStatusText(ActActivityStatus.textOf(vo.getStatus()));
+    }
+}

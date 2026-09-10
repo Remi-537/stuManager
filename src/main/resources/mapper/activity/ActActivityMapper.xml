@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActActivityMapper">
+
+    <!-- 列表/详情联查列：活动 → 发布人姓名（sys_user.real_name）
+         注意 resultType 用 VO 的全限定名（type-aliases-package 只登记了 entity 包）。 -->
+    <sql id="activityVoColumns">
+        a.id, a.title, a.category, a.content, a.location,
+        a.start_time, a.end_time, a.signup_deadline,
+        a.capacity, a.signup_count, a.status,
+        a.publisher_id, u.real_name AS publisher_name,
+        a.remark, a.create_time
+    </sql>
+
+    <!-- 查询条件：抽成片段，findByQuery 与 findCountByQuery 共用，
+         避免"两个地方写了不同条件导致 total 与列表对不上"的历史坑。 -->
+    <sql id="activityWhere">
+        a.deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND a.title LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="category != null"> AND a.category = #{category}</if>
+        <if test="status != null"> AND a.status = #{status}</if>
+        <!-- 学生视角：只看到"非草稿、非已取消"的活动（草稿是管理者的工作台，已取消不该再出现在可报名列表） -->
+        <if test="studentVisibleOnly != null and studentVisibleOnly == true">
+            AND a.status IN (1, 2, 3, 4)
+        </if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_activity (title, category, content, location,
+                                  start_time, end_time, signup_deadline,
+                                  capacity, signup_count, status, publisher_id, remark, deleted, create_time)
+        VALUES (#{title}, #{category}, #{content}, #{location},
+                #{startTime}, #{endTime}, #{signupDeadline},
+                #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime})
+    </insert>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
+        SELECT <include refid="activityVoColumns"/>
+        FROM act_activity a
+        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        <where>
+            <include refid="activityWhere"/>
+        </where>
+        ORDER BY a.start_time DESC, a.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM act_activity a
+        <where>
+            <include refid="activityWhere"/>
+        </where>
+    </select>
+
+    <select id="findById" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
+        SELECT <include refid="activityVoColumns"/>
+        FROM act_activity a
+        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        WHERE a.id = #{id} AND a.deleted = 0
+    </select>
+
+    <select id="findByIdAny" resultType="ActActivity">
+        SELECT id, title, category, content, location,
+               start_time, end_time, signup_deadline,
+               capacity, signup_count, status, publisher_id, remark,
+               create_time, update_time, deleted
+        FROM act_activity WHERE id = #{id}
+    </select>
+
+    <!-- 编辑：只覆盖"可编辑字段"。
+         status / signup_count / publisher_id 都不在这里——
+         状态走状态机、报名计数由报名接口维护、发布人一经确定不可改。 -->
+    <update id="update">
+        UPDATE act_activity
+        SET title = #{title}, category = #{category}, content = #{content}, location = #{location},
+            start_time = #{startTime}, end_time = #{endTime}, signup_deadline = #{signupDeadline},
+            capacity = #{capacity}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE act_activity SET status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- ★ 本课重点 ①：原子占名额。
+         把"容量判断"和"计数 +1"写进**同一条 UPDATE**，靠 InnoDB 行锁串行化：
+           · capacity = 0            → 不限名额，直接放行
+           · signup_count < capacity → 还有空位，放行
+         返回受影响行数：1 = 抢到名额，0 = 满了。
+         如果改成"先 SELECT 再 UPDATE"，两个请求可能同时读到 49/50，双双放行变成 51 —— 超卖。 -->
+    <update id="increaseSignupCountIfAvailable">
+        UPDATE act_activity
+        SET signup_count = signup_count + 1
+        WHERE id = #{id} AND deleted = 0
+          AND (capacity = 0 OR signup_count &lt; capacity)
+    </update>
+
+    <!-- ★ 本课重点 ②：原子释放名额。
+         signup_count > 0 是防"减成负数"的护栏（重复取消、脏数据都不会把计数搞坏）。 -->
+    <update id="decreaseSignupCount">
+        UPDATE act_activity
+        SET signup_count = signup_count - 1
+        WHERE id = #{id} AND deleted = 0 AND signup_count &gt; 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE act_activity SET deleted = 1 WHERE id = #{id}
+    </update>
+
+    <!-- "我的报名"：以报名表为驱动表，只查该学生报过的活动（含已取消的报名，前端按 mySignupStatus 展示）
+         额外带出 sg.status → my_signup_status，前端一眼看到"我这条报名是什么状态"，避免逐行回查（N+1）。 -->
+    <select id="findBySignupStudent" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
+        SELECT <include refid="activityVoColumns"/>,
+               sg.status AS my_signup_status
+        FROM act_signup sg
+        JOIN act_activity a ON a.id = sg.activity_id
+        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        <where>
+            a.deleted = 0 AND sg.deleted = 0 AND sg.student_id = #{studentId}
+            <if test="keyword != null and keyword != ''">
+                AND a.title LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="category != null"> AND a.category = #{category}</if>
+            <if test="status != null"> AND a.status = #{status}</if>
+        </where>
+        ORDER BY a.start_time DESC, a.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountBySignupStudent" resultType="long">
+        SELECT COUNT(*)
+        FROM act_signup sg
+        JOIN act_activity a ON a.id = sg.activity_id
+        <where>
+            a.deleted = 0 AND sg.deleted = 0 AND sg.student_id = #{studentId}
+            <if test="keyword != null and keyword != ''">
+                AND a.title LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="category != null"> AND a.category = #{category}</if>
+            <if test="status != null"> AND a.status = #{status}</if>
+        </where>
+    </select>
+
+    <!-- 某学生对某活动的报名状态（详情接口回显"你已报名/已取消"）；无记录返回 null -->
+    <select id="findMySignupStatus" resultType="java.lang.Integer">
+        SELECT status FROM act_signup
+        WHERE activity_id = #{activityId} AND student_id = #{studentId} AND deleted = 0
+    </select>
+
+</mapper>

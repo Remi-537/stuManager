@@ -1,0 +1,34 @@
+package com.kk.stumanager.modules.activity.dto;
+
+import lombok.Data;
+
+/**
+ * 报名名单分页查询条件
+ *
+ * 只能按活动查名单（activityId 必传），不允许"查全站所有报名"。
+ */
+@Data
+public class SignupQuery {
+
+    /** 活动 ID（必填，路径参数之外的查询条件） */
+    private Long activityId;
+
+    /** 学生姓名/学号模糊匹配（可空，不传不参与过滤） */
+    private String keyword;
+
+    /** 报名状态筛选（可空，1已报名 2已取消 3已签到） */
+    private Integer status;
+
+    /** 页码（可空，默认 1，取值 ≥1） */
+    private Integer pageNum;
+
+    /** 每页条数（可空，默认 10，取值 1~100） */
+    private Integer pageSize;
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：偏移量 = (pageNum-1)*pageSize
+     *
+     * @ignore
+     */
+    private Long offset;
+}

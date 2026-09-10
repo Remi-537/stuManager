@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActSignupMapper">
+
+    <!-- 名单联查列：报名 → 学生档案（姓名/班级）→ 登录账号（学号）
+         注意学号的主权在 sys_user.user_no（档案表不重复存学号），姓名在 stu_student.name。 -->
+    <sql id="signupVoColumns">
+        sg.id, sg.activity_id, sg.student_id,
+        s.name AS student_name, u.user_no AS student_no, c.class_name AS class_name,
+        sg.status, sg.signup_time, sg.cancel_time, sg.remark
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_signup (activity_id, student_id, status, remark, signup_time, cancel_time, deleted)
+        VALUES (#{activityId}, #{studentId}, #{status}, #{remark}, #{signupTime}, #{cancelTime}, 0)
+    </insert>
+
+    <select id="findByActivityAndStudent" resultType="ActSignup">
+        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted
+        FROM act_signup
+        WHERE activity_id = #{activityId} AND student_id = #{studentId} AND deleted = 0
+    </select>
+
+    <!-- 改状态：取消时写 cancel_time，恢复/签到时清空 cancel_time（保持"字段语义 = 当前状态"一致） -->
+    <update id="updateStatus">
+        UPDATE act_signup
+        SET status = #{status}, cancel_time = #{cancelTime}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="findByActivity" resultType="com.kk.stumanager.modules.activity.vo.SignupVO">
+        SELECT <include refid="signupVoColumns"/>
+        FROM act_signup sg
+        JOIN stu_student s ON s.id = sg.student_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        <where>
+            sg.deleted = 0 AND sg.activity_id = #{activityId}
+            <if test="status != null"> AND sg.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        <!-- 名单按报名先后升序：现场点名/导出名单时顺序稳定、可预期 -->
+        ORDER BY sg.signup_time ASC, sg.id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByActivity" resultType="long">
+        SELECT COUNT(*)
+        FROM act_signup sg
+        JOIN stu_student s ON s.id = sg.student_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        <where>
+            sg.deleted = 0 AND sg.activity_id = #{activityId}
+            <if test="status != null"> AND sg.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+</mapper>
