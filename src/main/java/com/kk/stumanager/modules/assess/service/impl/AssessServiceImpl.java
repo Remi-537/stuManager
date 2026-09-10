@@ -750,6 +750,14 @@ public class AssessServiceImpl implements AssessService {
         //     assessResultMapper.insertBatch(results);
         // }
         // log.info("方案[{}]计算完成：{} 名学生，结果已生成（草稿态）", id, rows.size());
+        // 【第 35 课修正】清旧前必须守卫：已发布(1)/已公示(2) 是终态（AssessResultStatus 里 PUBLICIZED 没有出边），
+        // 原实现无条件 DELETE 会把学生可见的已公示成绩清成草稿（终态逆流 + 数据丢失，且 award 跨模块取数被降级）。
+        List<AssessResult> oldResults = assessResultMapper.findByScheme(id);
+        boolean hasPublished = oldResults.stream()
+                .anyMatch(r -> r.getStatus() != null && r.getStatus() > AssessResultStatus.DRAFT.getCode());
+        if (hasPublished) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该方案存在已发布/已公示的成绩，禁止重新计算");
+        }
         assessResultMapper.deleteBySchemeId(id);
         if (!rows.isEmpty()) {
             List<AssessResult> results = new ArrayList<>(rows.size());

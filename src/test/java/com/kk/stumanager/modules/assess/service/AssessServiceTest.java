@@ -516,17 +516,15 @@ class AssessServiceTest {
     @Test
     @DisplayName("结果-院长看本院：外院学生不可见")
     void resultPage_deanOwnCollegeOnly() {
-        // 本院学生 A（班级 1）有结果（截止日=今天，可计算）
+        // 本院学生 A（班级 1）与外院学生 B（班级 4=外国语学院）**先都打分，再一次性计算+发布**：
+        // 发布后禁止重算（第 35 课加的终态守卫——已发布/已公示的成绩被清旧会丢失，且终态不可逆流）
         Long schemeId = assessService.schemeCreate(schemeDto("范围方案",
                 LocalDate.now().minusDays(1), LocalDate.now()));
         assessService.schemeEnable(schemeId);
         StudentPair a = createStudent(1L);
         assessService.scoreSubmit(recordDto(schemeId, a.studentId(), 11L, 1, "80"));
-        loginDean();
-        assessService.schemeCalculate(schemeId);
-        assessService.resultPublish(schemeId);
 
-        // 外院学生 B（班级 4=外国语学院）：由外院书记创建 + 打分 + 外院院长算（数据范围隔离）
+        // 外院学生 B：由外院书记创建 + 打分（数据范围隔离）
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.login(secretary2Id);
         String noB = uniqueNo();
@@ -539,11 +537,19 @@ class AssessServiceTest {
         Long sidB = stuStudentService.create(scB);
         StpUtil.login(sysUserService.findByUsername(noB).getId());
         assessService.scoreSubmit(recordDto(schemeId, sidB, 11L, 1, "70"));
-        loginDean();   // 计算是全量的（含外院）——但发布后院长查列表只见本院
+
+        // 计算是全量的（含外院）→ 发布
+        loginDean();
         assessService.schemeCalculate(schemeId);
+        assessService.resultPublish(schemeId);
+
+        // 发布后再重算 → 400（第 35 课守卫的回归断言）
+        loginDean();
+        BusinessException recalc = assertThrows(BusinessException.class,
+                () -> assessService.schemeCalculate(schemeId));
+        assertThat(recalc.getMessage()).contains("禁止重新计算");
 
         // 院长（计算机学院 1）视角：本院可见、外院不可见（范围断言，踩坑 #24）
-        loginDean();
         AssessResultQuery q = new AssessResultQuery();
         q.setSchemeId(schemeId);
         q.setPageNum(1);

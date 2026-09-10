@@ -38,12 +38,8 @@
             </el-table-column>
             <el-table-column label="审批进度" width="240">
               <template #default="{ row }">
-                <el-steps :active="stepActive(row.status)" simple size="small"
-                          :process-status="row.status === 2 ? 'error' : 'process'" finish-status="success">
-                  <el-step title="提交" />
-                  <el-step title="审批" />
-                  <el-step :title="row.status === 0 ? '待审批' : '结果'" />
-                </el-steps>
+                <ApprovalSteps :steps="memberApplySteps" :active="applyActive(row.status)"
+                               :process-status="applyProcessStatus(row.status)" />
               </template>
             </el-table-column>
             <el-table-column prop="statusText" label="状态" width="90" />
@@ -61,12 +57,8 @@
             <el-table-column prop="collegeName" label="学院" width="120" />
             <el-table-column label="审批进度" width="240">
               <template #default="{ row }">
-                <el-steps :active="stepActive(row.status)" simple size="small"
-                          :process-status="row.status === 2 ? 'error' : 'process'" finish-status="success">
-                  <el-step title="提交" />
-                  <el-step title="院团委审批" />
-                  <el-step :title="row.status === 0 ? '待审批' : '结果'" />
-                </el-steps>
+                <ApprovalSteps :steps="orgApplySteps" :active="applyActive(row.status)"
+                               :process-status="applyProcessStatus(row.status)" />
               </template>
             </el-table-column>
             <el-table-column prop="statusText" label="状态" width="90" />
@@ -152,6 +144,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '../stores/user'
+import ApprovalSteps from '../components/ApprovalSteps.vue'
 import {
   myOrgs, unitTree, submitOrgApply as submitOrgApplyApi, submitMemberApply,
   myOrgApplyPage, myMemberApplyPage,
@@ -177,8 +170,12 @@ const orgApplyForm = reactive({
 
 const leaderOrgs = computed(() => orgs.value.filter((o) => o.myRole === 1))
 
-/** 单级审批的进度映射：0待审批 → 停在第 2 步；1通过 / 2驳回 → 第 3 步（驳回显示 error） */
-const stepActive = (status) => (status === 0 ? 1 : 3)
+/** 单级审批的进度映射（与四个申请页共用 ApprovalSteps 组件）：
+ *  0待审批 → 停在第 2 步；1通过 → 全绿；2驳回 → 进行中那一步显示红色 */
+const memberApplySteps = ['提交', '审批', '结果']
+const orgApplySteps = ['提交', '院团委审批', '结果']
+const applyActive = (status) => (status === 0 ? 1 : 3)
+const applyProcessStatus = (status) => (status === 2 ? 'error' : status === 1 ? 'success' : 'process')
 
 const loadOrgs = async () => {
   orgs.value = await myOrgs()

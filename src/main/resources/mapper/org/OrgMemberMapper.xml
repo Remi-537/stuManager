@@ -75,6 +75,23 @@
         WHERE unit_id = #{unitId} AND student_id = #{studentId} AND status = 1 AND deleted = 0
     </select>
 
+    <!-- 任意状态（含已退出/已软删）的成员行：uk_unit_student 是无条件唯一键，
+         历史行仍占用它——重新入册必须先查出来复籍，否则 insert 撞键 → 500 -->
+    <select id="findByUnitAndStudent" resultType="com.kk.stumanager.modules.org.entity.OrgMember">
+        SELECT id, unit_id, student_id, member_role, join_date, quit_date, status, remark, create_time, deleted
+        FROM org_member
+        WHERE unit_id = #{unitId} AND student_id = #{studentId}
+        LIMIT 1
+    </select>
+
+    <!-- 复籍：已退出/已软删 → 在册（换身份、刷新加入日期、清空退出日期、取消软删） -->
+    <update id="revive">
+        UPDATE org_member
+        SET member_role = #{memberRole}, join_date = #{joinDate}, quit_date = NULL,
+            status = 1, remark = #{remark}, deleted = 0
+        WHERE id = #{id}
+    </update>
+
     <!-- 我的组织：以成员表为驱动表，只看正常状态的组织（已解散的不出现） -->
     <select id="findByStudent" resultType="com.kk.stumanager.modules.org.vo.MyOrgVO">
         SELECT t.id AS unit_id, t.unit_code, t.unit_name, t.unit_type, c.college_name,

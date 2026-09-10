@@ -38,8 +38,9 @@ WHERE s.name LIKE 'E2E综测方案-%';
 DELETE FROM assess_scheme WHERE name LIKE 'E2E综测方案-%';
 
 -- ===== 请假 =====
+-- 注意：leave_approve 的外键列名是 apply_id（不是 leave_id），写错会让整个脚本中断
 DELETE ap FROM leave_approve ap
-JOIN leave_apply la ON la.id = ap.leave_id
+JOIN leave_apply la ON la.id = ap.apply_id
 WHERE la.reason LIKE 'E2E请假事由-%';
 
 DELETE FROM leave_apply WHERE reason LIKE 'E2E请假事由-%';

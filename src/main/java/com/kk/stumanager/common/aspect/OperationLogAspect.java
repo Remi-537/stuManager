@@ -130,17 +130,21 @@ public class OperationLogAspect {
                 .collect(Collectors.toList());
         try {
             String json = objectMapper.writeValueAsString(list);
-            // 🔴 安全红线：登录/注册入参含明文密码，落库前必须脱敏（把 "password":"xxx" 置为 ******）
-            return truncate(maskPassword(json), 2000);
+            // 🔴 安全红线：登录/注册入参含明文密码，学生建档/编辑入参含身份证与手机号，
+            // 落库前一律脱敏（否则 PII 会在 sys_oper_log 里再存一份，扩大泄露面）
+            return truncate(maskSensitive(json), 2000);
         } catch (Exception e) {
             return "参数序列化失败: " + e.getMessage();
         }
     }
 
-    /** 脱敏：JSON 里所有 "password":"..." 替换为 "password":"******"（简单可靠，适用于字符串值密码） */
-    private String maskPassword(String json) {
+    /** 脱敏：JSON 里的密码、身份证、手机号一律替换为 ****** */
+    private String maskSensitive(String json) {
         if (json == null) return null;
-        return json.replaceAll("\\\"password\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\\\"password\\\":\\\"******\\\"");
+        String masked = json.replaceAll("\\\"password\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\\\"password\\\":\\\"******\\\"");
+        masked = masked.replaceAll("\\\"(idCard|id_card)\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\"$1\":\"******\"");
+        masked = masked.replaceAll("\\\"(phone|mobile)\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\"$1\":\"******\"");
+        return masked;
     }
 
     /** 从请求上下文中拿当前请求，取 IP（必须通过 RequestContextHolder——切面拿不到 Controller 的 request 参数） */

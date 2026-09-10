@@ -241,6 +241,23 @@ class OrgMemberServiceTest {
     }
 
     @Test
+    @DisplayName("重新入册-已退出成员可再次加入（复籍复用同一行，不撞 uk_unit_student）")
+    void add_afterQuit_revives() {
+        Long orgId = unitIdByCode("SU_CS_ORG");
+        Long studentId = createStudentAndLogin();
+        login("stux3");
+        Long mid = orgService.addMember(orgId, memberDto(studentId, 5));
+        orgService.updateMember(mid, quitDto());                                  // 先置退出
+        assertThat(orgMemberMapper.findActiveByUnitAndStudent(orgId, studentId)).isNull();
+        Long again = orgService.addMember(orgId, memberDto(studentId, 3));        // 再次加入（换身份）
+        assertThat(again).as("应复用历史行（复籍），而不是新插一行").isEqualTo(mid);
+        OrgMember revived = orgMemberMapper.findByIdAny(mid);
+        assertThat(revived.getStatus()).isEqualTo(1);
+        assertThat(revived.getQuitDate()).isNull();
+        assertThat(revived.getMemberRole()).isEqualTo(3);
+    }
+
+    @Test
     @DisplayName("成员分页-书记本院可见（含正职与副职）")
     void page_secretary_ok() {
         login("secretary");

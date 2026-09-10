@@ -62,11 +62,16 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
 $controllers = @()
 Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java | Sort-Object Name | ForEach-Object {
     $text = Read-Utf8 $_.FullName
-    $dir = [regex]::Match($text, '(?m)^/\*\* (?<n>.+?) \*/').Groups['n'].Value.Trim()
+    $dirMatch = [regex]::Match($text, '(?m)^/\*\* (?<n>.+?) \*/')
+    $dir = $dirMatch.Groups['n'].Value.Trim()
+    # 【第 35 课修正】把类级 Javadoc 从文本里摘掉再匹配方法：
+    #   否则非贪婪的 /**...*/ 会从"类注释"开始吞，导致**每个控制器的第一个接口**
+    #   说明栏里塞进类声明与构造器、且匹配不到它上面的 `// 权限：` 行（22 处权限栏为空）。
+    $body = $text.Remove($dirMatch.Index, $dirMatch.Length)
     $base = [regex]::Match($text, '@RequestMapping\("(?<p>[^"]+)"\)').Groups['p'].Value
     $apis = @()
     $rx = '(?s)(?<perm>(?m)^[ \t]*// 权限：(?<permtext>[^\r\n]*)\r?\n)?[ \t]*/\*\*(?<doc>.*?)\*/\s*(?<annos>(?:@[\w.]+(?:\([^)]*\))?\s*)*)public\s+[^;{=]*?\s+(?<mname>\w+)\s*\((?<params>.*?)\)\s*(?:throws\s+[^\{]*?)?\{'
-    foreach ($m in [regex]::Matches($text, $rx)) {
+    foreach ($m in [regex]::Matches($body, $rx)) {
         if ($m.Groups['mname'].Value -eq $_.BaseName) { continue }          # 构造器
         $doc = $m.Groups['doc'].Value
         $docLines = $doc -split "`r?`n" | ForEach-Object { $_.Trim().TrimStart('*').Trim() }
@@ -235,7 +240,7 @@ if ($changeLog -ne '') { W $changeLog } else {
     W ''
     W '| 日期 | 变更 | 说明 |'
     W '|---|---|---|'
-    W ("| {0} | 首次生成 | 21 个控制器 / {1} 个接口（含第 32~33 课「活动管理」模块） |" -f (Get-Date -Format 'yyyy-MM-dd'), $total)
+    W ("| {0} | 首次生成 | {1} 个控制器 / {2} 个接口 |" -f (Get-Date -Format 'yyyy-MM-dd'), $controllers.Count, $total)
 }
 
 [System.IO.File]::WriteAllText($outFile, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))

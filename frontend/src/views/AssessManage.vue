@@ -287,7 +287,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, h } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   indicatorTree, saveIndicator, deleteIndicator,
@@ -538,11 +538,13 @@ async function doImport() {
       ElMessage.success(`导入完成：成功 ${r.success} 行`)
     } else {
       ElMessage.warning(`成功 ${r.success} 行，失败 ${r.fail} 行`)
-      // 错误明细用弹窗展示（行号 + 原因）
+      // 错误明细用弹窗展示（行号 + 原因）。
+      // 安全：错误串由后端用 Excel 单元格里的学号/指标编码拼成，**不能用 dangerouslyUseHTMLString 渲染**——
+      // 否则导入一份带 <img onerror=...> 的模板即可在操作者浏览器里执行脚本（DOM XSS）。
+      // 这里改用 VNode（h 函数）渲染，文本节点天然转义。
       ElMessageBox.alert(
-        `<div style="max-height:300px;overflow:auto">${r.errors.map((e) => `<div>${e}</div>`).join('')}</div>`,
+        h('div', { style: 'max-height:300px;overflow:auto' }, r.errors.map((e) => h('div', e))),
         '导入错误明细',
-        { dangerouslyUseHTMLString: true },
       )
     }
     importFile.value = null

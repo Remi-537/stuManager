@@ -22,6 +22,13 @@
       </el-table-column>
       <el-table-column prop="days" label="天数" width="80" />
       <el-table-column prop="reason" label="事由" min-width="180" show-overflow-tooltip />
+      <!-- 审批进度（第 35 课需求）：一行进度条告诉学生"审核到哪一级了" -->
+      <el-table-column label="审批进度" width="260">
+        <template #default="{ row }">
+          <!-- 映射规则：中间那一步标题按状态动态生成（1 待辅导员 / 2 待书记 / 其他统称"审批"） -->
+          <ApprovalSteps :steps="leaveSteps(row)" :active="leaveActive(row)" :process-status="leaveProcessStatus(row)" />
+        </template>
+      </el-table-column>
       <el-table-column label="状态" width="130">
         <template #default="{ row }">
           <el-tag size="small" :type="statusInfo(row.status).type">{{ row.statusText || statusInfo(row.status).text }}</el-tag>
@@ -70,6 +77,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { applyLeave, pageMyLeaves } from '../api/leave'
 import { getDictOptions } from '../api/dict'
+import ApprovalSteps from '../components/ApprovalSteps.vue'
 
 // ===== 状态机文案/标签（与后端 LeaveStatus 枚举对应：0草稿~7已撤销） =====
 const STATUS_MAP = {
@@ -81,6 +89,27 @@ const STATUS_MAP = {
   7: { text: '已撤销', type: 'info' },
 }
 const statusInfo = (code) => STATUS_MAP[code] || { text: '未知', type: 'info' }
+
+// ===== 审批进度映射（第 35 课：状态 → 步骤标题 / 已完成步数 / 进度条样式） =====
+/** 状态 → 步骤标题：中间一步按状态动态显示——1 待辅导员审批，2 待书记审批，其他（草稿/已批准/驳回/撤销）统称"审批" */
+const leaveSteps = (row) => {
+  const s = Number(row.status)
+  return ['提交', s === 1 ? '待辅导员审批' : s === 2 ? '待书记审批' : '审批', '结果']
+}
+/** 状态 → 已完成步数：0草稿/1待辅导员/7已撤销 都停在第 1 步；2待书记 停在第 2 步；3已批准 三步走完；4已驳回 停在第 2 步（红色） */
+const leaveActive = (row) => {
+  const s = Number(row.status)
+  if (s === 3) return 3
+  if (s === 2 || s === 4) return 2
+  return 1
+}
+/** 状态 → 进度条样式：4已驳回/7已撤销 显示 error（卡住的那一级变红），3已批准 显示 success，其余正常 process */
+const leaveProcessStatus = (row) => {
+  const s = Number(row.status)
+  if (s === 4 || s === 7) return 'error'
+  if (s === 3) return 'success'
+  return 'process'
+}
 
 /** ISO 时间展示：把 T 换成空格，更接近人读习惯 */
 const fmt = (s) => (s ? String(s).replace('T', ' ') : '-')

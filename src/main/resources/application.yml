@@ -1,8 +1,8 @@
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/stuwork_manager?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
-    username: root
-    password: 123456
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
   servlet:
     multipart:
@@ -14,7 +14,7 @@ spring:
 jasypt:
   encryptor:
     # 这是用于加密解密的密钥，务必妥善保管，切勿提交到代码仓库！
-    password: your-secret-key
+    password: ${JASYPT_ENCRYPTOR_PASSWORD:your-secret-key}
     # 如果你用的是较新版本的 Jasypt，可能需要指定算法
     algorithm: PBEWITHHMACSHA512ANDAES_256
     # iv-generator-classname: org.jasypt.iv.NoIvGenerator

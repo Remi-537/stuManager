@@ -223,7 +223,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setName(dto.getName());
         s.setGender(dto.getGender());
         s.setBirthDate(dto.getBirthDate());
-        s.setIdCard(dto.getIdCard());
+        // 身份证：详情/列表返回的是脱敏值（1101********1234），原样回填会把假号覆盖真号且不可恢复——
+        // 这里必须和下面的 phone 一样走 isMasked 兜底（不能依赖前端自觉把字段置空）
+        s.setIdCard(MaskUtils.isMasked(dto.getIdCard()) ? null : dto.getIdCard());
         // 手机号可能是「列表/详情脱敏后原样提交回来」的占位值（138****0001）——
         // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null and phone != ''"> 跳过该列），
         // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）

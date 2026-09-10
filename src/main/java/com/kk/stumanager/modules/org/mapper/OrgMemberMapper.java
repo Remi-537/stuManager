@@ -42,6 +42,12 @@ public interface OrgMemberMapper {
     /** 某学生在某组织的在册成员行（无则 null；重复入社校验用） */
     OrgMember findActiveByUnitAndStudent(@Param("unitId") Long unitId, @Param("studentId") Long studentId);
 
+    /** 任意状态的成员行（含已退出/已软删）：重新入册时复籍复用，避免撞无条件唯一键 uk_unit_student */
+    OrgMember findByUnitAndStudent(@Param("unitId") Long unitId, @Param("studentId") Long studentId);
+
+    /** 复籍：把已退出/已软删的行重新置为在册（换身份、刷新加入日期、清空退出日期） */
+    int revive(OrgMember member);
+
     /** 我的组织（在册身份 + 组织信息 + 学院名 + 在册人数） */
     List<MyOrgVO> findByStudent(@Param("studentId") Long studentId);
 

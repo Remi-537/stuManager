@@ -562,20 +562,19 @@ public class AwardServiceImpl implements AwardService {
     // ============================================================
     // 【知识点：两级审核怎么共用一段代码】
     //   (层级, 结论) → 目标状态 是纯映射，写成一个 target 表达式即可；
-    //   权限不同（学院级=dean/secretary，学校级=admin）、前置状态不同（0 / 1）各判一次。
+    //   权限相同（两级都由 dean/secretary 操作，第 29 课起"业务权限最高到院长/书记"）、
+    //   前置状态不同（学院级须待审核 0、学校级须学院通过 1）各判一次；
+    //   两级都必须复核学生范围（本院）——见 ③，这条是第 35 课补的漏。
     @Override
     @Transactional
     public void review(AwardReviewCreate dto) {
 
-        // ── ① 角色闸：学院级=dean/secretary；学校级=仅 admin ────────
+        // ── ① 角色闸：两级审核均为 dean/secretary（admin/dean 在 requireAnyRole 内恒放行）──
+        // 提示文案按层级区分，方便定位是哪一级被拦（第 35 课合并了原来完全相同的 if/else 两分支）
         Long userId = StpUtil.getLoginIdAsLong();
         AwardReviewLevel level = AwardReviewLevel.of(dto.getReviewLevel());
-        if (level == AwardReviewLevel.COLLEGE) {
-            requireAnyRole(userId, List.of("dean", "secretary"), "学院审核由院长/书记操作");
-        } else {
-            // 第 29 课整改：校级审定下放至院长/书记（业务权限最高到院长和书记）
-            requireAnyRole(userId, List.of("dean", "secretary"), "学校审定由院长/书记操作");
-        }
+        requireAnyRole(userId, List.of("dean", "secretary"),
+                (level == AwardReviewLevel.COLLEGE ? "学院审核" : "学校审定") + "由院长/书记操作");
 
         // ── ② 申请存在 ────────────────────────────────────────────
         AwardApplication application = awardApplicationMapper.findById(dto.getApplicationId());
@@ -583,14 +582,15 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "申请不存在: id=" + dto.getApplicationId());
         }
 
-        // ── ③ 学院级审核要复核学生范围（本院）──────────────────────
-        if (level == AwardReviewLevel.COLLEGE) {
-            StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
-            if (student == null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在");
-            }
-            assertStudentInScope(userId, student.getUserId(), student.getClassId());
+        // ── ③ 两级审核都要复核学生范围（本院）──────────────────────
+        // 【第 35 课修正】原实现只对学院级复核，校级审定分支漏了范围判定；
+        // 又因为 requireAnyRole 对 dean 恒放行，后果是"任意学院的 dean/secretary 都能审定他院申请"。
+        // 与"全项目数据范围最高到院级"的口径冲突，故两级统一复核（admin 在 assertStudentInScope 内部放行）。
+        StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在");
         }
+        assertStudentInScope(userId, student.getUserId(), student.getClassId());
 
         // ── ④ 目标状态 = (层级, 结论) 的映射 + 状态机校验 ───────────
         AwardReviewResult result = AwardReviewResult.of(dto.getResult());
@@ -722,13 +722,6 @@ public class AwardServiceImpl implements AwardService {
         for (String roleCode : roleCodes) {
             if (roles.contains(roleCode)) return;
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, message);
-    }
-
-    /** 仅 admin：学校级审定专用（dean 不参与校级审定） */
-    private void requireAdmin(Long userId, String message) {
-        List<String> roles = sysUserService.findRoleCodes(userId);
-        if (roles.contains("admin")) return;
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 

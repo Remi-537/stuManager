@@ -104,7 +104,11 @@ public class AidServiceImpl implements AidService {
         // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
         // if (query.getPageSize() > 100) query.setPageSize(100);
-        if(query.getPageNum() == null || query.getPageSize() < 1){
+        // 【第 35 课修正】原写法把"页码兜底"和"每页条数兜底"混在一个条件里：
+        //   ① 只传 pageNum 不传 pageSize 时，条件为 false → 下面 (pageNum-1)*pageSize 拆箱 NPE → 500；
+        //   ② pageNum=0 时同样进不来 → LIMIT -10, 10 → SQL 报错。
+        // 现在按全项目统一口径：页码与每页条数各判各的。
+        if (query.getPageNum() == null || query.getPageNum() < 1) {
             query.setPageNum(1);
         }
         if (query.getPageSize() == null || query.getPageSize() < 1) {

@@ -261,7 +261,9 @@ public class OrgServiceImpl implements OrgService {
         if (student == null || student.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + dto.getStudentId());
         }
-        if (orgMemberMapper.findActiveByUnitAndStudent(unitId, dto.getStudentId()) != null) {
+        OrgMember existing = orgMemberMapper.findByUnitAndStudent(unitId, dto.getStudentId());
+        if (existing != null && existing.getStatus() == OrgMemberStatus.ACTIVE.getCode()
+                && existing.getDeleted() == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已在本组织在册");
         }
         OrgMemberRole.of(dto.getMemberRole());   // 非法身份立刻暴露（不返回 null 埋雷）
@@ -274,7 +276,14 @@ public class OrgServiceImpl implements OrgService {
         member.setStatus(OrgMemberStatus.ACTIVE.getCode());
         member.setRemark(dto.getRemark());
         member.setCreateTime(LocalDateTime.now());
-        orgMemberMapper.insert(member);
+        if (existing != null) {
+            // 复籍：uk_unit_student 是无条件唯一键，已退出/已软删的历史行仍占着它——
+            // 直接 insert 会 DuplicateKeyException → 500（第 35 课审查发现的真 bug）
+            member.setId(existing.getId());
+            orgMemberMapper.revive(member);
+        } else {
+            orgMemberMapper.insert(member);
+        }
         grantLeaderRoleIfNeeded(dto.getMemberRole(), student.getUserId());
         return member.getId();
     }
@@ -617,7 +626,14 @@ public class OrgServiceImpl implements OrgService {
             member.setJoinDate(LocalDate.now());
             member.setStatus(OrgMemberStatus.ACTIVE.getCode());
             member.setCreateTime(LocalDateTime.now());
-            orgMemberMapper.insert(member);
+            // 曾退过社/被软删过的学生留有历史行占着 uk_unit_student → 同样走复籍，不能直接 insert
+            OrgMember old = orgMemberMapper.findByUnitAndStudent(unit.getId(), apply.getStudentId());
+            if (old != null) {
+                member.setId(old.getId());
+                orgMemberMapper.revive(member);
+            } else {
+                orgMemberMapper.insert(member);
+            }
         } else {
             OrgMember member = orgMemberMapper.findActiveByUnitAndStudent(unit.getId(), apply.getStudentId());
             member.setMemberRole(apply.getTargetRole());

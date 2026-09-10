@@ -124,6 +124,13 @@
           <el-table-column prop="applyTypeText" label="方式" width="100" />
           <el-table-column prop="reason" label="申请理由" min-width="180" show-overflow-tooltip />
           <el-table-column prop="recommendByName" label="推荐人" width="100" />
+          <!-- 审批进度（第 35 课需求）：告诉学生评奖评优审核到哪一级了 -->
+          <el-table-column label="审批进度" width="300">
+            <template #default="{ row }">
+              <!-- 映射规则：0待审核=第1步、1学院通过=第2步、2学院驳回=停在第1步(error)、3学校通过=第3步、4学校驳回=停在第2步(error)、5/6已定结果=4步走完(success) -->
+              <ApprovalSteps :steps="awardSteps" :active="awardActive(row)" :process-status="awardProcessStatus(row)" />
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-tag size="small" :type="appStatusType(row.status)">{{ row.statusText }}</el-tag>
@@ -321,6 +328,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '../stores/user'
 import { useStudentFilters } from '../composables/useStudentFilters'
+import ApprovalSteps from '../components/ApprovalSteps.vue'
 import {
   apply,
   cancelItem,
@@ -560,6 +568,22 @@ const itemStatusType = (s) =>
 const appStatusType = (s) =>
   ({ 0: 'warning', 1: 'primary', 2: 'danger', 3: 'primary', 4: 'danger', 5: 'success', 6: 'info' }[s] || '')
 const resultStatusType = (s) => ({ 0: 'info', 1: 'warning', 2: 'success' }[s] || '')
+
+// ===== 审批进度映射（第 35 课：申请状态 → 已完成步数 / 进度条样式） =====
+// 申请推荐：提交 → 学院审核 → 学校审定 → 定名单公示
+const awardSteps = ['提交', '学院审核', '学校审定', '定名单公示']
+/** 申请状态 → 已完成步数：0待审核→1、1学院通过→2、2学院驳回→1（停在学院审核）、3学校通过→3、4学校驳回→2（停在学校审定）、5已获奖/6未获奖→4（走完） */
+const awardActive = (row) => {
+  const map = { 0: 1, 1: 2, 2: 1, 3: 3, 4: 2, 5: 4, 6: 4 }
+  return map[Number(row.status)] || 1
+}
+/** 申请状态 → 进度条样式：2学院驳回/4学校驳回 error（卡住那一级变红）、5已获奖/6未获奖 success（已定结果）、其余正常 process */
+const awardProcessStatus = (row) => {
+  const s = Number(row.status)
+  if (s === 2 || s === 4) return 'error'
+  if (s === 5 || s === 6) return 'success'
+  return 'process'
+}
 
 onMounted(() => {
   loadFilterOptions()

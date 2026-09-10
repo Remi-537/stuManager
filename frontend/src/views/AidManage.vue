@@ -102,6 +102,13 @@
           <el-table-column label="认定等级" width="90">
             <template #default="{ row }">{{ row.level ? (LEVELS[row.level] || row.level) : '-' }}</template>
           </el-table-column>
+          <!-- 审批进度（第 35 课需求）：告诉学生困难认定审核到哪一级了 -->
+          <el-table-column label="审批进度" width="300">
+            <template #default="{ row }">
+              <!-- 映射规则：0待评议=第1步、1待学院审核=第2步、2已认定=4步走完(success)、3未通过=停在第2步(error) -->
+              <ApprovalSteps :steps="diffSteps" :active="diffActive(row)" :process-status="diffProcessStatus(row)" />
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="95">
             <template #default="{ row }">
               <el-tag size="small" :type="(DIFF_STATUS[row.status] || {}).type || 'info'">{{ row.statusText }}</el-tag>
@@ -164,6 +171,13 @@
           </el-table-column>
           <el-table-column prop="amount" label="金额(快照)" width="90" />
           <el-table-column prop="reason" label="申请理由" min-width="140" show-overflow-tooltip />
+          <!-- 审批进度（第 35 课需求）：告诉学生资助申请审核到哪一级了 -->
+          <el-table-column label="审批进度" width="300">
+            <template #default="{ row }">
+              <!-- 映射规则：0待评议=第1步、1待学院审核=第2步、2待学校审定=第3步、3已通过=5步走完(success)、4未通过=停在第3步(error) -->
+              <ApprovalSteps :steps="applySteps" :active="applyActive(row)" :process-status="applyProcessStatus(row)" />
+            </template>
+          </el-table-column>
           <el-table-column label="状态" width="95">
             <template #default="{ row }">
               <el-tag size="small" :type="(APPLY_STATUS[row.status] || {}).type || 'info'">{{ row.statusText }}</el-tag>
@@ -318,6 +332,7 @@ import {
 import { useUserStore } from '../stores/user'
 import { pageStudents } from '../api/student'
 import { useStudentFilters } from '../composables/useStudentFilters'
+import ApprovalSteps from '../components/ApprovalSteps.vue'
 
 const store = useUserStore()
 const tab = ref('fund')
@@ -329,6 +344,41 @@ const LEVELS = { special: '特别困难', comparative: '比较困难', general: 
 const FUND_STATUS = { 0: { text: '草稿', type: 'info' }, 1: { text: '报名中', type: 'success' }, 2: { text: '评审中', type: 'warning' }, 3: { text: '已结束', type: 'info' } }
 const DIFF_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '已认定', type: 'success' }, 3: { text: '未通过', type: 'danger' } }
 const APPLY_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '待学校审定', type: 'warning' }, 3: { text: '已通过', type: 'success' }, 4: { text: '未通过', type: 'danger' } }
+
+// ===== 审批进度映射（第 35 课：状态 → 已完成步数 / 进度条样式） =====
+// 资助申请：提交 → 班级评议 → 学院审核 → 学校审定 → 结果
+const applySteps = ['提交', '班级评议', '学院审核', '学校审定', '结果']
+/** 资助申请状态 → 已完成步数：0待评议→1、1待学院审核→2、2待学校审定→3、3已通过→5（走完）、4未通过→3（停在学校审定） */
+const applyActive = (row) => {
+  const s = Number(row.status)
+  if (s === 3) return 5
+  if (s === 4) return 3
+  return s + 1
+}
+/** 资助申请状态 → 进度条样式：3已通过 success，4未通过 error（卡住那一级变红），其余正常 process */
+const applyProcessStatus = (row) => {
+  const s = Number(row.status)
+  if (s === 3) return 'success'
+  if (s === 4) return 'error'
+  return 'process'
+}
+
+// 困难认定：提交 → 班级评议 → 学院审核 → 结果
+const diffSteps = ['提交', '班级评议', '学院审核', '结果']
+/** 困难认定状态 → 已完成步数：0待评议→1、1待学院审核→2、2已认定→4（走完）、3未通过→2（停在学院审核） */
+const diffActive = (row) => {
+  const s = Number(row.status)
+  if (s === 2) return 4
+  if (s === 3) return 2
+  return s + 1
+}
+/** 困难认定状态 → 进度条样式：2已认定 success，3未通过 error（卡住那一级变红），其余正常 process */
+const diffProcessStatus = (row) => {
+  const s = Number(row.status)
+  if (s === 2) return 'success'
+  if (s === 3) return 'error'
+  return 'process'
+}
 
 // ===== Tab1 资助项目 =====
 const funds = ref([])

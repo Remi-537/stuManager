@@ -49,6 +49,11 @@
           <el-tag v-else-if="myProfile.profileType === 1" size="small" type="success">流程已完成</el-tag>
           <span v-else>-</span>
         </el-descriptions-item>
+        <!-- 阶段进度条（第 35 课需求）：横向展示入党五阶段推进到哪一步了 -->
+        <el-descriptions-item label="阶段进度" :span="2">
+          <!-- 映射规则：active = 当前 stage（1 入党申请人 ~ 5 正式党员）；流程已完成（无阶段且档案身份=党员）记 5，其余（如团员）未进入流程记 0 -->
+          <ApprovalSteps :steps="PARTY_STAGES" :active="partyStageActive(myProfile)" />
+        </el-descriptions-item>
         <el-descriptions-item label="备注" :span="2">{{ myProfile.remark || '-' }}</el-descriptions-item>
       </el-descriptions>
       <el-empty v-else description="暂无党团信息" />
@@ -174,6 +179,7 @@ import { pageStudents } from '../api/disc'
 import { userOptions } from '../api/user'
 import { useStudentFilters } from '../composables/useStudentFilters'
 import { useUserStore } from '../stores/user'
+import ApprovalSteps from '../components/ApprovalSteps.vue'
 
 const store = useUserStore()
 
@@ -183,6 +189,16 @@ const myProfile = computed(() => (isStudent.value ? rows.value[0] : null))
 
 const PROFILE_TYPES = { 1: { text: '党员', type: 'success' }, 2: { text: '预备党员', type: 'warning' }, 3: { text: '团员', type: 'info' } }
 const STAGE_TEXTS = { 1: '入党申请人', 2: '积极分子', 3: '发展对象', 4: '预备党员', 5: '正式党员' }
+
+// ===== 阶段进度条（第 35 课：学生个人卡片展示入党五阶段推进） =====
+/** 五阶段步骤标题（与 STAGE_TEXTS 一一对应，顺序即推进顺序） */
+const PARTY_STAGES = ['入党申请人', '积极分子', '发展对象', '预备党员', '正式党员']
+/** 阶段 → 已完成步数：有 currentStage 就取该阶段（active = stage）；流程已完成（无阶段且档案身份=党员）记 5；其余（如团员）未进入流程记 0 */
+const partyStageActive = (profile) => {
+  if (!profile) return 0
+  if (profile.currentStage) return Number(profile.currentStage)
+  return profile.profileType === 1 ? 5 : 0
+}
 
 // ===== 列表 =====
 const rows = ref([])
