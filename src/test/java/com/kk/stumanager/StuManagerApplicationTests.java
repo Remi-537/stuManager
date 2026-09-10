@@ -1,17 +1,15 @@
 package com.kk.stumanager;
 
 import com.kk.stumanager.common.result.PageResult;
-import com.kk.stumanager.module.system.dto.SysUserQuery;
-import com.kk.stumanager.module.system.entity.SysUser;
-import com.kk.stumanager.module.system.service.SysUserService;
+import com.kk.stumanager.modules.system.dto.SysUserQuery;
+import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.SysUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;

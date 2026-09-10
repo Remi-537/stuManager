@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.disc.mapper.DiscAppealMapper">
+<mapper namespace="com.kk.stumanager.modules.disc.mapper.DiscAppealMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO disc_appeal (decision_id, student_id, reason, status, create_time)
@@ -25,7 +25,7 @@
     </update>
 
     <!-- 分页查询（JOIN 学生/班级/决定带出展示字段；userId/collegeId 为数据权限范围条件） -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.disc.vo.DiscAppealVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.disc.vo.DiscAppealVO">
         SELECT a.id, a.decision_id, d.decision_no, a.student_id, s.name AS student_name, cl.class_name,
                a.reason, a.status, a.handle_by, a.handle_time, a.remark, a.create_time
         FROM disc_appeal a

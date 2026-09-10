@@ -1,0 +1,54 @@
+package com.kk.stumanager.modules.aid.vo;
+
+import com.kk.stumanager.modules.aid.entity.AidFundItem;
+import lombok.Data;
+import org.springframework.beans.BeanUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/**
+ * 资助项目响应模型
+ *
+ * 对应接口：GET /aid/fund/page（资助项目分页，全员可见）。
+ */
+@Data
+public class AidFundItemVO {
+
+    /** 资助项目 ID */
+    private Long id;
+    /** 项目名称（≤100 字符） */
+    private String itemName;
+    /** 项目类型编码（字典 fund_type：grant助学金/inspire励志奖学金/subsidy困难补助/reduction学费减免/loan助学贷款） */
+    private String fundType;
+    /** 学年（如 2025-2026） */
+    private String academicYear;
+    /** 名额（人），0=不限 */
+    private Integer quota;
+    /** 人均金额（元），精确到分 */
+    private BigDecimal amount;
+    /** 所需困难等级编码（null=等级不限；字典 difficulty_level：special特别困难/comparative比较困难/general一般困难） */
+    private String difficultyLevel;
+    /** 申请开始日期（格式 yyyy-MM-dd） */
+    private LocalDate startDate;
+    /** 申请截止日期（格式 yyyy-MM-dd，不早于 startDate） */
+    private LocalDate endDate;
+    /** 项目状态（0草稿 1报名中 2评审中 3已结束） */
+    private Integer status;
+
+    /** 项目状态文案（如 报名中） */
+    private String statusText;
+
+    /** 备注（可空，≤500 字符） */
+    private String remark;
+    /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
+    private LocalDateTime createTime;
+
+    /** 实体 -> VO 基础字段拷贝 */
+    public static AidFundItemVO from(AidFundItem item) {
+        AidFundItemVO vo = new AidFundItemVO();
+        BeanUtils.copyProperties(item, vo);
+        return vo;
+    }
+}

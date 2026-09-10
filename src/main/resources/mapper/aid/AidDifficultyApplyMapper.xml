@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.aid.mapper.AidDifficultyApplyMapper">
+<mapper namespace="com.kk.stumanager.modules.aid.mapper.AidDifficultyApplyMapper">
 
     <!-- 分页查询三表 JOIN（申请→学生→班级）一次带出展示字段，避免 N+1；
          userId/collegeId/classIds 是数据权限范围条件（Service 拼好再传进来）。 -->
@@ -10,7 +10,7 @@
         VALUES (#{studentId}, #{reason}, 0, 0, #{createTime})
     </insert>
 
-    <select id="findByQuery" resultType="com.kk.stumanager.module.aid.vo.AidDifficultyApplyVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.aid.vo.AidDifficultyApplyVO">
         SELECT a.id, a.student_id, s.name AS student_name, cl.class_name,
                a.reason, a.level, a.status, a.remark, a.create_time
         FROM aid_difficulty_apply a

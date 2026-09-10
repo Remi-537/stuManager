@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.award.mapper.AwardItemMapper">
+<mapper namespace="com.kk.stumanager.modules.award.mapper.AwardItemMapper">
 
     <!-- 第 25 课：奖项 Mapper XML。
          【知识点】insert 里 status/deleted 写死 0：新奖项一律"草稿态、未删除"，
@@ -47,7 +47,7 @@
     <!-- 分页列表：applied_count 用相关子查询带出"已申请人数"
          （N 条列表只多 N 次索引命中，比在 Service 里循环查库干净；
            若列表规模变大，再改成 LEFT JOIN 聚合子表——现在没必要提前优化） -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.award.vo.AwardItemVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.award.vo.AwardItemVO">
         SELECT i.id, i.item_name, i.item_type, i.award_level, i.amount, i.quota, i.academic_year,
                i.apply_start, i.apply_end, i.assess_scheme_id, i.max_class_rank, i.max_college_rank,
                i.require_no_discipline, i.require_difficulty, i.status, i.remark, i.create_time,

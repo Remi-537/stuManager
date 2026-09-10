@@ -1,0 +1,1256 @@
+package com.kk.stumanager.modules.assess.service.impl;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.assess.dto.AssessIndicatorCreate;
+import com.kk.stumanager.modules.assess.dto.AssessImportResult;
+import com.kk.stumanager.modules.assess.dto.AssessRecordCreate;
+import com.kk.stumanager.modules.assess.dto.AssessRecordImport;
+import com.kk.stumanager.modules.assess.dto.AssessResultQuery;
+import com.kk.stumanager.modules.assess.dto.AssessSchemeCreate;
+import com.kk.stumanager.modules.assess.dto.AssessSchemeQuery;
+import com.kk.stumanager.modules.assess.entity.*;
+import com.kk.stumanager.modules.assess.mapper.AssessIndicatorMapper;
+import com.kk.stumanager.modules.assess.mapper.AssessRecordMapper;
+import com.kk.stumanager.modules.assess.mapper.AssessResultMapper;
+import com.kk.stumanager.modules.assess.mapper.AssessSchemeIndicatorMapper;
+import com.kk.stumanager.modules.assess.mapper.AssessSchemeMapper;
+import com.kk.stumanager.modules.assess.service.AssessService;
+import com.kk.stumanager.modules.assess.vo.AssessIndicatorVO;
+import com.kk.stumanager.modules.assess.vo.AssessResultVO;
+import com.kk.stumanager.modules.assess.vo.AssessSchemeVO;
+import com.kk.stumanager.modules.student.entity.StuStudent;
+import com.kk.stumanager.modules.student.service.EduClassService;
+import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.student.vo.EduClassVO;
+import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.SysUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/**
+ * 综合素质测评业务实现（第 23 课 · 照抄学习版）。
+ *
+ * ★★★ 本文件用法（教学模式 v3，比 v2 更细——"步骤注释展开知识点"）★★★
+ * - 每个业务方法体内：【不写实现】，只有三样东西——
+ *   ① 分段注释 `// ── ① 标题 ──`：这一步干什么、为什么放这里（校验顺序有讲究）；
+ *   ② 行级参考代码：每行以「// 」开头，你选中注释块按 Ctrl+/ 反转注释，照敲成真代码；
+ *   ③ 步骤之间空行分隔——每敲完一段就编译一次（最小可编译步长，别一口气敲完）。
+ * - 私有助手（requireRole/assertStudentInScope/applyScope/排名）已写好不用动：
+ *   它们是"权限管道"，aid/disc/leave/party 五个模块长得一模一样——你已经抄过两轮，
+ *   第三轮起就该当"库存零件"直接复用。这就是 DRY：重复三次的东西要沉淀。
+ *
+ * 【本课核心算法：calculate 的四步】（先背下来再动手）
+ *   ① 取数：权重 + 打分各查【一次】（N+1 问题的反面教材——循环里查库=灾难）；
+ *   ② 算分：按学生分组 → 每个叶子指标取三类评分的【算术平均】→ Σ(平均 × 权重/100)；
+ *   ③ 排名：班/院两轮"分组降序 + 同分并列"——单遍扫描，与前一名同分则沿用名次；
+ *   ④ 落库：先清旧（幂等）再批量插（一条 INSERT 多 VALUES，比逐行插快一个数量级）。
+ *
+ * 【BigDecimal 三铁律】（本课最容易翻车的地方，先记后写）
+ *   铁律一：比较用 compareTo 不用 equals——new BigDecimal("85.00").equals(new
+ *          BigDecimal("85.0")) 是 false！scale（小数位数）不同就不等；compareTo 只比值。
+ *   铁律二：除法必须给 scale 和舍入模式，否则除不尽直接抛 ArithmeticException——
+ *          divide(除数, 2, RoundingMode.HALF_UP)：保留 2 位、四舍五入。
+ *   铁律三：乘除的中间结果多留 2 位精度（本课用 4 位），最后统一 setScale(2) 收敛——
+ *          中途就舍成 2 位，多次累加后误差会被放大。
+ */
+@Slf4j
+@Service
+public class AssessServiceImpl implements AssessService {
+
+    // ===== 依赖注入（骨架，不用写）=====
+    private final AssessIndicatorMapper assessIndicatorMapper;
+    private final AssessSchemeMapper assessSchemeMapper;
+    private final AssessSchemeIndicatorMapper assessSchemeIndicatorMapper;
+    private final AssessRecordMapper assessRecordMapper;
+    private final AssessResultMapper assessResultMapper;
+    private final StuStudentService stuStudentService;
+    private final EduClassService eduClassService;
+    private final SysUserService sysUserService;
+
+    public AssessServiceImpl(AssessIndicatorMapper assessIndicatorMapper,
+                             AssessSchemeMapper assessSchemeMapper,
+                             AssessSchemeIndicatorMapper assessSchemeIndicatorMapper,
+                             AssessRecordMapper assessRecordMapper,
+                             AssessResultMapper assessResultMapper,
+                             StuStudentService stuStudentService,
+                             EduClassService eduClassService,
+                             SysUserService sysUserService) {
+        this.assessIndicatorMapper = assessIndicatorMapper;
+        this.assessSchemeMapper = assessSchemeMapper;
+        this.assessSchemeIndicatorMapper = assessSchemeIndicatorMapper;
+        this.assessRecordMapper = assessRecordMapper;
+        this.assessResultMapper = assessResultMapper;
+        this.stuStudentService = stuStudentService;
+        this.eduClassService = eduClassService;
+        this.sysUserService = sysUserService;
+    }
+
+    // ============================================================
+    // 方法 1：indicatorTree —— 指标树（热身，找手感）
+    // ============================================================
+    // 【知识点：内存组树】
+    // 树形数据两种取法：① 递归 SQL（子查询/CTE，数据库侧组好）；② 一次全查 + 内存分组。
+    // 指标库只有十几行——② 性能无差且代码可测（不用 mock 数据库递归），教学项目选②。
+    // 生产上指标库也不会大（一年加不了几个），②依然是好选择；部门树/菜单树同理。
+    @Override
+    public List<AssessIndicatorVO> indicatorTree() {
+
+        // ── ① 一次全查（指标库体量小）──────────────────────────
+        // List<AssessIndicator> all = assessIndicatorMapper.findAll();
+        List<AssessIndicator> all = assessIndicatorMapper.findAll();
+
+        // ── ② 实体转 VO + 按 parentId 分组 ─────────────────────
+        // 【知识点：groupingBy 是"分组器不是排序器"】
+        // Collectors.groupingBy(AssessIndicatorVO::getParentId) 返回 Map<父ID, 子列表>——
+        // Map 的 key 是父指标 id，value 是挂它下面的所有孩子。findAll 已按 sort 排序，
+        // 分组进 List 后【组内顺序保留】（toList 保持相遇顺序），所以不用二次排序。
+        // Map<Long, List<AssessIndicatorVO>> byParent = all.stream()
+        //         .map(i -> {
+        //             AssessIndicatorVO vo = new AssessIndicatorVO();
+        //             vo.setId(i.getId());
+        //             vo.setParentId(i.getParentId());
+        //             vo.setName(i.getName());
+        //             vo.setCode(i.getCode());
+        //             vo.setLevel(i.getLevel());
+        //             vo.setMaxScore(i.getMaxScore());
+        //             vo.setSort(i.getSort());
+        //             vo.setStatus(i.getStatus());
+        //             vo.setChildren(new ArrayList<>());   // 初始化空列表：叶子没有孩子但字段不能是 null（前端遍历炸）
+        //             return vo;
+        //         })
+        //         .collect(Collectors.groupingBy(AssessIndicatorVO::getParentId));
+        Map<Long, List<AssessIndicatorVO>> byParent = all.stream()
+                .map(i -> {
+                    AssessIndicatorVO vo = new AssessIndicatorVO();
+                    vo.setId(i.getId());
+                    vo.setParentId(i.getParentId());
+                    vo.setName(i.getName());
+                    vo.setCode(i.getCode());
+                    vo.setLevel(i.getLevel());
+                    vo.setMaxScore(i.getMaxScore());
+                    vo.setSort(i.getSort());
+                    vo.setStatus(i.getStatus());
+                    vo.setChildren(new ArrayList<>());   // 初始化空列表：叶子没有孩子但字段不能是 null（前端遍历炸）
+                    return vo;
+                })
+                .collect(Collectors.groupingBy(AssessIndicatorVO::getParentId));
+
+        // ── ③ 根节点（parentId=0 的维度）+ 挂孩子 ───────────────
+        // 【知识点：getOrDefault 防空】Map 里可能没有 key=0（全库被删光时），
+        // getOrDefault(0L, List.of()) 返回不可变空列表而不是 null——下游 .stream() 不炸。
+        // return byParent.getOrDefault(0L, List.of()).stream()
+        //         .peek(dim -> dim.setChildren(byParent.getOrDefault(dim.getId(), List.of())))
+        //         .collect(Collectors.toList());
+        return byParent.getOrDefault(0L, List.of()).stream()
+                 .peek(dim -> dim.setChildren(byParent.getOrDefault(dim.getId(), List.of())))
+                 .collect(Collectors.toList());
+    }
+
+    // ============================================================
+    // 方法 2：indicatorSave —— 指标新建/编辑
+    // ============================================================
+    // 【知识点：level 为什么不由前端传】
+    // 若前端传 level，恶意/失误请求能造出"level=2 但 parentId=0"或"三级指标"——
+    // 层级关系被破坏，组树时出现孤儿节点。**能从已有数据推导的字段，绝不信任输入**——
+    // 这是"数据完整性靠约束"的思路：parentId 是唯一事实，level 是它的函数。
+    @Override
+    @Transactional
+    public Long indicatorSave(AssessIndicatorCreate dto) {
+
+        // ── ① 角色闸：指标维护仅 dean ────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "指标维护由院长操作");
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "指标维护由院长操作");
+
+        // ── ② level 由 parentId 推导 ─────────────────────────────
+        // 默认 level=1（parentId=0 → 一级维度）；
+        // parentId≠0 时：父必须存在（findById null → 404），且父必须是 level=1（
+        // 挂在叶子上 = 造三级 → 400"最多两级"）——两级是本模块的树深上限，写死在业务规则里。
+        // int level = 1;
+        int level = 1;
+        // if (dto.getParentId() != 0) {
+        //     AssessIndicator parent = assessIndicatorMapper.findById(dto.getParentId());
+        //     if (parent == null) {
+        //         throw new BusinessException(ErrorCode.NOT_FOUND, "父指标不存在: id=" + dto.getParentId());
+        //     }
+        //     if (parent.getLevel() != 1) {
+        //         throw new BusinessException(ErrorCode.BAD_REQUEST, "最多两级：只能挂在一级维度下");
+        //     }
+        //     level = 2;
+        // }
+        if (dto.getParentId() != 0){
+            AssessIndicator parent =  assessIndicatorMapper.findById(dto.getParentId());
+            if (parent == null){
+                throw new BusinessException(ErrorCode.NOT_FOUND, "父指标不存在: id=" + dto.getParentId());
+            }
+            if (parent.getLevel() != 1){
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "最多两级：只能挂在一级维度下");
+            }
+            level = 2;
+        }
+
+        // ── ③ 新建 / 编辑 分流 ───────────────────────────────────
+        // dto.getId()==null → 新建：new 实体、抄字段、insert、返回主键；
+        // 否则编辑：findById 存在性 → 404；基于查出的实体改字段 → update。
+        // 【知识点：为什么编辑要先查】① 存在性校验；② 只覆盖可编辑字段——
+        // 查出来的实体带着 createTime 等 DB 字段，update 时原样写回，避免覆盖成 null。
+        // if (dto.getId() == null) {
+        //     AssessIndicator indicator = new AssessIndicator();
+        //     indicator.setParentId(dto.getParentId());
+        //     indicator.setName(dto.getName());
+        //     indicator.setCode(dto.getCode());
+        //     indicator.setLevel(level);
+        //     indicator.setMaxScore(dto.getMaxScore());
+        //     indicator.setSort(dto.getSort() == null ? 0 : dto.getSort());
+        //     indicator.setCreateTime(LocalDateTime.now());
+        //     assessIndicatorMapper.insert(indicator);
+        //     return indicator.getId();
+        // }
+        if (dto.getId() == null){
+                AssessIndicator indicator = new AssessIndicator();
+                indicator.setParentId(dto.getParentId());
+                indicator.setName(dto.getName());
+                indicator.setCode(dto.getCode());
+                indicator.setLevel(level);
+                indicator.setMaxScore(dto.getMaxScore());
+                indicator.setSort(dto.getSort() == null ? 0 : dto.getSort());
+                indicator.setCreateTime(LocalDateTime.now());
+                assessIndicatorMapper.insert(indicator);
+                return indicator.getId();
+        }
+        // AssessIndicator exist = assessIndicatorMapper.findById(dto.getId());
+        AssessIndicator exist =  assessIndicatorMapper.findById(dto.getId());
+        // if (exist == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "指标不存在: id=" + dto.getId());
+        // }
+        if (exist == null){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "指标不存在: id=" + dto.getId());
+        }
+        // exist.setParentId(dto.getParentId());
+        // exist.setName(dto.getName());
+        // exist.setCode(dto.getCode());
+        // exist.setLevel(level);
+        // exist.setMaxScore(dto.getMaxScore());
+        // exist.setSort(dto.getSort() == null ? exist.getSort() : dto.getSort());
+        // assessIndicatorMapper.update(exist);
+        // return exist.getId();
+        exist.setParentId(dto.getParentId());
+        exist.setName(dto.getName());
+        exist.setCode(dto.getCode());
+        exist.setLevel(level);
+        exist.setMaxScore(dto.getMaxScore());
+        exist.setSort(dto.getSort() == null ? exist.getSort() : dto.getSort());
+        assessIndicatorMapper.update(exist);
+        return exist.getId();
+    }
+
+    // ============================================================
+    // 方法 3：indicatorDelete —— 删除（双重引用保护）
+    // ============================================================
+    // 【知识点：删除的三重防御】存在性 → 引用保护 → 软删。
+    // 引用保护有两个方向：①被方案引用（countRefInSchemes>0，删了权重悬空）；
+    // ②有孩子（维度下还有叶子，删了叶子成孤儿）。注意 ② 用 findAll 内存过滤——
+    // 指标库小，不值得为它写一条 EXISTS SQL（YAGNI：不要为不会发生的量级优化）。
+    @Override
+    @Transactional
+    public void indicatorDelete(Long id) {
+
+        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "指标维护由院长操作");
+        // if (assessIndicatorMapper.findById(id) == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "指标不存在: id=" + id);
+        // }
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "指标维护由院长操作");
+        // （核对修复：原误写成 assessSchemeMapper——查的是方案表，指标存在性判错对象）
+        if (assessIndicatorMapper.findById(id) == null){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "指标不存在: id=" + id);
+        }
+
+        // ── ② 引用保护一：被方案选用禁删 ────────────────────────
+        // if (assessIndicatorMapper.countRefInSchemes(id) > 0) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "该指标已被测评方案引用，禁止删除");
+        // }
+        if (assessIndicatorMapper.countRefInSchemes(id) > 0){
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该指标已被测评方案引用，禁止删除");
+        }
+
+        // ── ③ 引用保护二：有子指标禁删 ──────────────────────────
+        // boolean hasChildren = assessIndicatorMapper.findAll().stream()
+        //         .anyMatch(i -> id.equals(i.getParentId()));
+        boolean hasChildren = assessIndicatorMapper.findAll().stream()
+                .anyMatch(i -> id.equals(i.getParentId()));
+        // if (hasChildren) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "该维度下仍有子指标，禁止删除");
+        // }
+        if (hasChildren){
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该维度下仍有子指标，禁止删除");
+        }
+
+        // ── ④ 软删 ────────────────────────────────────────────────
+        // assessIndicatorMapper.softDeleteById(id);
+        assessIndicatorMapper.softDeleteById(id);
+    }
+
+    // ============================================================
+    // 方法 4：schemePage —— 方案分页（最简单，找手感）
+    // ============================================================
+    // 【知识点：方案为什么没有数据范围】方案是全院统一的游戏规则——
+    // 所有角色看同一套方案列表（打谁的分别看权限，但"有哪些方案"是公共信息）。
+    // 对比：结果有范围（排名是敏感数据）。**不是所有列表都要 applyScope**，
+    // 想清楚"这份数据是否因人而异"再决定加不加范围条件。
+    @Override
+    public PageResult<AssessSchemeVO> schemePage(AssessSchemeQuery query) {
+
+        // ── ① 分页兜底 + 偏移量（全项目统一口径，闭眼写）──────
+        // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        // if (query.getPageSize() > 100) query.setPageSize(100);
+        // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        // （核对修复三处：① 条件应为 getPageNum()<1（原写成 getPageSize()，pageSize=null 时 NPE）；
+        //   ② offset 公式应基于 pageNum（原写成 getOffset()+1，首次为 null 直接 NPE）；
+        //   ③ (pageNum-1) 必须强转 long——两个 int 相乘在大页码时会溢出成负数）
+        if (query.getPageNum() == null || query.getPageNum() < 1){
+            query.setPageNum(1);
+        }
+        if (query.getPageSize() == null || query.getPageSize() < 1) {
+            query.setPageSize(10);
+        }
+        if (query.getPageSize() > 100){
+            query.setPageSize(100);
+        }
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ② 总数 + 当前页 + 实体转 VO ─────────────────────────
+        // indicatorCount 已由 XML 相关子查询带出（SELECT 里嵌 SELECT，每行算一次）；
+        // statusText 用枚举静态工厂 of() 翻译——code 进库、text 出库。
+        // long total = assessSchemeMapper.findCountByQuery(query);
+        long total = assessSchemeMapper.findCountByQuery(query);
+        // List<AssessSchemeVO> records = assessSchemeMapper.findByQuery(query).stream()
+        //         .map(s -> {
+        //             AssessSchemeVO vo = new AssessSchemeVO();
+        //             vo.setId(s.getId());
+        //             vo.setName(s.getName());
+        //             vo.setAcademicYear(s.getAcademicYear());
+        //             vo.setTerm(s.getTerm());
+        //             vo.setStatus(s.getStatus());
+        //             vo.setStatusText(AssessSchemeStatus.of(s.getStatus()).getText());
+        //             vo.setStartDate(s.getStartDate());
+        //             vo.setEndDate(s.getEndDate());
+        //             vo.setIndicatorCount(s.getIndicatorCount());
+        //             vo.setCreateTime(s.getCreateTime());
+        //             return vo;
+        //         }).toList();
+        // return new PageResult<>(total, records);
+        List<AssessSchemeVO> records = assessSchemeMapper.findByQuery(query).stream()
+                .map(s -> {
+                    AssessSchemeVO vo = new AssessSchemeVO();
+                    vo.setId(s.getId());
+                    vo.setName(s.getName());
+                    vo.setAcademicYear(s.getAcademicYear());
+                    vo.setTerm(s.getTerm());
+                    vo.setStatus(s.getStatus());
+                    vo.setStatusText(AssessSchemeStatus.of(s.getStatus()).getText());
+                    vo.setStartDate(s.getStartDate());
+                    vo.setEndDate(s.getEndDate());
+                    vo.setIndicatorCount(s.getIndicatorCount());
+                    vo.setCreateTime(s.getCreateTime());
+                    return vo;
+                }).toList();
+        return new PageResult<>(total, records);
+    }
+
+    // ============================================================
+    // 方法 5：schemeCreate —— 建方案（事务双写：方案 + 权重）
+    // ============================================================
+    // 【知识点：@Transactional 的"双写"】方案行和 N 行权重必须同时成功——
+    // 没有事务时：方案插成功、权重批量插失败 → 一个没有指标的空方案留在库里，
+    // 启用校验（权重和=100）会拦住它，但脏数据已经产生。事务把两步绑定成一个原子操作。
+    @Override
+    @Transactional
+    public Long schemeCreate(AssessSchemeCreate dto) {
+
+        // ── ① 角色闸：方案管理仅 dean ────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "方案管理由院长操作");
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "方案管理由院长操作");
+
+        // ── ② 日期先后（窗口期合法性）────────────────────────────
+        // if (dto.getEndDate().isBefore(dto.getStartDate())) {
+        //     throw new BusinessException("打分截止日期不能早于开始日期");
+        // }
+        if (dto.getEndDate().isBefore(dto.getStartDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期不能早于开始日期");
+        }
+
+        // ── ③ 落方案（初始=草稿）─────────────────────────────────
+        // 注意 status 固定写 DRAFT——新建的方案永远是草稿，启用是独立动作（状态机语义）。
+        // AssessScheme scheme = new AssessScheme();
+        // scheme.setName(dto.getName());
+        // scheme.setAcademicYear(dto.getAcademicYear());
+        // scheme.setTerm(dto.getTerm());
+        // scheme.setStatus(AssessSchemeStatus.DRAFT.getCode());
+        // scheme.setStartDate(dto.getStartDate());
+        // scheme.setEndDate(dto.getEndDate());
+        // scheme.setCreateTime(LocalDateTime.now());
+        // assessSchemeMapper.insert(scheme);
+        AssessScheme scheme = new AssessScheme();
+        scheme.setName(dto.getName());
+        scheme.setAcademicYear(dto.getAcademicYear());
+        scheme.setTerm(dto.getTerm());
+        scheme.setStatus(AssessSchemeStatus.DRAFT.getCode());
+        scheme.setStartDate(dto.getStartDate());
+        scheme.setEndDate(dto.getEndDate());
+        scheme.setCreateTime(LocalDateTime.now());
+        assessSchemeMapper.insert(scheme);
+
+        // ── ④ 批量落权重（同事务）────────────────────────────────
+        saveWeights(scheme.getId(), dto.getIndicators());
+        return scheme.getId();
+    }
+
+    // ============================================================
+    // 方法 6：schemeUpdate —— 编辑（仅草稿；清旧重建）
+    // ============================================================
+    // 【知识点：中间表的编辑模式】权重行没有"逐行 update"的价值——
+    // 用户在前端改权重是"整批重新勾选"，最自然的模型是 deleteBySchemeId + insertBatch
+    // （先删后插 = 替换语义）。对比：学生档案的编辑是 update（单行、字段级）。
+    // **集合型数据用替换，单实体用更新**——这是两种编辑模式的选择标准。
+    @Override
+    @Transactional
+    public void schemeUpdate(Long id, AssessSchemeCreate dto) {
+
+        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "方案管理由院长操作");
+        // AssessScheme scheme = assessSchemeMapper.findById(id);
+        // if (scheme == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        // }
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "方案管理由院长操作");
+        AssessScheme scheme = assessSchemeMapper.findById(id);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+
+        // ── ② 仅草稿可编辑 ────────────────────────────────────────
+        // 【知识点：为什么启用后禁改】启用瞬间权重就成了"已打分学生"的计分规则——
+        // 之后改权重 = 事后改卷面分值，对已按旧规则打分的人不公平。规则一旦生效即冻结，
+        // 这是"程序正义"在数据层的体现（和法律不溯及既往同理）。
+        // if (scheme.getStatus() != AssessSchemeStatus.DRAFT.getCode()) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿状态的方案可以编辑");
+        // }
+        if (scheme.getStatus() != AssessSchemeStatus.DRAFT.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿状态的方案可以编辑");
+        }
+
+        // ── ③ 日期先后 ────────────────────────────────────────────
+        // （核对修复：原误校验库里旧日期 scheme.getXxx()——应校验【入参新日期】dto.getXxx()，
+        //   否则把"截止早于开始"的非法新日期写进库畅通无阻）
+        if (dto.getEndDate().isBefore(dto.getStartDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期不能早于开始日期");
+        }
+
+        // ── ④ 改基本信息 + 清旧权重重建 ──────────────────────────
+        // scheme.setName(dto.getName());
+        scheme.setName(dto.getName());
+        // scheme.setAcademicYear(dto.getAcademicYear());
+        scheme.setAcademicYear(dto.getAcademicYear());
+        // scheme.setTerm(dto.getTerm());
+        scheme.setTerm(dto.getTerm());
+        // scheme.setStartDate(dto.getStartDate());
+        scheme.setStartDate(dto.getStartDate());
+        // scheme.setEndDate(dto.getEndDate());
+        scheme.setEndDate(dto.getEndDate());
+        // assessSchemeMapper.update(scheme);
+        assessSchemeMapper.update(scheme);
+        // assessSchemeIndicatorMapper.deleteBySchemeId(id);
+        assessSchemeIndicatorMapper.deleteBySchemeId(id);
+        // saveWeights(id, dto.getIndicators());
+        saveWeights(id, dto.getIndicators());
+    }
+
+    // ============================================================
+    // 方法 7：schemeIndicators —— 权重明细（编辑回显）
+    // ============================================================
+    @Override
+    public List<AssessSchemeVO.IndicatorWeightVO> schemeIndicators(Long schemeId) {
+
+        // ── ① 方案存在性 ──────────────────────────────────────────
+        // if (assessSchemeMapper.findById(schemeId) == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        // }
+        if (assessSchemeMapper.findById(schemeId) == null){
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+
+        // ── ② 权重行 JOIN 指标名 ─────────────────────────────────
+        // 中间表只有 id 没有名称——逐行查指标名转 VO。
+        // 【知识点：N+1 的例外】这里循环里查 findById 是"真·小 N"（方案最多十几个指标），
+        // 教学上保留循环查（能看清 JOIN 的手工版）；性能敏感处应改 XML 一次 JOIN。
+        // return assessSchemeIndicatorMapper.findBySchemeId(schemeId).stream()
+        //         .map(si -> {
+        //             AssessSchemeVO.IndicatorWeightVO vo = new AssessSchemeVO.IndicatorWeightVO();
+        //             vo.setIndicatorId(si.getIndicatorId());
+        //             AssessIndicator indicator = assessIndicatorMapper.findById(si.getIndicatorId());
+        //             vo.setIndicatorName(indicator == null ? "未知指标" : indicator.getName());
+        //             vo.setIndicatorCode(indicator == null ? "-" : indicator.getCode());
+        //             vo.setWeight(si.getWeight());
+        //             return vo;
+        //         }).toList();
+        return assessSchemeIndicatorMapper.findBySchemeId(schemeId).stream()
+                .map(si -> {
+                    AssessSchemeVO.IndicatorWeightVO vo = new AssessSchemeVO.IndicatorWeightVO();
+                    vo.setIndicatorId(si.getIndicatorId());
+                    AssessIndicator indicator = assessIndicatorMapper.findById(si.getIndicatorId());
+                    vo.setIndicatorName(indicator == null ? "未知指标" : indicator.getName());
+                    vo.setIndicatorCode(indicator == null ? "-" : indicator.getCode());
+                    vo.setWeight(si.getWeight());
+                    return vo;
+                }).toList();
+    }
+
+    // ============================================================
+    // 方法 8：schemeEnable —— 启用（权重和=100 是灵魂校验）
+    // ============================================================
+    // 【知识点：跨行规则为什么在 Service 不在 DTO】
+    // DTO 校验注解（@Min/@Max）只能校验【单字段】——"三个 weight 加起来=100"
+    // 是跨多行的规则，注解表达式写不了。凡是"集合内部的一致性"都归 Service：
+    // 这也是校验分层的分界线——注解管格式，Service 管业务。
+    @Override
+    @Transactional
+    public void schemeEnable(Long id) {
+
+        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "方案管理由院长操作");
+        // AssessScheme scheme = assessSchemeMapper.findById(id);
+        // if (scheme == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        // }
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "方案管理由院长操作");
+        AssessScheme scheme = assessSchemeMapper.findById(id);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+
+        // ── ② 状态机：草稿 → 启用 ────────────────────────────────
+        // AssessSchemeStatus current = AssessSchemeStatus.of(scheme.getStatus());
+        // if (!current.canTransitTo(AssessSchemeStatus.ENABLED)) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST,
+        //             "状态流转不合法: " + current.getText() + " -> " + AssessSchemeStatus.ENABLED.getText());
+        // }
+        AssessSchemeStatus current = AssessSchemeStatus.of(scheme.getStatus());
+        if (!current.canTransitTo(AssessSchemeStatus.ENABLED)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "状态流转不合法: " + current.getText() + " -> " + AssessSchemeStatus.ENABLED.getText());
+        }
+
+        // ── ③ 权重和 = 100 ────────────────────────────────────────
+        // 【知识点：BigDecimal 比较用 compareTo】sumWeight 返回的是 DECIMAL 聚合值，
+        // 与 100 比较必须 compareTo()==0——equals 会因 scale 差异误判（见类头铁律一）。
+        // BigDecimal sum = assessSchemeIndicatorMapper.sumWeightBySchemeId(id);
+        // if (sum == null || sum.compareTo(BigDecimal.valueOf(100)) != 0) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST,
+        //             "权重之和必须等于 100，当前为: " + (sum == null ? "0" : sum.toPlainString()));
+        // }
+        BigDecimal sum = assessSchemeIndicatorMapper.sumWeightBySchemeId(id);
+        if (sum == null || sum.compareTo(BigDecimal.valueOf(100)) != 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "权重之和必须等于 100，当前为: " + (sum == null ? "0" : sum.toPlainString()));
+        }
+
+        // ── ④ 截止日不早于今天 ──────────────────────────────────
+        // 允许"截止日=今天"（当天启用当天截止，明天可计算）——状态机闭环需要；
+        // 若禁过去日期，就永远造不出"已截止待计算"的方案。拦过期打分是 scoreSubmit 的职责。
+        // if (scheme.getEndDate().isBefore(LocalDate.now())) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期早于今天，不能启用");
+        // }
+        if (scheme.getEndDate().isBefore(LocalDate.now())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期早于今天，不能启用");
+        }
+
+        // ── ⑤ 落状态 ──────────────────────────────────────────────
+        // assessSchemeMapper.updateStatus(id, AssessSchemeStatus.ENABLED.getCode());
+        assessSchemeMapper.updateStatus(id, AssessSchemeStatus.ENABLED.getCode());
+    }
+
+    // ============================================================
+    // 方法 9：schemeCalculate —— 计算与排名（本课核心，最长的手）
+    // ============================================================
+    // 【知识点：批量计算的设计骨架】
+    // 原则一：先取数后计算——所有查询在循环【外】，循环里只有纯内存运算。
+    //         循环里查库 = N+1（100 学生 × 3 指标 = 300 次 DB 往返）。
+    // 原则二：计算幂等——先 deleteBySchemeId 清旧再算，重跑结果一致（不怕重试）。
+    // 原则三：事务包裹——清旧/算分/落库三步一个事务，中途炸则回滚，不留半成品。
+    @Override
+    @Transactional
+    public void schemeCalculate(Long id) {
+
+        // ── ① 角色闸 + 存在性 + 状态（启用中才可计算）────────────
+        // Long userId = StpUtil.getLoginIdAsLong();
+        // requireRole(userId, "dean", "计算由院长执行");
+        // AssessScheme scheme = assessSchemeMapper.findById(id);
+        // if (scheme == null) {
+        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        // }
+        // if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以计算");
+        // }
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "计算由院长执行");
+        AssessScheme scheme = assessSchemeMapper.findById(id);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+        if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以计算");
+        }
+
+        // ── ② 截止日（含当天）后才能计算 ────────────────────────
+        // 打分窗口校验是"今天 > 截止日"（当天还能打），计算校验是"今天 >= 截止日"——
+        // 两个口径刻意差一天：截止日当天先打分、后计算；次日起只能计算。
+        // if (LocalDate.now().isBefore(scheme.getEndDate())) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "打分尚未截止，不能计算");
+        // }
+        if (LocalDate.now().isBefore(scheme.getEndDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分尚未截止，不能计算");
+        }
+
+        // ── ③ 取数：权重 + 全部打分（各一次）───────────────────
+        // List<AssessSchemeIndicator> weights = assessSchemeIndicatorMapper.findBySchemeId(id);
+        // List<AssessRecord> records = assessRecordMapper.findByScheme(id);
+        // if (weights.isEmpty()) {
+        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "方案未配置指标，无法计算");
+        // }
+        List<AssessSchemeIndicator> weights = assessSchemeIndicatorMapper.findBySchemeId(id);
+        List<AssessRecord> records = assessRecordMapper.findByScheme(id);
+        if (weights.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "方案未配置指标，无法计算");
+        }
+
+        // ── ④ 按学生分组 → 逐生算加权总分 ────────────────────────
+        // 两层分组：外层 学生 → records；内层 学生records → 指标 → records。
+        // 指标得分 = 三类评分的算术平均（缺的角色不计入平均——2 人评就除 2）；
+        // 总分 = Σ(平均 × 权重/100)。中间精度 4 位，最后 setScale(2) 收敛。
+        // 【翻车高发】divide 不带 scale 抛异常；中间就舍成 2 位会累积误差。
+        // Map<Long, List<AssessRecord>> byStudent = records.stream()
+        //         .collect(Collectors.groupingBy(AssessRecord::getStudentId));
+        // List<CalcRow> rows = new ArrayList<>();
+        // for (Map.Entry<Long, List<AssessRecord>> entry : byStudent.entrySet()) {
+        //     Long studentId = entry.getKey();
+        //     Map<Long, List<AssessRecord>> byIndicator = entry.getValue().stream()
+        //             .collect(Collectors.groupingBy(AssessRecord::getIndicatorId));
+        //     BigDecimal total = BigDecimal.ZERO;
+        //     for (AssessSchemeIndicator w : weights) {
+        //         List<AssessRecord> indicatorRecords = byIndicator.get(w.getIndicatorId());
+        //         if (indicatorRecords == null || indicatorRecords.isEmpty()) {
+        //             continue;   // 该指标无人打分：不计入（缺项=放弃该指标分）
+        //         }
+        //         BigDecimal sum = BigDecimal.ZERO;
+        //         for (AssessRecord r : indicatorRecords) {
+        //             sum = sum.add(r.getScore());
+        //         }
+        //         BigDecimal avg = sum.divide(BigDecimal.valueOf(indicatorRecords.size()), 2, RoundingMode.HALF_UP);
+        //         total = total.add(avg.multiply(w.getWeight())
+        //                 .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
+        //     }
+        //     total = total.setScale(2, RoundingMode.HALF_UP);
+        //     StuStudent student = stuStudentService.findByIdAny(studentId);
+        //     if (student == null || student.getClassId() == null) {
+        //         continue;   // 档案缺失/未分班：无法定班级，跳过该生
+        //     }
+        //     EduClassVO clazz = eduClassService.findById(student.getClassId());
+        //     if (clazz == null) {
+        //         continue;
+        //     }
+        //     rows.add(new CalcRow(studentId, student.getClassId(), clazz.getCollegeId(), total));
+        // }
+        Map<Long, List<AssessRecord>> byStudent = records.stream()
+                .collect(Collectors.groupingBy(AssessRecord::getStudentId));
+        List<CalcRow> rows = new ArrayList<>();
+        for (Map.Entry<Long, List<AssessRecord>> entry : byStudent.entrySet()) {
+            Long studentId = entry.getKey();
+            Map<Long, List<AssessRecord>> byIndicator = entry.getValue().stream()
+                    .collect(Collectors.groupingBy(AssessRecord::getIndicatorId));
+            BigDecimal total = BigDecimal.ZERO;
+            for (AssessSchemeIndicator w : weights) {
+                List<AssessRecord> indicatorRecords = byIndicator.get(w.getIndicatorId());
+                if (indicatorRecords == null || indicatorRecords.isEmpty()) {
+                    continue;   // 该指标无人打分：不计入（缺项=放弃该指标分）
+                }
+                BigDecimal sum = BigDecimal.ZERO;
+                for (AssessRecord r : indicatorRecords) {
+                    sum = sum.add(r.getScore());
+                }
+                BigDecimal avg = sum.divide(BigDecimal.valueOf(indicatorRecords.size()), 2, RoundingMode.HALF_UP);
+                total = total.add(avg.multiply(w.getWeight())
+                        .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
+            }
+            total = total.setScale(2, RoundingMode.HALF_UP);
+            StuStudent student = stuStudentService.findByIdAny(studentId);
+            if (student == null || student.getClassId() == null) {
+                continue;   // 档案缺失/未分班：无法定班级，跳过该生
+            }
+            EduClassVO clazz = eduClassService.findById(student.getClassId());
+            if (clazz == null) {
+                continue;
+            }
+            rows.add(new CalcRow(studentId, student.getClassId(), clazz.getCollegeId(), total));
+        }
+
+        // ── ⑤ 排名：班/院两轮分组降序 + 同分并列 ────────────────
+        // rank() 是私有助手（已写好）——分组键分别是 classId/collegeId。
+        // 同分并列算法见 rank() 的注释（1,1,3 式单遍扫描）。
+        // rank(rows.stream().filter(r -> r.classId != null)
+        //         .collect(Collectors.groupingBy(r -> r.classId)), true);
+        // rank(rows.stream().filter(r -> r.collegeId != null)
+        //         .collect(Collectors.groupingBy(r -> r.collegeId)), false);
+        rank(rows.stream().filter(r -> r.classId != null)
+                .collect(Collectors.groupingBy(r -> r.classId)), true);
+        rank(rows.stream().filter(r -> r.collegeId != null)
+                .collect(Collectors.groupingBy(r -> r.collegeId)), false);
+
+        // ── ⑥ 清旧全量重算（幂等）→ 批量落库 ────────────────────
+        // assessResultMapper.deleteBySchemeId(id);
+        // if (!rows.isEmpty()) {
+        //     List<AssessResult> results = new ArrayList<>(rows.size());
+        //     for (CalcRow row : rows) {
+        //         AssessResult result = new AssessResult();
+        //         result.setSchemeId(id);
+        //         result.setStudentId(row.studentId);
+        //         result.setTotalScore(row.total);
+        //         result.setClassRank(row.classRank);
+        //         result.setCollegeRank(row.collegeRank);
+        //         result.setStatus(AssessResultStatus.DRAFT.getCode());
+        //         result.setCreateTime(LocalDateTime.now());
+        //         results.add(result);
+        //     }
+        //     assessResultMapper.insertBatch(results);
+        // }
+        // log.info("方案[{}]计算完成：{} 名学生，结果已生成（草稿态）", id, rows.size());
+        assessResultMapper.deleteBySchemeId(id);
+        if (!rows.isEmpty()) {
+            List<AssessResult> results = new ArrayList<>(rows.size());
+            for (CalcRow row : rows) {
+                AssessResult result = new AssessResult();
+                result.setSchemeId(id);
+                result.setStudentId(row.studentId);
+                result.setTotalScore(row.total);
+                result.setClassRank(row.classRank);
+                result.setCollegeRank(row.collegeRank);
+                result.setStatus(AssessResultStatus.DRAFT.getCode());
+                result.setCreateTime(LocalDateTime.now());
+                results.add(result);
+            }
+            assessResultMapper.insertBatch(results);
+        }
+        log.info("方案[{}]计算完成：{} 名学生，结果已生成（草稿态）", id, rows.size());
+    }
+
+    // ============================================================
+    // 方法 10：schemeLock —— 锁定（封卷）
+    // ============================================================
+    @Override
+    @Transactional
+    public void schemeLock(Long id) {
+
+        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "dean", "方案管理由院长操作");
+        AssessScheme scheme = assessSchemeMapper.findById(id);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+
+        // ── ② 状态机：启用 → 锁定 ────────────────────────────────
+        AssessSchemeStatus current = AssessSchemeStatus.of(scheme.getStatus());
+        if (!current.canTransitTo(AssessSchemeStatus.LOCKED)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "状态流转不合法: " + current.getText() + " -> " + AssessSchemeStatus.LOCKED.getText());
+        }
+
+        // ── ③ 须已计算（没算过就锁 = 锁了个空方案）──────────────
+        if (assessResultMapper.countBySchemeId(id) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "方案尚未计算，不能锁定");
+        }
+
+        // ── ④ 落状态（锁定后打分/重算全部冻结）──────────────────
+        assessSchemeMapper.updateStatus(id, AssessSchemeStatus.LOCKED.getCode());
+    }
+
+    // ============================================================
+    // 方法 11：scoreSubmit —— 打分提交（upsert 七步）
+    // ============================================================
+    // 【知识点：upsert 三段式】MyBatis 没有 ON DUPLICATE KEY UPDATE 的顺手写法，
+    // 手工等价物 = findByUnique 判重 → 有 updateScore / 无 insert。
+    // 并发双插的兜底是 DB 唯一键（uk_score 撞键抛 DuplicateKeyException）——
+    // 这是"应用层判重 + 数据库层兜底"的双保险，与 party 建档同款。
+    //
+    // 【校验顺序有讲究】角色闸 → 方案状态/窗口 → 指标归属 → 学生范围 →
+    // 类型-角色匹配 → 满分 → upsert。原则：**便宜的先查，贵的后查；
+    // 普遍的先拦（角色），特定的后拦（满分）**——让尽量多的非法请求死在第一步。
+    @Override
+    @Transactional
+    public void scoreSubmit(AssessRecordCreate dto) {
+
+        // ── ① 角色闸：打分三类人（dean 恒放行兜底）──────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "student_admin", "student"), "仅学生（自评）/辅导员/学生管理员可打分");
+
+        // ── ② 方案启用中 + 窗口期内 ─────────────────────────────
+        AssessScheme scheme = assessSchemeMapper.findById(dto.getSchemeId());
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + dto.getSchemeId());
+        }
+        if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "方案不在打分开放期（须为启用状态）");
+        }
+        LocalDate today = LocalDate.now();
+        if (today.isBefore(scheme.getStartDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分尚未开始");
+        }
+        if (today.isAfter(scheme.getEndDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分已截止");
+        }
+
+        // ── ③ 指标属于该方案 ──────────────────────────────────────
+        boolean inScheme = assessSchemeIndicatorMapper.findBySchemeId(dto.getSchemeId()).stream()
+                .anyMatch(si -> si.getIndicatorId().equals(dto.getIndicatorId()));
+        if (!inScheme) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该指标不属于此测评方案");
+        }
+
+        // ── ④ 学生存在 + 写路径数据范围复核 ──────────────────────
+        StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+        }
+        assertStudentInScope(userId, student.getUserId(), student.getClassId());
+
+        // ── ⑤ 评分人类型与角色匹配 ──────────────────────────────
+        // 第 29 课口径：学生管理员 = 学生（本人范围、只能自评）；只有教师侧可班评/辅导员评
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        boolean teacherSide = roles.contains("dean") || roles.contains("counselor");
+        if (!teacherSide && dto.getScorerType() != AssessScorerType.SELF.getCode()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "学生只能提交自评");
+        }
+
+        // ── ⑥ 分值不超指标满分 ────────────────────────────────────
+        AssessIndicator indicator = assessIndicatorMapper.findById(dto.getIndicatorId());
+        if (indicator == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "指标不存在: id=" + dto.getIndicatorId());
+        }
+        if (dto.getScore().compareTo(indicator.getMaxScore()) > 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "分值不能超过指标满分 " + indicator.getMaxScore().toPlainString());
+        }
+
+        // ── ⑦ upsert：查 → 有改分 / 无插入 ──────────────────────
+        AssessRecord exist = assessRecordMapper.findByUnique(
+                dto.getSchemeId(), dto.getStudentId(), dto.getIndicatorId(), dto.getScorerType());
+        if (exist != null) {
+            assessRecordMapper.updateScore(exist.getId(), dto.getScore(), dto.getRemark());
+            return;
+        }
+        AssessRecord record = new AssessRecord();
+        record.setSchemeId(dto.getSchemeId());
+        record.setStudentId(dto.getStudentId());
+        record.setIndicatorId(dto.getIndicatorId());
+        record.setScorerType(dto.getScorerType());
+        record.setScorerId(userId);
+        record.setScore(dto.getScore());
+        record.setRemark(dto.getRemark());
+        record.setCreateTime(LocalDateTime.now());
+        assessRecordMapper.insert(record);
+    }
+
+    // ============================================================
+    // 方法 12：recordPanel —— 打分面板回显
+    // ============================================================
+    @Override
+    public List<AssessRecord> recordPanel(Long schemeId, Long studentId) {
+
+        // ── ① 方案存在性 ──────────────────────────────────────────
+        if (assessSchemeMapper.findById(schemeId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+
+        // ── ② 学生存在 + 数据范围复核（学生只能看自己）──────────
+        StuStudent student = stuStudentService.findByIdAny(studentId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + studentId);
+        }
+        Long userId = StpUtil.getLoginIdAsLong();
+        assertStudentInScope(userId, student.getUserId(), student.getClassId());
+
+        // ── ③ 返回该生该方案全部已有评分 ─────────────────────────
+        return assessRecordMapper.findBySchemeAndStudent(schemeId, studentId);
+    }
+
+    // ============================================================
+    // 方法 12.5：importRecords —— 打分模板导入（第 29 课整改 22）
+    // ============================================================
+    // 【知识点：逐行独立容错】坏行只记错误、不影响好行——与学生批量导入（第 10 课）同一套思路。
+    // 因此本方法不加 @Transactional：每行自己的写操作独立提交，避免"一行失败全部回滚"。
+    @Override
+    public AssessImportResult importRecords(Long schemeId, InputStream inputStream) {
+
+        // ── ① 角色闸：辅导员/学生管理员可导入（dean/admin 恒放行）──
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor"), "仅辅导员可导入打分");
+
+        // ── ② 方案存在 + 启用中 ────────────────────────────────────
+        AssessScheme scheme = assessSchemeMapper.findById(schemeId);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+        if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以导入打分");
+        }
+
+        // ── ③ 读 Excel（EasyExcel 同步读，表头对应 AssessRecordImport 字段）──
+        List<AssessRecordImport> rows = EasyExcel.read(inputStream)
+                .head(AssessRecordImport.class).sheet().doReadSync();
+        AssessImportResult result = new AssessImportResult();
+        result.setTotal(rows.size());
+
+        // ── ④ 指标编码 → 叶子指标：小表一次查全建 Map（避免逐行查库 N+1）──
+        Map<String, AssessIndicator> indicatorByCode = assessIndicatorMapper.findAll().stream()
+                .filter(i -> i.getLevel() != null && i.getLevel() == 2)
+                .collect(Collectors.toMap(AssessIndicator::getCode, i -> i, (a, b) -> a));
+
+        // ── ⑤ 逐行 upsert ─────────────────────────────────────────
+        for (int i = 0; i < rows.size(); i++) {
+            AssessRecordImport row = rows.get(i);
+            int lineNo = i + 2;   // Excel 第 1 行是表头
+            try {
+                String studentNo = row.getStudentNo() == null ? null : row.getStudentNo().trim();
+                StuStudent student = stuStudentService.findByStudentNo(studentNo);
+                if (student == null) {
+                    throw new BusinessException("学号不存在: " + row.getStudentNo());
+                }
+                String code = row.getIndicatorCode() == null ? null : row.getIndicatorCode().trim();
+                AssessIndicator indicator = indicatorByCode.get(code);
+                if (indicator == null) {
+                    throw new BusinessException("指标编码不存在: " + row.getIndicatorCode());
+                }
+                int scorerType = parseScorerType(row.getScorerTypeText());
+                if (row.getScore() == null) {
+                    throw new BusinessException("分值不能为空");
+                }
+                if (row.getScore().compareTo(BigDecimal.ZERO) < 0
+                        || row.getScore().compareTo(indicator.getMaxScore()) > 0) {
+                    throw new BusinessException("分值必须在 0~" + indicator.getMaxScore().toPlainString() + " 之间");
+                }
+
+                AssessRecord exist = assessRecordMapper.findByUnique(
+                        schemeId, student.getId(), indicator.getId(), scorerType);
+                if (exist != null) {
+                    assessRecordMapper.updateScore(exist.getId(), row.getScore(), row.getRemark());
+                } else {
+                    AssessRecord record = new AssessRecord();
+                    record.setSchemeId(schemeId);
+                    record.setStudentId(student.getId());
+                    record.setIndicatorId(indicator.getId());
+                    record.setScorerType(scorerType);
+                    record.setScorerId(userId);
+                    record.setScore(row.getScore());
+                    record.setRemark(row.getRemark());
+                    record.setCreateTime(LocalDateTime.now());
+                    assessRecordMapper.insert(record);
+                }
+                result.setSuccess(result.getSuccess() + 1);
+            } catch (BusinessException e) {
+                result.setFail(result.getFail() + 1);
+                result.getErrors().add("第 " + lineNo + " 行：" + e.getMessage());
+            } catch (Exception e) {
+                result.setFail(result.getFail() + 1);
+                result.getErrors().add("第 " + lineNo + " 行：数据格式错误");
+            }
+        }
+        log.info("用户[{}] 方案[{}] 导入打分：总 {} 成功 {} 失败 {}",
+                userId, schemeId, result.getTotal(), result.getSuccess(), result.getFail());
+        return result;
+    }
+
+    /** 评分人类型解析：支持中文（自评/班评/辅导员评）与数字（1/2/3） */
+    private int parseScorerType(String text) {
+        if (text == null || text.isBlank()) {
+            throw new BusinessException("评分人类型不能为空");
+        }
+        return switch (text.trim()) {
+            case "1", "自评" -> AssessScorerType.SELF.getCode();
+            case "2", "班评" -> AssessScorerType.CLASS.getCode();
+            case "3", "辅导员评", "辅导员" -> AssessScorerType.COUNSELOR.getCode();
+            default -> throw new BusinessException("评分人类型只能是 自评/班评/辅导员评 或 1/2/3");
+        };
+    }
+
+    // ============================================================
+    // 方法 13：resultPage —— 结果分页（数据范围 + 学生可见性）
+    // ============================================================
+    // 【知识点：publishedOnly 的门道】学生查结果是"查自己的定稿"——
+    // 草稿态（未发布）的成绩外露会造成焦虑/误读（后面还要改），所以学生视图
+    // 额外拼 status>=1 条件。**同一张表对不同角色暴露不同行集**——
+    // 这就是数据权限的完整含义：行级（范围）+ 值级（状态）双层过滤。
+    @Override
+    public PageResult<AssessResultVO> resultPage(AssessResultQuery query) {
+
+        // ── ① 数据范围（applyScope 私有助手）───────────────────
+        applyScope(query);
+
+        // ── ② 空范围守卫（辅导员没带班 → 空页；空范围≠全范围）───
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return new PageResult<>(0, List.of());
+        }
+
+        // ── ③ 分页兜底 + 偏移量 ──────────────────────────────────
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ④ 总数 + 当前页 + 文案翻译 ───────────────────────────
+        long total = assessResultMapper.findCountByQuery(query);
+        List<AssessResultVO> records = assessResultMapper.findByQuery(query).stream()
+                .peek(vo -> vo.setStatusText(AssessResultStatus.of(vo.getStatus()).getText()))
+                .toList();
+        return new PageResult<>(total, records);
+    }
+
+    // ============================================================
+    // 方法 14：resultPublish —— 发布（方案级批量）
+    // ============================================================
+    // 【知识点：方案级批量更新】发布不是"逐行 update"——
+    // updateStatusByScheme 一条 UPDATE ... WHERE scheme_id=? AND status=0 搞定全部行。
+    // 判断"这次发布有没有实际生效"看返回的受影响行数：0 行说明没有草稿态结果可发。
+    // int updated 的用法在很多模块都有（如 handleAppeal 的联动决定状态机）。
+    @Override
+    @Transactional
+    public void resultPublish(Long schemeId) {
+
+        // ── ① 角色闸：发布/公示 书记（dean 恒放行）───────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "secretary", "结果发布由书记/院长操作");
+
+        // ── ② 方案存在性 + 已计算 ────────────────────────────────
+        if (assessSchemeMapper.findById(schemeId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+        if (assessResultMapper.countBySchemeId(schemeId) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "方案尚未计算，没有可发布的结果");
+        }
+
+        // ── ③ 方案级批量推进：草稿(0) → 已发布(1) ────────────────
+        int updated = assessResultMapper.updateStatusByScheme(schemeId,
+                AssessResultStatus.DRAFT.getCode(), AssessResultStatus.PUBLISHED.getCode());
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有待发布的结果（可能已发布）");
+        }
+    }
+
+    // ============================================================
+    // 方法 15：resultPublicize —— 公示（终态）
+    // ============================================================
+    @Override
+    @Transactional
+    public void resultPublicize(Long schemeId) {
+
+        // ── ① 角色闸：同发布 ──────────────────────────────────────
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireRole(userId, "secretary", "结果公示由书记/院长操作");
+
+        // ── ② 方案存在性 ──────────────────────────────────────────
+        if (assessSchemeMapper.findById(schemeId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
+        }
+
+        // ── ③ 方案级批量推进：已发布(1) → 已公示(2)；终态 ────────
+        int updated = assessResultMapper.updateStatusByScheme(schemeId,
+                AssessResultStatus.PUBLISHED.getCode(), AssessResultStatus.PUBLICIZED.getCode());
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有待公示的结果（须先发布）");
+        }
+    }
+
+    // ============================================================
+    // 方法 15：findResult —— 跨模块资格校验入口（第 25 课为 award 开放）
+    // ============================================================
+    @Override
+    public AssessResult findResult(Long schemeId, Long studentId) {
+
+        // ── 单表主键查询，无权限闸 ────────────────────────────────
+        // 【知识点】这是"模块内部能力对外暴露"的方法，不做角色校验——
+        // 调用方（award 的 Service）已经在自己的权限管道里校验过"谁能发起评奖"，
+        // 这里再做一次角色闸属于重复；但**数据范围**的复核仍由调用方负责
+        // （award 用它时已确认该生在自己的范围里）。
+        // 跨模块方法只做"取数"，不做"鉴权"——职责边界清晰，避免两处规则打架。
+        return assessResultMapper.findBySchemeAndStudent(schemeId, studentId);
+    }
+
+    @Override
+    public List<AssessResult> findResults(Long schemeId) {
+
+        // ── 批量取数：一次查全方案结果（调用方在内存建 Map 用）────────
+        // 【知识点】跨模块接口同时提供"单个"和"批量"两个版本是常见做法：
+        // 单个用于资格校验（一次只问一个学生），批量用于排序/统计（一次问一整个方案）。
+        // 只给单个版会逼调用方循环调用 → N+1；只给批量版又会让单查场景白拉全表。
+        return assessResultMapper.findByScheme(schemeId);
+    }
+
+    // ============================================================
+    // 私有助手（已写好，读懂即可，不用写——第三轮出现的同构零件）
+    // ============================================================
+
+    /** 方案权重行批量落库（建/编辑共用；同事务） */
+    private void saveWeights(Long schemeId, List<AssessSchemeCreate.IndicatorWeight> indicators) {
+        List<AssessSchemeIndicator> list = new ArrayList<>(indicators.size());
+        for (AssessSchemeCreate.IndicatorWeight iw : indicators) {
+            AssessSchemeIndicator si = new AssessSchemeIndicator();
+            si.setSchemeId(schemeId);
+            si.setIndicatorId(iw.getIndicatorId());
+            si.setWeight(iw.getWeight());
+            list.add(si);
+        }
+        assessSchemeIndicatorMapper.insertBatch(list);
+    }
+
+    /** 角色闸：dean 恒放行（admin 只做系统管理，不参与业务） */
+    private void requireRole(Long userId, String roleCode, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (!roles.contains("admin") && !roles.contains("dean") && !roles.contains(roleCode)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, message);
+        }
+    }
+
+    /** 多角色闸：dean 恒放行；命中任一角色即放行 */
+    private void requireAnyRole(Long userId, List<String> roleCodes, String message) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin") || roles.contains("dean")) return;   // admin = 系统最高权限
+        for (String roleCode : roleCodes) {
+            if (roles.contains(roleCode)) return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, message);
+    }
+
+    /** 写路径数据范围复核：dean/书记本院、辅导员/学生管理员本班、学生本人（自评） */
+    private void assertStudentInScope(Long userId, Long studentUserId, Long classId) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && classId != null) {
+                EduClassVO clazz = eduClassService.findById(classId);
+                if (clazz != null && me.getCollegeId().equals(clazz.getCollegeId())) return;
+            }
+        }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
+        if (studentUserId.equals(userId)) return;
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+    }
+
+    /** 读路径数据范围：dean/书记本院 / 辅导员本班 / 学生（含学生管理员）本人（仅已发布） */
+    private void applyScope(AssessResultQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
+            return;
+        }
+        if (roles.contains("counselor")) {
+            query.setClassIds(classScopeOrNone(userId));
+            return;
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        query.setUserId(student != null ? student.getId() : -1L);
+        query.setPublishedOnly(true);
+    }
+
+    /**
+     * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
+     * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
+     */
+    private List<Long> classScopeOrNone(Long userId) {
+        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
+        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+    }
+
+    /** 计算过程行载体：学生 → 总分/班级/学院/名次（不落库，算完即弃） */
+    private static class CalcRow {
+        final Long studentId;
+        final Long classId;
+        final Long collegeId;
+        final BigDecimal total;
+        Integer classRank;
+        Integer collegeRank;
+
+        CalcRow(Long studentId, Long classId, Long collegeId, BigDecimal total) {
+            this.studentId = studentId;
+            this.classId = classId;
+            this.collegeId = collegeId;
+            this.total = total;
+        }
+
+        BigDecimal getTotal() {
+            return total;
+        }
+    }
+
+    /**
+     * 分组排名：组内按总分降序，同分并列（1,1,3 式单遍扫描）。
+     *
+     * 【算法讲解】排序后单遍扫描，只记两个变量：
+     *   rank —— 当前正在发放的名次；prev —— 前一行的总分。
+     *   第 i 行（从 0 数）：若与 prev 不同分 → rank = i+1（名次=序号）；
+     *                       若与 prev 同分 → rank 不变（并列，沿用前一名次）。
+     * 效果：90,90,80 → 第 0 行 rank=1；第 1 行同分 rank 仍是 1；第 2 行 rank=3。
+     * 【为什么不用 SQL 窗口函数】RANK() OVER (ORDER BY score DESC) 一行 SQL 就能做，
+     * 但：① 教学上要能单测（Java 内存排序可断言每一步）；② 分组键来自内存关联
+     * （studentId→classId 是查 Service 得到的），SQL 侧还要 JOIN 一轮——权衡后放 Java。
+     */
+    private void rank(Map<Long, List<CalcRow>> groups, boolean byClass) {
+        for (List<CalcRow> group : groups.values()) {
+            group.sort(Comparator.comparing(CalcRow::getTotal).reversed());
+            int rank = 0;
+            BigDecimal prev = null;
+            for (int i = 0; i < group.size(); i++) {
+                CalcRow row = group.get(i);
+                if (prev == null || row.getTotal().compareTo(prev) != 0) {
+                    rank = i + 1;
+                }
+                if (byClass) {
+                    row.classRank = rank;
+                } else {
+                    row.collegeRank = rank;
+                }
+                prev = row.getTotal();
+            }
+        }
+    }
+}

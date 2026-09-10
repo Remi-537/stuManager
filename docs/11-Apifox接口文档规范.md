@@ -1,10 +1,10 @@
 # 11 · Apifox 接口文档规范与目录结构
 
-> 适用范围：`src/main/java/com/kk/stumanager/module/**/controller/*Controller.java` 及与之配套的
+> 适用范围：`modules` 及与之配套的
 > `dto/*Create.java`（请求体）、`dto/*Query.java`（查询条件）、`vo/*VO.java`（响应模型）。
 >
 > 目标：让 **Apifox Helper（IDEA 插件）** 能把 Javadoc 直接解析成「目录 / 接口名 / 参数说明 / 响应模型字段说明」，
-> 做到**代码即文档**——改代码时顺手改注释，Apifox 里点一下「重新解析」即可同步，不需要手工维护接口文档。
+> 做到 **代码即文档**——改代码时顺手改注释，Apifox 里点一下「重新解析」即可同步，不需要手工维护接口文档。
 
 ---
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.aid.mapper.AidFundItemMapper">
+<mapper namespace="com.kk.stumanager.modules.aid.mapper.AidFundItemMapper">
 
     <!-- 编辑用 update 只更新"可编辑字段"（status 不在其列——状态只能走状态机）；
          查询统一 deleted=0（软删不可见）；动态 <if> 拼条件（可空条件不拼 WHERE 子句）。 -->

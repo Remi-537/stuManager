@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.student.mapper.EduClassMapper">
+<mapper namespace="com.kk.stumanager.modules.student.mapper.EduClassMapper">
 
     <!-- 联查列：班级 → 学院（college_name）、班级 → 专业（major_name）、辅导员（counselor_name，第 9 课） -->
     <sql id="classVoColumns">
@@ -10,7 +10,7 @@
     </sql>
 
     <!-- 分页查询：keyword 模糊 编码/名称；collegeId / majorId / grade 精确过滤；deleted 条件式 -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.student.vo.EduClassVO">
         SELECT <include refid="classVoColumns"/>
         FROM edu_class c
         LEFT JOIN edu_college co ON co.id = c.college_id
@@ -49,7 +49,7 @@
          下拉要「全量 + 输入即模糊匹配」，不能复用 findByQuery——那里 pageSize 会被 Service 收敛到 100，
          全校班级超 100 时下拉会静默截断。联查列与 findByQuery 完全一致（学院名/专业名/辅导员名）。
          排序：学院 → 专业 → 年级 → 班级编码（与 findByQuery 的分组口径一致，下拉顺序稳定可预期）。 -->
-    <select id="findAllOptions" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+    <select id="findAllOptions" resultType="com.kk.stumanager.modules.student.vo.EduClassVO">
         SELECT <include refid="classVoColumns"/>
         FROM edu_class c
         LEFT JOIN edu_college co ON co.id = c.college_id
@@ -60,7 +60,7 @@
     </select>
 
     <!-- 按主键查询（联查带名称，只查未删除） -->
-    <select id="findById" resultType="com.kk.stumanager.module.student.vo.EduClassVO">
+    <select id="findById" resultType="com.kk.stumanager.modules.student.vo.EduClassVO">
         SELECT <include refid="classVoColumns"/>
         FROM edu_class c
         LEFT JOIN edu_college co ON co.id = c.college_id

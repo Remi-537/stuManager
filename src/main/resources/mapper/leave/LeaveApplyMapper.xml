@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.leave.mapper.LeaveApplyMapper">
+<mapper namespace="com.kk.stumanager.modules.leave.mapper.LeaveApplyMapper">
 
     <!-- 第 11 课：请假申请 Mapper XML（手写 SQL，单表）。
          resultType 写短名 LeaveApply：application.yml 的 type-aliases-package 已包含 leave 实体包。
@@ -23,7 +23,7 @@
 
     <!-- 某学生的申请分页（最新在前；JOIN 字典表带出类型文案——"编码入库、文案出库"，
          联表字段装不进实体，返回类型用 VO，全限定名） -->
-    <select id="findPageByStudentId" resultType="com.kk.stumanager.module.leave.vo.LeaveApplyVO">
+    <select id="findPageByStudentId" resultType="com.kk.stumanager.modules.leave.vo.LeaveApplyVO">
         SELECT l.id, l.student_id, l.leave_type, d.dict_label AS leave_type_text,
                l.start_time, l.end_time, l.days, l.reason, l.status,
                l.create_time
@@ -44,7 +44,7 @@
     <!-- ===== 第 12 课：审批列表 ===== -->
 
     <!-- 审批列表分页：JOIN 学生（姓名）、班级（名称+学院，数据权限范围条件）、字典（类型文案） -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.leave.vo.LeaveApplyVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.leave.vo.LeaveApplyVO">
         SELECT l.id, l.student_id, s.name AS student_name, c.class_name,
                l.leave_type, d.dict_label AS leave_type_text,
                l.start_time, l.end_time, l.days, l.reason, l.status,

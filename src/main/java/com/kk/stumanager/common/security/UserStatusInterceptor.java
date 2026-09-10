@@ -2,8 +2,8 @@ package com.kk.stumanager.common.security;
 
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.stp.StpUtil;
-import com.kk.stumanager.module.system.entity.SysUser;
-import com.kk.stumanager.module.system.mapper.SysUserMapper;
+import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.mapper.SysUserMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;

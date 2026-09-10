@@ -1,0 +1,51 @@
+package com.kk.stumanager.modules.student.dto;
+
+import com.alibaba.excel.annotation.ExcelProperty;
+import lombok.Data;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 学生导入结果
+ *
+ * 随导入接口返回的响应体（POST /student/import 的 data），**不忽略**——
+ * 前端拿到后展示「成功 N 行、失败 M 行 + 逐行失败原因」。
+ * 失败绝不让整个导入中断：把每行错误收集起来一次返回，管理员照着错误明细改 Excel 重导即可。
+ */
+@Data
+public class StuStudentImportResult {
+
+    private int total;      // 数据总行数（不含表头）
+    private int success;    // 成功建档数（dry-run 模式下 = 校验通过行数）
+    private int fail;       // 失败行数
+
+    /** 失败明细列表，无失败时为空列表 */
+    private List<ImportError> errors = new ArrayList<>();
+
+    /** 记一行导入错误 */
+    public void addError(int rowNum, String studentNo, String reason) {
+        ImportError e = new ImportError();
+        e.setRowNum(rowNum);
+        e.setStudentNo(studentNo);
+        e.setReason(reason);
+        this.errors.add(e);
+    }
+
+    /**
+     * 一行导入错误。
+     *
+     * 校验报告「导入校验报告.xlsx」的一行：行号 / 学号 / 失败原因。
+     */
+    @Data
+    public static class ImportError {
+        @ExcelProperty("行号")
+        private int rowNum;        // 出错的是 Excel 第几行（表头算第 1 行，数据从第 2 行起）
+
+        @ExcelProperty("学号")
+        private String studentNo;  // 该行学号（学号本身错了就原样返回，方便用户定位）
+
+        @ExcelProperty("失败原因")
+        private String reason;     // 失败原因（业务校验抛出的 message）
+    }
+}

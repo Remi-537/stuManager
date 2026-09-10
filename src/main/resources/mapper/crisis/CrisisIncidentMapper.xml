@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.crisis.mapper.CrisisIncidentMapper">
+<mapper namespace="com.kk.stumanager.modules.crisis.mapper.CrisisIncidentMapper">
 
     <!-- 第 26 课：突发事件 Mapper XML。
          【知识点：<sql> 片段复用】列表、计数、三条统计共用同一套筛选/范围条件，
@@ -46,7 +46,7 @@
     </select>
 
     <!-- 详情：JOIN 学生/班级/学院/上报人（时间线与总结由 Service 另查两张表） -->
-    <select id="findDetailById" resultType="com.kk.stumanager.module.crisis.vo.CrisisIncidentDetailVO">
+    <select id="findDetailById" resultType="com.kk.stumanager.modules.crisis.vo.CrisisIncidentDetailVO">
         SELECT i.id, i.incident_no, i.incident_type, i.incident_level, i.title, i.occur_time, i.location,
                i.description, i.student_id, s.name AS student_name, cl.class_name, co.college_name,
                i.involve_student_ids, i.reporter_id, u.real_name AS reporter_name, i.report_time,
@@ -60,7 +60,7 @@
     </select>
 
     <!-- 列表：action_count 用相关子查询带出处置进度 -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.crisis.vo.CrisisIncidentVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.crisis.vo.CrisisIncidentVO">
         SELECT i.id, i.incident_no, i.incident_type, i.incident_level, i.title, i.occur_time, i.location,
                i.student_id, s.name AS student_name, cl.class_name, co.college_name,
                i.reporter_id, u.real_name AS reporter_name, i.report_time, i.status, i.conclusion, i.create_time,
@@ -102,7 +102,7 @@
 
     <!-- ===== 统计：三条 GROUP BY，共用 scope 片段 ===== -->
 
-    <select id="countGroupByType" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+    <select id="countGroupByType" resultType="com.kk.stumanager.modules.crisis.vo.CrisisStatsItemVO">
         SELECT CAST(i.incident_type AS CHAR) AS code, COUNT(*) AS `count`
         FROM crisis_incident i
         LEFT JOIN stu_student s ON s.id = i.student_id
@@ -113,7 +113,7 @@
         ORDER BY COUNT(*) DESC, i.incident_type ASC
     </select>
 
-    <select id="countGroupByLevel" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+    <select id="countGroupByLevel" resultType="com.kk.stumanager.modules.crisis.vo.CrisisStatsItemVO">
         SELECT CAST(i.incident_level AS CHAR) AS code, COUNT(*) AS `count`
         FROM crisis_incident i
         LEFT JOIN stu_student s ON s.id = i.student_id
@@ -124,7 +124,7 @@
         ORDER BY i.incident_level ASC
     </select>
 
-    <select id="countGroupByCollege" resultType="com.kk.stumanager.module.crisis.vo.CrisisStatsItemVO">
+    <select id="countGroupByCollege" resultType="com.kk.stumanager.modules.crisis.vo.CrisisStatsItemVO">
         SELECT CAST(i.college_id AS CHAR) AS code, COALESCE(co.college_name, '未知学院') AS name,
                COUNT(*) AS `count`
         FROM crisis_incident i

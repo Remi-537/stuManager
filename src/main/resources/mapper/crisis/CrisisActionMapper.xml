@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.crisis.mapper.CrisisActionMapper">
+<mapper namespace="com.kk.stumanager.modules.crisis.mapper.CrisisActionMapper">
 
     <!-- 第 26 课：处置过程 Mapper XML。整个文件只有 insert + select——
          处置记录是审计证据，改/删的 SQL 根本不写。 -->
@@ -11,7 +11,7 @@
     </insert>
 
     <!-- 时间线：按处置时间正序（前端 el-timeline 直接渲染）；JOIN 带出执行人姓名 -->
-    <select id="findByIncidentId" resultType="com.kk.stumanager.module.crisis.vo.CrisisActionVO">
+    <select id="findByIncidentId" resultType="com.kk.stumanager.modules.crisis.vo.CrisisActionVO">
         SELECT a.id, a.incident_id, a.action_time, a.measure, a.executor_id,
                u.real_name AS executor_name, a.effect, a.create_time
         FROM crisis_action a

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.party.mapper.PartyProfileMapper">
+<mapper namespace="com.kk.stumanager.modules.party.mapper.PartyProfileMapper">
 
     <!-- 第 17 课：档案 Mapper（SQL 已代建——语句 id 就是接口方法名） -->
 
@@ -10,7 +10,7 @@
     </insert>
 
     <!-- 分页：学生 JOIN stu_student，教师 JOIN sys_user；姓名/学院取两者之一（第 29 课整改 18） -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.party.vo.PartyProfileVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.party.vo.PartyProfileVO">
         SELECT p.id, p.student_id, p.person_type, p.user_id,
                COALESCE(s.name, u.real_name) AS person_name,
                s.name AS student_name, cl.class_name,

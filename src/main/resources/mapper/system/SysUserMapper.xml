@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- SQL 与 Java 分离：所有 SQL 集中在这里，Mapper 接口只保留方法签名 -->
-<mapper namespace="com.kk.stumanager.module.system.mapper.SysUserMapper">
+<mapper namespace="com.kk.stumanager.modules.system.mapper.SysUserMapper">
 
     <!-- 公共查询列片段（<sql>+<include> 可被多处复用） -->
     <sql id="userColumns">

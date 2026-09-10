@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.disc.mapper.DiscCaseMapper">
+<mapper namespace="com.kk.stumanager.modules.disc.mapper.DiscCaseMapper">
 
     <!-- 第 13 课：违纪事件 Mapper XML。
          【知识点①】resultType 用 VO 全限定名：联表字段装不进实体，返回类型放宽到 VO（架构文档 9.3）；
@@ -14,7 +14,7 @@
     </insert>
 
     <!-- 分页查询：三表 JOIN（学生/班级/登记人）+ 决定 LEFT JOIN + 数据权限范围条件 -->
-    <select id="findByQuery" resultType="com.kk.stumanager.module.disc.vo.DiscCaseVO">
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.disc.vo.DiscCaseVO">
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
                c.status, c.create_time,
@@ -63,7 +63,7 @@
     </select>
 
     <!-- 按主键查询（联表，只查未删除） -->
-    <select id="findById" resultType="com.kk.stumanager.module.disc.vo.DiscCaseVO">
+    <select id="findById" resultType="com.kk.stumanager.modules.disc.vo.DiscCaseVO">
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
                c.status, c.create_time,

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.leave.mapper.LeaveApproveMapper">
+<mapper namespace="com.kk.stumanager.modules.leave.mapper.LeaveApproveMapper">
 
     <!-- 落一条审批记录（只增不改不删——审批留痕） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

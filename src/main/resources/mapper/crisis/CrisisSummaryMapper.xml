@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.crisis.mapper.CrisisSummaryMapper">
+<mapper namespace="com.kk.stumanager.modules.crisis.mapper.CrisisSummaryMapper">
 
     <!-- 第 26 课：处置总结 Mapper XML。一对一关系（uk_incident），
          Service 先查后决定 insert/update——XML 侧只管两条明确的写语句。 -->
@@ -25,7 +25,7 @@
     </update>
 
     <!-- 详情展示：JOIN 带出总结人姓名 -->
-    <select id="findByIncidentId" resultType="com.kk.stumanager.module.crisis.vo.CrisisSummaryVO">
+    <select id="findByIncidentId" resultType="com.kk.stumanager.modules.crisis.vo.CrisisSummaryVO">
         SELECT s.id, s.incident_id, s.cause_analysis, s.handling_process, s.lesson, s.improvement,
                s.summary_by, u.real_name AS summary_by_name, s.summary_time, s.create_time
         FROM crisis_summary s

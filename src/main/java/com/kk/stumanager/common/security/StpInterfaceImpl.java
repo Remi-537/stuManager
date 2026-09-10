@@ -1,10 +1,10 @@
 package com.kk.stumanager.common.security;
 
 import cn.dev33.satoken.stp.StpInterface;
-import com.kk.stumanager.module.system.entity.SysUser;
-import com.kk.stumanager.module.system.mapper.SysUserMapper;
-import com.kk.stumanager.module.system.service.SysMenuService;
-import com.kk.stumanager.module.system.service.SysUserService;
+import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.mapper.SysUserMapper;
+import com.kk.stumanager.modules.system.service.SysMenuService;
+import com.kk.stumanager.modules.system.service.SysUserService;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

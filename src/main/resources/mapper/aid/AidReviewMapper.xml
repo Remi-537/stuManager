@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.kk.stumanager.module.aid.mapper.AidReviewMapper">
+<mapper namespace="com.kk.stumanager.modules.aid.mapper.AidReviewMapper">
 
     <!-- 评审表只有 insert + 按业务查——没有 update/delete（留痕铁律）；
          findByBiz 按 id 正序 = 评审时间线（先班级后学院后学校）。 -->
