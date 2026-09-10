@@ -8,12 +8,12 @@ import lombok.Data;
 /**
  * 提交申诉入参。
  *
- * 说明：申诉对象只能是"本人已生效"的处分决定，身份与状态由 Service 校验。
+ * 申诉对象只能是本人已生效的处分决定，身份与状态由 Service 校验。
  */
 @Data
 public class DiscAppealCreate {
 
-    /** 被申诉的处分决定 ID（必填，取值 ≥1，须为本人"已生效"的处分决定） */
+    /** 被申诉的处分决定 ID（必填，须为本人已生效的处分决定） */
     @NotNull(message = "被申诉的处分决定不能为空")
     private Long decisionId;
 

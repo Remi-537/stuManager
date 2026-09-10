@@ -7,7 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 班级导入结果（照抄 StuStudentImportResult，第 10 课作业 4）。
+ * 班级导入结果
+ *
+ * 随导入接口返回的响应体（POST /edu/class/import 的 data），**不忽略**。
+ * 结构与 StuStudentImportResult 一致：成功/失败行数 + 逐行失败原因。
  */
 @Data
 public class EduClassImportResult {

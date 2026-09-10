@@ -48,15 +48,16 @@ public class EduCollegeController {
     }
 
     /**
-     * 学院下拉选项（登录即可，供业务页面筛选/表单使用）
+     * 查询学院下拉选项
+     *
+     * 登录即可，供业务页面筛选/表单使用。
      *
      * 权限要求：仅需登录。**不要用 system:college:list 替代**——那是"系统管理"菜单权限，
      * 业务角色（辅导员/书记/院长/学生）没有它，若业务页调分页接口会在控制台弹"无权限"。
      *
-     * 无请求参数（无路径参数、无 query 参数、无请求体；分页固定取前 500 条，但 Service 分页上限收敛为 100）。
+     * 无请求参数（无路径参数、无 query 参数、无请求体）；最多返回 100 条。
      *
-     * @return 统一返回体，data 为学院列表（最多 100 条——传 500 被 Service 分页上限收敛，元素为 {@code EduCollegeVO}）
-     * @apiNote GET /edu/college/options（需登录）
+     * @return 统一返回体，data 为学院列表（最多 100 条，元素为 `EduCollegeVO`）
      */
     @SaCheckLogin
     @GetMapping("/options")
@@ -75,11 +76,8 @@ public class EduCollegeController {
      * 权限要求：需登录且拥有 system:college:list 权限。
      *
      * @param query 分页查询条件（所有字段可空）：keyword 学院编码/名称模糊匹配；pageNum 页码（默认 1）；
-     *              pageSize 每页条数（默认 10）；deleted 删除状态（0正常 1已删除）——
-     *              注意：Service 对 page/export 无条件 setDeleted(0)，学院的回收站视图与恢复入口当前未实现，
-     *              因此传 deleted=1 查不到已软删学院（软删数据只能靠硬删接口处理）
-     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code EduCollegeVO} 列表
-     * @apiNote GET /edu/college/page?keyword=计算机（需登录且拥有 system:college:list 权限）
+     *              pageSize 每页条数（默认 10）；deleted 删除状态（0正常 1已删除；当前接口仅返回未删除数据）
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 `EduCollegeVO` 列表
      */
     @SaCheckPermission("system:college:list")
     @GetMapping("/page")
@@ -97,8 +95,7 @@ public class EduCollegeController {
      * 权限要求：需登录且拥有 system:college:list 权限。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
-     * @return 统一返回体，data 为 {@code EduCollegeVO}；不存在时 code=404
-     * @apiNote GET /edu/college/{id}（需登录且拥有 system:college:list 权限）
+     * @return 统一返回体，data 为 `EduCollegeVO`；不存在时 code=404
      */
     @SaCheckPermission("system:college:list")
     @GetMapping("/{id}")
@@ -113,10 +110,9 @@ public class EduCollegeController {
      *
      * 权限要求：需登录且拥有 system:college:add 权限。
      *
-     * @param dto 学院入参（JSON，字段详见 {@code EduCollegeCreate}）：collegeCode 编码（必填，2~20 位，
+     * @param dto 学院入参（JSON，字段详见 `EduCollegeCreate`）：collegeCode 编码（必填，2~20 位，
      *            全局唯一）；collegeName 名称（必填，≤50 字）；sort 排序（可空，默认 0）；status 状态（0正常 1停用，默认 0）
      * @return 统一返回体，data 为新学院 ID；编码已存在时 code=400
-     * @apiNote POST /edu/college（需登录且拥有 system:college:add 权限）
      */
     @SaCheckPermission("system:college:add")
     @OperationLog(module = "学院管理", action = "新增学院")
@@ -136,7 +132,6 @@ public class EduCollegeController {
      * @param dto 学院入参（JSON，字段同新增）：collegeCode 编码仅作占位、不生效；
      *            collegeName 名称（必填）、sort 排序（可空）、status 状态（可空）按需覆盖
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /edu/college/{id}（需登录且拥有 system:college:update 权限）
      */
     @SaCheckPermission("system:college:update")
     @OperationLog(module = "学院管理", action = "修改学院")
@@ -149,13 +144,14 @@ public class EduCollegeController {
     }
 
     /**
-     * 删除学院（逻辑删除）
+     * 软删除学院
      *
-     * 权限要求：需登录且拥有 system:college:delete 权限。手写 SQL 软删（deleted=1）；学院下存在专业时 code=400。
+     * 逻辑删除：仅标记删除状态，记录仍保留。
+     *
+     * 权限要求：需登录且拥有 system:college:delete 权限。学院下存在专业时 code=400。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /edu/college/{id}（需登录且拥有 system:college:delete 权限）
      */
     @SaCheckPermission("system:college:delete")
     @OperationLog(module = "学院管理", action = "删除学院")
@@ -167,13 +163,14 @@ public class EduCollegeController {
     }
 
     /**
-     * 彻底删除学院（物理删除，无需先软删除）
+     * 彻底删除学院
+     *
+     * 物理删除，无需先软删除。
      *
      * 权限要求：需登录且拥有 system:college:delete 权限。操作不可恢复，前端需弹窗二次确认；学院下存在专业时 code=400。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /edu/college/{id}/hard（需登录且拥有 system:college:delete 权限）
      */
     @SaCheckPermission("system:college:delete")
     @OperationLog(module = "学院管理", action = "彻底删除学院")

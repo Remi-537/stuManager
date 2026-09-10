@@ -14,20 +14,20 @@ import java.time.LocalDateTime;
 @Data
 public class SysDictTypeVO {
 
-    /** 主键 ID（来自 sys_dict_type.id，不会为 null） */
+    /** 主键 ID */
     private Long id;
-    /** 类型编码（来自 sys_dict_type.dict_code，全局唯一，不会为 null）：如 gender / user_status / leave_type；业务引用键，不可修改 */
+    /** 类型编码（全局唯一，不可修改）：如 gender / leave_type */
     private String dictCode;
-    /** 类型名称（来自 sys_dict_type.dict_name，不会为 null）：如 性别 */
+    /** 类型名称（如 性别） */
     private String dictName;
-    /** 状态：0正常 1停用（来自 sys_dict_type.status，不会为 null；列表查询未按状态过滤，停用类型也会返回） */
+    /** 状态：0正常 1停用（列表查询未按状态过滤） */
     private Integer status;
-    /** 备注（来自 sys_dict_type.remark，可为 null） */
+    /** 备注（可空） */
     private String remark;
-    /** 创建时间（来自 sys_dict_type.create_time，不会为 null）：格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，序列化为 ISO-8601） */
+    /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
     private LocalDateTime createTime;
 
-    /** 实体 -> VO 转换（照 SysRoleVO.from 抄） */
+    /** 实体 -> VO 转换 */
     public static SysDictTypeVO from(SysDictType dictType) {
         SysDictTypeVO vo = new SysDictTypeVO();
         BeanUtils.copyProperties(dictType, vo);

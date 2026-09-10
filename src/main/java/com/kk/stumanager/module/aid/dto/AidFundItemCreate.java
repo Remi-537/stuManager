@@ -14,8 +14,7 @@ import java.time.LocalDate;
 
 /**
  * 资助项目创建/编辑入参。
- * 【金额契约】@DecimalMin("0.01") 必须为正；@Digits(integer=8, fraction=2)
- * 与数据库 DECIMAL(10,2) 两端同守一条契约——超限在请求期就拦下，不进库。
+ * 金额必须为正，整数最多 8 位、小数最多 2 位，超限在请求期即拦下。
  */
 @Data
 public class AidFundItemCreate {
@@ -25,7 +24,7 @@ public class AidFundItemCreate {
     @Size(max = 100, message = "项目名称最长 100 个字符")
     private String itemName;
 
-    /** 项目类型（必填，字典 fund_type：grant助学金 / inspire励志奖学金 / subsidy困难补助 / reduction学费减免 / loan助学贷款，≤50 字符） */
+    /** 项目类型（必填，字典 fund_type：grant助学金/inspire励志奖学金/subsidy困难补助/reduction学费减免/loan助学贷款，≤50 字符） */
     @NotBlank(message = "项目类型不能为空")
     @Size(max = 50, message = "项目类型最长 50 个字符")
     private String fundType;
@@ -47,7 +46,7 @@ public class AidFundItemCreate {
     @Digits(integer = 8, fraction = 2, message = "金额整数最多 8 位、小数最多 2 位")
     private BigDecimal amount;
 
-    /** 所需困难等级（可空，字典 difficulty_level：special特别困难 / comparative比较困难 / general一般困难；null=不限，≤50 字符） */
+    /** 所需困难等级（可空，字典 difficulty_level：special特别困难/comparative比较困难/general一般困难；null=不限，≤50 字符） */
     @Size(max = 50, message = "困难等级编码最长 50 个字符")
     private String difficultyLevel;
 
@@ -55,7 +54,7 @@ public class AidFundItemCreate {
     @NotNull(message = "申请开始日期不能为空")
     private LocalDate startDate;
 
-    /** 申请截止日期（必填，格式 yyyy-MM-dd；不能早于 startDate，否则 code=400） */
+    /** 申请截止日期（必填，格式 yyyy-MM-dd，不能早于 startDate） */
     @NotNull(message = "申请截止日期不能为空")
     private LocalDate endDate;
 

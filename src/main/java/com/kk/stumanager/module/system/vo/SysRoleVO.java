@@ -14,19 +14,19 @@ import java.time.LocalDateTime;
 @Data
 public class SysRoleVO {
 
-    /** 主键 ID（来自 sys_role.id，不会为 null） */
+    /** 主键 ID */
     private Long id;
-    /** 角色编码（来自 sys_role.role_code，全局唯一，不会为 null）：admin管理员 / dean院长 / secretary学工书记 / counselor辅导员 / student_admin学生管理员 / student学生 */
+    /** 角色编码：admin管理员/dean院长/secretary学工书记/counselor辅导员/student_admin学生管理员/student学生 */
     private String roleCode;
-    /** 角色名称（来自 sys_role.role_name，不会为 null） */
+    /** 角色名称 */
     private String roleName;
-    /** 显示排序（来自 sys_role.sort，不会为 null；列表按此升序） */
+    /** 显示排序（列表按此升序） */
     private Integer sort;
-    /** 状态：0正常 1停用（来自 sys_role.status，不会为 null） */
+    /** 状态：0正常 1停用 */
     private Integer status;
-    /** 备注（来自 sys_role.remark，可为 null） */
+    /** 备注（可空） */
     private String remark;
-    /** 创建时间（来自 sys_role.create_time，不会为 null）：格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，序列化为 ISO-8601） */
+    /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
     private LocalDateTime createTime;
 
     /**

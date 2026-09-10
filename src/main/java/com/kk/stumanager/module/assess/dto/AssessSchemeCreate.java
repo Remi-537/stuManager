@@ -12,9 +12,10 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 测评方案创建/编辑入参。
- * 指标+权重一起提交（整批重建：编辑 = 删旧权重 + 批量插新）；
- * 启用时由 Service 校验全部叶子权重之和 = 100（DTO 校验不了跨行规则）。
+ * 测评方案创建/编辑入参
+ *
+ * 指标与权重一起提交（整批重建：编辑 = 删旧权重 + 批量插新）；
+ * 启用时由 Service 校验全部叶子权重之和 = 100。
  */
 @Data
 public class AssessSchemeCreate {
@@ -37,7 +38,7 @@ public class AssessSchemeCreate {
     @NotNull(message = "打分开始日期不能为空")
     private LocalDate startDate;
 
-    /** 打分截止日期（必填；格式 yyyy-MM-dd，须晚于打分开始日期，启用时须晚于当天） */
+    /** 打分截止日期（必填；格式 yyyy-MM-dd，须晚于开始日期，启用时须晚于当天） */
     @NotNull(message = "打分截止日期不能为空")
     private LocalDate endDate;
 
@@ -55,7 +56,7 @@ public class AssessSchemeCreate {
         @NotNull(message = "指标不能为空")
         private Long indicatorId;
 
-        /** 权重（必填；百分数，如 12.50 = 12.5%；须大于 0，启用时校验全部叶子权重之和 = 100） */
+        /** 权重（必填，百分数，如 12.50 = 12.5%；须大于 0，启用时全部叶子之和须为 100） */
         @NotNull(message = "权重不能为空")
         @DecimalMin(value = "0.01", message = "权重必须大于 0")
         private BigDecimal weight;

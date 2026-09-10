@@ -7,9 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 站内消息实体：与 sys_message 表一一对应。
  *
- * 本课知识点（消息的不可变设计）：
- * title/content 只在 insert 时写入，之后永不 update——已读状态用单独的 is_read 列维护。
- * 好处：消息是"通知事实"，事实不可篡改；只有"读没读"这个接收人自己的状态是可变的。
+ * 标题与内容只在新增时写入、之后不可修改；已读状态单独维护。
  */
 @Data
 public class SysMessage {
@@ -17,7 +15,7 @@ public class SysMessage {
     /** 主键 */
     private Long id;
 
-    /** 接收人ID（→sys_user.id） */
+    /** 接收人 ID */
     private Long userId;
 
     /** 标题 */

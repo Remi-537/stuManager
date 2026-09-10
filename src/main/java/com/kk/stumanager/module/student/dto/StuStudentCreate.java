@@ -13,13 +13,12 @@ import java.time.LocalDate;
  *
  * 新增（POST /student）与编辑（PUT /student/{id}）共用；编辑时 studentNo 不可改——它是业务引用键。
  *
- * 建档的连锁反应：学号 = 登录账号 username + 业务编号 user_no + 初始密码 123456 + 学生角色，
- * 由 Service 跨模块调用 system 模块完成（事务双写）。
+ * 建档的连锁反应：学号 = 登录账号 username + 初始密码 123456 + 学生角色，由 Service 跨模块完成（事务双写）。
  */
 @Data
 public class StuStudentCreate {
 
-    /** 学号：必填，3~50 个字符，全局唯一；同时作为登录账号 username 与业务编号 user_no（编辑时不可修改） */
+    /** 学号：必填，3~50 个字符，全局唯一；同时作为登录账号（编辑时不可修改） */
     @NotBlank(message = "学号不能为空")
     @Size(min = 3, max = 50, message = "学号长度需在 3~50 之间")
     private String studentNo;
@@ -49,10 +48,10 @@ public class StuStudentCreate {
     @Size(max = 100, message = "籍贯最长 100 个字符")
     private String nativePlace;
 
-    /** 所在班级 ID：可空（空=未分班）；Service 会校验班级存在；与 classCode 二选一，本字段优先 */
+    /** 所在班级 ID：可空（空=未分班）；与 classCode 二选一，本字段优先 */
     private Long classId;
 
-    /** 所在班级编码：可空，最长 20 位（Excel 导入按编码找班）；与 classId 二选一，classId 优先 */
+    /** 所在班级编码：可空，最长 20 位；与 classId 二选一，classId 优先 */
     @Size(max = 20, message = "班级编码最长 20 位")
     private String classCode;
 

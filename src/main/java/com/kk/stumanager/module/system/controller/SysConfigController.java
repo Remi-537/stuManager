@@ -56,9 +56,8 @@ public class SysConfigController {
      *
      * @param query 查询条件：keyword（可空，参数键/值模糊匹配）、pageNum（可空，默认 1）、
      *              pageSize（可空，默认 10，上限 100）
-     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysConfigVO} 列表
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 `SysConfigVO` 列表
      *         （id/configKey/configValue/remark/createTime；按 id 升序）
-     * @apiNote GET /system/config/page（需登录且拥有 system:config:list 权限）
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/page")
@@ -75,8 +74,7 @@ public class SysConfigController {
      * 权限要求：需登录且拥有 system:config:list 权限。
      *
      * @param id 参数 ID（路径参数，最小 1）
-     * @return 统一返回体，data 为 {@code SysConfigVO}（id/configKey/configValue/remark/createTime）；不存在时 code=404
-     * @apiNote GET /system/config/{id}（需登录且拥有 system:config:list 权限）
+     * @return 统一返回体，data 为 `SysConfigVO`（id/configKey/configValue/remark/createTime）；不存在时 code=404
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/{id}")
@@ -91,8 +89,7 @@ public class SysConfigController {
      * 权限要求：仅需登录（前端展示系统名称/默认页大小等配置）。
      *
      * @param configKey 参数键（路径参数，必填，如 system.name）
-     * @return 统一返回体，data 为 {@code SysConfigVO}（id/configKey/configValue/remark/createTime）；参数不存在时 code=404
-     * @apiNote GET /system/config/value/{configKey}（需登录）
+     * @return 统一返回体，data 为 `SysConfigVO`（id/configKey/configValue/remark/createTime）；参数不存在时 code=404
      */
     @SaCheckLogin
     @GetMapping("/value/{configKey}")
@@ -110,10 +107,9 @@ public class SysConfigController {
      *
      * 权限要求：需登录且拥有 system:config:add 权限。
      *
-     * @param dto 参数入参 {@code SysConfigCreate}：configKey 参数键（必填，2~50 位，全局唯一）、
+     * @param dto 参数入参 `SysConfigCreate`：configKey 参数键（必填，2~50 位，全局唯一）、
      *            configValue 参数值（必填，允许空字符串）、remark 备注（可空）
      * @return 统一返回体，data 为新参数 ID；键已存在时 code=400
-     * @apiNote POST /system/config（需登录且拥有 system:config:add 权限）
      */
     @SaCheckPermission("system:config:add")
     @OperationLog(module = "系统参数", action = "新增参数")
@@ -129,9 +125,8 @@ public class SysConfigController {
      * 权限要求：需登录且拥有 system:config:update 权限。参数键不可修改。
      *
      * @param id  参数 ID（路径参数，最小 1）
-     * @param dto 参数入参 {@code SysConfigCreate}：configValue/remark 生效；configKey 仍需按 2~50 位校验传入，但不参与更新
+     * @param dto 参数入参 `SysConfigCreate`：configValue/remark 生效；configKey 仍需按 2~50 位校验传入，但不参与更新
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /system/config/{id}（需登录且拥有 system:config:update 权限）
      */
     @SaCheckPermission("system:config:update")
     @OperationLog(module = "系统参数", action = "修改参数")
@@ -149,7 +144,6 @@ public class SysConfigController {
      *
      * @param id 参数 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /system/config/{id}（需登录且拥有 system:config:delete 权限）
      */
     @SaCheckPermission("system:config:delete")
     @OperationLog(module = "系统参数", action = "删除参数")

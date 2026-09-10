@@ -45,9 +45,8 @@ public class SysMessageController {
      * @param pageNum  页码（可选，≥1，默认 1）
      * @param pageSize 每页条数（可选，≥1，默认 10，上限 100）
      * @param read     已读筛选（可选，0 未读 / 1 已读；不传 = 全部）
-     * @return 统一返回体，data 为分页结果：total=本人消息总数，records=当前页 {@code SysMessage} 列表
+     * @return 统一返回体，data 为分页结果：total=本人消息总数，records=当前页 `SysMessage` 列表
      *         （id/userId/title/content/isRead/createTime；isRead=0 未读 / 1 已读，按 id 倒序）
-     * @apiNote GET /system/message/my/page?pageNum=1&pageSize=10&read=0
      */
     @SaCheckLogin
     @GetMapping("/my/page")
@@ -66,7 +65,6 @@ public class SysMessageController {
      * 权限要求：登录即可。
      *
      * @return 统一返回体，data 为本人未读消息数（Long，顶栏铃铛角标用）
-     * @apiNote GET /system/message/unread-count
      */
     @SaCheckLogin
     @GetMapping("/unread-count")
@@ -82,7 +80,6 @@ public class SysMessageController {
      *
      * @param id 消息 ID（路径参数，最小 1）
      * @return 统一返回体（data 恒为 null）；消息不存在时 code=404，非本人消息时 code=403
-     * @apiNote PUT /system/message/{id}/read
      */
     @SaCheckLogin
     @PutMapping("/{id}/read")
@@ -98,7 +95,6 @@ public class SysMessageController {
      * 权限要求：登录即可。
      *
      * @return 统一返回体（data 恒为 null）；仅把本人未读消息置为已读，无未读消息时也返回成功
-     * @apiNote PUT /system/message/read-all
      */
     @SaCheckLogin
     @PutMapping("/read-all")

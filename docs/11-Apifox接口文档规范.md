@@ -19,8 +19,8 @@
 | `@param` | 参数（路径/查询/表单/请求体）的**说明** | 按方法签名里的参数种类归类 |
 | `@return` | 接口**返回说明** | 业务含义 + 失败码 |
 | DTO/VO 字段的 `/** */` | 数据模型（Schema）的**字段说明** | 只解析 Javadoc，**不解析 `//` 行注释** |
-| `@apiNote` | 接口说明的补充（本项目的“接口速查行”） | 标签直取 |
 | `@Deprecated` / `@deprecated` | 接口的**已废弃**标记 | 标签直取 |
+| `@ignore` | 让插件**跳过**该模型/字段（easy-api 标签） | 标签直取，见 2.5 |
 
 **关键结论：字段说明必须写在 `/** */` 里，写成 `// xxx` Apifox 一律看不到。**
 
@@ -51,7 +51,7 @@ public class SysDictTypeController { ... }
 3. `@module` 必写，值统一 `学工管理系统`。
 4. 教学性注释（「第 X 课知识点」）**不要**放在 API 类/DTO 的 Javadoc 第一行；确需保留就放到业务说明之后的段落里。
 5. **不要用任何 HTML 标签**（`<p>`/`<ul>`/`<li>`/`<br>`/`<pre>`）：Apifox 按纯文本渲染，标签会原样显示成噪音。
-   分段直接用**空注释行**（` *`），列表用 `- ` 开头（Markdown 项目符号），代码/取值用 `{@code xxx}`。
+   分段直接用**空注释行**（` *`），列表用 `- ` 开头（Markdown 项目符号）。
 6. API 相关的 Javadoc（Controller/DTO/VO/Query）里**不要写 HTML 实体**（`&lt;`/`&gt;`/`&amp;`）：
    需要表达泛型就写「Long 列表」「Result 泛型」这类自然语言，别让 Apifox 显示成 `List&lt;Long&gt;`。
    （`common/*`、Mapper、Service 内部的教学注释不受此限，那里保留 `&lt;` 转义是为了 `mvn javadoc` 能正常解析。）
@@ -60,15 +60,14 @@ public class SysDictTypeController { ... }
 
 ```java
 /**
- * 分页查询字典类型                                  <-- 第一行：动宾式接口名
+ * 分页查询字典类型                                  <-- 第一行：动宾式接口名（≤15 汉字）
  *
  * 权限要求：需登录且拥有 system:dict:list 权限。      <-- 权限段落（本项目约定，保留）
  *
  * @param query 查询条件：keyword（可空，类型编码/名称模糊匹配）、pageNum（可空，默认 1）、
  *              pageSize（可空，默认 10，上限 100）
  * @param request HTTP 请求对象，不写 @param（见 2.5）
- * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictTypeVO} 列表
- * @apiNote GET /system/dict/type/page（需登录且拥有 system:dict:list 权限）
+ * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 `SysDictTypeVO` 列表
  */
 @SaCheckPermission("system:dict:list")
 @GetMapping("/page")
@@ -76,7 +75,7 @@ public Result<PageResult<SysDictTypeVO>> page(@ModelAttribute SysDictTypeQuery q
 ```
 
 规则：
-1. **第一行必须是动宾短语**，禁止「用户接口」「字典类型分页」这类名词短语。推荐动词：查询 / 新建 / 编辑 / 删除 / 提交 / 审批 / 发布 / 导入 / 导出 / 计算 / 锁定 / 启用 / 公示。
+1. **第一行必须是动宾短语且 ≤ 15 个汉字**，禁止「用户接口」「字典类型分页」这类名词短语，禁止把括号说明/`★`/「第 X 课」/URL 塞进第一行——那些信息下沉到描述段落。推荐动词：查询 / 新建 / 编辑 / 删除 / 提交 / 审批 / 发布 / 导入 / 导出 / 计算 / 锁定 / 启用 / 公示。
 2. **每一个方法参数都要有同名 `@param`**（`HttpServletRequest` / `HttpServletResponse` 除外），并在说明里点明参数种类：
    - 路径变量 → `（路径参数，必填，取值 ≥1）`
    - 查询对象 → `（查询参数，@ModelAttribute，字段见 XxxQuery）`
@@ -84,43 +83,56 @@ public Result<PageResult<SysDictTypeVO>> page(@ModelAttribute SysDictTypeQuery q
    - `@RequestBody` → `（JSON 请求体，@Valid 校验）` + 逐字段说明
 3. `@return` 不能写「返回结果」这种废话，必须写清：**data 里是什么**（VO 名 / 新 ID / 分页 `{total, records}` / 恒为 null）+ **业务失败码**。下载类接口写明「文件流写入 HttpServletResponse，无统一返回体，data 恒为 null」+ 文件名。
 4. 失败码以 `com.kk.stumanager.common.result.ErrorCode` 与 Service 实际抛出的 `BusinessException` 为准：**不存在 → 404，越权/数据范围外 → 403，状态机不允许/参数非法 → 400**。
-5. 接口下线不要直接删：先加 `@Deprecated` + Javadoc `@deprecated 原因，替代接口：…`。
+5. **不要写 `@apiNote`**（2025 版整改）：里面的 `GET /xxx/page` 路径由 `@RequestMapping` + `@GetMapping` 自动推导，属冗余；权限信息已写在描述段落的「权限要求」里。插件也不渲染这个标签，只会增加噪音。
+6. 接口下线不要直接删：先加 `@Deprecated` + Javadoc `@deprecated 原因，替代接口：…`。
 
 ### 2.3 DTO / VO 字段
 
-每个字段上方都要有一行 `/** */`，内容包含 **业务含义 + 取值范围/枚举 + 是否可空 + 数据来源**：
+每个字段上方都要有一行 `/** */`，**长度目标 ≤ 50 字**，只写「业务含义 + 枚举取值 + 必要标记」：
 
 ```java
-/** 学籍状态：0在读 1休学 2复学 3转学 4退学（来自 stu_student.status，不会为 null） */
+/** 学籍状态：0在读 1休学 2复学 3转学 4退学 */
 private Integer status;
 
-/** 学院名称（联表查询填充：edu_college.college_name，未关联时为 null） */
+/** 学院名称。联表带出，未关联时为 null */
 private String collegeName;
 
-/** 身份证号（已脱敏：保留前 6 位与后 4 位） */
+/** 身份证号。已脱敏：前4后4 */
 private String idCard;
 ```
 
-- 枚举值**必须去实体/枚举类/`db/init.sql` 的 `sys_dict_data` 里核对**，不能凭印象写。
+- 枚举值**必须去实体/枚举类/`db/init.sql` 的 `sys_dict_data` 里核对**，不能凭印象写，**一个取值都不能少**（这是 Apifox 里最有价值的信息；为保住枚举，个别字段可以超过 50 字）。
+- **不要写**：SQL/XML 片段、表名列名（`来自 stu_student.status`）、`不会为 null`、`DB 默认 0`、`applyScope`/`setDeleted(0)` 这类实现细节、教学标记（「第 X 课」）——它们对 API 使用者没有价值，只会让 Apifox 的模型表格变长变乱。
 - 时间字段写清格式：`格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，ISO-8601）`；纯日期 `yyyy-MM-dd`。
-- 类级 Javadoc 第一行也改成纯模型名（如「系统用户响应模型」），业务说明放 `<p>`。
+- 类级 Javadoc 第一行也改成纯模型名（如「系统用户响应模型」），业务说明放后面段落。
 - VO 不要加 `@module`。
 
 ### 2.4 内部字段（数据权限 / 分页）
 
-`XxxQuery` 里的这些字段**前端不传、由 Service 填充**，必须在注释里写清楚，避免前端误传：
+`XxxQuery` 里的这些字段**前端不传、由 Service 填充**，注释写成**固定短句 + `@ignore`**（让 Apifox 数据模型干净）：
 
-| 字段 | 注释约定 |
+| 字段 | 注释约定（`@ignore` 另起一行） |
 |---|---|
-| `offset` | `内部字段：前端勿传，Service 内部填充——LIMIT 偏移量 = (pageNum-1)*pageSize` |
-| `userId` | `内部字段：前端勿传，Service 内部填充——学生本人数据范围` |
-| `collegeId` | `内部字段：前端勿传，Service 内部填充——学院数据范围（dean/secretary 本院）` |
-| `classIds` | `内部字段：前端勿传，Service 内部填充——班级数据范围（counselor 本班）` |
-| `publishedOnly` / `publicizedOnly` | `内部字段：前端勿传，Service 内部填充——学生可见性过滤` |
-| `filterCollegeId` / `filterClassId` | `前端筛选条件（不会被数据权限 applyScope 覆盖）` |
+| `offset` | `内部字段（前端勿传，Service 填充）：偏移量` |
+| `userId` | `内部字段（前端勿传，Service 填充）：学生本人范围` |
+| `collegeId` | `内部字段（前端勿传，Service 填充）：本院范围` |
+| `classIds` | `内部字段（前端勿传，Service 填充）：本班范围` |
+| `deleted` | `内部字段（前端勿传，Service 填充）：逻辑删除` |
+| `publishedOnly` / `publicizedOnly` | `内部字段（前端勿传，Service 填充）：可见性过滤` |
+| `filterCollegeId` / `filterClassId` | `前端筛选条件（不会被数据范围覆盖）` —— **不加 `@ignore`**（前端真用） |
+
+**长度取舍**：内部字段带固定前缀后约 30~40 字属正常；含**全量字典码值**的字段（如 `fund_type` 五值）允许到 ~100 字——**枚举取值永远优先于字数**。
 
 > 坑位提醒：**空的数据范围必须落成不可能值（`-1L` / `[-1L]`），绝不能“不拼条件”**，
 > 否则会退化成“查全部”（见 `docs/04-踩坑记录.md` #22 / #28）。
+
+### 2.5 哪些类该加 `@ignore`（别搞反）
+
+| 类 | 加 `@ignore`？ | 原因 |
+|---|---|---|
+| EasyExcel **行模型**：`*Import`（读 Excel 的行）、`*Export`（写 Excel 的行） | ✅ 加 | 它们是文件的行结构，不是接口请求/响应模型，出现在「数据模型」里纯属噪音 |
+| 导入**结果**：`*ImportResult`（如 `StuStudentImportResult`、`AssessImportResult`） | ❌ **不加** | 它是 `POST /xxx/import` 的**响应体**（`Result<XxxImportResult>`），忽略后该接口的 data 模型会解析不出来 |
+| 实体（Entity）被当响应元素用时（如 `AssessRecord` 用于 `/assess/record/panel`） | ❌ 不加 | 它是真实响应模型，只是注释里不该写表名列名 |
 
 ### 2.5 不写 `@param` 的参数
 
@@ -198,13 +210,16 @@ PageResult<T>    { total: Long, records: T[] }
 ## 六、新增/修改接口时的维护清单
 
 1. 类上目录、`@module` 是否与菜单一致？
-2. 方法首行是不是动宾短语？每个参数是否有 `@param`（含参数种类、必填/可空、取值范围）？
-3. `@return` 是否写明 data 内容与失败码（404/403/400 别写反）？
-4. 新增/改名 DTO、VO 字段后，是否补了 `/** */` 字段说明（`//` 不算）？
-5. 内部字段是否标了「内部字段：前端勿传，Service 内部填充」？
-6. 枚举值是否回 `db/init.sql` / 枚举类核对过？
-7. 无法确证的地方写 `// TODO: [待确认]`，**不要编**。
-8. 改完执行 `mvn -q compile`，Apifox 里点「重新解析项目」。
+2. **方法首行是不是「纯动宾短语」且 ≤ 15 个汉字**？括号说明、`★`、教学标记（「第 X 课」）、数据范围长串，全部挪到首行后的描述段落。
+3. 每个参数是否有 `@param`（含参数种类、必填/可空、取值范围）？
+4. `@return` 是否写明 data 内容与失败码（404/403/400 别写反）？
+5. **字段注释是否 ≤ 50 字（内部字段 ≤ 30 字）**？只留「业务含义 + 枚举取值 + 标记」，**不要写** SQL/XML 片段、表名列名、`不会为 null`、`DB 默认 x`、`applyScope` 这类后端实现细节。
+6. 新增/改名 DTO、VO 字段后，是否补了 `/** */` 字段说明（`//` 不算）？
+7. 内部字段是否写成固定短句「内部字段（前端勿传，Service 填充）：…」并加 `@ignore`？
+8. EasyExcel 行模型（`*Import` / `*Export` / `*ImportResult`）是否在类级 Javadoc 加了 `@ignore`（避免污染「数据模型」树）？
+9. 枚举值是否回 `db/init.sql` / 枚举类核对过？枚举取值**一个都不能少**（这是 Apifox 里最有价值的信息）。
+10. 无法确证的地方写 `// TODO: [待确认]`，**不要编**。
+11. 改完执行 `mvn -q compile` + `tools/check-api-javadoc.ps1`，Apifox 里点「重新解析项目」。
 
 ---
 
@@ -227,3 +242,49 @@ PageResult<T>    { total: Long, records: T[] }
 | `phone` 全项目未脱敏（仅 `StuStudentVO.idCard` 做了保留前4后4） | **已修**：新增 `common/utils/MaskUtils`（`maskPhone` 前3后4 / `maskIdCard` 前4后4 / `isMasked` 写路径防污）。学生列表+详情、用户 `SysUserVO` 全部脱敏；**花名册导出按业务需要保留明文**（授权下载，辅导员要能联系学生） |
 | `AidDifficultyApplyQuery` 复用于「进行中申请去重」时必须显式 `setOffset(0L)`，否则 `LIMIT null` 触发 SQL 语法错 | 当前调用点已 `setOffset(0L)`；属脆弱写法，建议后续抽出统一分页助手 |
 | `AidApplicationVO.remark` 库列存在但无任何写入路径（恒 null）；`AidFundItemQuery.deleted` 字段已不参与 SQL | 已知，字段保留待定 |
+
+---
+
+## 八、两条同步通道 & 插件配置（重要）
+
+Apifox Helper 有**两条**把代码变成 Apifox 文档的通路，能力完全不同，**别混用**：
+
+| 你关心的 | 插件通道：右键 → Upload to Apifox | OpenAPI 通道：导出 OpenAPI 再导入 |
+|---|---|---|
+| 目录 | ✅ **类注释第一行**（`系统维护/专业管理`）+ `@module` | ❌ OpenAPI 规范里没有「目录」，只有 `tags` → 不带 `@Tag` 时**全部堆在根目录** |
+| 接口标题 | ✅ 方法注释第一行 | ⚠️ 取 `summary`，Javadoc 里的首行不一定被塞进 summary |
+| 数据模型名 | ✅ 按类名生成（一般就是 `StuStudentVO`） | ⚠️ 泛型嵌套会被拼成 `ResultPageResultStuStudentVO` 这类长名 |
+| 数据模型内容 | 同左（都是解析 Javadoc 字段注释） | 同左 |
+
+**结论：本项目走「插件通道」**（右键模块/Controller → Upload to Apifox）。
+如果一定要走 OpenAPI 通道，就必须补 `@Tag` / `@Operation(summary=…)` / `@Schema(name=…)` 这些标准注解——那是另一套做法，不要半途混用，否则会出现「有接口没目录」「同名接口互相覆盖」的问题。
+
+### 8.1 插件设置清单（按官方文档 + 本项目需要）
+
+| 设置项 | 怎么设 | 解决什么 |
+|---|---|---|
+| 忽略参数类型 | 加 `jakarta.servlet.http.HttpServletRequest`、`HttpServletResponse` | `options` / `checkImport` / `export` 不会把 request/response 当参数 |
+| 目录选择方式 | 右键 → Upload to Apifox → **弹窗里选项目或目录** | 官方已废弃「输入文字指定目录」，旧方式会产生空目录或同名接口消失 |
+| 数据模型位置 | 不用配 | 自动进「数据模型根目录」 |
+| 接口名称来源 | 确认为「方法注释第一行」 | 若设成了「类注释+方法注释」，标题就会变成「系统维护/专业管理-分页查询…」这种又长又复杂的串 |
+| 中文乱码 | 「更多设置项」→ Common → charset 逐个试 | 官方 FAQ：IDEA 控制台项目名乱码同因 |
+| 令牌测试/上传超时 | IDEA 设为**无代理** | 官方 FAQ：代理导致「网络连接超时」 |
+| 重新同步 | 选择**覆盖** Apifox 中的接口名/描述 | 否则改完注释后 Apifox 里还是旧的（长）标题 |
+
+### 8.2 `@ignore`：让插件跳过某些模型/字段
+
+`@ignore` 是插件内核 easy-api 的标签（本项目已在用同族的 `@module`），写在 Javadoc 里即可：
+
+```java
+/**
+ * @ignore EasyExcel 花名册导出行模型：不是接口请求/响应模型，不参与 API 文档
+ */
+public class StuStudentExport { ... }
+
+/** 内部字段（前端勿传，Service 填充）：本院数据范围
+ *  @ignore */
+private Long collegeId;
+```
+
+用途：**清理 Apifox「数据模型」树**（当前 8 个 EasyExcel 行模型 + 各 Query 的内部字段都属于噪音）。
+若同步后发现 `@ignore` 未生效，退路有三：① 插件设置里按类名/字段名忽略；② 加 Swagger 的 `@Schema(hidden = true)`（需引入 `io.swagger.core.v3:swagger-annotations-jakarta`，纯注解无 UI）；③ 建一个专门的内部查询 DTO。

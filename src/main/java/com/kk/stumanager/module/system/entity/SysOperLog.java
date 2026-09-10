@@ -15,13 +15,13 @@ public class SysOperLog {
     /** 操作人 ID（登录动作时为 null） */
     private Long userId;
 
-    /** 操作人账号（冗余存储，检索方便，免 join） */
+    /** 操作人账号（冗余存储便于检索） */
     private String username;
 
-    /** 模块名（来自 @OperationLog.module） */
+    /** 模块名（如 用户管理） */
     private String module;
 
-    /** 动作名（来自 @OperationLog.action） */
+    /** 动作名（如 新增用户） */
     private String action;
 
     /** 被调用方法：类名.方法名 */

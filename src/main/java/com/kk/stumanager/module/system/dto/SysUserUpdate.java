@@ -10,7 +10,7 @@ import lombok.Data;
  * 管理员编辑用户入参。
  *
  * 设计约定：
- * - 登录账号 username 不可修改（身份标识）；密码走独立的重置流程（后续课）；
+ * - 登录账号 username 不可修改（身份标识）；密码走独立的重置流程；
  * - userType/userNo 身份信息、status 状态、联系方式均可维护。
  */
 @Data
@@ -29,7 +29,7 @@ public class SysUserUpdate {
     @Size(max = 50, message = "业务编号最长 50 个字符")
     private String userNo;
 
-    /** 所属学院 ID（可空，须为正数；教师/管理岗归属，书记「本院」数据权限的依据，第 9 课增补） */
+    /** 所属学院 ID（可空，须为正数；教师/管理岗归属，书记「本院」数据范围的依据） */
     @Min(value = 1, message = "学院ID必须为正数")
     private Long collegeId;
 

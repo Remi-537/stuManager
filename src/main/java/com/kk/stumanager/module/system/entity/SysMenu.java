@@ -35,7 +35,7 @@ public class SysMenu {
     /** 显示排序：同层菜单按此升序排列 */
     private Integer sort;
 
-    /** 树形子菜单：非数据库列！SQL 不查它，只在 Service 拼树时填充（初始化空列表防 NPE） */
+    /** 树形子菜单（非数据库列，拼树时填充；初始化空列表防 NPE） */
     private List<SysMenu> children = new ArrayList<>();
 
     /** 创建时间 */

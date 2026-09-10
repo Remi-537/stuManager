@@ -40,8 +40,7 @@ public class SysMenuController {
      *
      * 权限要求：需登录且拥有 system:role:assign 权限。
      *
-     * @return 统一返回体；成功时 code=200 且 data 为 {@code SysMenuVO} 树形列表（节点字段 id/parentId/menuName/menuType/path/perms/sort/createTime，根节点 parentId=0，子节点递归嵌套在 children 中）
-     * @apiNote GET /system/menu/tree（需登录且拥有 system:role:assign 权限）
+     * @return 统一返回体；成功时 code=200 且 data 为 `SysMenuVO` 树形列表（节点字段 id/parentId/menuName/menuType/path/perms/sort/createTime，根节点 parentId=0，子节点递归嵌套在 children 中）
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/tree")
@@ -57,7 +56,6 @@ public class SysMenuController {
      *
      * @param roleId 角色 ID（路径参数，必填）
      * @return 统一返回体；成功时 code=200 且 data 为菜单 ID 列表（如 [1,2,4]；角色未分配任何菜单时为空数组）
-     * @apiNote GET /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @GetMapping("/role-menu/{roleId}")
@@ -74,7 +72,6 @@ public class SysMenuController {
      * @param roleId  角色 ID（路径参数，必填）
      * @param menuIds 菜单 ID 列表（JSON 请求体数组，必填且不能为空，覆盖式写入）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；菜单 ID 列表为空时 code=400（防误清空）
-     * @apiNote PUT /system/menu/role-menu/{roleId}（需登录且拥有 system:role:assign 权限）
      */
     @SaCheckPermission("system:role:assign")
     @PutMapping("/role-menu/{roleId}")

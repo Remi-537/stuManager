@@ -5,7 +5,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 字典类型新增/修改入参（新增与修改共用；修改时字典编码不可变更）。
+ * 字典类型新增/修改入参
+ *
+ * 新增与修改共用；修改时字典编码不可变更。
  */
 @Data
 public class SysDictTypeCreate {

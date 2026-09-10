@@ -8,6 +8,10 @@ import lombok.Data;
  *
  * 与导入行模型的区别：导出是给「人」看的，性别/学籍状态要翻译成中文文案，
  * 而不是数据库里的 0/1 编码——「编码入库、文案出库」原则。
+ *
+ * 非 API 模型：EasyExcel 的行模型（Excel 读写用），不是接口的请求/响应模型，不进入 Apifox 数据模型。
+ *
+ * @ignore
  */
 @Data
 public class StuStudentExport {

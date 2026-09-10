@@ -9,7 +9,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * 管理员新增用户入参（第 27 课补齐）。
+ * 管理员新增用户入参。
  *
  * 【与 SysUserRegister 的区别】
  *   register 是"自助注册"：只给账号密码，身份固定学生（userType=2），公开接口；

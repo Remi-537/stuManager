@@ -10,15 +10,19 @@ import lombok.Data;
 @Data
 public class SysConfigQuery {
 
-    /** 关键字（可空=不限制）：参数键 / 参数值，来自 sys_config.config_key、config_value 的 LIKE 模糊匹配 */
+    /** 关键字（可空=不限制）：参数键 / 参数值模糊匹配 */
     private String keyword;
 
-    /** 页码（可空，Service 默认 1；取值范围 ≥1，小于 1 时收敛为 1） */
+    /** 页码（可空，默认 1，取值 ≥1） */
     private Integer pageNum;
 
-    /** 每页条数（可空，Service 默认 10；取值范围 ≥1，小于 1 时收敛为 10，大于 100 时收敛为 100） */
+    /** 每页条数（可空，默认 10，取值 1~100） */
     private Integer pageSize;
 
-    /** 内部字段：前端勿传，Service 内部填充——LIMIT 偏移量 = (pageNum-1)*pageSize；Mapper 仅在 pageSize != null 时拼 LIMIT #{offset}, #{pageSize}（包装类型：空串绑 null 不报错——踩坑教训） */
+    /**
+     * 内部字段（前端勿传，Service 填充）：分页偏移量
+     *
+     * @ignore
+     */
     private Long offset;
 }

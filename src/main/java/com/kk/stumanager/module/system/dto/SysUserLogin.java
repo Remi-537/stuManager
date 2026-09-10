@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 /**
- * 登录入参（放 dto 包，类名用动作词 Login，不带 DTO 后缀）。
+ * 登录入参
  */
 @Data
 public class SysUserLogin {

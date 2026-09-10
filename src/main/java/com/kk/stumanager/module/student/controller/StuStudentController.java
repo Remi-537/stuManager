@@ -64,11 +64,10 @@ public class StuStudentController {
      * @param query 分页查询条件（所有字段可空）：keyword 姓名/学号/账号模糊匹配；classId 班级 ID；
      *              filterCollegeId 学院筛选、filterClassId 班级筛选（前端筛选推荐用这两个，不会被数据权限覆盖）；
      *              status 学籍状态（0在读 1休学 2退学 3毕业 4入伍保留学籍）；pageNum 页码（默认 1）；
-     *              pageSize 每页条数（默认 10）；deleted 删除状态（Service 恒定按 0 查询、传 1 无效——本模块暂无回收站视图）；
-     *              collegeId/userId/classIds/offset 为数据权限与内部分页字段，前端无需传（Service 自动填充）
-     * @return 统一返回体，data 为分页结果（total 总条数 + records {@code StuStudentVO} 列表，
-     *         含账号与学院/专业/班级链信息，身份证号已脱敏）
-     * @apiNote GET /student/page?classId=1&keyword=张（需登录且拥有 system:student:list 权限）
+     *              pageSize 每页条数（默认 10）；deleted 删除状态（0正常 1已删除；当前接口仅返回未删除数据）；
+     *              collegeId/userId/classIds/offset 为内部字段，前端无需传（Service 自动填充）
+     * @return 统一返回体，data 为分页结果（total 总条数 + records `StuStudentVO` 列表，
+     *         含账号与班级链信息，身份证号已脱敏）
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/page")
@@ -83,8 +82,7 @@ public class StuStudentController {
      * 权限要求：需登录且拥有 system:student:list 权限。越权访问（学生查别人）时 code=403。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
-     * @return 统一返回体，data 为 {@code StuStudentVO}（含账号与班级链信息，身份证已脱敏）；不存在时 code=404
-     * @apiNote GET /student/{id}（需登录且拥有 system:student:list 权限；数据范围同分页）
+     * @return 统一返回体，data 为 `StuStudentVO`（含账号与班级链信息，身份证已脱敏）；不存在时 code=404
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/{id}")
@@ -94,17 +92,18 @@ public class StuStudentController {
     }
 
     /**
-     * 建档（新增学生：自动创建登录账号 + 学生角色 + 档案）
+     * 学生建档
+     *
+     * 同时自动创建登录账号、学生角色与档案（跨模块事务双写）。
      *
      * 权限要求：需登录且拥有 system:student:add 权限。
      *
-     * @param dto 建档入参（JSON，字段详见 {@code StuStudentCreate}）：studentNo 学号（必填，3~50 位，
+     * @param dto 建档入参（JSON，字段详见 `StuStudentCreate`）：studentNo 学号（必填，3~50 位，
      *            同时作为登录账号 username，初始密码 123456）；name 姓名（必填，≤50 字）；
      *            gender 性别（0未知 1男 2女，默认 0）；classId 班级 ID（可空，空=未分班）；
      *            classCode 班级编码（可空，与 classId 二选一，classId 优先）；status 学籍状态（0~4，默认 0）；
-     *            其余 birthDate/idCard/phone/nativePlace/enrollYear/dormBuilding/dormRoom 均可空
+     *            其余 birthDate/idCard/phone 等字段均可空
      * @return 统一返回体，data 为新档案 ID；学号重复/班级不存在时 code=400
-     * @apiNote POST /student（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "建档")
@@ -117,13 +116,12 @@ public class StuStudentController {
     /**
      * 编辑学生档案
      *
-     * 权限要求：需登录且拥有 system:student:update 权限。学号/账号不可修改，class_id 可改（转班）。越权时 code=403。
+     * 权限要求：需登录且拥有 system:student:update 权限。学号/账号不可修改，班级可改（转班）。越权时 code=403。
      *
      * @param id  学生档案 ID（路径参数，必须为正整数）
-     * @param dto 编辑入参（JSON，字段同建档 {@code StuStudentCreate}）：studentNo 学号仅作占位、不生效；
+     * @param dto 编辑入参（JSON，字段同建档 `StuStudentCreate`）：studentNo 学号仅作占位、不生效；
      *            classId 可改（转班）；status/gender/phone 等其余字段按需覆盖
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /student/{id}（需登录且拥有 system:student:update 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:update")
     @OperationLog(module = "学生档案", action = "编辑学生")
@@ -135,13 +133,14 @@ public class StuStudentController {
     }
 
     /**
-     * 删除学生（软删除）
+     * 软删除学生
+     *
+     * 逻辑删除：仅标记删除状态，记录仍保留。
      *
      * 权限要求：需登录且拥有 system:student:delete 权限。越权时 code=403。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /student/{id}（需登录且拥有 system:student:delete 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:delete")
     @OperationLog(module = "学生档案", action = "删除学生")
@@ -153,14 +152,15 @@ public class StuStudentController {
     }
 
     /**
-     * 彻底删除学生（物理删除）
+     * 彻底删除学生
+     *
+     * 物理删除，记录从库中移除。
      *
      * 权限要求：需登录且拥有 system:student:delete 权限。操作不可恢复，前端需弹窗二次确认。越权时 code=403。
      * 说明：只删除档案；登录账号（sys_user）生命周期独立，需在用户管理里另行删除。
      *
      * @param id 学生档案 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /student/{id}/hard（需登录且拥有 system:student:delete 权限；数据范围同分页）
      */
     @SaCheckPermission("system:student:delete")
     @OperationLog(module = "学生档案", action = "彻底删除学生")
@@ -171,19 +171,19 @@ public class StuStudentController {
         return Result.success();
     }
 
-    // ===== 第 10 课：Excel 导入导出 =====
+    // ===== Excel 导入导出 =====
 
     /**
-     * 批量导入学生（Excel）
+     * 批量导入学生
+     *
+     * 上传 Excel（.xlsx/.xls）批量建档。
      *
      * 权限要求：需登录且拥有 system:student:add 权限。逐行容错：坏行不影响好行，返回逐行错误明细。
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
-     *             单文件 ≤10MB（spring.servlet.multipart.max-file-size）；表头与列含义见
-     *             「下载导入模板」接口；逐行容错，坏行不影响好行
-     * @return 统一返回体，data 为 {@code StuStudentImportResult}（total 总行数 / success 成功行数 /
+     *             单文件 ≤10MB；表头与列含义见「下载导入模板」接口
+     * @return 统一返回体，data 为 `StuStudentImportResult`（total 总行数 / success 成功行数 /
      *         fail 失败行数 / errors 逐行错误明细：rowNum、studentNo、reason）
-     * @apiNote POST /student/import（需登录且拥有 system:student:add 权限）
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "批量导入")
@@ -196,7 +196,9 @@ public class StuStudentController {
     }
 
     /**
-     * 导入前校验（dry-run，第 10.5 课）：不建档，返回「导入校验报告.xlsx」下载
+     * 导入前校验
+     *
+     * dry-run：不建档，只校验并返回「导入校验报告.xlsx」下载。
      *
      * 权限要求：需登录且拥有 system:student:add 权限。
      * 报告内容：有错误时每行 = 行号/学号/失败原因；全部通过时单行"全部校验通过（共 N 行）"。
@@ -204,9 +206,7 @@ public class StuStudentController {
      *
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
      *             单文件 ≤10MB；只校验不建档，校验规则与正式导入完全一致
-     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
-     *         无 data 字段，data 恒为 null；文件名「导入校验报告.xlsx」
-     * @apiNote POST /student/import/check（需登录且拥有 system:student:add 权限）
+     * @return 无统一返回体：直接输出 Excel 文件流，data 恒为 null；文件名「导入校验报告.xlsx」
      */
     @SaCheckPermission("system:student:add")
     @PostMapping("/import/check")
@@ -233,15 +233,15 @@ public class StuStudentController {
     }
 
     /**
-     * 下载导入模板（第 10.5 课）：表头 + 一行示例数据，用户照着填
+     * 下载导入模板
+     *
+     * 生成「学生导入模板.xlsx」：表头 + 一行示例数据，用户照着填。
      *
      * 权限要求：需登录且拥有 system:student:add 权限。
      *
      * 无请求参数（无路径参数、无 query 参数、无请求体）。
      *
-     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
-     *         无 data 字段，data 恒为 null；文件名「学生导入模板.xlsx」
-     * @apiNote GET /student/import-template（需登录且拥有 system:student:add 权限）
+     * @return 无统一返回体：直接输出 Excel 文件流，data 恒为 null；文件名「学生导入模板.xlsx」
      */
     @SaCheckPermission("system:student:add")
     @GetMapping("/import-template")
@@ -268,7 +268,9 @@ public class StuStudentController {
     }
 
     /**
-     * 导出花名册（Excel 文件下载）
+     * 导出花名册
+     *
+     * 直接下载 Excel 文件「学生花名册.xlsx」。
      *
      * 权限要求：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。
      *
@@ -276,9 +278,7 @@ public class StuStudentController {
      *              filterCollegeId 学院筛选、filterClassId 班级筛选（前端筛选推荐用这两个）；
      *              status 学籍状态（0在读 1休学 2退学 3毕业 4入伍保留学籍）；
      *              忽略 pageNum/pageSize，按条件全量导出，数据范围与分页查询一致
-     * @return 无统一返回体（方法返回 void）：Excel 文件流直接写入 HttpServletResponse，
-     *         无 data 字段，data 恒为 null；文件名「学生花名册.xlsx」
-     * @apiNote GET /student/export?classId=1（需登录且拥有 system:student:list 权限）
+     * @return 无统一返回体：直接输出 Excel 文件流，data 恒为 null；文件名「学生花名册.xlsx」
      */
     @SaCheckPermission("system:student:list")
     @GetMapping("/export")

@@ -43,10 +43,9 @@ public class SysOperLogController {
      *
      * @param query 查询条件：keyword（可空，模块/动作/操作人模糊匹配）、pageNum（可空，默认 1）、
      *              pageSize（可空，默认 10，上限 100）
-     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysOperLogVO} 列表
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 `SysOperLogVO` 列表
      *         （id/userId/username/module/action/method/params/ip/result/errorMsg/costTime/createTime；
      *         result=1 成功 0 失败，costTime 单位毫秒，按 id 倒序（最新在前））
-     * @apiNote GET /system/operlog/page（需登录且拥有 system:operlog:list 权限）
      */
     @SaCheckPermission("system:operlog:list")
     @GetMapping("/page")

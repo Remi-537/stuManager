@@ -51,9 +51,8 @@ public class SysDictTypeController {
      *
      * @param query 查询条件：keyword（可空，类型编码/名称模糊匹配）、pageNum（可空，默认 1）、
      *              pageSize（可空，默认 10，上限 100）
-     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 {@code SysDictTypeVO} 列表
+     * @return 统一返回体，data 为分页结果：total=总条数，records=当前页 `SysDictTypeVO` 列表
      *         （id/dictCode/dictName/status/remark/createTime；按 id 升序）
-     * @apiNote GET /system/dict/type/page（需登录且拥有 system:dict:list 权限）
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/page")
@@ -70,8 +69,7 @@ public class SysDictTypeController {
      * 权限要求：需登录且拥有 system:dict:list 权限。
      *
      * @param id 类型 ID（路径参数，正整数）
-     * @return 统一返回体，data 为 {@code SysDictTypeVO}（id/dictCode/dictName/status/remark/createTime）；不存在时 code=404
-     * @apiNote GET /system/dict/type/{id}（需登录且拥有 system:dict:list 权限）
+     * @return 统一返回体，data 为 `SysDictTypeVO`（id/dictCode/dictName/status/remark/createTime）；不存在时 code=404
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/{id}")
@@ -85,10 +83,9 @@ public class SysDictTypeController {
      *
      * 权限要求：需登录且拥有 system:dict:add 权限。
      *
-     * @param dto 类型入参 {@code SysDictTypeCreate}：dictCode 编码（必填，2~50 位，全局唯一）、
+     * @param dto 类型入参 `SysDictTypeCreate`：dictCode 编码（必填，2~50 位，全局唯一）、
      *            dictName 名称（必填）、status 状态（可空，默认 0；0 正常/1 停用）、remark 备注（可空）
      * @return 统一返回体，data 为新类型 ID；编码已存在时 code=400
-     * @apiNote POST /system/dict/type（需登录且拥有 system:dict:add 权限）
      */
     @SaCheckPermission("system:dict:add")
     @OperationLog(module = "字典管理", action = "新增字典类型")
@@ -104,9 +101,8 @@ public class SysDictTypeController {
      * 权限要求：需登录且拥有 system:dict:update 权限。类型编码不可修改。
      *
      * @param id  类型 ID（路径参数，正整数）
-     * @param dto 类型入参 {@code SysDictTypeCreate}：dictName/status/remark 生效；dictCode 仍需按 2~50 位校验传入，但不参与更新
+     * @param dto 类型入参 `SysDictTypeCreate`：dictName/status/remark 生效；dictCode 仍需按 2~50 位校验传入，但不参与更新
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote PUT /system/dict/type/{id}（需登录且拥有 system:dict:update 权限）
      */
     @SaCheckPermission("system:dict:update")
     @OperationLog(module = "字典管理", action = "修改字典类型")
@@ -124,7 +120,6 @@ public class SysDictTypeController {
      *
      * @param id 类型 ID（路径参数，正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404
-     * @apiNote DELETE /system/dict/type/{id}（需登录且拥有 system:dict:delete 权限）
      */
     @SaCheckPermission("system:dict:delete")
     @OperationLog(module = "字典管理", action = "删除字典类型")

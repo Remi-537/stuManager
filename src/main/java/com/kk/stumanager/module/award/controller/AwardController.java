@@ -38,9 +38,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * 奖项全生命周期（草稿→申报→学院审核→学校审定→公示→发文）、
- * 申请/推荐（★资格自动校验：跨模块查综测排名/违纪/困难认定）、
- * 两级审核（append-only 留痕）、名额竞争定名单、公示发文。
+ * 奖项全生命周期：草稿→申报→学院审核→学校审定→公示→发文。
+ * 申请/推荐时自动校验资格（跨模块查综测排名、违纪、困难认定）。
+ * 两级审核 append-only 留痕；按名额竞争确定获奖名单，公示后发文。
  * 完整 URL = {context-path}/award/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
@@ -58,7 +58,9 @@ public class AwardController {
     // ===== 奖项 =====
 
     /**
-     * 分页查询奖项（全校发布数据，无数据范围）
+     * 分页查询奖项
+     *
+     * 全校发布数据，不按学院过滤，无数据范围限制。
      *
      * 权限要求：需登录且拥有 award:item:list 权限。
      *
@@ -67,7 +69,6 @@ public class AwardController {
      *              academicYear 评选学年（如 2025-2026）、keyword 奖项名称模糊、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 AwardItemVO（含类型/级别/名额/状态/申报期）
-     * @apiNote GET /award/item/page?status=1&pageNum=1&pageSize=10（需登录且拥有 award:item:list 权限）
      */
     @SaCheckPermission("award:item:list")
     @GetMapping("/item/page")
@@ -79,7 +80,9 @@ public class AwardController {
     }
 
     /**
-     * 新建或编辑奖项（id 为空=新建；编辑仅限草稿）
+     * 新建或编辑奖项
+     *
+     * id 为空为新建；编辑仅限草稿态奖项。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限（院长/管理员）。
      *
@@ -92,7 +95,6 @@ public class AwardController {
      *            requireNoDiscipline 要求无未解除处分 0否 1是（必填）、
      *            requireDifficulty 要求已通过困难认定 0否 1是（必填）、remark 评选说明（可空，≤500 字）
      * @return 统一返回体，data 为奖项 ID（新建=新ID；编辑=原ID）
-     * @apiNote POST /award/item（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "保存奖项")
@@ -104,13 +106,14 @@ public class AwardController {
     }
 
     /**
-     * 删除奖项（仅草稿且无申请——引用保护）
+     * 删除奖项
+     *
+     * 仅草稿态且无申请记录时可删（引用保护）。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为草稿态且无申请记录）
      * @return 统一返回体（data 恒为 null）；不存在/非草稿/已有申请 code=400
-     * @apiNote DELETE /award/item/{id}（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "删除奖项")
@@ -123,13 +126,14 @@ public class AwardController {
     }
 
     /**
-     * 发布奖项申报（草稿→申报中；校验日期合法，开放学生申请）
+     * 发布奖项申报
+     *
+     * 草稿 → 申报中：校验申报起止日期合法后开放学生申请。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为草稿态且申报起止日期合法）
      * @return 统一返回体（data 恒为 null）；非草稿/日期不合法 code=400
-     * @apiNote PUT /award/item/{id}/publish（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "发布奖项")
@@ -142,13 +146,14 @@ public class AwardController {
     }
 
     /**
-     * 开始学院审核（申报中→学院审核中）
+     * 开始学院审核
+     *
+     * 申报中 → 学院审核中。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「申报中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
-     * @apiNote PUT /award/item/{id}/college-review（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "开始学院审核")
@@ -161,13 +166,14 @@ public class AwardController {
     }
 
     /**
-     * 开始学校审定（学院审核中→学校审定中）
+     * 开始学校审定
+     *
+     * 学院审核中 → 学校审定中。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「学院审核中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
-     * @apiNote PUT /award/item/{id}/school-review（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "开始学校审定")
@@ -180,13 +186,14 @@ public class AwardController {
     }
 
     /**
-     * 定名单并进入公示（学校审定中→公示中；★名额竞争）
+     * 定名单并进入公示
+     *
+     * 学校审定中 → 公示中：按名额竞争确定获奖名单。
      *
      * 权限要求：需登录且拥有 award:result:publish 权限（院长/书记）。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「学校审定中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符/无通过申请 code=400
-     * @apiNote PUT /award/item/{id}/publicity（需登录且拥有 award:result:publish 权限）
      */
     @SaCheckPermission("award:result:publish")
     @OperationLog(module = "评奖评优", action = "定名单进入公示")
@@ -199,14 +206,15 @@ public class AwardController {
     }
 
     /**
-     * 发文结束奖项（公示中→已结束；结果生效 + 回填发文号）
+     * 发文结束奖项
+     *
+     * 公示中 → 已结束：获奖结果生效并回填发文号。
      *
      * 权限要求：需登录且拥有 award:result:publish 权限。
      *
      * @param id    奖项 ID（路径参数，必填，≥1；须为「公示中」状态）
      * @param docNo 发文号（查询参数，必填，不能为空白；如「校学字〔2026〕8号」，回填到获奖结果）
      * @return 统一返回体（data 恒为 null）；状态不符/发文号为空 code=400
-     * @apiNote PUT /award/item/{id}/finish?docNo=校学字〔2026〕8号（需登录且拥有 award:result:publish 权限）
      */
     @SaCheckPermission("award:result:publish")
     @OperationLog(module = "评奖评优", action = "发文结束")
@@ -221,13 +229,14 @@ public class AwardController {
     }
 
     /**
-     * 取消奖项（申报中/学院审核中/学校审定中→已取消；公示后不可取消）
+     * 取消奖项
+     *
+     * 申报中/学院审核中/学校审定中 → 已取消；进入公示后不可取消。
      *
      * 权限要求：需登录且拥有 award:item:manage 权限。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为申报中/学院审核中/学校审定中之一）
      * @return 统一返回体（data 恒为 null）；已公示及之后状态不可取消，code=400
-     * @apiNote PUT /award/item/{id}/cancel（需登录且拥有 award:item:manage 权限）
      */
     @SaCheckPermission("award:item:manage")
     @OperationLog(module = "评奖评优", action = "取消奖项")
@@ -242,7 +251,9 @@ public class AwardController {
     // ===== 申请 / 推荐 =====
 
     /**
-     * 提交奖项申请/推荐（★资格自动校验：跨模块查综测排名、未解除处分、困难认定）
+     * 提交奖项申请或推荐
+     *
+     * 自动资格校验：综测排名、处分是否已解除、困难认定结果（跨模块查询）。
      *
      * 权限要求：需登录且拥有 award:apply:add 权限（学生自荐 / 辅导员推荐）。
      *
@@ -251,7 +262,6 @@ public class AwardController {
      *            applyType 申请方式 1自荐 2辅导员推荐（必填）、reason 申请理由（必填，≤1000 字）、
      *            materials 证明材料说明（可空，≤500 字）
      * @return 统一返回体，data 为新申请 ID（Long）；资格不符（排名/处分/困难认定）或重复申请 code=400
-     * @apiNote POST /award/application（需登录且拥有 award:apply:add 权限）
      */
     @SaCheckPermission("award:apply:add")
     @OperationLog(module = "评奖评优", action = "申请/推荐")
@@ -264,7 +274,9 @@ public class AwardController {
     }
 
     /**
-     * 分页查询奖项申请（数据权限：dean/书记本院、辅导员本班、学生本人）
+     * 分页查询奖项申请
+     *
+     * 数据权限：院长/书记本院、辅导员本班、学生本人。
      *
      * 权限要求：需登录且拥有 award:item:list 权限。
      *
@@ -272,7 +284,6 @@ public class AwardController {
      *              keyword 学生姓名模糊、filterCollegeId 学院筛选、filterClassId 班级筛选、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 AwardApplicationVO（含学生/奖项/申请方式/状态）
-     * @apiNote GET /award/application/page?itemId=1&status=0&pageNum=1&pageSize=10（需登录且拥有 award:item:list 权限）
      */
     @SaCheckPermission("award:item:list")
     @GetMapping("/application/page")
@@ -286,7 +297,9 @@ public class AwardController {
     // ===== 审核 =====
 
     /**
-     * 审核奖项申请（学院/学校两级共用；状态机校验 + 审核记录 append-only）
+     * 审核奖项申请
+     *
+     * 学院、学校两级共用；校验状态机并追加审核记录（append-only）。
      *
      * 权限要求：需登录且拥有 award:review:handle 权限（学院级=院长/书记；学校级=管理员）。
      *
@@ -294,7 +307,6 @@ public class AwardController {
      *            reviewLevel 审核层级 1学院 2学校（必填）、result 审核结论 1通过 2驳回（必填）、
      *            opinion 审核意见（可空，≤500 字）
      * @return 统一返回体（data 恒为 null）；层级越权/状态不允许审核 code=400
-     * @apiNote POST /award/review（需登录且拥有 award:review:handle 权限）
      */
     @SaCheckPermission("award:review:handle")
     @OperationLog(module = "评奖评优", action = "审核申请")
@@ -310,7 +322,9 @@ public class AwardController {
     // ===== 结果 =====
 
     /**
-     * 分页查询获奖结果（数据权限：dean/书记本院、辅导员本班、学生本人且仅已公示）
+     * 分页查询获奖结果
+     *
+     * 数据权限：院长/书记本院、辅导员本班、学生本人且仅已公示。
      *
      * 权限要求：需登录且拥有 award:result:list 权限。
      *
@@ -319,7 +333,6 @@ public class AwardController {
      *              filterCollegeId 学院筛选、filterClassId 班级筛选、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 AwardResultVO（含学生/奖项/名次/公示期/发文号）
-     * @apiNote GET /award/result/page?itemId=1&pageNum=1&pageSize=10（需登录且拥有 award:result:list 权限）
      */
     @SaCheckPermission("award:result:list")
     @GetMapping("/result/page")
@@ -331,13 +344,14 @@ public class AwardController {
     }
 
     /**
-     * 开始公示获奖结果（结果 0→1，奖项级批量；同时写公示起止日期）
+     * 开始公示获奖结果
+     *
+     * 结果状态 0待公示 → 1公示中；按奖项批量处理，同时写入公示起止日期。
      *
      * 权限要求：需登录且拥有 award:result:publish 权限（院长/书记）。
      *
      * @param itemId 奖项 ID（路径参数，必填，≥1；须为「公示中」状态且已有定名单结果）
      * @return 统一返回体（data 恒为 null）；状态不符/无待公示结果 code=400
-     * @apiNote PUT /award/result/{itemId}/publicize（需登录且拥有 award:result:publish 权限）
      */
     @SaCheckPermission("award:result:publish")
     @OperationLog(module = "评奖评优", action = "开始公示")

@@ -5,7 +5,9 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 系统参数新增/编辑入参（共用；编辑时 configKey 不可改——它是被引用的键）。
+ * 系统参数新增/编辑入参
+ *
+ * 新增与修改共用；编辑时 configKey 不可修改（它是被业务引用的键）。
  */
 @Data
 public class SysConfigCreate {

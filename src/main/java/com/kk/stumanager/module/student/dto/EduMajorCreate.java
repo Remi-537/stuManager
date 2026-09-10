@@ -22,7 +22,7 @@ public class EduMajorCreate {
     @NotBlank(message = "专业名称不能为空")
     private String majorName;
 
-    /** 所属学院 ID：必填；Service 会校验学院存在——逻辑外键的应用层校验 */
+    /** 所属学院 ID：必填，须为已存在的学院 */
     @NotNull(message = "所属学院不能为空")
     private Long collegeId;
 

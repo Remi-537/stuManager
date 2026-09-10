@@ -8,12 +8,12 @@ import lombok.Data;
 /**
  * 申请解除处分入参。
  *
- * 说明：只能申请解除"本人已生效"的处分，且有进行中的解除申请时不可重复提交（Service 校验）。
+ * 只能申请解除本人已生效的处分；有进行中的解除申请时不可重复提交（Service 校验）。
  */
 @Data
 public class DiscRemoveCreate {
 
-    /** 处分决定 ID（必填，取值 ≥1，须为本人"已生效"的处分决定） */
+    /** 处分决定 ID（必填，须为本人已生效的处分决定） */
     @NotNull(message = "处分决定不能为空")
     private Long decisionId;
 

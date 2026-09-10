@@ -15,24 +15,24 @@ import java.util.List;
 @Data
 public class SysMenuVO {
 
-    /** 主键 ID（来自 sys_menu.id，不会为 null） */
+    /** 主键 ID */
     private Long id;
-    /** 父菜单 ID（来自 sys_menu.parent_id，0 表示根节点，不会为 null） */
+    /** 父菜单 ID（0 表示根节点） */
     private Long parentId;
-    /** 菜单名称（来自 sys_menu.menu_name，不会为 null）：如 系统管理 / 用户新增 */
+    /** 菜单名称（如 系统管理 / 用户新增） */
     private String menuName;
-    /** 菜单类型：D目录 / C菜单 / F按钮（来自 sys_menu.menu_type，不会为 null；前端渲染标签与权限粒度判断用） */
+    /** 菜单类型：D目录 / C菜单 / F按钮（前端渲染标签与权限粒度判断用） */
     private String menuType;
-    /** 前端路由路径（来自 sys_menu.path，如 /system/user；D 目录与 C 菜单有值，F 按钮为 null） */
+    /** 前端路由路径（如 /system/user；F 按钮为 null） */
     private String path;
-    /** 权限标识（来自 sys_menu.perms，如 system:user:list，@SaCheckPermission 用它比对；D 目录为 null、C 菜单均有值，数据库列允许为 null） */
+    /** 权限标识（如 system:user:list；F 按钮为空，前端按钮级显隐与后端鉴权用） */
     private String perms;
-    /** 显示排序（来自 sys_menu.sort，不会为 null；同层按此升序） */
+    /** 显示排序（同层按此升序） */
     private Integer sort;
-    /** 创建时间（来自 sys_menu.create_time，不会为 null）：格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，序列化为 ISO-8601） */
+    /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
     private LocalDateTime createTime;
 
-    /** 子菜单（Service 拼树时挂载并递归转 VO；叶子节点为空数组 []，不会为 null） */
+    /** 子菜单（树形递归转换；叶子节点为空数组 []） */
     private List<SysMenuVO> children;
 
     public static SysMenuVO from(SysMenu menu) {

@@ -14,21 +14,21 @@ import java.time.LocalDateTime;
 @Data
 public class SysDictDataVO {
 
-    /** 主键 ID（来自 sys_dict_data.id，不会为 null） */
+    /** 主键 ID */
     private Long id;
-    /** 所属类型编码（来自 sys_dict_data.dict_code，关联 sys_dict_type.dict_code，不会为 null）：如 gender / leave_type；业务引用键，不可修改 */
+    /** 所属类型编码（不可修改）：如 gender / leave_type */
     private String dictCode;
-    /** 展示标签（来自 sys_dict_data.dict_label，不会为 null）：如 男 */
+    /** 展示标签（如 男） */
     private String dictLabel;
-    /** 存储值（来自 sys_dict_data.dict_value，同类型下唯一，不会为 null）：如 0/1 或 sick/personal；业务引用键，不可修改 */
+    /** 存储值（同类型下唯一，不可修改）：如 0/1 或 sick/personal */
     private String dictValue;
-    /** 显示排序（来自 sys_dict_data.sort，不会为 null；同类型内按此升序） */
+    /** 显示排序（同类型内按此升序） */
     private Integer sort;
-    /** 状态：0正常 1停用（来自 sys_dict_data.status，不会为 null；下拉选项接口只返回 0 的数据） */
+    /** 状态：0正常 1停用（下拉选项接口只返回 0） */
     private Integer status;
-    /** 备注（来自 sys_dict_data.remark，可为 null） */
+    /** 备注（可空） */
     private String remark;
-    /** 创建时间（来自 sys_dict_data.create_time，不会为 null）：格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，序列化为 ISO-8601） */
+    /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
     private LocalDateTime createTime;
 
     /** 实体 -> VO 转换 */

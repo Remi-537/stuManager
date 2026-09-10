@@ -38,8 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * 违纪事件登记、处分决定与告知生效（阶段 4 审计类第一个模块的第一讲）。
- * 完整 URL = {context-path}/disc/...（dev=/api-dev，prod=/api）。
+ * 违纪事件登记、处分决定与告知生效，含申诉与解除处分。
  */
 @Slf4j
 @Validated
@@ -49,11 +48,6 @@ public class DiscController {
 
     private final DiscService discService;
 
-    /**
-     * 【知识点】Controller 的"瘦"：
-     * 控制层只做四件事——接参数、记日志、调 Service、包 Result；
-     * 任何业务判断（存在性/权限/状态机）都不许出现在这里（分层职责，架构文档 6.1）。
-     */
     public DiscController(DiscService discService) {
         this.discService = discService;
     }
@@ -67,7 +61,6 @@ public class DiscController {
      *            occurTime 违纪发生时间（必填，ISO-8601，不能晚于当前时间，否则 code=400）；
      *            location 违纪地点（可空，≤100 字符）；description 违纪事实描述（必填，≤1000 字符）
      * @return 统一返回体，data 为新事件 ID；学生档案不存在时 code=404；越权（角色不足或学生不在本人数据范围）code=403；违纪发生时间晚于当前时间 code=400
-     * @apiNote POST /disc/case（需登录且拥有 disc:case:add 权限）
      */
     @SaCheckPermission("disc:case:add")
     @OperationLog(module = "违纪处分", action = "登记违纪事件")
@@ -79,18 +72,19 @@ public class DiscController {
     }
 
     /**
-     * 查询违纪事件列表（分页）
+     * 查询违纪事件列表
+     *
+     * 分页返回。
      *
      * 权限要求：需登录且拥有 disc:case:list 权限。
-     * 数据范围：dean/书记本院 / 书记本院 / 辅导员本班 / 学生本人。
+     * 数据范围：dean/书记本院 / 辅导员本班 / 学生本人。
      *
-     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
-     *              status 事件状态筛选（可空，0待处理 1已处分，不传=全部）；
-     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
-     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
+     *              status 事件状态筛选（0待处理 1已处分，不传=全部）；
+     *              filterCollegeId 学院筛选；filterClassId 班级筛选；
+     *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，1~100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 DiscCaseVO（含处分决定信息与级别/状态文案）；
      *         数据范围限定为 dean/书记本院、辅导员本班、学生本人，辅导员无班级时返回空页
-     * @apiNote GET /disc/case/page?keyword=张&status=0&pageNum=1&pageSize=10（需登录且拥有 disc:case:list 权限）
      */
     @SaCheckPermission("disc:case:list")
     @GetMapping("/case/page")
@@ -112,7 +106,6 @@ public class DiscController {
      *               validPeriod 处分期限/月（可空，取值 1~120，开除学籍可不传=NULL）；
      *               remark 备注（可空，≤500 字符）
      * @return 统一返回体，data 为新决定 ID；违纪事件不存在 code=404；事件非"待处理"状态（重复处分）code=400；越权 code=403
-     * @apiNote POST /disc/decision/{caseId}（需登录且拥有 disc:decision:add 权限）
      */
     @SaCheckPermission("disc:decision:add")
     @OperationLog(module = "违纪处分", action = "作出处分决定")
@@ -126,14 +119,15 @@ public class DiscController {
     }
 
     /**
-     * 生效处分决定（告知生效）
+     * 生效处分决定
+     *
+     * 即告知生效。
      *
      * 权限要求：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可执行。
      * 状态机：决定中(0) → 已生效(1)；非法流转 code=400。
      *
      * @param id 处分决定 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；处分决定不存在 code=404；状态机非法流转（非"决定中"）code=400；越权 code=403
-     * @apiNote PUT /disc/decision/{id}/effect（需登录且拥有 disc:decision:add 权限）
      */
     @SaCheckPermission("disc:decision:add")
     @OperationLog(module = "违纪处分", action = "处分告知生效")
@@ -145,7 +139,7 @@ public class DiscController {
         return Result.success();
     }
 
-    // ==================== 第 14 课：申诉 + 解除申请 ====================
+    // ==================== 申诉 + 解除申请 ====================
 
     /**
      * 提交申诉
@@ -155,7 +149,6 @@ public class DiscController {
      * @param dto 申诉入参（必填）：decisionId 被申诉的处分决定 ID（必填，取值 ≥1）；
      *            reason 申诉理由（必填，≤1000 字符）
      * @return 统一返回体，data 为新申诉 ID；处分决定不存在 code=404；重复申诉/状态不允许 code=400；非本人 code=403
-     * @apiNote POST /disc/appeal（需登录且拥有 disc:appeal:add 权限）
      */
     @SaCheckPermission("disc:appeal:add")
     @OperationLog(module = "违纪处分", action = "提交申诉")
@@ -174,7 +167,6 @@ public class DiscController {
      * @param dto 解除申请入参（必填）：decisionId 处分决定 ID（必填，取值 ≥1）；
      *            reason 表现总结/解除理由（必填，≤1000 字符）
      * @return 统一返回体，data 为新申请 ID；处分决定不存在 code=404；有进行中的申请 code=400；非本人 code=403
-     * @apiNote POST /disc/remove（需登录且拥有 disc:remove:add 权限）
      */
     @SaCheckPermission("disc:remove:add")
     @OperationLog(module = "违纪处分", action = "申请解除处分")
@@ -194,7 +186,6 @@ public class DiscController {
      * @param id  解除申请 ID（必填，路径参数，取值 ≥1）
      * @param dto 审批入参（必填）：result 审批结果（必填，1批准 0驳回）；remark 审批意见（可空，≤500 字符）
      * @return 统一返回体，data 为审批结果文案（已批准/已驳回）；解除申请不存在 code=404；非法流转 code=400；越权 code=403
-     * @apiNote PUT /disc/remove/{id}/approve（需登录且拥有 disc:remove:approve 权限）
      */
     @SaCheckPermission("disc:remove:approve")
     @OperationLog(module = "违纪处分", action = "审批解除申请")
@@ -216,7 +207,6 @@ public class DiscController {
      * @param id  申诉 ID（必填，路径参数，取值 ≥1）
      * @param dto 处理入参（必填）：result 处理结果（必填，1维持原决定 0撤销处分）；remark 处理意见（可空，≤500 字符）
      * @return 统一返回体，data 为处理结果文案；申诉不存在 code=404；非待处理状态 code=400；越权 code=403
-     * @apiNote PUT /disc/appeal/{id}/handle（需登录且拥有 disc:appeal:handle 权限）
      */
     @SaCheckPermission("disc:appeal:handle")
     @OperationLog(module = "违纪处分", action = "处理申诉")
@@ -230,18 +220,19 @@ public class DiscController {
     }
 
     /**
-     * 查询申诉列表（分页）
+     * 查询申诉列表
+     *
+     * 分页返回。
      *
      * 权限要求：需登录且拥有 disc:appeal:handle 权限。
-     * 数据范围：dean/书记本院 / 书记本院 / 学生本人。
+     * 数据范围：dean/书记本院 / 学生本人。
      *
-     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
-     *              status 申诉状态筛选（可空，0待处理 1已处理，不传=全部）；
-     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
-     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
+     *              status 申诉状态筛选（0待处理 1已处理，不传=全部）；
+     *              filterCollegeId 学院筛选；filterClassId 班级筛选；
+     *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，1~100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 DiscAppealVO（含学生姓名/处分信息与状态文案）；
      *         数据范围限定为 dean/书记本院、学生本人
-     * @apiNote GET /disc/appeal/page?status=0&pageNum=1&pageSize=10（需登录且拥有 disc:appeal:handle 权限）
      */
     @SaCheckPermission("disc:appeal:handle")
     @GetMapping("/appeal/page")
@@ -252,18 +243,19 @@ public class DiscController {
     }
 
     /**
-     * 查询解除申请列表（分页）
+     * 查询解除申请列表
+     *
+     * 分页返回。
      *
      * 权限要求：需登录且拥有 disc:remove:approve 权限。
-     * 数据范围：dean/书记本院 / 书记本院 / 学生本人。
+     * 数据范围：dean/书记本院 / 学生本人。
      *
-     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
-     *              status 申请状态筛选（可空，0待审批 1已批准 2已驳回，不传=全部）；
-     *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
-     *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
+     * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
+     *              status 申请状态筛选（0待审批 1已批准 2已驳回，不传=全部）；
+     *              filterCollegeId 学院筛选；filterClassId 班级筛选；
+     *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，1~100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 DiscRemoveVO（含学生姓名/处分信息与状态文案）；
      *         数据范围限定为 dean/书记本院、学生本人
-     * @apiNote GET /disc/remove/page?status=0&pageNum=1&pageSize=10（需登录且拥有 disc:remove:approve 权限）
      */
     @SaCheckPermission("disc:remove:approve")
     @GetMapping("/remove/page")

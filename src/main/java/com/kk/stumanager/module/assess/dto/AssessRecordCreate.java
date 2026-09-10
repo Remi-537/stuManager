@@ -28,7 +28,7 @@ public class AssessRecordCreate {
     @NotNull(message = "指标不能为空")
     private Long indicatorId;
 
-    /** 评分人类型：1自评 2班评 3辅导员评（必填；student 只能 1；counselor 2/3；由 Service 按角色校验） */
+    /** 评分人类型：1自评 2班评 3辅导员评（必填；学生只能 1，辅导员 2/3） */
     @NotNull(message = "评分人类型不能为空")
     @Min(value = 1, message = "评分人类型只能为 1~3")
     @Max(value = 3, message = "评分人类型只能为 1~3")

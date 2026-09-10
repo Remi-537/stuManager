@@ -4,11 +4,14 @@ import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
 /**
- * 班级导出模型（照抄 StuStudentExport，第 10 课作业 4）。
+ * 班级导出模型：按 @ExcelProperty 顺序生成列（写方向）。
  *
- * 与学生的差异：① 班级没有"数据权限"，导出不做 applyScope；
- *              ② 状态翻译只有 0正常/1停用；辅导员姓名由 XML JOIN 带出（EduClassVO.counselorName）。
+ * 与学生的差异：① 班级导出不做数据权限过滤；
+ *              ② 状态翻译只有 0正常/1停用。
  *
+ * 非 API 模型：EasyExcel 的行模型（Excel 读写用），不是接口的请求/响应模型，不进入 Apifox 数据模型。
+ *
+ * @ignore
  */
 @Data
 public class EduClassExport {
