@@ -26,12 +26,20 @@ test.describe('03 请假', () => {
     const counselor = await loginAs(browser, 'counselor')
     await counselor.page.goto('/#/approve')
     const row = counselor.page.locator('tr', { hasText: reason })
-    await expect(row).toBeVisible()
+    // 前置条件：辅导员必须"带班"（数据范围=本班；没带班则空范围，列表为空）。
+    // 由 lesson28-e2e-accounts.sql 绑定（班级 1 ← counselor 账号），被班级编辑操作改掉后需重跑该脚本。
+    await expect(row, '辅导员看不到该请假单：请先执行 src/main/resources/db/lesson28-e2e-accounts.sql（含"辅导员带班"绑定）')
+        .toBeVisible({ timeout: 10_000 })
     await row.getByRole('button', { name: '同意' }).click()
     await counselor.page.getByPlaceholder('审批意见（可空）').fill('E2E 同意')
     await counselor.page.getByRole('button', { name: '确认同意' }).click()
 
     // 状态变为已批准（阈值内一级审批直接生效）
+    // ⚠️ 列表默认只筛「待辅导员审批」——审批后该单已流转出去，会从当前筛选结果里消失，
+    //    所以要先切换筛选条件到「已批准」再断言（这也是"按条件过滤后再断言"的意义）
+    await counselor.page.locator('.el-select').first().click()
+    await counselor.page.getByRole('option', { name: '已批准' }).click()
+    await counselor.page.getByRole('button', { name: '查询' }).click()
     await expect(counselor.page.locator('tr', { hasText: reason })).toContainText('已批准', { timeout: 10_000 })
 
     // 学生端状态同步
@@ -46,7 +54,7 @@ test.describe('03 请假', () => {
     const { context, page } = await loginAs(browser, 'student')
     await page.goto('/#/leave')
     await page.getByRole('button', { name: /提交请假申请/ }).click()
-    const dialog = page.locator('.el-dialog').filter({ hasText: '提交请假申请' })
+    const dialog = page.locator('.el-dialog:visible').filter({ hasText: '提交请假申请' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByPlaceholder('请填写请假事由')).toBeVisible()
     await dialog.getByRole('button', { name: '取消' }).click()

@@ -13,9 +13,11 @@ test.describe('06 危机处理', () => {
     // 上报（界面）
     await dean.page.goto('/#/crisis')
     await dean.page.getByRole('button', { name: '上报事件' }).click()
-    const reportDlg = dean.page.locator('.el-dialog').filter({ hasText: '上报突发事件' })
+    const reportDlg = dean.page.getByRole('dialog', { name: '上报突发事件' })
     await reportDlg.getByPlaceholder('一句话概括').fill(title)
-    await reportDlg.getByRole('radio', { name: '重大' }).click()
+    // Element Plus 的单选框：真正的 input 是隐藏的（el-radio__original），能点的是外层 .el-radio 标签；
+    // 另外 '重大' 是 '特别重大' 的子串，用锚定正则 /^重大$/ 精确匹配这一项
+    await reportDlg.locator('.el-radio').filter({ hasText: /^重大$/ }).click()
     await reportDlg.getByPlaceholder('发生了什么、目前状况、已采取的措施').fill('E2E 自动化上报的事件描述')
     await reportDlg.getByRole('button', { name: '立即上报' }).click()
     await expect(dean.page.getByText(/上报成功/)).toBeVisible({ timeout: 10_000 })
@@ -30,7 +32,7 @@ test.describe('06 危机处理', () => {
 
     // 添加处置记录（首次自动转"处置中"）
     await row.getByRole('button', { name: '处置记录' }).click()
-    const actionDlg = dean.page.locator('.el-dialog').filter({ hasText: '添加处置记录' })
+    const actionDlg = dean.page.getByRole('dialog', { name: '添加处置记录' })
     await actionDlg.getByPlaceholder('做了什么、谁做的').fill('E2E 第一时间到场处置')
     await actionDlg.getByPlaceholder('当前效果/后续安排').fill('现场稳定')
     await actionDlg.getByRole('button', { name: '保存' }).click()
@@ -50,7 +52,7 @@ test.describe('06 危机处理', () => {
 
     // 总结复盘（四个文本框按顺序填）
     await dean.page.locator('tr', { hasText: title }).getByRole('button', { name: '总结复盘' }).click()
-    const sumDlg = dean.page.locator('.el-dialog').filter({ hasText: '总结复盘' })
+    const sumDlg = dean.page.getByRole('dialog', { name: '总结复盘' })
     const areas = sumDlg.locator('textarea')
     await areas.nth(0).fill('E2E 原因分析')
     await areas.nth(1).fill('E2E 处置经过')
@@ -64,10 +66,13 @@ test.describe('06 危机处理', () => {
 
     // 详情：时间线 + 复盘内容
     await dean.page.locator('tr', { hasText: title }).getByRole('button', { name: '详情' }).click()
-    const detailDlg = dean.page.locator('.el-dialog').filter({ hasText: '事件详情' })
+    const detailDlg = dean.page.getByRole('dialog', { name: '事件详情' })
     await expect(detailDlg).toContainText('E2E 第一时间到场处置')
     await expect(detailDlg).toContainText('E2E 原因分析')
-    await dean.page.locator('.el-dialog__headerbtn').last().click()
+    // 关闭详情弹窗：必须在弹窗内部取关闭按钮。
+    // 页面里同时存在已关闭但仍在 DOM 里的隐藏 dialog，用 .last() 会选中隐藏那个（点不动）。
+    await detailDlg.locator('.el-dialog__headerbtn').click()
+    await expect(detailDlg).toBeHidden()
 
     // 统计页：总数与分组
     await dean.page.getByRole('tab', { name: '统计分析' }).click()

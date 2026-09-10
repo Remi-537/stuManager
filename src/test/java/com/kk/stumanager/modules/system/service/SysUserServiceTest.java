@@ -203,6 +203,37 @@ class SysUserServiceTest {
     }
 
     @Test
+    @DisplayName("新增-可选字段传空串不会撞唯一键（空串归一为 null）")
+    void create_shouldTreatBlankOptionalFieldsAsNull() {
+        // 背景（第 34 课 E2E 挖出的真 bug）：前端"不填工号"传的是空串而不是 null，
+        // 而 user_no 上有唯一键 uk_user_no —— 第一条空串能插进去，第二条就撞唯一键，
+        // 表现为「新增用户」点一下弹 500 系统异常。
+        SysUserCreate a = new SysUserCreate();
+        a.setUsername("ut_blank_a_" + System.currentTimeMillis());
+        a.setPassword("123456");
+        a.setRealName("空工号A");
+        a.setUserNo("");
+        a.setPhone("");
+        a.setEmail("");
+
+        SysUserCreate b = new SysUserCreate();
+        b.setUsername("ut_blank_b_" + System.currentTimeMillis());
+        b.setPassword("123456");
+        b.setRealName("空工号B");
+        b.setUserNo("");
+        b.setPhone("");
+        b.setEmail("");
+
+        Long idA = sysUserService.create(a);
+        Long idB = sysUserService.create(b);   // 修复前：这一行抛唯一键异常 → 500
+
+        // 断言：空串落库为 null（而不是 ''），两个用户都建成功
+        assertThat(sysUserService.findById(idA).getUserNo()).isNull();
+        assertThat(sysUserService.findById(idB).getUserNo()).isNull();
+        assertThat(sysUserService.findById(idA).getPhone()).isNull();
+    }
+
+    @Test
     @DisplayName("新增-重复账号应抛业务异常")
     void create_duplicateUsername_shouldThrow() {
         String username = "ut_create_dup_" + System.currentTimeMillis();

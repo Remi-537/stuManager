@@ -11,10 +11,13 @@ test.describe('02 系统维护', () => {
     const username = uniq('e2euser').replace(/-/g, '')
     await page.goto('/#/user')
     await page.getByRole('button', { name: '新增用户' }).click()
-    await page.getByPlaceholder('3~50 位，唯一').fill(username)
-    await page.getByPlaceholder('6~100 位').fill('123456')
-    await page.getByPlaceholder('请输入姓名').fill('E2E新增用户')
-    await page.getByRole('button', { name: '创建' }).click()
+    // ⚠️ 弹窗关闭后 DOM 仍在页面里（Element Plus 默认不销毁）→ 同名 placeholder 会匹配到多个，
+    //    因此表单元素必须限定在「当前可见的弹窗」内（strict mode 是 E2E 最常见的报错，见 docs/10 规范）
+    const createDlg = page.locator('.el-dialog:visible')
+    await createDlg.getByPlaceholder('3~50 位，唯一').fill(username)
+    await createDlg.getByPlaceholder('6~100 位').fill('123456')
+    await createDlg.getByPlaceholder('请输入姓名').fill('E2E新增用户')
+    await createDlg.getByRole('button', { name: '创建' }).click()
     await expect(page.getByText('新增用户成功')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(page)
 
@@ -25,8 +28,8 @@ test.describe('02 系统维护', () => {
 
     // 编辑：改姓名
     await page.getByRole('button', { name: '编辑' }).first().click()
-    await page.getByPlaceholder('请输入姓名').fill('E2E改名')
-    await page.getByRole('button', { name: '保存' }).click()
+    await page.locator('.el-dialog:visible').getByPlaceholder('请输入姓名').fill('E2E改名')
+    await page.locator('.el-dialog:visible').getByRole('button', { name: '保存' }).click()
     await expect(page.getByText('保存成功')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(page)
 
@@ -60,7 +63,7 @@ test.describe('02 系统维护', () => {
 
     // 分配菜单对话框能打开（system:role:assign 权限点修复的验证）
     await page.locator('tr', { hasText: code }).getByRole('button', { name: '分配菜单' }).click()
-    await expect(page.locator('.el-dialog').getByText('分配菜单 -')).toBeVisible()
+    await expect(page.locator('.el-dialog:visible').getByText('分配菜单 -')).toBeVisible()
     await expect(page.locator('.el-tree')).toBeVisible()
     await page.getByRole('button', { name: '取消' }).click()
 

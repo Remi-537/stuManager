@@ -13,7 +13,10 @@ import { defineConfig } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60_000,
+  // 单条超时给足：全链路用例要登录 2~3 个角色（每个都是一次真实 UI 登录 + 菜单加载），
+  // 机器一忙（dev server 编译、后端 GC）单条能跑到 40s+，卡 60s 会变成"假红"——
+  // 假红比不红更糟：会让人开始无视红灯。给 120s 的余量，真卡住仍然会失败。
+  timeout: 120_000,
   expect: { timeout: 10_000 },
   // 单 worker：测试会写真实数据库，并行会互相干扰（数据范围断言尤其敏感）
   fullyParallel: false,

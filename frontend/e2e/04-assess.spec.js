@@ -41,7 +41,15 @@ test.describe('04 综合素质测评', () => {
     await expect(row).toContainText('草稿')
 
     await row.getByRole('button', { name: '启用' }).click()
-    await expect(page.getByText(/启用成功|操作成功/).first()).toBeVisible({ timeout: 10_000 })
+    // 页面在"权重合计 ≠ 100%"时会先弹一个确认框（提示后端会拒绝）——出现就点确定，
+    // 用「最多等 1.5 秒」的方式处理可选弹窗，避免为它多等完整超时
+    const box = page.locator('.el-message-box')
+    if (await box.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false)) {
+      await box.getByRole('button', { name: '确定' }).click()
+    }
+    // 页面成功提示的文案是「已启用」（不是「启用成功」）——断言要与真实文案一致，
+    // 否则改文案就会让用例变红（这类"文案耦合"是 E2E 最常见的失效原因，见 docs/10 规范）
+    await expect(page.getByText(/已启用|启用成功/).first()).toBeVisible({ timeout: 10_000 })
     await dismissMessages(page)
     await page.getByRole('button', { name: '查询' }).click()
     await expect(page.locator('tr', { hasText: name })).toContainText('启用')

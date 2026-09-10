@@ -37,7 +37,7 @@ test.describe('08 活动管理', () => {
     // ① 建活动（界面）：日期直接键盘输入 ISO 字符串（带 T），避免日历面板点击不稳定
     await admin.page.goto('/#/activity')
     await admin.page.getByRole('button', { name: '新建活动' }).click()
-    const dlg = admin.page.locator('.el-dialog').filter({ hasText: '新建活动' })
+    const dlg = admin.page.locator('.el-dialog:visible').filter({ hasText: '新建活动' })
     const p = payload(title, 2)
     await dlg.getByPlaceholder('如：2025 年秋季运动会').fill(title)
     await dlg.getByPlaceholder('如：大学生活动中心').fill(p.location)
@@ -99,7 +99,7 @@ test.describe('08 活动管理', () => {
     // ⑥ 名单（学生管理员）：能看到这条报名痕迹，状态"已取消"
     await admin.page.getByRole('button', { name: '查询' }).click()
     await admin.page.locator('tr', { hasText: title }).getByRole('button', { name: '名单' }).click()
-    const signupDlg = admin.page.locator('.el-dialog').filter({ hasText: '报名名单' })
+    const signupDlg = admin.page.locator('.el-dialog:visible').filter({ hasText: '报名名单' })
     await expect(signupDlg.locator('tr', { hasText: '已取消' })).toBeVisible()
 
     await admin.context.close()

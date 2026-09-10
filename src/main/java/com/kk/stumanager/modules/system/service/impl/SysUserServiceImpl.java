@@ -123,8 +123,8 @@ public class SysUserServiceImpl implements SysUserService {
         user.setRealName(dto.getRealName());
         user.setStatus(0);
         user.setUserType(2);                       // 自助注册默认学生（老师账号由管理员建）
-        user.setPhone(dto.getPhone());
-        user.setEmail(dto.getEmail());
+        user.setPhone(blankToNull(dto.getPhone()));
+        user.setEmail(blankToNull(dto.getEmail()));
         user.setCreateTime(LocalDateTime.now());
         sysUserMapper.insert(user);
         return user.getId();
@@ -155,10 +155,13 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
         user.setRealName(dto.getRealName());
         user.setUserType(dto.getUserType() == null ? 1 : dto.getUserType());   // 默认教师
-        user.setUserNo(dto.getUserNo());
+        // ⚠️ 可选字段必须把「空串」归一成 null：user_no 上有唯一键 uk_user_no，
+        // 前端不填工号时传的是 ''（不是 null），第一次插入存进 ''，
+        // 第二个不填工号的用户就会撞唯一键 → 500 系统异常（第 34 课 E2E 挖出）
+        user.setUserNo(blankToNull(dto.getUserNo()));
         user.setCollegeId(dto.getCollegeId());
-        user.setPhone(dto.getPhone());
-        user.setEmail(dto.getEmail());
+        user.setPhone(blankToNull(dto.getPhone()));
+        user.setEmail(blankToNull(dto.getEmail()));
         user.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         user.setCreateTime(LocalDateTime.now());
         sysUserMapper.insert(user);
@@ -167,6 +170,11 @@ public class SysUserServiceImpl implements SysUserService {
             assignRoles(user.getId(), dto.getRoleIds());
         }
         return user.getId();
+    }
+
+    /** 空串归一成 null：可选唯一键列（user_no）存空串会让"第二个不填该字段的记录"撞唯一键 */
+    private static String blankToNull(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
     }
 
     @Override

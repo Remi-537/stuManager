@@ -13,7 +13,9 @@ const PAGES = [
   { path: '/#/college', name: '学院管理', expect: '学院名称' },
   { path: '/#/major', name: '专业管理', expect: '专业名称' },
   { path: '/#/class', name: '班级管理', expect: '班级名称' },
-  { path: '/#/student', name: '学生管理', expect: '建档' },
+  // 注意：expect 的文案要与页面**当前真实文案**一致（改文案时要同步改这里）。
+  // 历史失效案例：学生管理曾期望「建档」，后来按钮改名为「新增学生」；我的消息页没有标题文字。
+  { path: '/#/student', name: '学生管理', expect: '新增学生' },
   { path: '/#/approve', name: '请假审批', expect: '查询' },
   { path: '/#/disc', name: '违纪管理', expect: '查询' },
   { path: '/#/aid', name: '资助管理', expect: '资助项目' },
@@ -21,7 +23,7 @@ const PAGES = [
   { path: '/#/assess', name: '综合素质测评', expect: '测评方案' },
   { path: '/#/award', name: '评奖评优', expect: '奖项管理' },
   { path: '/#/crisis', name: '危机处理', expect: '事件列表' },
-  { path: '/#/message', name: '我的消息', expect: '我的消息' },
+  { path: '/#/message', name: '我的消息', expect: '标为已读' },
 ]
 
 test.describe('07 全模块页面巡检', () => {
