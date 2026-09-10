@@ -7,14 +7,14 @@ import java.time.LocalDateTime;
 /**
  * 奖项申请响应模型
  *
- * <p>用于 GET /award/application/page 分页列表项（含学生自荐与辅导员推荐两类申请）。</p>
+ * 用于 GET /award/application/page 分页列表项（含学生自荐与辅导员推荐两类申请）。
  *
- * <p>itemName / studentName / className / collegeName / recommendByName 由 XML LEFT JOIN 带出；
- * applyType、status 的中文文案由 Service 翻译。</p>
+ * itemName / studentName / className / collegeName / recommendByName 由 XML LEFT JOIN 带出；
+ * applyType、status 的中文文案由 Service 翻译。
  *
- * <p>第 25 课知识点：一份申请两级审核 + 名额竞争——
+ * 第 25 课知识点：一份申请两级审核 + 名额竞争——
  * 待审核(0) → 学院通过(1) → 学校通过(3) → 定名单「已获奖(5)/未获奖(6)」；
- * 学院驳回(2)、学校驳回(4) 是终态，驳回后需重新申请（每条申请状态只往前走，审计线干净）。</p>
+ * 学院驳回(2)、学校驳回(4) 是终态，驳回后需重新申请（每条申请状态只往前走，审计线干净）。
  */
 @Data
 public class AwardApplicationVO {

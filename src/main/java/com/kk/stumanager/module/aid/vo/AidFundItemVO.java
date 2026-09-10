@@ -11,9 +11,9 @@ import java.time.LocalDateTime;
 /**
  * 资助项目响应模型
  *
- * <p>对应接口：GET /aid/fund/page（资助项目分页，全员可见）。
+ * 对应接口：GET /aid/fund/page（资助项目分页，全员可见）。
  *
- * <p>statusText 由 Service 用 AidFundStatus 翻译（编码入库、文案出库）；
+ * statusText 由 Service 用 AidFundStatus 翻译（编码入库、文案出库）；
  * 将来加"已申请人数/剩余名额"等统计字段只在 VO 加，不污染实体。
  */
 @Data

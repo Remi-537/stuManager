@@ -7,9 +7,9 @@ import java.util.List;
 /**
  * 请假申请分页查询条件
  *
- * <p>对应接口：GET /leave/approve/page（请假审批列表分页，第 12 课：辅导员/书记/管理员按数据范围查看）。
+ * 对应接口：GET /leave/approve/page（请假审批列表分页，第 12 课：辅导员/书记/管理员按数据范围查看）。
  *
- * <p>本课知识点：
+ * 本课知识点：
  * ① 查询条件 DTO 与实体分离（架构文档 9.3）：collegeId/classIds 是"范围条件"而非业务字段；
  * ② offset/deleted 是内部计算字段——用包装类型 Long 而非 long（空串可转 null 不报错，踩坑 #14.5）。
  */

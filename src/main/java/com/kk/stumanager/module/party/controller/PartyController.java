@@ -31,8 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>党团员档案建档、入党五阶段流程推进（第 17 课第一讲）。
- * 完整 URL = {context-path}/party/...（dev=/api-dev，prod=/api）。</p>
+ * 党团员档案建档、入党五阶段流程推进（第 17 课第一讲）。
+ * 完整 URL = {context-path}/party/...（dev=/api-dev，prod=/api）。
  *
  * Controller 是薄层：注解即配置（路径/权限/日志），方法体只做转发——已代建。
  */

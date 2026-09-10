@@ -7,12 +7,12 @@ import java.time.LocalDateTime;
 /**
  * 危机处置总结响应模型
  *
- * <p>用于详情接口的 summary 字段与 POST /crisis/summary 的返回：复盘四段式（原因分析/处置经过/经验教训/改进措施）+ 总结人/时间。</p>
+ * 用于详情接口的 summary 字段与 POST /crisis/summary 的返回：复盘四段式（原因分析/处置经过/经验教训/改进措施）+ 总结人/时间。
  *
- * <p>summaryByName 由 XML LEFT JOIN sys_user 带出。总结与事件是一对一（唯一键 uk_incident），
- * Service 用「查到就覆盖更新、没有就插入」的 upsert 实现可反复修改的复盘文档——所以四段内容重复提交时整篇替换。</p>
+ * summaryByName 由 XML LEFT JOIN sys_user 带出。总结与事件是一对一（唯一键 uk_incident），
+ * Service 用「查到就覆盖更新、没有就插入」的 upsert 实现可反复修改的复盘文档——所以四段内容重复提交时整篇替换。
  *
- * <p>第 26 课知识点：一对一关系用唯一键表达，不额外建关联表；文档可反复修改时不因「已到终态」拒绝写入。</p>
+ * 第 26 课知识点：一对一关系用唯一键表达，不额外建关联表；文档可反复修改时不因「已到终态」拒绝写入。
  */
 @Data
 public class CrisisSummaryVO {

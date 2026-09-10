@@ -8,15 +8,15 @@ import java.time.LocalDateTime;
 /**
  * 党团档案响应模型
  *
- * <p>用于 GET /party/profile/page 分页列表项（PageResult.records 的元素）。</p>
+ * 用于 GET /party/profile/page 分页列表项（PageResult.records 的元素）。
  *
- * <p>联表字段：studentName / className 由 XML LEFT JOIN stu_student、edu_class 带出；
+ * 联表字段：studentName / className 由 XML LEFT JOIN stu_student、edu_class 带出；
  * personName 由 COALESCE(stu_student.name, sys_user.real_name) 带出（学生取学籍姓名、教师取账号姓名）；
  * currentStage 由 LEFT JOIN「进行中」（stage_status=0）的 party_process 行带出。
- * 文案字段 personTypeText / profileTypeText / currentStageText 由 Service 用枚举/常量翻译。</p>
+ * 文案字段 personTypeText / profileTypeText / currentStageText 由 Service 用枚举/常量翻译。
  *
- * <p>第 17 课知识点（档案出参 VO）：实体字段 + 联表字段 + 枚举文案字段三合一，
- * 前端表格直接渲染，不再逐行回查字典。</p>
+ * 第 17 课知识点（档案出参 VO）：实体字段 + 联表字段 + 枚举文案字段三合一，
+ * 前端表格直接渲染，不再逐行回查字典。
  */
 @Data
 public class PartyProfileVO {

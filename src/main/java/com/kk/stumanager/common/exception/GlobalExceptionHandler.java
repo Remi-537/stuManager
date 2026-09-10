@@ -22,16 +22,14 @@ import cn.dev33.satoken.exception.NotRoleException;
  * 全局异常处理器：把整个项目抛出的所有异常，统一翻译成 Result 结构返回给前端。
  *
  * 本课知识点：
- * <ul>
- *   <li>@RestControllerAdvice = @ControllerAdvice + @ResponseBody：
+ * - @RestControllerAdvice = @ControllerAdvice + @ResponseBody：
  *       相当于给所有 Controller 织入一个「异常拦截切面」（AOP 思想的典型应用，
- *       与第 6 课的 @Log 操作日志切面同源）；</li>
- *   <li>@ExceptionHandler(异常类型.class)：声明「我能处理哪类异常」，
+ *       与第 6 课的 @Log 操作日志切面同源）；
+ * - @ExceptionHandler(异常类型.class)：声明「我能处理哪类异常」，
  *       Spring 按「最具体匹配」选择处理器：业务异常走 handleBusiness、参数错误走 handleValid、
- *       什么都没匹配上走 handleUnknown 兜底；</li>
- *   <li>加入本类后，前端无论遇到什么错误，永远拿到 {code, msg, data} 结构，
- *       不再出现 Whitelabel 错误页或异常堆栈。</li>
- * </ul>
+ *       什么都没匹配上走 handleUnknown 兜底；
+ * - 加入本类后，前端无论遇到什么错误，永远拿到 {code, msg, data} 结构，
+ *       不再出现 Whitelabel 错误页或异常堆栈。
  */
 @Slf4j
 @RestControllerAdvice

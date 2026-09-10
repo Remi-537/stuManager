@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 系统菜单响应模型
  *
- * <p>系统维护模块菜单出参 VO：树形结构，children 递归转换；修正：Entity 永不出网——树也要走 VO。</p>
+ * 系统维护模块菜单出参 VO：树形结构，children 递归转换；修正：Entity 永不出网——树也要走 VO。
  */
 @Data
 public class SysMenuVO {

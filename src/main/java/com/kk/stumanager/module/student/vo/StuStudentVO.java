@@ -10,11 +10,11 @@ import java.time.LocalDateTime;
 /**
  * 学生档案响应模型
  *
- * <p>学生档案出参 VO。username/userNo（账号信息）与 className/collegeName/majorName（班级链信息）
- * 都不在实体里，由 StuStudentMapper.xml 的五表 LEFT JOIN 一次带出——「Entity 不出网、VO 按需组装」的典型落地。</p>
+ * 学生档案出参 VO。username/userNo（账号信息）与 className/collegeName/majorName（班级链信息）
+ * 都不在实体里，由 StuStudentMapper.xml 的五表 LEFT JOIN 一次带出——「Entity 不出网、VO 按需组装」的典型落地。
  *
- * <p>数据来源：StuStudentMapper.xml 的 findByQuery / findById（stu_student LEFT JOIN sys_user、
- * edu_class、edu_college、edu_major）；身份证号由 StuStudentServiceImpl.maskIdCard 统一脱敏。</p>
+ * 数据来源：StuStudentMapper.xml 的 findByQuery / findById（stu_student LEFT JOIN sys_user、
+ * edu_class、edu_college、edu_major）；身份证号由 StuStudentServiceImpl.maskIdCard 统一脱敏。
  */
 @Data
 public class StuStudentVO {

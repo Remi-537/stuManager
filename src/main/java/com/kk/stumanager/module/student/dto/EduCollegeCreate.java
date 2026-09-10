@@ -7,7 +7,7 @@ import lombok.Data;
 /**
  * 学院新增/编辑入参
  *
- * <p>新增（POST /edu/college）与编辑（PUT /edu/college/{id}）共用；编辑时 collegeCode 不可改——它是业务引用键。</p>
+ * 新增（POST /edu/college）与编辑（PUT /edu/college/{id}）共用；编辑时 collegeCode 不可改——它是业务引用键。
  */
 @Data
 public class EduCollegeCreate {

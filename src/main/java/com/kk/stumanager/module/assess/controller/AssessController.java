@@ -46,9 +46,9 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>指标库（树形维护）、测评方案（权重配置/状态机）、打分（三类评分人 upsert）、
+ * 指标库（树形维护）、测评方案（权重配置/状态机）、打分（三类评分人 upsert）、
  * 计算与排名（BigDecimal + 同分并列）、结果发布公示。
- * 完整 URL = {context-path}/assess/...（dev=/api-dev，prod=/api）。</p>
+ * 完整 URL = {context-path}/assess/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
 @Validated

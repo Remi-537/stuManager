@@ -10,9 +10,9 @@ import java.time.LocalDateTime;
 /**
  * 请假申请响应模型
  *
- * <p>对应接口：GET /leave/my/page（本人请假分页）、GET /leave/approve/page（审批列表分页）。
+ * 对应接口：GET /leave/my/page（本人请假分页）、GET /leave/approve/page（审批列表分页）。
  *
- * <p>leaveTypeText（类型文案）由 XML JOIN sys_dict_data 带出；
+ * leaveTypeText（类型文案）由 XML JOIN sys_dict_data 带出；
  * statusText（状态文案）由 Service 用 LeaveStatus 枚举翻译——"编码入库、文案出库"。
  */
 @Data

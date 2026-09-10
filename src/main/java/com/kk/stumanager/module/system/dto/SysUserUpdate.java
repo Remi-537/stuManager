@@ -10,10 +10,8 @@ import lombok.Data;
  * 管理员编辑用户入参。
  *
  * 设计约定：
- * <ul>
- *   <li>登录账号 username 不可修改（身份标识）；密码走独立的重置流程（后续课）；</li>
- *   <li>userType/userNo 身份信息、status 状态、联系方式均可维护。</li>
- * </ul>
+ * - 登录账号 username 不可修改（身份标识）；密码走独立的重置流程（后续课）；
+ * - userType/userNo 身份信息、status 状态、联系方式均可维护。
  */
 @Data
 public class SysUserUpdate {

@@ -5,7 +5,7 @@ import lombok.Data;
 /**
  * 系统参数分页查询条件
  *
- * <p>GET 查询参数自动绑定（@ModelAttribute），用于系统参数分页列表接口。</p>
+ * GET 查询参数自动绑定（@ModelAttribute），用于系统参数分页列表接口。
  */
 @Data
 public class SysConfigQuery {

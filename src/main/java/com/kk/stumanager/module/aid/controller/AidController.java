@@ -37,8 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>资助项目（发布/评审/结束状态机）、困难认定、资助申请与多级评审。
- * 完整 URL = {context-path}/aid/...（dev=/api-dev，prod=/api）。</p>
+ * 资助项目（发布/评审/结束状态机）、困难认定、资助申请与多级评审。
+ * 完整 URL = {context-path}/aid/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
 @Validated

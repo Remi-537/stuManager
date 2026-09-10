@@ -7,9 +7,9 @@ import java.util.List;
 /**
  * 困难认定分页查询条件
  *
- * <p>对应接口：GET /aid/difficulty/page（困难认定分页，dean/书记本院、辅导员本班、学生本人可见）。
+ * 对应接口：GET /aid/difficulty/page（困难认定分页，dean/书记本院、辅导员本班、学生本人可见）。
  *
- * <p>userId/collegeId/classIds 是数据权限范围条件（Service 内部拼，不由前端直接传）；
+ * userId/collegeId/classIds 是数据权限范围条件（Service 内部拼，不由前端直接传）；
  * 申请资助前的"是否已有进行中申请"复查也复用本类（只传 userId/pageNum/pageSize/offset）。
  */
 @Data

@@ -5,8 +5,8 @@ import lombok.Data;
 /**
  * 学院分页查询条件
  *
- * <p>供 GET /edu/college/page 与 GET /edu/college/options 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）；
- * offset 由 Service 计算，前端无需传入。</p>
+ * 供 GET /edu/college/page 与 GET /edu/college/options 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）；
+ * offset 由 Service 计算，前端无需传入。
  */
 @Data
 public class EduCollegeQuery {

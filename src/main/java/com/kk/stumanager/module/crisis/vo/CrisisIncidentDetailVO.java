@@ -8,14 +8,14 @@ import java.util.List;
 /**
  * 危机事件详情响应模型
  *
- * <p>用于 GET /crisis/incident/{id}：列表字段 + 完整描述 + 处置时间线 + 总结复盘。</p>
+ * 用于 GET /crisis/incident/{id}：列表字段 + 完整描述 + 处置时间线 + 总结复盘。
  *
- * <p>事件主体由 XML LEFT JOIN stu_student、edu_class、edu_college、sys_user 带出；
- * actions 由 Service 另查 crisis_action（按 action_time 正序），summary 由 Service 另查 crisis_summary。</p>
+ * 事件主体由 XML LEFT JOIN stu_student、edu_class、edu_college、sys_user 带出；
+ * actions 由 Service 另查 crisis_action（按 action_time 正序），summary 由 Service 另查 crisis_summary。
  *
- * <p>第 26 课知识点「详情接口为什么单独建 VO」：列表要「轻」（只带展示字段），详情要「全」
+ * 第 26 课知识点「详情接口为什么单独建 VO」：列表要「轻」（只带展示字段），详情要「全」
  * （描述全文 + 时间线 + 总结）。用一个 VO 硬凑会出现「列表接口也返回 2000 字描述」的浪费，
- * 所以宁可两个 VO：CrisisIncidentVO（列表）+ CrisisIncidentDetailVO（详情）。</p>
+ * 所以宁可两个 VO：CrisisIncidentVO（列表）+ CrisisIncidentDetailVO（详情）。
  */
 @Data
 public class CrisisIncidentDetailVO {

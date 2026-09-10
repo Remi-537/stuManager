@@ -11,10 +11,10 @@ import java.time.LocalDate;
 /**
  * 学生建档/编辑入参
  *
- * <p>新增（POST /student）与编辑（PUT /student/{id}）共用；编辑时 studentNo 不可改——它是业务引用键。</p>
+ * 新增（POST /student）与编辑（PUT /student/{id}）共用；编辑时 studentNo 不可改——它是业务引用键。
  *
- * <p>建档的连锁反应：学号 = 登录账号 username + 业务编号 user_no + 初始密码 123456 + 学生角色，
- * 由 Service 跨模块调用 system 模块完成（事务双写）。</p>
+ * 建档的连锁反应：学号 = 登录账号 username + 业务编号 user_no + 初始密码 123456 + 学生角色，
+ * 由 Service 跨模块调用 system 模块完成（事务双写）。
  */
 @Data
 public class StuStudentCreate {

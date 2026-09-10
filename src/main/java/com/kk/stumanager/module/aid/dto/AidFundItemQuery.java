@@ -5,9 +5,9 @@ import lombok.Data;
 /**
  * 资助项目分页查询条件
  *
- * <p>对应接口：GET /aid/fund/page（资助项目分页，全员可见）。
+ * 对应接口：GET /aid/fund/page（资助项目分页，全员可见）。
  *
- * <p>内部计算字段 offset 用包装类型 Long（空串可绑 null 不报错，踩坑 #14.5）；
+ * 内部计算字段 offset 用包装类型 Long（空串可绑 null 不报错，踩坑 #14.5）；
  * 本页不做数据权限过滤（项目全员可见），故没有 collegeId/classIds 等范围字段。
  */
 @Data

@@ -8,14 +8,12 @@ import lombok.Getter;
  * 由全局异常处理器（GlobalExceptionHandler）统一转换成 Result 返回给前端。
  *
  * 本课知识点（Java 异常体系）：
- * <ul>
- *   <li>Throwable 下分两支：Error（系统级，程序不处理）与 Exception；
- *       Exception 又分 RuntimeException（运行时异常，编译期不强制处理）与受检异常（编译期强制 try-catch 或 throws）；</li>
- *   <li>为什么继承 RuntimeException：业务异常随处可能发生，若选受检异常，
- *       每个调用链都要写 throws/捕获，代码全是样板——业界惯例：业务异常一律 RuntimeException；</li>
- *   <li>为什么不用「返回 null 或错误码」代替抛异常：抛异常能立刻中断调用栈（事务也会随之回滚），
- *       并由全局处理器统一兜底，不会漏处理。</li>
- * </ul>
+ * - Throwable 下分两支：Error（系统级，程序不处理）与 Exception；
+ *       Exception 又分 RuntimeException（运行时异常，编译期不强制处理）与受检异常（编译期强制 try-catch 或 throws）；
+ * - 为什么继承 RuntimeException：业务异常随处可能发生，若选受检异常，
+ *       每个调用链都要写 throws/捕获，代码全是样板——业界惯例：业务异常一律 RuntimeException；
+ * - 为什么不用「返回 null 或错误码」代替抛异常：抛异常能立刻中断调用栈（事务也会随之回滚），
+ *       并由全局处理器统一兜底，不会漏处理。
  */
 @Getter
 public class BusinessException extends RuntimeException {

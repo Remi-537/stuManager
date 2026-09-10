@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 /**
  * 专业响应模型
  *
- * <p>专业出参 VO。collegeName 不在实体里——由 EduMajorMapper.xml 的 LEFT JOIN edu_college 带出
- * （联表装配的典型示例）。</p>
+ * 专业出参 VO。collegeName 不在实体里——由 EduMajorMapper.xml 的 LEFT JOIN edu_college 带出
+ * （联表装配的典型示例）。
  */
 @Data
 public class EduMajorVO {

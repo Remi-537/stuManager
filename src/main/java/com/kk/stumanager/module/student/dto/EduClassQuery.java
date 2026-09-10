@@ -5,12 +5,12 @@ import lombok.Data;
 /**
  * 班级分页查询条件
  *
- * <p>供 GET /edu/class/page 与 GET /edu/class/export 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）；
- * offset 由 Service 计算，前端无需传入。</p>
+ * 供 GET /edu/class/page 与 GET /edu/class/export 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）；
+ * offset 由 Service 计算，前端无需传入。
  *
- * <p>与专业查询的区别：多了 majorId（所属专业）、grade（年级）两个过滤条件。</p>
+ * 与专业查询的区别：多了 majorId（所属专业）、grade（年级）两个过滤条件。
  *
- * <p>该接口不做数据权限过滤（EduClassServiceImpl 未调用 applyScope），三个 ID/年级条件都是纯前端筛选条件。</p>
+ * 该接口不做数据权限过滤（EduClassServiceImpl 未调用 applyScope），三个 ID/年级条件都是纯前端筛选条件。
  */
 @Data
 public class EduClassQuery {

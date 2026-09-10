@@ -7,13 +7,13 @@ import java.time.LocalDateTime;
 /**
  * 危机处置记录响应模型
  *
- * <p>处置时间线的一项，用于 GET /crisis/incident/{id}/actions 与详情接口的 actions 元素。</p>
+ * 处置时间线的一项，用于 GET /crisis/incident/{id}/actions 与详情接口的 actions 元素。
  *
- * <p>executorName 由 XML LEFT JOIN sys_user 带出——前端时间轴直接显示「谁在什么时候做了什么」。
- * 处置记录是审计证据：只有 insert + select，没有 update/delete 的 SQL。</p>
+ * executorName 由 XML LEFT JOIN sys_user 带出——前端时间轴直接显示「谁在什么时候做了什么」。
+ * 处置记录是审计证据：只有 insert + select，没有 update/delete 的 SQL。
  *
- * <p>第 26 课知识点：时间线不是一张特殊的表，而是「同一张表按时间排序 + 前端换个组件渲染」
- * （el-timeline），后端只负责按序返回。</p>
+ * 第 26 课知识点：时间线不是一张特殊的表，而是「同一张表按时间排序 + 前端换个组件渲染」
+ * （el-timeline），后端只负责按序返回。
  */
 @Data
 public class CrisisActionVO {

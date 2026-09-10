@@ -37,10 +37,10 @@ import java.util.List;
  *
  * @module 学工管理系统
  *
- * <p>事件上报（★上报即存 + 重大事件即时通知书记/管理员）、处置时间线（append-only）、
+ * 事件上报（★上报即存 + 重大事件即时通知书记/管理员）、处置时间线（append-only）、
  * 处置流转（待处置→处置中→已处置→已复盘）、总结复盘、分级分类统计。
  * 学生角色对本模块**完全不可见**（无权限点 + Service 范围兜底双保险）。
- * 完整 URL = {context-path}/crisis/...（dev=/api-dev，prod=/api）。</p>
+ * 完整 URL = {context-path}/crisis/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
 @Validated

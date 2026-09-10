@@ -7,16 +7,16 @@ import java.time.LocalDateTime;
 /**
  * 危机事件列表项响应模型
  *
- * <p>用于 GET /crisis/incident/page 分页列表项。列表要「轻」：只带展示字段，
- * 不含事件描述全文（描述全文在详情接口 CrisisIncidentDetailVO 返回）。</p>
+ * 用于 GET /crisis/incident/page 分页列表项。列表要「轻」：只带展示字段，
+ * 不含事件描述全文（描述全文在详情接口 CrisisIncidentDetailVO 返回）。
  *
- * <p>联表字段 studentName / className / collegeName / reporterName 由 XML LEFT JOIN 带出；
+ * 联表字段 studentName / className / collegeName / reporterName 由 XML LEFT JOIN 带出；
  * actionCount 由 XML 相关子查询带出（处置记录条数，一眼看出处置进度）；
- * 文案（incidentTypeText / incidentLevelText / statusText）由 Service 翻译。</p>
+ * 文案（incidentTypeText / incidentLevelText / statusText）由 Service 翻译。
  *
- * <p>第 26 课知识点：危机事件上报即存（没有草稿态），状态机纯线性四步
+ * 第 26 课知识点：危机事件上报即存（没有草稿态），状态机纯线性四步
  * 待处置(0) → 处置中(1) → 已处置(2) → 已复盘(3)，无分支、无回退；
- * 数据范围：dean/书记本院、辅导员本班，学生及其他角色完全不可见。</p>
+ * 数据范围：dean/书记本院、辅导员本班，学生及其他角色完全不可见。
  */
 @Data
 public class CrisisIncidentVO {

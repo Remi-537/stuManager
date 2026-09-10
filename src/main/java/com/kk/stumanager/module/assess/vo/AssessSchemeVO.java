@@ -10,13 +10,13 @@ import java.util.List;
 /**
  * 测评方案响应模型
  *
- * <p>用于 GET /assess/scheme/page 分页列表项。方案全院统一，无数据范围条件。</p>
+ * 用于 GET /assess/scheme/page 分页列表项。方案全院统一，无数据范围条件。
  *
- * <p>statusText 由 Service 用 AssessSchemeStatus 枚举翻译；indicatorCount 由 XML 相关子查询带出；
- * 权重明细不随列表返回——编辑时单独查 GET /assess/scheme/{id}/indicators（列表页不背明细，详情按需取）。</p>
+ * statusText 由 Service 用 AssessSchemeStatus 枚举翻译；indicatorCount 由 XML 相关子查询带出；
+ * 权重明细不随列表返回——编辑时单独查 GET /assess/scheme/{id}/indicators（列表页不背明细，详情按需取）。
  *
- * <p>第 23 课知识点：方案的一生是严格单向状态机 草稿(0) → 启用(1) → 锁定(2)，
- * 锁定 = 封卷（禁止改分/重算），不可逆。</p>
+ * 第 23 课知识点：方案的一生是严格单向状态机 草稿(0) → 启用(1) → 锁定(2)，
+ * 锁定 = 封卷（禁止改分/重算），不可逆。
  */
 @Data
 public class AssessSchemeVO {
@@ -54,8 +54,8 @@ public class AssessSchemeVO {
     /**
      * 方案权重明细行响应模型
      *
-     * <p>GET /assess/scheme/{id}/indicators 的元素类型；Service 由中间表 assess_scheme_indicator 逐行转换并回查指标名/编码。
-     * 仅编辑回显使用；全部叶子的 weight 之和必须等于 100（启用时校验）。</p>
+     * GET /assess/scheme/{id}/indicators 的元素类型；Service 由中间表 assess_scheme_indicator 逐行转换并回查指标名/编码。
+     * 仅编辑回显使用；全部叶子的 weight 之和必须等于 100（启用时校验）。
      */
     @Data
     public static class IndicatorWeightVO {

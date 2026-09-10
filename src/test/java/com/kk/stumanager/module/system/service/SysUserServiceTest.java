@@ -24,12 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * 用户服务单元测试。
  *
- * <p>写法要点（学写测试从这里开始）：
- * <ul>
- *   <li>{@code @SpringBootTest}：拉起完整 Spring 容器（含数据库连接）——这叫"集成测试"；</li>
- *   <li>{@code @Transactional}：每个测试方法结束后【自动回滚】，写入的测试数据不污染库；</li>
- *   <li>测试三段式 AAA：Arrange（准备数据）→ Act（执行）→ Assert（断言）。</li>
- * </ul>
+ * 写法要点（学写测试从这里开始）：
+ * - {@code @SpringBootTest}：拉起完整 Spring 容器（含数据库连接）——这叫"集成测试"；
+ * - {@code @Transactional}：每个测试方法结束后【自动回滚】，写入的测试数据不污染库；
+ * - 测试三段式 AAA：Arrange（准备数据）→ Act（执行）→ Assert（断言）。
  */
 @SpringBootTest          // ① 启动整个 Spring 上下文，注入真实 Service + Mapper + 数据库
 @Transactional          // ② 方法级事务：结束即回滚，测试数据不留痕

@@ -10,10 +10,10 @@ import lombok.Data;
 /**
  * 党团档案建档入参
  *
- * <p>建档对象由 {@code personType} 区分：{@code personType=2} 学生（必填 studentId、忽略 userId）；
+ * 建档对象由 {@code personType} 区分：{@code personType=2} 学生（必填 studentId、忽略 userId）；
  * {@code personType=1} 教师（必填 userId、忽略 studentId）。
  *
- * <p>知识点（第 17 课）：profileType 可空（null → Service 默认 3 团员）——
+ * 知识点（第 17 课）：profileType 可空（null → Service 默认 3 团员）——
  * 建档场景多是"新入学的团员"，让默认值替用户少填一项。
  */
 @Data

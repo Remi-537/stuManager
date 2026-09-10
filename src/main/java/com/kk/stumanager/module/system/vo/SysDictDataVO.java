@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 系统字典数据响应模型
  *
- * <p>系统维护模块字典数据出参 VO：用于字典数据分页列表、详情与下拉选项接口。</p>
+ * 系统维护模块字典数据出参 VO：用于字典数据分页列表、详情与下拉选项接口。
  */
 @Data
 public class SysDictDataVO {

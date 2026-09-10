@@ -5,14 +5,12 @@ import lombok.Data;
 /**
  * 系统用户分页查询条件
  *
- * <p>GET 查询参数自动绑定（@ModelAttribute），用于用户分页列表接口。</p>
+ * GET 查询参数自动绑定（@ModelAttribute），用于用户分页列表接口。
  *
- * <p>第 7 课知识点：查询条件集合。</p>
- * <ul>
- *   <li>字段均可选：null = 不限制（MyBatis 动态 SQL 里用 &lt;if&gt; 判断拼不拼条件）；</li>
- *   <li>Spring MVC 自动把 ?keyword=xx&amp;userType=2 绑定到本对象字段；</li>
- *   <li>命名规范：XxxQuery 是"查询入参"载体。</li>
- * </ul>
+ * 第 7 课知识点：查询条件集合。
+ * - 字段均可选：null = 不限制（MyBatis 动态 SQL 里用 if 标签判断拼不拼条件）；
+ * - Spring MVC 自动把 ?keyword=xx&userType=2 绑定到本对象字段；
+ * - 命名规范：XxxQuery 是"查询入参"载体。
  */
 @Data
 public class SysUserQuery {

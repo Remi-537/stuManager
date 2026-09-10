@@ -49,7 +49,12 @@ public class SysDictTypeController { ... }
 1. 第一行只能是目录，**不要**再写「XXX控制器」之类的类名（目录里出现类名会显得很冗余）。
 2. 目录名与 `sys_menu` 里的菜单父子关系保持一致（例如「系统维护/学院管理」），这样接口文档和系统菜单能对上。
 3. `@module` 必写，值统一 `学工管理系统`。
-4. 教学性注释（「第 X 课知识点」）**不要**放在 API 类/DTO 的 Javadoc 第一行；确需保留就放到业务说明之后的 `<p>` 段落里。
+4. 教学性注释（「第 X 课知识点」）**不要**放在 API 类/DTO 的 Javadoc 第一行；确需保留就放到业务说明之后的段落里。
+5. **不要用任何 HTML 标签**（`<p>`/`<ul>`/`<li>`/`<br>`/`<pre>`）：Apifox 按纯文本渲染，标签会原样显示成噪音。
+   分段直接用**空注释行**（` *`），列表用 `- ` 开头（Markdown 项目符号），代码/取值用 `{@code xxx}`。
+6. API 相关的 Javadoc（Controller/DTO/VO/Query）里**不要写 HTML 实体**（`&lt;`/`&gt;`/`&amp;`）：
+   需要表达泛型就写「Long 列表」「Result 泛型」这类自然语言，别让 Apifox 显示成 `List&lt;Long&gt;`。
+   （`common/*`、Mapper、Service 内部的教学注释不受此限，那里保留 `&lt;` 转义是为了 `mvn javadoc` 能正常解析。）
 
 ### 2.2 方法级 Javadoc
 

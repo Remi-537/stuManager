@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 /**
  * 班级响应模型
  *
- * <p>班级出参 VO。collegeName / majorName / counselorName 不在实体里——由 EduClassMapper.xml 的
- * 三次 LEFT JOIN（edu_college、edu_major、sys_user）带出（三表联查 + 辅导员姓名的典型示例）。</p>
+ * 班级出参 VO。collegeName / majorName / counselorName 不在实体里——由 EduClassMapper.xml 的
+ * 三次 LEFT JOIN（edu_college、edu_major、sys_user）带出（三表联查 + 辅导员姓名的典型示例）。
  */
 @Data
 public class EduClassVO {

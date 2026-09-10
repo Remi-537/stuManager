@@ -5,9 +5,9 @@ import lombok.Data;
 /**
  * 违纪申诉分页查询条件
  *
- * <p>对应接口：GET /disc/appeal/page（申诉列表分页，dean/书记本院、学生本人可见）。
+ * 对应接口：GET /disc/appeal/page（申诉列表分页，dean/书记本院、学生本人可见）。
  *
- * <p>本类只承载"筛选条件 + 数据权限范围条件"：keyword/status 来自前端，
+ * 本类只承载"筛选条件 + 数据权限范围条件"：keyword/status 来自前端，
  * userId/collegeId/offset 由 Service 按登录角色填充（查询条件 DTO 与实体分离，架构文档 9.3）。
  */
 @Data

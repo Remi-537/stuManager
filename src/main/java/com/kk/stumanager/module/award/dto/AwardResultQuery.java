@@ -7,14 +7,14 @@ import java.util.List;
 /**
  * 获奖结果分页查询条件
  *
- * <p>供 GET /award/result/page（分页列表 / 公示名单）使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /award/result/page（分页列表 / 公示名单）使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>数据权限：userId / collegeId / classIds / publicizedOnly 是「数据权限」的载体，前端不传，
+ * 数据权限：userId / collegeId / classIds / publicizedOnly 是「数据权限」的载体，前端不传，
  * 由 Service 层按当前登录角色自动填充（dean/secretary 本院 / counselor 本班 / student 本人，且仅公示中的可见）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  *
- * <p>第 25 课知识点：获奖结果状态机纯线性 待公示(0) → 公示中(1) → 已生效(2)，
- * 学生视图用 publicizedOnly 屏蔽待公示行——名单未公开前对本人不可见。</p>
+ * 第 25 课知识点：获奖结果状态机纯线性 待公示(0) → 公示中(1) → 已生效(2)，
+ * 学生视图用 publicizedOnly 屏蔽待公示行——名单未公开前对本人不可见。
  */
 @Data
 public class AwardResultQuery {

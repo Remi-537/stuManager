@@ -38,10 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>奖项全生命周期（草稿→申报→学院审核→学校审定→公示→发文）、
+ * 奖项全生命周期（草稿→申报→学院审核→学校审定→公示→发文）、
  * 申请/推荐（★资格自动校验：跨模块查综测排名/违纪/困难认定）、
  * 两级审核（append-only 留痕）、名额竞争定名单、公示发文。
- * 完整 URL = {context-path}/award/...（dev=/api-dev，prod=/api）。</p>
+ * 完整 URL = {context-path}/award/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
 @Validated

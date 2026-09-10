@@ -8,13 +8,13 @@ import java.util.List;
 /**
  * 指标树节点响应模型
  *
- * <p>用于 GET /assess/indicator/tree，前端 el-tree / 分组下拉可直接使用（一级维度挂 children）。</p>
+ * 用于 GET /assess/indicator/tree，前端 el-tree / 分组下拉可直接使用（一级维度挂 children）。
  *
- * <p>组树在 Service 内存完成：findAll 一次（按 sort、id 升序）→ 按 parentId 分组 → 把二级叶子挂到对应一级维度下。
- * 指标库体量小，不做递归 SQL。</p>
+ * 组树在 Service 内存完成：findAll 一次（按 sort、id 升序）→ 按 parentId 分组 → 把二级叶子挂到对应一级维度下。
+ * 指标库体量小，不做递归 SQL。
  *
- * <p>第 23 课知识点：树形数据 = 一次全查 + 内存分组；groupingBy 是「分组器不是排序器」，
- * 组内顺序由 findAll 的 ORDER BY sort ASC, id ASC 保证。</p>
+ * 第 23 课知识点：树形数据 = 一次全查 + 内存分组；groupingBy 是「分组器不是排序器」，
+ * 组内顺序由 findAll 的 ORDER BY sort ASC, id ASC 保证。
  */
 @Data
 public class AssessIndicatorVO {

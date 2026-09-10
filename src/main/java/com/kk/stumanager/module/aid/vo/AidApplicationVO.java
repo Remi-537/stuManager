@@ -8,9 +8,9 @@ import java.time.LocalDateTime;
 /**
  * 资助申请响应模型
  *
- * <p>对应接口：GET /aid/apply/page（资助申请分页，dean/书记本院、辅导员本班、学生本人可见）。
+ * 对应接口：GET /aid/apply/page（资助申请分页，dean/书记本院、辅导员本班、学生本人可见）。
  *
- * <p>itemName 由 XML JOIN 资助项目带出；difficultyLevelText/statusText 由 Service 翻译。
+ * itemName 由 XML JOIN 资助项目带出；difficultyLevelText/statusText 由 Service 翻译。
  */
 @Data
 public class AidApplicationVO {

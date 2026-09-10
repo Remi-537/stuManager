@@ -8,12 +8,10 @@ import java.time.LocalDateTime;
  * 用户实体类：与 sys_user 表一一对应（第 2 课版，只有 6 个字段）。
  *
  * 本课知识点：
- * <ul>
- *   <li>@Data：Lombok 注解，编译期为所有字段生成 getter/setter/toString/equals/hashCode，
- *       Jackson 把对象转 JSON 时靠的就是这些 getter；</li>
- *   <li>字段类型与数据库列对应关系：BIGINT→Long、VARCHAR→String、TINYINT→Integer、DATETIME→LocalDateTime；</li>
- *   <li>命名约定：表列用下划线（real_name），Java 字段用驼峰（realName），在 Mapper 的 RowMapper 里手动对应。</li>
- * </ul>
+ * - @Data：Lombok 注解，编译期为所有字段生成 getter/setter/toString/equals/hashCode，
+ *       Jackson 把对象转 JSON 时靠的就是这些 getter；
+ * - 字段类型与数据库列对应关系：BIGINT→Long、VARCHAR→String、TINYINT→Integer、DATETIME→LocalDateTime；
+ * - 命名约定：表列用下划线（real_name），Java 字段用驼峰（realName），在 Mapper 的 RowMapper 里手动对应。
  */
 @Data
 public class SysUser {

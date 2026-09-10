@@ -7,11 +7,9 @@ import java.util.List;
  * 菜单权限业务接口。
  *
  * 三个核心约定：
- * <ul>
- *   <li>树组装在 Service 完成：一次查询拿全量，内存里拼父子关系（比递归查库高效）；</li>
- *   <li>分配权限是「覆盖式」：先清空角色旧菜单再插新菜单（@Transactional 保证原子）；</li>
- *   <li>权限标识查询是 Sa-Token（StpInterface）的数据源。</li>
- * </ul>
+ * - 树组装在 Service 完成：一次查询拿全量，内存里拼父子关系（比递归查库高效）；
+ * - 分配权限是「覆盖式」：先清空角色旧菜单再插新菜单（@Transactional 保证原子）；
+ * - 权限标识查询是 Sa-Token（StpInterface）的数据源。
  */
 public interface SysMenuService {
 

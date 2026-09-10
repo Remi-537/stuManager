@@ -7,9 +7,9 @@ import java.time.LocalDateTime;
 /**
  * 违纪申诉响应模型
  *
- * <p>对应接口：GET /disc/appeal/page（申诉列表分页，书记/院长/学生本人可见）。
+ * 对应接口：GET /disc/appeal/page（申诉列表分页，书记/院长/学生本人可见）。
  *
- * <p>studentName/className/decisionNo 由 XML JOIN（stu_student / edu_class / disc_decision）带出，
+ * studentName/className/decisionNo 由 XML JOIN（stu_student / edu_class / disc_decision）带出，
  * 联表字段装不进实体所以直接返回 VO；statusText 由 Service 用 DiscAppealStatus 枚举翻译（编码入库、文案出库）。
  */
 @Data

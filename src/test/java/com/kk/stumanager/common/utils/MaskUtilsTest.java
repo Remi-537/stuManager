@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 脱敏工具单元测试（纯内存，不依赖 Spring / 数据库）。
  *
- * <p>【知识点】工具类的测试要盯住「边界」而不是「正常情况」：
+ * 【知识点】工具类的测试要盯住「边界」而不是「正常情况」：
  * null、空串、空白、超短脏数据、已经脱敏过的值——这些才是线上真正会出问题的地方。
  */
 @DisplayName("MaskUtils 敏感信息脱敏")

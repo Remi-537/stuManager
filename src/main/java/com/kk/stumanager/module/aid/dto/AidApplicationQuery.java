@@ -7,9 +7,9 @@ import java.util.List;
 /**
  * 资助申请分页查询条件
  *
- * <p>对应接口：GET /aid/apply/page（资助申请分页，dean/书记本院、辅导员本班、学生本人可见）。
+ * 对应接口：GET /aid/apply/page（资助申请分页，dean/书记本院、辅导员本班、学生本人可见）。
  *
- * <p>与困难认定查询同结构，复用同一套内部范围字段约定（userId/collegeId/classIds/offset）。
+ * 与困难认定查询同结构，复用同一套内部范围字段约定（userId/collegeId/classIds/offset）。
  */
 @Data
 public class AidApplicationQuery {

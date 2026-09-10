@@ -7,11 +7,11 @@ import java.util.List;
 /**
  * 学生档案分页查询条件
  *
- * <p>供 GET /student/page 与 GET /student/export 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /student/page 与 GET /student/export 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>userId / classIds / collegeId 三个字段是「数据权限」的载体：前端不传，
+ * userId / classIds / collegeId 三个字段是「数据权限」的载体：前端不传，
  * 由 Service 层按当前登录角色自动填充（dean/书记本院 / 辅导员本班 / 学生本人）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  */
 @Data
 public class StuStudentQuery {

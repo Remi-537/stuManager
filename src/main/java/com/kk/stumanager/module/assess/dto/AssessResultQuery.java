@@ -7,14 +7,14 @@ import java.util.List;
 /**
  * 测评结果分页查询条件
  *
- * <p>供 GET /assess/result/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /assess/result/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>数据权限：userId / collegeId / classIds / publishedOnly 是「数据权限」的载体，前端不传，
+ * 数据权限：userId / collegeId / classIds / publishedOnly 是「数据权限」的载体，前端不传，
  * 由 Service 层按当前登录角色自动填充（dean/secretary 本院 / counselor 本班 / student（含 student_admin）本人，且仅已发布以上可见）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  *
- * <p>第 23 课知识点：数据权限的完整含义 = 行级（范围）+ 值级（状态）双层过滤——
- * 同一张表对学生只暴露 status ≥ 1 的定稿行（草稿外露会造成焦虑/误读）。</p>
+ * 第 23 课知识点：数据权限的完整含义 = 行级（范围）+ 值级（状态）双层过滤——
+ * 同一张表对学生只暴露 status ≥ 1 的定稿行（草稿外露会造成焦虑/误读）。
  */
 @Data
 public class AssessResultQuery {

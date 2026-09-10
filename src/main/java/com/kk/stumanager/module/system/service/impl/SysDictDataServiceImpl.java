@@ -18,11 +18,9 @@ import java.util.List;
  * 字典数据业务实现。
  *
  * 三条业务规则：
- * <ul>
- *   <li>新增：同编码下 dictValue 唯一（findByCodeAndValue 查重）；</li>
- *   <li>编辑：dictCode/dictValue 是业务引用键，不可改；</li>
- *   <li>下拉：findByDictCode 由 XML 保证 status=0 且 sort ASC。</li>
- * </ul>
+ * - 新增：同编码下 dictValue 唯一（findByCodeAndValue 查重）；
+ * - 编辑：dictCode/dictValue 是业务引用键，不可改；
+ * - 下拉：findByDictCode 由 XML 保证 status=0 且 sort ASC。
  */
 @Service
 public class SysDictDataServiceImpl implements SysDictDataService {

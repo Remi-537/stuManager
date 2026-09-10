@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 系统参数响应模型
  *
- * <p>系统维护模块系统参数出参 VO：用于参数分页列表、详情与按键读取接口。</p>
+ * 系统维护模块系统参数出参 VO：用于参数分页列表、详情与按键读取接口。
  */
 @Data
 public class SysConfigVO {

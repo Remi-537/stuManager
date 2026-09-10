@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 系统操作日志响应模型
  *
- * <p>系统维护模块操作日志出参 VO：日志由 AOP 切面自动落库，本模型用于分页查询返回。</p>
+ * 系统维护模块操作日志出参 VO：日志由 AOP 切面自动落库，本模型用于分页查询返回。
  */
 @Data
 public class SysOperLogVO {

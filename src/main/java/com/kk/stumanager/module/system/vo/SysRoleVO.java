@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 /**
  * 系统角色响应模型
  *
- * <p>系统维护模块角色出参 VO：实体不出网，用于角色列表与角色详情接口。</p>
+ * 系统维护模块角色出参 VO：实体不出网，用于角色列表与角色详情接口。
  */
 @Data
 public class SysRoleVO {

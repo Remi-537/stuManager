@@ -7,9 +7,9 @@ import java.time.LocalDateTime;
 /**
  * 困难认定申请响应模型
  *
- * <p>对应接口：GET /aid/difficulty/page（困难认定分页，dean/书记本院、辅导员本班、学生本人可见）。
+ * 对应接口：GET /aid/difficulty/page（困难认定分页，dean/书记本院、辅导员本班、学生本人可见）。
  *
- * <p>studentName/className 由 XML JOIN 带出（联表字段装不进实体 → 返回 VO）；
+ * studentName/className 由 XML JOIN 带出（联表字段装不进实体 → 返回 VO）；
  * levelText/statusText 由 Service 翻译（字典 label / 状态枚举 text）。
  */
 @Data

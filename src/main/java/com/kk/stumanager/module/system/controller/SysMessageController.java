@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>我的消息分页、未读数、单条/全部已读。权限要求：登录即可（@SaCheckLogin），数据恒为本人。</p>
+ * 我的消息分页、未读数、单条/全部已读。权限要求：登录即可（@SaCheckLogin），数据恒为本人。
  */
 @Slf4j
 @Validated

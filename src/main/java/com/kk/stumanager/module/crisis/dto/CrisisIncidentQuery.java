@@ -8,13 +8,13 @@ import java.util.List;
 /**
  * 危机事件分页查询条件
  *
- * <p>供 GET /crisis/incident/page（列表）与 GET /crisis/stats（统计）共用——
+ * 供 GET /crisis/incident/page（列表）与 GET /crisis/stats（统计）共用——
  * 两者在 XML 里共用同一个 scope 片段，保证「列表筛选条件」与「统计口径」永远一致
- * （改一处、五处生效，避免「加了个筛选条件忘了改统计」的经典事故）。</p>
+ * （改一处、五处生效，避免「加了个筛选条件忘了改统计」的经典事故）。
  *
- * <p>数据权限：collegeId / classIds 是「数据权限」的载体，前端不传，由 Service 层按当前登录角色自动填充
+ * 数据权限：collegeId / classIds 是「数据权限」的载体，前端不传，由 Service 层按当前登录角色自动填充
  * （dean/secretary 本院 / counselor 本班 / 其他角色（含学生）置空范围 -1 → 查不到）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  */
 @Data
 public class CrisisIncidentQuery {

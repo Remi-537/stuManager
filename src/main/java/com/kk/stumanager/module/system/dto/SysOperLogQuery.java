@@ -5,7 +5,7 @@ import lombok.Data;
 /**
  * 系统操作日志分页查询条件
  *
- * <p>GET 查询参数自动绑定（@ModelAttribute），用于操作日志分页列表接口。</p>
+ * GET 查询参数自动绑定（@ModelAttribute），用于操作日志分页列表接口。
  */
 @Data
 public class SysOperLogQuery {

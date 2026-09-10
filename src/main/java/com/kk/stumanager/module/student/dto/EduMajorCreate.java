@@ -8,7 +8,7 @@ import lombok.Data;
 /**
  * 专业新增/编辑入参
  *
- * <p>新增（POST /edu/major）与编辑（PUT /edu/major/{id}）共用；编辑时 majorCode 不可改——它是业务引用键。</p>
+ * 新增（POST /edu/major）与编辑（PUT /edu/major/{id}）共用；编辑时 majorCode 不可改——它是业务引用键。
  */
 @Data
 public class EduMajorCreate {

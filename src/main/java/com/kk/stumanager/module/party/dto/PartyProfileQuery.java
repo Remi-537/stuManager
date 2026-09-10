@@ -7,14 +7,14 @@ import java.util.List;
 /**
  * 党团档案分页查询条件
  *
- * <p>供 GET /party/profile/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /party/profile/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>数据权限：userId / collegeId / classIds 三个字段是「数据权限」的载体，前端不传，
+ * 数据权限：userId / collegeId / classIds 三个字段是「数据权限」的载体，前端不传，
  * 由 Service 层按当前登录角色自动填充（dean/书记本院 / 辅导员本班 / 学生本人）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  *
- * <p>第 17 课知识点：分页条件的固定结构 = 业务筛选字段 + 分页字段 + Service 内部范围字段 +
- * 前端独立筛选字段；后两类分开命名是踩坑 #22（空范围 = 全范围）之后的整改结果。</p>
+ * 第 17 课知识点：分页条件的固定结构 = 业务筛选字段 + 分页字段 + Service 内部范围字段 +
+ * 前端独立筛选字段；后两类分开命名是踩坑 #22（空范围 = 全范围）之后的整改结果。
  */
 @Data
 public class PartyProfileQuery {

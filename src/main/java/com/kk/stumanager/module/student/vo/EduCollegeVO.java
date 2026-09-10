@@ -9,8 +9,8 @@ import java.time.LocalDateTime;
 /**
  * 学院响应模型
  *
- * <p>学院出参 VO（出网必经 VO，惯例同阶段一）。EduCollegeController 读出实体后用
- * {@code EduCollegeVO.from(Entity)} 逐条转换；学院无联表字段，字段含义与 edu_college 表一致。</p>
+ * 学院出参 VO（出网必经 VO，惯例同阶段一）。EduCollegeController 读出实体后用
+ * {@code EduCollegeVO.from(Entity)} 逐条转换；学院无联表字段，字段含义与 edu_college 表一致。
  */
 @Data
 public class EduCollegeVO {

@@ -38,8 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>违纪事件登记、处分决定与告知生效（阶段 4 审计类第一个模块的第一讲）。
- * 完整 URL = {context-path}/disc/...（dev=/api-dev，prod=/api）。</p>
+ * 违纪事件登记、处分决定与告知生效（阶段 4 审计类第一个模块的第一讲）。
+ * 完整 URL = {context-path}/disc/...（dev=/api-dev，prod=/api）。
  */
 @Slf4j
 @Validated

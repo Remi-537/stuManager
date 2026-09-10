@@ -28,9 +28,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>专业分页查询、详情、新增、修改、软删除、彻底删除。</p>
+ * 专业分页查询、详情、新增、修改、软删除、彻底删除。
  *
- * <p>专业挂在学院下（逻辑外键）：新增/修改时 Service 会校验 collegeId 对应学院存在。</p>
+ * 专业挂在学院下（逻辑外键）：新增/修改时 Service 会校验 collegeId 对应学院存在。
  */
 @Slf4j
 @RestController

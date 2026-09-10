@@ -8,9 +8,9 @@ import lombok.Data;
 /**
  * 班级新增/编辑入参
  *
- * <p>新增（POST /edu/class）与编辑（PUT /edu/class/{id}）共用；编辑时 classCode 不可改——它是业务引用键。</p>
+ * 新增（POST /edu/class）与编辑（PUT /edu/class/{id}）共用；编辑时 classCode 不可改——它是业务引用键。
  *
- * <p>校验注解：@NotBlank 拦截 null + 空串 + 纯空格；@NotNull 只拦截 null；@Size 限长度。</p>
+ * 校验注解：@NotBlank 拦截 null + 空串 + 纯空格；@NotNull 只拦截 null；@Size 限长度。
  */
 @Data
 public class EduClassCreate {

@@ -7,14 +7,14 @@ import java.util.List;
 /**
  * 奖项申请分页查询条件
  *
- * <p>供 GET /award/application/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /award/application/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>数据权限：userId / collegeId / classIds 是「数据权限」的载体，前端不传，
+ * 数据权限：userId / collegeId / classIds 是「数据权限」的载体，前端不传，
  * 由 Service 层按当前登录角色自动填充（dean/secretary 本院 / counselor 本班 / student 本人）；
- * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。</p>
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
  *
- * <p>第 25 课知识点：申请状态机（两级审核 + 名额竞争）与本查询的 status 筛选配合使用，
- * 但 status 只是筛选项，状态流转由审核/定名单动作在 Service 内推进，不通过查询条件写入。</p>
+ * 第 25 课知识点：申请状态机（两级审核 + 名额竞争）与本查询的 status 筛选配合使用，
+ * 但 status 只是筛选项，状态流转由审核/定名单动作在 Service 内推进，不通过查询条件写入。
  */
 @Data
 public class AwardApplicationQuery {

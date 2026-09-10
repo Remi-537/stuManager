@@ -8,13 +8,13 @@ import java.time.LocalDateTime;
 /**
  * 获奖结果响应模型
  *
- * <p>用于 GET /award/result/page 分页列表项 / 公示名单项（学生本人视图只返回 status ≥ 1 的行）。</p>
+ * 用于 GET /award/result/page 分页列表项 / 公示名单项（学生本人视图只返回 status ≥ 1 的行）。
  *
- * <p>itemName / studentName / className 由 XML LEFT JOIN 带出；statusText 由 Service 用 AwardResultStatus 枚举翻译。</p>
+ * itemName / studentName / className 由 XML LEFT JOIN 带出；statusText 由 Service 用 AwardResultStatus 枚举翻译。
  *
- * <p>第 25 课知识点：结果表只记获奖者（落选者不写本表，落选体现在申请状态 6未获奖）——
+ * 第 25 课知识点：结果表只记获奖者（落选者不写本表，落选体现在申请状态 6未获奖）——
  * 「结果表 = 获奖名单」，导出/公示直接用。状态机纯线性：待公示(0) → 公示中(1) → 已生效(2)，
- * 已生效后结果不可再改（要改只能走线下纠错 + 补录）。</p>
+ * 已生效后结果不可再改（要改只能走线下纠错 + 补录）。
  */
 @Data
 public class AwardResultVO {

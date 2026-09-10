@@ -5,14 +5,12 @@ import lombok.Data;
 /**
  * 系统字典类型分页查询条件
  *
- * <p>GET 查询参数自动绑定（@ModelAttribute），用于字典类型分页列表接口。</p>
+ * GET 查询参数自动绑定（@ModelAttribute），用于字典类型分页列表接口。
  *
- * <p>要点（对照 SysUserQuery 的套路）：</p>
- * <ul>
- *   <li>字段均可选：null = 不限制（Mapper 动态 SQL 用 &lt;if&gt; 拼条件）；</li>
- *   <li>pageNum/pageSize 由前端传，offset 由 Service 计算（(pageNum-1)*pageSize）；</li>
- *   <li>offset 是"内部计算字段"，前端无需传。</li>
- * </ul>
+ * 要点（对照 SysUserQuery 的套路）：
+ * - 字段均可选：null = 不限制（Mapper 动态 SQL 用 if 标签拼条件）；
+ * - pageNum/pageSize 由前端传，offset 由 Service 计算（(pageNum-1)*pageSize）；
+ * - offset 是"内部计算字段"，前端无需传。
  */
 @Data
 public class SysDictTypeQuery {

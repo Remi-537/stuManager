@@ -8,6 +8,7 @@
 #   ③ Controller：类级 Javadoc 第一行（Apifox 目录）非空
 #   ④ dto/vo 类：存在类级 Javadoc，且每个 private 字段上一非空行以 */ 结尾
 #   ⑤ 编码：所有 .java 无 BOM、无 U+FFFD 乱码（第 1 组）
+#   ⑥ API 文件（Controller/dto/vo）Javadoc 不得含 HTML 标签与 HTML 实体（第 5 组）
 # 用法：pwsh -File tools/check-api-javadoc.ps1           （在仓库根目录执行）
 # 退出码：0 = 全部通过；1 = 有 FAIL（可直接接进 CI / pre-commit）
 # ============================================================================
@@ -26,7 +27,7 @@ function Read-Utf8($path) {
 }
 
 # ---------------------------------------------------------------- ⑤ 编码体检
-Write-Host "`n[1/4] 编码检查（BOM / U+FFFD）"
+Write-Host "`n[1/5] 编码检查（BOM / U+FFFD）"
 $badEnc = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *.java | ForEach-Object {
     $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
@@ -41,7 +42,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *.java | ForEach-Object {
 if ($badEnc -eq 0) { Pass '所有 .java 均为 UTF-8 无 BOM、无乱码' }
 
 # ------------------------------------------------------ ①②③ Controller 体检
-Write-Host "`n[2/4] Controller：类级目录 / @param / @return"
+Write-Host "`n[2/5] Controller：类级目录 / @param / @return"
 # 方法 = Javadoc + 若干注解 + public 签名（参数部分允许注解带括号）
 $methodRx = [regex]'(?s)/\*\*(?<doc>.*?)\*/\s*(?:@[\w.]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*public\s+(?<ret>[^;{=()]*?)\s+(?<name>\w+)\s*\((?<params>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)'
 $ctrlCount = 0; $epCount = 0
@@ -87,7 +88,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java | ForEach-Object
 Pass ("已检查 {0} 个 Controller / {1} 个接口" -f $ctrlCount, $epCount)
 
 # --------------------------------------------------------- ④ dto / vo 体检
-Write-Host "`n[3/4] DTO / VO：类级 Javadoc + 字段覆盖率"
+Write-Host "`n[3/5] DTO / VO：类级 Javadoc + 字段覆盖率"
 $modelCount = 0; $fieldCount = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
     Where-Object { $_.DirectoryName -match '\\(dto|vo)$' } |
@@ -114,7 +115,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
 Pass ("已检查 {0} 个 dto/vo 模型 / {1} 个字段" -f $modelCount, $fieldCount)
 
 # ------------------------------------------------- 内部字段前缀（Query 专用）
-Write-Host "`n[4/4] Query 内部字段：是否标注「前端勿传」"
+Write-Host "`n[4/5] Query 内部字段：是否标注「前端勿传」"
 $queryCount = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *Query.java | ForEach-Object {
     $queryCount++
@@ -131,6 +132,25 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *Query.java | ForEach-Object {
 }
 Pass ("已检查 {0} 个 Query 模型" -f $queryCount)
 
+# ------------------------------------- API Javadoc 纯文本化（Apifox 不吃 HTML）
+Write-Host "`n[5/5] API Javadoc：不得含 HTML 标签/实体（Apifox 按纯文本渲染）"
+$apiFiles = @()
+$apiFiles += Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java
+$apiFiles += Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
+    Where-Object { $_.DirectoryName -match '\\(dto|vo)$' }
+$tagHits = 0
+foreach ($f in $apiFiles) {
+    $text = Read-Utf8 $f.FullName
+    foreach ($m in [regex]::Matches($text, '</?(p|ul|ol|li|br|pre|b|i|table|tr|td|h[1-6])\b[^>]*>')) {
+        $tagHits++
+        Fail ("{0}：出现 HTML 标签 {1}（Apifox 会原样显示；分段请用空注释行，列表用 - 开头）" -f $f.Name, $m.Value)
+    }
+    foreach ($m in [regex]::Matches($text, '&(lt|gt|amp|quot|nbsp);')) {
+        $tagHits++
+        Fail ("{0}：出现 HTML 实体 {1}（Apifox 会原样显示；泛型请用自然语言描述）" -f $f.Name, $m.Value)
+    }
+}
+if ($tagHits -eq 0) { Pass ("已检查 {0} 个 API 文件：无 HTML 标签/实体" -f $apiFiles.Count) }
 # ------------------------------------------------------------- 汇总
 Write-Host ''
 if ($script:fail -eq 0) {

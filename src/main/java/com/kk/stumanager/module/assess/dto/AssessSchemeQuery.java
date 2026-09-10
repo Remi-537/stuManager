@@ -5,12 +5,12 @@ import lombok.Data;
 /**
  * 测评方案分页查询条件
  *
- * <p>供 GET /assess/scheme/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。</p>
+ * 供 GET /assess/scheme/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * <p>方案是全院统一的「游戏规则」，所有角色看同一套方案列表，因此本条件类没有数据范围字段
- * （对比测评结果 AssessResultQuery 有 userId/collegeId/classIds：排名是敏感数据）。</p>
+ * 方案是全院统一的「游戏规则」，所有角色看同一套方案列表，因此本条件类没有数据范围字段
+ * （对比测评结果 AssessResultQuery 有 userId/collegeId/classIds：排名是敏感数据）。
  *
- * <p>第 23 课知识点：不是所有列表都要 applyScope——先想清楚「这份数据是否因人而异」再决定加不加范围条件。</p>
+ * 第 23 课知识点：不是所有列表都要 applyScope——先想清楚「这份数据是否因人而异」再决定加不加范围条件。
  */
 @Data
 public class AssessSchemeQuery {

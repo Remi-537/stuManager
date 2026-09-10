@@ -8,13 +8,13 @@ import java.time.LocalDateTime;
 /**
  * 测评结果响应模型
  *
- * <p>用于 GET /assess/result/page 分页列表项（学生本人视图只返回 status ≥ 1 的定稿行）。</p>
+ * 用于 GET /assess/result/page 分页列表项（学生本人视图只返回 status ≥ 1 的定稿行）。
  *
- * <p>studentName / className 由 XML LEFT JOIN stu_student、edu_class 带出；statusText 由 Service 用 AssessResultStatus 枚举翻译。
- * totalScore / classRank / collegeRank 由方案计算任务（POST /assess/scheme/{id}/calculate）生成并落库快照。</p>
+ * studentName / className 由 XML LEFT JOIN stu_student、edu_class 带出；statusText 由 Service 用 AssessResultStatus 枚举翻译。
+ * totalScore / classRank / collegeRank 由方案计算任务（POST /assess/scheme/{id}/calculate）生成并落库快照。
  *
- * <p>第 23 课知识点：结果状态机 草稿(0) → 已发布(1) → 已公示(2) 为方案级批量推进；
- * 同一张表对不同角色暴露不同行集——行级（数据范围）+ 值级（publishedOnly 状态）双层过滤。</p>
+ * 第 23 课知识点：结果状态机 草稿(0) → 已发布(1) → 已公示(2) 为方案级批量推进；
+ * 同一张表对不同角色暴露不同行集——行级（数据范围）+ 值级（publishedOnly 状态）双层过滤。
  */
 @Data
 public class AssessResultVO {

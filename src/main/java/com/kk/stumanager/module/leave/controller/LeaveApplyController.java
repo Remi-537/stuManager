@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @module 学工管理系统
  *
- * <p>学生提交请假申请、查看自己的申请记录；辅导员/书记/管理员审批与销假（阶段 3 第一个业务闭环）。</p>
+ * 学生提交请假申请、查看自己的申请记录；辅导员/书记/管理员审批与销假（阶段 3 第一个业务闭环）。
  */
 @Slf4j
 @Validated
