@@ -5,11 +5,14 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 操作日志实体：与 sys_oper_log 表一一对应（AOP 切面写入）。
+ * 操作日志实体
+ *
+ * 对应表：sys_oper_log。由 @OperationLog 切面自动写入，记录谁在什么时候做了什么。
  */
 @Data
 public class SysOperLog {
 
+    /** 主键 ID */
     private Long id;
 
     /** 操作人 ID（登录动作时为 null） */
@@ -42,6 +45,6 @@ public class SysOperLog {
     /** 耗时（毫秒） */
     private Long costTime;
 
-    /** 发生时间 */
+    /** 发生时间。格式 yyyy-MM-dd HH:mm:ss */
     private LocalDateTime createTime;
 }

@@ -12,6 +12,7 @@
 #   ⑦ 篇幅：接口名 <= 18 字、字段注释 <= 100 字（第 6 组）
 #   ⑧ @ignore 使用规范（ImportResult 不可忽略；Import/Export 行模型必须忽略）（第 7 组）
 #   ⑨ Controller 不得残留 @apiNote（第 8 组）
+#   ⑩ 响应模型实体（Result<Entity>）的类注释与字段注释必须齐全（第 9 组）
 # 用法：pwsh -File tools/check-api-javadoc.ps1           （在仓库根目录执行）
 # 退出码：0 = 全部通过；1 = 有 FAIL（可直接接进 CI / pre-commit）
 # ============================================================================
@@ -30,7 +31,7 @@ function Read-Utf8($path) {
 }
 
 # ---------------------------------------------------------------- ⑤ 编码体检
-Write-Host "`n[1/8] 编码检查（BOM / U+FFFD）"
+Write-Host "`n[1/9] 编码检查（BOM / U+FFFD）"
 $badEnc = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *.java | ForEach-Object {
     $bytes = [System.IO.File]::ReadAllBytes($_.FullName)
@@ -45,7 +46,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *.java | ForEach-Object {
 if ($badEnc -eq 0) { Pass '所有 .java 均为 UTF-8 无 BOM、无乱码' }
 
 # ------------------------------------------------------ ①②③ Controller 体检
-Write-Host "`n[2/8] Controller：类级目录 / @param / @return"
+Write-Host "`n[2/9] Controller：类级目录 / @param / @return"
 # 方法 = Javadoc + 若干注解 + public 签名（参数部分允许注解带括号）
 $methodRx = [regex]'(?s)/\*\*(?<doc>.*?)\*/\s*(?:@[\w.]+(?:\((?:[^()]|\([^()]*\))*\))?\s*)*public\s+(?<ret>[^;{=()]*?)\s+(?<name>\w+)\s*\((?<params>(?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)'
 $ctrlCount = 0; $epCount = 0
@@ -91,7 +92,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java | ForEach-Object
 Pass ("已检查 {0} 个 Controller / {1} 个接口" -f $ctrlCount, $epCount)
 
 # --------------------------------------------------------- ④ dto / vo 体检
-Write-Host "`n[3/8] DTO / VO：类级 Javadoc + 字段覆盖率"
+Write-Host "`n[3/9] DTO / VO：类级 Javadoc + 字段覆盖率"
 $modelCount = 0; $fieldCount = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
     Where-Object { $_.DirectoryName -match '\\(dto|vo)$' } |
@@ -118,7 +119,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
 Pass ("已检查 {0} 个 dto/vo 模型 / {1} 个字段" -f $modelCount, $fieldCount)
 
 # ------------------------------------------------- 内部字段前缀（Query 专用）
-Write-Host "`n[4/8] Query 内部字段：是否标注「前端勿传」"
+Write-Host "`n[4/9] Query 内部字段：是否标注「前端勿传」"
 $queryCount = 0
 Get-ChildItem -Recurse -Path $javaRoot -Filter *Query.java | ForEach-Object {
     $queryCount++
@@ -136,7 +137,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *Query.java | ForEach-Object {
 Pass ("已检查 {0} 个 Query 模型" -f $queryCount)
 
 # ------------------------------------- API Javadoc 纯文本化（Apifox 不吃 HTML）
-Write-Host "`n[5/8] API Javadoc：不得含 HTML 标签/实体（Apifox 按纯文本渲染）"
+Write-Host "`n[5/9] API Javadoc：不得含 HTML 标签/实体（Apifox 按纯文本渲染）"
 $apiFiles = @()
 $apiFiles += Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java
 $apiFiles += Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
@@ -155,7 +156,7 @@ foreach ($f in $apiFiles) {
 }
 if ($tagHits -eq 0) { Pass ("已检查 {0} 个 API 文件：无 HTML 标签/实体" -f $apiFiles.Count) }
 # ----------------------------------- 篇幅体检（Apifox 里"又长又复杂"的根因）
-Write-Host "`n[6/8] 篇幅：接口名 <= 18 字、字段注释 <= 100 字（>60 仅提示）"
+Write-Host "`n[6/9] 篇幅：接口名 <= 18 字、字段注释 <= 100 字（>60 仅提示）"
 $MAX_NAME = 18
 $MAX_FIELD = 100   # 硬上限：普通字段目标 <=50；含全量字典码值（如 fund_type 五值）允许放宽到 ~100
 $longNames = @()
@@ -200,7 +201,7 @@ foreach ($x in ($longFields | Select-Object -First 12)) { Fail ('字段注释过
 if ($longNames.Count -eq 0) { Pass ("全部接口名 <= {0} 字" -f $MAX_NAME) }
 if ($longFields.Count -eq 0) { Pass ("全部字段注释 <= {0} 字（其中 >60 字的有 {1} 条，多为字典码值字段，可接受）" -f $MAX_FIELD, $warnFields) }
 # ------------------------------------------------ @ignore 用得对不对
-Write-Host "`n[7/8] @ignore 使用规范：ImportResult 不能忽略、非 API 模型必须忽略"
+Write-Host "`n[7/9] @ignore 使用规范：ImportResult 不能忽略、非 API 模型必须忽略"
 $igBad = 0
 foreach ($f in (Get-ChildItem -Recurse -Path $javaRoot -Filter *.java)) {
     $text = Read-Utf8 $f.FullName
@@ -219,13 +220,40 @@ foreach ($f in (Get-ChildItem -Recurse -Path $javaRoot -Filter *.java)) {
 if ($igBad -eq 0) { Pass '@ignore 使用正确' }
 
 # ------------------------------------------------ 禁止 @apiNote（URL 冗余，插件不渲染）
-Write-Host "`n[8/8] Controller 不得残留 @apiNote（路径由注解自动推导）"
+Write-Host "`n[8/9] Controller 不得残留 @apiNote（路径由注解自动推导）"
 $apiNote = 0
 foreach ($f in (Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java)) {
     $n = ([regex]::Matches((Read-Utf8 $f.FullName), '(?m)^\s*\*\s*@apiNote')).Count
     if ($n -gt 0) { $apiNote += $n; Fail ("{0}：残留 {1} 处 @apiNote" -f $f.Name, $n) }
 }
 if ($apiNote -eq 0) { Pass '无 @apiNote 残留' }
+# --------------------- 被当响应模型的实体：类注释 + 字段注释覆盖率
+Write-Host "`n[9/9] 响应模型实体（Controller 里 Result<Entity>）：类注释与字段注释必须齐全"
+$entityFiles = Get-ChildItem -Recurse -Path $javaRoot -Filter *.java |
+    Where-Object { $_.DirectoryName -match '\\entity$' }
+$ctrlText = (Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java |
+    ForEach-Object { Read-Utf8 $_.FullName }) -join "`n"
+$exposed = 0; $gap = 0
+foreach ($f in $entityFiles) {
+    # 该实体是否被 Controller 包在 Result<...> 里返回（即会进 Apifox 数据模型）
+    if ($ctrlText -notmatch ('Result<[^>]*\b' + [regex]::Escape($f.BaseName) + '\b')) { continue }
+    $exposed++
+    $text = Read-Utf8 $f.FullName
+    if ($text -notmatch '(?s)\*/\s*(?:@\w+(?:\([^)]*\))?\s*)*public\s+class') {
+        $gap++; Fail ("{0}：是响应模型但缺类级 Javadoc" -f $f.BaseName)
+    }
+    $lines = $text -split "`r?`n"
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch '^\s*(private|protected)\s+[^;=]+;') { continue }
+        $j = $i - 1
+        while ($j -ge 0 -and ($lines[$j].Trim() -eq '' -or $lines[$j].Trim() -match '^@')) { $j-- }
+        if ($j -lt 0 -or $lines[$j].Trim() -notmatch '\*/$') {
+            $gap++
+            Fail ("{0}:{1}：响应模型字段缺 /** */ 注释（行尾 // 不算）→ {2}" -f $f.Name, ($i + 1), $lines[$i].Trim())
+        }
+    }
+}
+if ($gap -eq 0) { Pass ("已检查 {0} 个响应模型实体：注释齐全" -f $exposed) }
 # ------------------------------------------------------------- 汇总
 Write-Host ''
 if ($script:fail -eq 0) {

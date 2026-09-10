@@ -107,6 +107,15 @@ private String idCard;
 - 类级 Javadoc 第一行也改成纯模型名（如「系统用户响应模型」），业务说明放后面段落。
 - VO 不要加 `@module`。
 
+**实体（Entity）也要守同样的规则——只要它会被当响应模型返回**（即 Controller 里出现 `Result<XxxEntity>`）：
+这类实体的字段会直接进 Apifox 数据模型，所以字段注释同样是「≤50 字 + 不写列名/SQL + 留枚举」，
+且**每个字段都必须有 `/** */`（行尾 `//` 不算）**。当前被当响应模型的实体有 8 个：
+
+`AssessRecord`、`EduCollege`、`SysConfig`、`SysDictData`、`SysDictType`、`SysMessage`、`SysOperLog`、`SysUser`
+
+（实体类级注释里写一行 `对应表：sys_xxx` 是允许且推荐的——实体本身就是表模型；受限的只是字段注释。）
+`tools/check-api-javadoc.ps1` 的第 9 项体检会自动扫出这些实体并检查注释覆盖率，新增 `Result<实体>` 接口时不用手工维护名单。
+
 ### 2.4 内部字段（数据权限 / 分页）
 
 `XxxQuery` 里的这些字段**前端不传、由 Service 填充**，注释写成**固定短句 + `@ignore`**（让 Apifox 数据模型干净）：
