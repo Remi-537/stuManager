@@ -6,6 +6,7 @@ import com.kk.stumanager.modules.activity.vo.SignupVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -25,6 +26,18 @@ public interface ActSignupMapper {
 
     /** 改报名状态（取消/恢复/签到）：同时维护 cancel_time（取消时写当前时间，否则置 null） */
     int updateStatus(ActSignup signup);
+
+    /**
+     * 改报名状态（CAS，第 36 课）：只有当前状态落在 fromStatuses 内才生效。
+     *
+     * @return 影响行数；0 = 状态已被并发改变（重复取消 / 重复恢复）。
+     *         调用方**必须**据此决定是否维护名额计数，否则计数会漂移：
+     *         两个并发取消各减一次（计数低于实际在册）、两个并发恢复各加一次（一个座位计两人）。
+     */
+    int updateStatusCas(@Param("id") Long id,
+                        @Param("fromStatuses") List<Integer> fromStatuses,
+                        @Param("toStatus") Integer toStatus,
+                        @Param("cancelTime") LocalDateTime cancelTime);
 
     /** 某活动的报名名单分页（联表带学号/姓名/班级） */
     List<SignupVO> findByActivity(SignupQuery query);

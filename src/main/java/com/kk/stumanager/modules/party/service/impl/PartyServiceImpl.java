@@ -219,7 +219,10 @@ public class PartyServiceImpl implements PartyService {
         }
 
         // ── ④ 完成当前行（回填完成日期/操作人/意见，状态置已完成）───
-        partyProcessMapper.updateComplete(current.getId(), LocalDate.now(), userId, dto.getOpinion());
+        // 第 36 课：updateComplete 带 stage_status=0 前置条件（CAS），影响行数 0 = 已被并发推进
+        if (partyProcessMapper.updateComplete(current.getId(), LocalDate.now(), userId, dto.getOpinion()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该阶段已被推进，请刷新后重试");
+        }
 
         // ── ⑤ 算下一阶段 ─────────────────────────────────────────────
         PartyStage next = PartyStage.of(current.getStage()).next();
@@ -358,7 +361,7 @@ public class PartyServiceImpl implements PartyService {
      * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 }

@@ -58,4 +58,15 @@ public interface EduClassService {
 
     /** 某辅导员所带班级的 ID 列表（第 12 课加：请假审批"本班"数据权限用） */
     List<Long> findClassIdsByCounselorId(Long counselorId);
+
+    /**
+     * 辅导员的班级数据范围（第 36 课：7 个模块曾各抄一份 classScopeOrNone 并已出现漂移，统一收敛到这里）。
+     *
+     * 没带班时返回 {@code [-1]} 而**不是空列表**——XML 里 {@code <if test="classIds.size() > 0">}
+     * 遇空列表会跳过整段过滤，"空范围"就变成了"全范围"（docs/04 踩坑 #22/#28）。
+     *
+     * @param counselorId 辅导员的 sys_user.id
+     * @return 所带班级 ID 列表；没带班返回 [-1]（恒不匹配）
+     */
+    List<Long> findClassIdsOrNone(Long counselorId);
 }

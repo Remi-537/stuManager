@@ -48,6 +48,14 @@
         FROM aid_fund_item WHERE id = #{id}
     </select>
 
+    <!-- 名额并发锁（第 36 课）：FOR UPDATE 锁住项目行，让"数名额 + 推状态"在同一项目上串行化。
+         必须在事务内使用；这是"读-比较-写"竞态的标准解法（对比活动报名用的是单条条件 UPDATE）。 -->
+    <select id="findByIdForUpdate" resultType="AidFundItem">
+        SELECT id, item_name, fund_type, academic_year, quota, amount,
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+        FROM aid_fund_item WHERE id = #{id} AND deleted = 0 FOR UPDATE
+    </select>
+
     <update id="update">
         UPDATE aid_fund_item
         SET item_name = #{itemName}, fund_type = #{fundType}, academic_year = #{academicYear},

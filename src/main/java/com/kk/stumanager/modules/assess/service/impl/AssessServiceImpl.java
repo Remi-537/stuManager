@@ -19,6 +19,7 @@ import com.kk.stumanager.modules.assess.mapper.AssessResultMapper;
 import com.kk.stumanager.modules.assess.mapper.AssessSchemeIndicatorMapper;
 import com.kk.stumanager.modules.assess.mapper.AssessSchemeMapper;
 import com.kk.stumanager.modules.assess.service.AssessService;
+import com.kk.stumanager.modules.assess.vo.AssessImportStudent;
 import com.kk.stumanager.modules.assess.vo.AssessIndicatorVO;
 import com.kk.stumanager.modules.assess.vo.AssessResultVO;
 import com.kk.stumanager.modules.assess.vo.AssessSchemeVO;
@@ -39,6 +40,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -690,6 +692,12 @@ public class AssessServiceImpl implements AssessService {
         Map<Long, List<AssessRecord>> byStudent = records.stream()
                 .collect(Collectors.groupingBy(AssessRecord::getStudentId));
         List<CalcRow> rows = new ArrayList<>();
+        // 【第 36 课】批量取档案与班级，消除 2N 次查询：
+        //   原来循环里对每个学生查一次档案 + 一次班级（500 人方案 = 1000 次串行往返，且这是同步 HTTP 请求）。
+        //   档案一次 IN 查全建 Map；班级数量有限（几十个），用 Map 做请求内缓存，同一班级只查一次。
+        Map<Long, StuStudent> studentById = stuStudentService.findByIds(new ArrayList<>(byStudent.keySet()))
+                .stream().collect(Collectors.toMap(StuStudent::getId, st -> st, (a, b) -> a));
+        Map<Long, EduClassVO> classById = new HashMap<>();
         for (Map.Entry<Long, List<AssessRecord>> entry : byStudent.entrySet()) {
             Long studentId = entry.getKey();
             Map<Long, List<AssessRecord>> byIndicator = entry.getValue().stream()
@@ -709,11 +717,18 @@ public class AssessServiceImpl implements AssessService {
                         .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
             }
             total = total.setScale(2, RoundingMode.HALF_UP);
-            StuStudent student = stuStudentService.findByIdAny(studentId);
+            StuStudent student = studentById.get(studentId);
             if (student == null || student.getClassId() == null) {
                 continue;   // 档案缺失/未分班：无法定班级，跳过该生
             }
-            EduClassVO clazz = eduClassService.findById(student.getClassId());
+            // 班级查不到时 findById 抛 404 → 转成 null，保持原来"跳过该生"的语义（不中断整次计算）
+            EduClassVO clazz = classById.computeIfAbsent(student.getClassId(), cid -> {
+                try {
+                    return eduClassService.findById(cid);
+                } catch (BusinessException e) {
+                    return null;
+                }
+            });
             if (clazz == null) {
                 continue;
             }
@@ -937,6 +952,15 @@ public class AssessServiceImpl implements AssessService {
         if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以导入打分");
         }
+        // 【第 36 课补】打分窗口期：与 scoreSubmit 同口径。
+        // 原来导入只校验"方案启用中"，导致截止后仍能用 Excel 改分，重算后总分/排名跟着变。
+        LocalDate importToday = LocalDate.now();
+        if (importToday.isBefore(scheme.getStartDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分尚未开始");
+        }
+        if (importToday.isAfter(scheme.getEndDate())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "打分已截止");
+        }
 
         // ── ③ 读 Excel（EasyExcel 同步读，表头对应 AssessRecordImport 字段）──
         List<AssessRecordImport> rows = EasyExcel.read(inputStream)
@@ -949,22 +973,52 @@ public class AssessServiceImpl implements AssessService {
                 .filter(i -> i.getLevel() != null && i.getLevel() == 2)
                 .collect(Collectors.toMap(AssessIndicator::getCode, i -> i, (a, b) -> a));
 
+        // 【第 36 课补】本方案的指标 ID 集合：导入的指标必须属于该方案
+        // （否则会把别的方案的分写进本方案，重算时污染总分）
+        var schemeIndicatorIds = assessSchemeIndicatorMapper.findBySchemeId(schemeId).stream()
+                .map(si -> si.getIndicatorId())
+                .collect(Collectors.toSet());
+
+        // 【第 36 课】学号 → 档案 一次查全建 Map：原来循环里逐行 findByStudentNo，
+        // 5000 行就是 5000 次往返（加上查重与写入共 3N 次，容易撞前端 30s 超时）。
+        List<String> importStudentNos = rows.stream()
+                .map(r -> r.getStudentNo() == null ? null : r.getStudentNo().trim())
+                .filter(no -> no != null && !no.isEmpty())
+                .distinct()
+                .collect(Collectors.toList());
+        Map<String, AssessImportStudent> studentByNo = importStudentNos.isEmpty()
+                ? Map.of()
+                : assessRecordMapper.findStudentsByNos(importStudentNos).stream()
+                        .collect(Collectors.toMap(AssessImportStudent::getStudentNo, s -> s, (a, b) -> a));
+
         // ── ⑤ 逐行 upsert ─────────────────────────────────────────
         for (int i = 0; i < rows.size(); i++) {
             AssessRecordImport row = rows.get(i);
             int lineNo = i + 2;   // Excel 第 1 行是表头
             try {
                 String studentNo = row.getStudentNo() == null ? null : row.getStudentNo().trim();
-                StuStudent student = stuStudentService.findByStudentNo(studentNo);
+                AssessImportStudent student = studentByNo.get(studentNo);
                 if (student == null) {
                     throw new BusinessException("学号不存在: " + row.getStudentNo());
                 }
+                // 【第 36 课补】写路径数据范围复核：辅导员只能给本班学生导入打分
+                // （与 scoreSubmit 第 ④ 步同款；越班的行按"坏行"记录，不中断整份导入）
+                assertStudentInScope(userId, student.getUserId(), student.getClassId());
                 String code = row.getIndicatorCode() == null ? null : row.getIndicatorCode().trim();
                 AssessIndicator indicator = indicatorByCode.get(code);
                 if (indicator == null) {
                     throw new BusinessException("指标编码不存在: " + row.getIndicatorCode());
                 }
+                // 【第 36 课补】指标必须属于本方案
+                if (!schemeIndicatorIds.contains(indicator.getId())) {
+                    throw new BusinessException("该指标不属于此测评方案: " + row.getIndicatorCode());
+                }
                 int scorerType = parseScorerType(row.getScorerTypeText());
+                // 【第 36 课补】评分人类型与角色匹配：导入方是辅导员（教师侧），
+                // 不能代学生提交"自评"——否则任何人都能用一张 Excel 伪造全班自评成绩。
+                if (scorerType == AssessScorerType.SELF.getCode()) {
+                    throw new BusinessException("导入不支持自评（自评须由学生本人在打分页提交）");
+                }
                 if (row.getScore() == null) {
                     throw new BusinessException("分值不能为空");
                 }
@@ -973,22 +1027,17 @@ public class AssessServiceImpl implements AssessService {
                     throw new BusinessException("分值必须在 0~" + indicator.getMaxScore().toPlainString() + " 之间");
                 }
 
-                AssessRecord exist = assessRecordMapper.findByUnique(
-                        schemeId, student.getId(), indicator.getId(), scorerType);
-                if (exist != null) {
-                    assessRecordMapper.updateScore(exist.getId(), row.getScore(), row.getRemark());
-                } else {
-                    AssessRecord record = new AssessRecord();
-                    record.setSchemeId(schemeId);
-                    record.setStudentId(student.getId());
-                    record.setIndicatorId(indicator.getId());
-                    record.setScorerType(scorerType);
-                    record.setScorerId(userId);
-                    record.setScore(row.getScore());
-                    record.setRemark(row.getRemark());
-                    record.setCreateTime(LocalDateTime.now());
-                    assessRecordMapper.insert(record);
-                }
+                // 第 36 课：查重 + 写入压成一条 upsert（uk_score 兜底），每行少一次往返
+                AssessRecord record = new AssessRecord();
+                record.setSchemeId(schemeId);
+                record.setStudentId(student.getId());
+                record.setIndicatorId(indicator.getId());
+                record.setScorerType(scorerType);
+                record.setScorerId(userId);
+                record.setScore(row.getScore());
+                record.setRemark(row.getRemark());
+                record.setCreateTime(LocalDateTime.now());
+                assessRecordMapper.upsertScore(record);
                 result.setSuccess(result.getSuccess() + 1);
             } catch (BusinessException e) {
                 result.setFail(result.getFail() + 1);
@@ -1205,8 +1254,8 @@ public class AssessServiceImpl implements AssessService {
      * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 
     /** 计算过程行载体：学生 → 总分/班级/学院/名次（不落库，算完即弃） */

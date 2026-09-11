@@ -42,6 +42,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 资助工作业务实现（第 16 课）。
@@ -693,10 +695,12 @@ public class AidServiceImpl implements AidService {
         // ── ⑤ 文案翻译 ──────────────────────────────────────────
         // statusText 用 AidDifficultyStatus.of(...).getText()；level 非空时
         // levelText 用 dictText("difficulty_level", vo.getLevel())
+        // 第 36 课：字典一次查全建 Map，循环内查 Map（原来逐行 dictText = 每行一次库往返）
+        Map<String, String> levelLabels = dictLabels("difficulty_level");
         records.forEach(vo -> {
             vo.setStatusText(AidDifficultyStatus.of(vo.getStatus()).getText());
             if (vo.getLevel() != null) {
-                vo.setLevelText(dictText("difficulty_level", vo.getLevel()));
+                vo.setLevelText(levelLabels.getOrDefault(vo.getLevel(), vo.getLevel()));
             }
         });
 
@@ -744,10 +748,12 @@ public class AidServiceImpl implements AidService {
         //         vo.setDifficultyLevelText(dictText("difficulty_level", vo.getDifficultyLevel()));
         //     }
         // });
+        // 第 36 课：同上，字典一次查全建 Map（查不到兜底返回原编码）
+        Map<String, String> diffLevelLabels = dictLabels("difficulty_level");
         records.forEach(vo -> {
             vo.setStatusText(AidApplicationStatus.of(vo.getStatus()).getText());
             if (vo.getDifficultyLevel() != null) {
-                vo.setDifficultyLevelText(dictText("difficulty_level", vo.getDifficultyLevel()));
+                vo.setDifficultyLevelText(diffLevelLabels.getOrDefault(vo.getDifficultyLevel(), vo.getDifficultyLevel()));
             }
         });
 
@@ -889,6 +895,15 @@ public class AidServiceImpl implements AidService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许评审: " + current.getText());
         }
 
+        // ── ③.5 级别必须与当前阶段绑定（第 36 课修正：防越级审批）────────
+        // 【为什么角色闸不够】上面的角色闸只校验"你有没有这一级的权限"，
+        //   不校验"当前该不该由这一级审"——辅导员传 reviewLevel=1 就能把"待学院审核"直接推成"已认定"。
+        int expectedLevel = difficultyExpectedLevel(current);
+        if (dto.getReviewLevel() != expectedLevel) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "评审级别与当前阶段不符：" + current.getText() + " 应由第 " + expectedLevel + " 级评审");
+        }
+
         // ── ④ 状态机校验 ────────────────────────────────────────
         // !current.canTransitTo(next) → 400"状态流转不合法: ... -> ..."
         // if (!current.canTransitTo(next)) {
@@ -913,9 +928,14 @@ public class AidServiceImpl implements AidService {
         // （等级+状态+意见一次 UPDATE 原子完成）
         // notifyStudent(student.getUserId(), "困难认定评审结果",
         //     "你的困难认定申请" + (pass ? "已通过（等级：" + dto.getLevel() + "）" : "未通过"))
-        aidDifficultyApplyMapper.updateResult(dto.getBizId(),
+        // 【第 36 课】updateResult 现在带 fromStatus 前置条件（CAS）：
+        //   影响行数 0 = 另一个评审已经处理过这条申请 → 必须报错，不能继续发通知（否则学生收到两条矛盾结论）
+        int rows = aidDifficultyApplyMapper.updateResult(dto.getBizId(),
                 next == AidDifficultyStatus.PASSED ? dto.getLevel() : apply.getLevel(),
-                next.getCode(), dto.getOpinion());
+                next.getCode(), dto.getOpinion(), current.getCode());
+        if (rows == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被处理，请刷新后重试");
+        }
         notifyStudent(student.getUserId(), "困难认定评审结果",
                 "你的困难认定申请" + (pass ? "已通过（等级：" + dto.getLevel() + "）" : "未通过"));
 
@@ -988,6 +1008,13 @@ public class AidServiceImpl implements AidService {
         }
 
 
+        // ── ③.5 级别必须与当前阶段绑定（第 36 课修正：防越级审批）────────
+        int expectedLevel = aidExpectedLevel(current);
+        if (dto.getReviewLevel() != expectedLevel) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "评审级别与当前阶段不符：" + current.getText() + " 应由第 " + expectedLevel + " 级评审");
+        }
+
         // ── ④ 状态机校验 ────────────────────────────────────────
         // !canTransitTo(next) → 400"状态流转不合法: ... -> ..."
         // if (!current.canTransitTo(next)) {
@@ -1014,7 +1041,10 @@ public class AidServiceImpl implements AidService {
         //     }
         // }
         if (next == AidApplicationStatus.APPROVED) {
-            AidFundItem item = aidFundItemMapper.findByIdAny(application.getFundItemId());
+            // 【第 36 课修正】先锁项目行再数名额：原来是"读-比较-写"，
+            //   两个并发审定会各自读到 approved < quota 而双双通过 → 超发（注释里承诺的"不超发"落空）。
+            //   SELECT ... FOR UPDATE 让同一项目的审定串行化：后到者在前者提交后重新计数，看到已满即拒。
+            AidFundItem item = aidFundItemMapper.findByIdForUpdate(application.getFundItemId());
             if (item != null && item.getQuota() > 0) {
                 long approved = aidApplicationMapper.countApprovedByFundItem(item.getId());
                 if (approved >= item.getQuota()) {
@@ -1032,9 +1062,46 @@ public class AidServiceImpl implements AidService {
         // aidApplicationMapper.updateStatus(dto.getBizId(), next.getCode());
         // notifyStudent(student.getUserId(), "资助申请评审结果",
         //         "你的资助申请（" + application.getReason() + "）" + (pass ? "已通过当前级评审" : "未通过"));
-        aidApplicationMapper.updateStatus(dto.getBizId(), next.getCode());
+        // 状态 CAS（第 36 课）：影响行数 0 = 已被并发处理
+        int rows = aidApplicationMapper.updateStatusIf(dto.getBizId(), current.getCode(), next.getCode());
+        if (rows == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被处理，请刷新后重试");
+        }
         notifyStudent(student.getUserId(), "资助申请评审结果",
                 "你的资助申请（" + application.getReason() + "）" + (pass ? "已通过当前级评审" : "未通过"));
+    }
+
+    /**
+     * 困难认定：当前状态应由第几级评审（0待评议→1 班级；1待学院审核→2 学院）。
+     *
+     * @throws BusinessException 状态已是终态（已认定/未通过），不允许再评审
+     */
+    private int difficultyExpectedLevel(AidDifficultyStatus current) {
+        if (current == AidDifficultyStatus.PENDING_CLASS) {
+            return 1;
+        }
+        if (current == AidDifficultyStatus.PENDING_COLLEGE) {
+            return 2;
+        }
+        throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许评审: " + current.getText());
+    }
+
+    /**
+     * 资助申请：当前状态应由第几级评审（0待评议→1 班级；1待学院审核→2 学院；2待学校审定→3 学校）。
+     *
+     * @throws BusinessException 状态已是终态（已通过/未通过），不允许再评审
+     */
+    private int aidExpectedLevel(AidApplicationStatus current) {
+        if (current == AidApplicationStatus.PENDING_CLASS) {
+            return 1;
+        }
+        if (current == AidApplicationStatus.PENDING_COLLEGE) {
+            return 2;
+        }
+        if (current == AidApplicationStatus.PENDING_SCHOOL) {
+            return 3;
+        }
+        throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许评审: " + current.getText());
     }
 
     // ============================================================
@@ -1135,8 +1202,8 @@ public class AidServiceImpl implements AidService {
      * 辅导员就会看到全校数据——空范围必须显式变成"不可能匹配的值"。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 
     /** 困难等级序：特别困难(3) > 比较困难(2) > 一般困难(1)；未知按 0（最弱） */
@@ -1150,13 +1217,15 @@ public class AidServiceImpl implements AidService {
         };
     }
 
-    /** 字典编码 → 文案（跨模块走 SysDictDataService；查不到兜底返回原编码） */
-    private String dictText(String dictCode, String value) {
+    /**
+     * 字典编码 → (值 → 文案) 映射（跨模块走 SysDictDataService）。
+     *
+     * 第 36 课：原来是 dictText(code, value) 在 forEach 里逐行调用——**每行都查一次库并拉回整张字典**，
+     * 一页 100 行就是 100 次往返（全项目唯一一处真 N+1）。改成"循环前取一次 Map，循环内查 Map"。
+     */
+    private Map<String, String> dictLabels(String dictCode) {
         return sysDictDataService.findByDictCode(dictCode).stream()
-                .filter(d -> d.getDictValue().equals(value))
-                .map(SysDictData::getDictLabel)
-                .findFirst()
-                .orElse(value);
+                .collect(Collectors.toMap(SysDictData::getDictValue, SysDictData::getDictLabel, (a, b) -> a));
     }
 
     /** 站内通知学生（与业务同事务） */

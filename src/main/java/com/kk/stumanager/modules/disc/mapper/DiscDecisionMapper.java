@@ -29,6 +29,13 @@ public interface DiscDecisionMapper {
     /** 状态流转：只改 status（合法转移由 Service 校验） */
     int updateStatus(Long id, Integer status);
 
+    /**
+     * 状态流转 CAS（第 36 课）：只有当前状态等于 fromStatus 才生效。
+     *
+     * @return 影响行数；0 = 已被并发处理
+     */
+    int updateStatusIf(Long id, Integer fromStatus, Integer toStatus);
+
     /** 期满且未提醒的已生效决定（decision_date + valid_period 月 <= 截止日） */
     List<DiscDecision> findExpiredEffective(@Param("deadline") LocalDate deadline);
 

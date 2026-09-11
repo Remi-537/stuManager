@@ -328,11 +328,15 @@ public class ActivityServiceImpl implements ActivityService {
         ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
         if (old != null && ActSignupStatus.of(old.getStatus()).isActive()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
-        }else if (old != null && ActSignupStatus.of(old.getStatus()) == ActSignupStatus.CANCELED) {
-            old.setStatus(ActSignupStatus.SIGNED.getCode());
-            old.setCancelTime(null);
-            old.setRemark(null);
-            actSignupMapper.updateStatus(old);
+        } else if (old != null && ActSignupStatus.of(old.getStatus()) == ActSignupStatus.CANCELED) {
+            // 第 36 课：恢复报名走 CAS（只有"当前仍是已取消"才改得动）。
+            // 两个并发的恢复请求只有一方拿到 1 行；拿到 0 行说明已被别人恢复 → 按"重复报名"拒绝，
+            // 这样后面第 6 步的"占名额"只会执行一次（否则一个座位会被计成两人）。
+            if (actSignupMapper.updateStatusCas(old.getId(),
+                    List.of(ActSignupStatus.CANCELED.getCode()),
+                    ActSignupStatus.SIGNED.getCode(), null) == 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
+            }
         }
         // 第 6 步｜★ 原子占名额（本课最关键的工程点，顺序不能颠倒）：
         //          int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
@@ -450,9 +454,14 @@ public class ActivityServiceImpl implements ActivityService {
         // ⚠️ 这里必须是 ActSignupStatus（报名状态，取消=2），
         //    不能写成 ActActivityStatus.CANCELED（活动状态，取消=5）——
         //    那会把报名行写成 status=5 这种"不存在的报名状态"，之后 ActSignupStatus.of(5) 直接抛异常。
-        old.setStatus(ActSignupStatus.CANCELED.getCode());
-        old.setCancelTime(LocalDateTime.now());
-        actSignupMapper.updateStatus(old);
+        // 第 36 课：取消也走 CAS（只有"已报名/已签到"能取消），拿到 1 行才释放名额——
+        // 否则两个并发取消会各减一次计数，计数低于实际在册人数，
+        // 之后 increaseSignupCountIfAvailable 就会多放人进来（护栏只防负数，不防重复递减）。
+        if (actSignupMapper.updateStatusCas(old.getId(),
+                List.of(ActSignupStatus.SIGNED.getCode(), ActSignupStatus.CHECKED_IN.getCode()),
+                ActSignupStatus.CANCELED.getCode(), LocalDateTime.now()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该报名已被取消，请勿重复操作");
+        }
         // 第 5 步｜★ 释放名额（与 signup 的占名额对称）：
         //          它内部带 signup_count > 0 的护栏，返回 0 说明计数本来就是 0（数据异常），
         //          记一条日志观察即可，不用抛异常打断学生操作。

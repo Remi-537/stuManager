@@ -87,4 +87,13 @@
         UPDATE disc_case SET status = #{status} WHERE id = #{id}
     </update>
 
+    <!-- 改事件状态 CAS（第 36 课）：AND status = 期望的当前状态。
+         处分决定是"插决定 + 事件置已处分"双写，原来事件侧无条件 UPDATE：
+         两个书记并发点"作出处分决定"会各插一条决定、各发一条通知（disc_decision.case_id 没有唯一键兜底）。
+         加 CAS 后只有一方影响行数=1，另一方 0 行 → Service 报错并整体回滚（决定行也不留）。 -->
+    <update id="updateStatusIf">
+        UPDATE disc_case SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus}
+    </update>
+
 </mapper>

@@ -94,4 +94,12 @@
         UPDATE leave_apply SET status = #{status} WHERE id = #{id}
     </update>
 
+    <!-- 审批状态 CAS（第 36 课）：AND status = 读取时的状态。
+         没有它，两个审批人同时点"同意/驳回"会各插一条 leave_approve、各改一次状态、各发一条通知，
+         最终状态由后写者决定（结论互相覆盖）。加 CAS 后只有一方影响行数=1。 -->
+    <update id="updateStatusIf">
+        UPDATE leave_apply SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
 </mapper>

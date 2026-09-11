@@ -35,6 +35,15 @@ public interface SysUserService {
 
     SysUser findById(Long id);
 
+    /**
+     * 按主键查询（不过滤软删；查不到返回 null，**不抛异常**）。
+     *
+     * 第 36 课新增：给"先判存在性、再决定要不要删"的调用方用。
+     * 靠 try-catch 吞 {@link #findById} 的异常来判断存在性是错的——被调方法带 @Transactional 时，
+     * 异常穿出内层代理会把当前物理事务标记为 rollback-only，外层提交时抛 UnexpectedRollbackException。
+     */
+    SysUser findByIdAny(Long id);
+
     Long register(SysUserRegister dto);
 
     /**

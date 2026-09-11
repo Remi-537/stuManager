@@ -38,4 +38,11 @@ public interface DiscCaseMapper {
 
     /** 改事件状态（0待处理 → 1已处分） */
     int updateStatus(Long id, Integer status);
+
+    /**
+     * 改事件状态 CAS（第 36 课）：只有当前状态等于 fromStatus 才生效。
+     *
+     * @return 影响行数；0 = 已被并发处理（两个书记同时作出处分决定时只有一方成功）
+     */
+    int updateStatusIf(Long id, Integer fromStatus, Integer toStatus);
 }

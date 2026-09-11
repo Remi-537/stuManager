@@ -112,6 +112,12 @@ public class SysUserServiceImpl implements SysUserService {
         return user;
     }
 
+    /** 不过滤软删、查不到返回 null（供调用方做"存在性预判"，避免用吞异常的方式判断） */
+    @Override
+    public SysUser findByIdAny(Long id) {
+        return id == null ? null : sysUserMapper.findByIdAny(id);
+    }
+
     @Override
     public Long register(SysUserRegister dto) {
         if (sysUserMapper.countByUsername(dto.getUsername()) > 0) {

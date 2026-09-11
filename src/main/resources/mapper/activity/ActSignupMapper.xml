@@ -28,6 +28,19 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 改状态 CAS（第 36 课）：AND status IN (期望的当前状态)。
+         没有这条前置，两个"取消报名"并发会各释放一次名额（计数低于实际在册），
+         两个"恢复报名"并发会各占一次名额（一个座位计两人）；
+         increaseSignupCountIfAvailable / decreaseSignupCount 的护栏只防"超卖"和"负数"，防不住重复增减。
+         返回 0 → 调用方跳过计数维护并提示"已被处理"。 -->
+    <update id="updateStatusCas">
+        UPDATE act_signup
+        SET status = #{toStatus}, cancel_time = #{cancelTime}
+        WHERE id = #{id} AND deleted = 0
+          AND status IN
+          <foreach collection="fromStatuses" item="fs" open="(" separator="," close=")">#{fs}</foreach>
+    </update>
+
     <select id="findByActivity" resultType="com.kk.stumanager.modules.activity.vo.SignupVO">
         SELECT <include refid="signupVoColumns"/>
         FROM act_signup sg

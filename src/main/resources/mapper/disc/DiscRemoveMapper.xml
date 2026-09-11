@@ -12,15 +12,23 @@
         FROM disc_remove WHERE id = #{id}
     </select>
 
+    <!-- 该处分下"仍在生效"的解除申请（第 36 课修正）：
+         原写法不带条件也不带 LIMIT，驳回后重提会留下 2 行 → 单行映射抛 TooManyResultsException（500），
+         "有进行中申请"的守卫直接失效。业务规则是"待审批/已批准就拒绝，驳回后可重提"，
+         所以这里只取最新一条非驳回记录。 -->
     <select id="findByDecisionId" resultType="DiscRemove">
         SELECT id, decision_id, student_id, reason, status, approve_by, approve_time, remark, create_time
-        FROM disc_remove WHERE decision_id = #{decisionId}
+        FROM disc_remove
+        WHERE decision_id = #{decisionId} AND status != 2
+        ORDER BY id DESC
+        LIMIT 1
     </select>
 
+    <!-- 审批回填（第 36 课）：加 status=0 前置条件做 CAS，防并发双审批 -->
     <update id="updateApprove">
         UPDATE disc_remove
         SET status = #{status}, approve_by = #{approveBy}, approve_time = #{approveTime}, remark = #{remark}
-        WHERE id = #{id}
+        WHERE id = #{id} AND status = 0
     </update>
 
     <!-- 分页查询（JOIN 学生/班级/决定带出展示字段；userId/collegeId 为数据权限范围条件） -->

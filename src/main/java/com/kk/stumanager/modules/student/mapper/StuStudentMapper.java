@@ -34,6 +34,13 @@ public interface StuStudentMapper {
     /** 按学号（=登录账号）查档案（第 29 课：综测模板导入按学号匹配） */
     StuStudent findByStudentNo(@Param("studentNo") String studentNo);
 
+    /**
+     * 按主键批量查档案（第 36 课：消除综测计算/打分导入的 N+1）。
+     *
+     * 不过滤 deleted（与 findByIdAny 同口径），调用方自行判断；ids 为空时调用方应先短路，不要发空 IN。
+     */
+    List<StuStudent> findByIds(@Param("ids") List<Long> ids);
+
     /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删） */
     List<String> findStudentNamesByClassId(Long classId);
 

@@ -33,6 +33,12 @@
         UPDATE disc_decision SET status = #{status} WHERE id = #{id}
     </update>
 
+    <!-- 状态流转 CAS（第 36 课）：并发"解除/告知生效"只有一方生效，另一方 0 行由 Service 报错 -->
+    <update id="updateStatusIf">
+        UPDATE disc_decision SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus}
+    </update>
+
     <!-- 期满且未提醒的已生效决定：DATE_ADD(decision_date, INTERVAL valid_period MONTH) 计算到期日 -->
     <select id="findExpiredEffective" resultType="DiscDecision">
         SELECT id, case_id, student_id, disc_level, decision_no, decision_date,

@@ -108,6 +108,13 @@ public class EduClassServiceImpl implements EduClassService {
         return eduClassMapper.findIdsByCounselorId(counselorId);
     }
 
+    /** 没带班 → [-1]（恒不匹配），绝不返回空列表（空列表会让 XML 的 size()>0 判断跳过整段过滤） */
+    @Override
+    public List<Long> findClassIdsOrNone(Long counselorId) {
+        List<Long> classIds = eduClassMapper.findIdsByCounselorId(counselorId);
+        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+    }
+
     @Override
     public Long create(EduClassCreate dto) {
         // ④.5 编码解析（第 10 课作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。

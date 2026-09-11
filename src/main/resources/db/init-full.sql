@@ -1,15 +1,11 @@
 -- =============================================================================
--- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~35 课增量，合并终态）
---
--- 用途：空库一次性执行（新环境建库 / 答辩演示建库），比逐个回放 41 个脚本可靠：
---   ① 前半段是 init.sql（第 2~22 课终态）；
---   ② 后半段按课程顺序拼接第 23~35 课的增量（建表/菜单/授权/种子），每段保留原脚本注释；
---   ③ 末尾补一次 admin 全菜单授权 + 完整性自检 SELECT。
---
--- 执行口径：**仅空库执行一次**；不保证重复执行——lesson29-party-person 的 ALTER 无防重
---   （MySQL 8 的 ADD COLUMN 不支持 IF NOT EXISTS）。重建请先 DROP DATABASE 再执行。
--- （各 lesson*.sql 的幂等性差异见 docs/14-数据库初始化补齐说明.md 第四节）
--- 重新生成方式：见 docs/14-数据库初始化补齐说明.md
+-- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~36 课增量，合并终态）
+-- 用途：空库一次性执行（新环境 / 答辩演示 / 测试库），比逐个回放 42 个脚本可靠。
+-- 结构：① init.sql（第 2~22 课终态）② 第 23~36 课增量按课程顺序拼接 ③ admin 全量授权 + 自检
+-- 注意：不保证重复执行（lesson29-party-person 的 ALTER 无防重）；重建请先 DROP DATABASE。
+--   含 DELIMITER（mysql 客户端指令），必须用 mysql CLI 执行，不能走 JDBC。
+-- 测试库请用 tools/init-test-db.ps1（会额外灌入 lesson28 的 E2E 账号）。
+-- 重新生成方式与缺口分析：docs/14-数据库初始化补齐说明.md
 -- =============================================================================
 
 -- ============================================================================
@@ -1746,6 +1742,19 @@ INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, st
 SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
 FROM sys_user u WHERE u.username IN ('stux1', 'stux2', 'stux3', 'stux4');
 
+-- 【第 36 课补】zhangsan / lisi 的学生档案：
+--   init.sql 只建了登录账号、没建 stu_student 档案行（历史缺口），
+--   而下面的成员种子是按 user_id JOIN 档案表的 —— 档案缺失会让成员种子**静默少插几行**
+--   （全新库上表现为"计算机协会只有社长、学生会主席团少一人、宣传部没有负责人"）。
+--   这里补上，保证空库种子完整；开发库已有档案时 INSERT IGNORE 自动跳过（uk_user_id）。
+INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
+SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
+FROM sys_user u WHERE u.username = 'zhangsan';
+
+INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
+SELECT u.id, u.real_name, 2, 2, '2024', 0, 0
+FROM sys_user u WHERE u.username = 'lisi';
+
 -- 种子学生补学号（user_no 可空是合法状态，但导出/列表展示需要；uk_user_no 幂等）
 UPDATE sys_user SET user_no = 'STUX000' WHERE username = 'clubleader' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX001' WHERE username = 'stux1' AND (user_no IS NULL OR user_no = '');
@@ -1873,8 +1882,114 @@ GROUP BY u.id, u.username, s.name;
 
 
 -- =============================================================================
--- 收尾：admin 超级管理员全量授权（补上后加的菜单）+ 完整性自检
+-- 增量：lesson36-index-fix.sql
 -- =============================================================================
+-- 第 36 课：索引与冗余索引整改（性能审查 P1-5 / P1-9 的落地）
+-- ============================================================
+-- 为什么需要：性能审查发现 6 个"每次请求都会走"的查询列没有索引（数据量上百就会全表扫描/filesort），
+--            另有 5 个索引是冗余或完全用不到的（纯写放大）。
+--
+-- 【知识点：MySQL 8 没有 CREATE INDEX IF NOT EXISTS】
+--   ADD COLUMN / ADD KEY 重复执行都会报 1060/1061。想让 DDL 脚本可重放，标准做法是：
+--   先查 information_schema.statistics 判断索引在不在，再用 PREPARE/EXECUTE 拼动态 SQL。
+--   这里把这套逻辑封成一个临时存储过程，脚本末尾再 DROP 掉（不留在库里）。
+--   ⚠️ DELIMITER 是 mysql **客户端**指令（不是 SQL），所以本脚本必须用 mysql CLI 执行：
+--      mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < lesson36-index-fix.sql
+-- ============================================================
+
+DROP PROCEDURE IF EXISTS add_key_if_absent;
+DROP PROCEDURE IF EXISTS drop_key_if_exists;
+
+DELIMITER $$
+
+CREATE PROCEDURE add_key_if_absent(IN tbl VARCHAR(64), IN idx VARCHAR(64), IN cols VARCHAR(255))
+BEGIN
+    IF (SELECT COUNT(*) FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) = 0 THEN
+        SET @ddl := CONCAT('ALTER TABLE `', tbl, '` ADD KEY `', idx, '` (', cols, ')');
+        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+    END IF;
+END$$
+
+CREATE PROCEDURE drop_key_if_exists(IN tbl VARCHAR(64), IN idx VARCHAR(64))
+BEGIN
+    IF (SELECT COUNT(*) FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) > 0 THEN
+        SET @ddl := CONCAT('ALTER TABLE `', tbl, '` DROP KEY `', idx, '`');
+        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- ---------------------------------------------------------------------------
+-- ① 补索引：都落在"每次请求都会执行"的路径上
+-- ---------------------------------------------------------------------------
+-- 辅导员"本班"数据范围的来源：EduClassMapper.findClassIdsByCounselorId
+--   WHERE counselor_id = ? AND deleted = 0 —— 每个辅导员的每个列表请求都要跑一次
+CALL add_key_if_absent('edu_class', 'idx_counselor', 'counselor_id');
+
+-- 综测结果分页排名：ORDER BY total_score DESC（AssessResultMapper.findByQuery）
+--   没有覆盖索引就每次 filesort；(scheme_id, total_score) 复合索引可同时服务过滤与排序
+CALL add_key_if_absent('assess_result', 'idx_scheme_score', 'scheme_id, total_score');
+
+-- 活动列表：ORDER BY start_time DESC（ActActivityMapper.findByQuery / findBySignupStudent）
+--   现有 idx_status_start(status, start_time) 的最左列是 status，不传 status 时用不上
+CALL add_key_if_absent('act_activity', 'idx_start_time', 'start_time');
+
+-- 用户列表按身份/状态过滤（SysUserMapper），sys_user 会随学生数一起增长
+CALL add_key_if_absent('sys_user', 'idx_user_type', 'user_type');
+CALL add_key_if_absent('sys_user', 'idx_status', 'status');
+
+-- 危机事件：按类型过滤（统计分组）+ 按发生时间倒序分页
+CALL add_key_if_absent('crisis_incident', 'idx_incident_type', 'incident_type');
+CALL add_key_if_absent('crisis_incident', 'idx_occur_time', 'occur_time');
+
+-- 资助项目：现有 idx_year_type(academic_year, fund_type) 的最左列是 academic_year，
+--   但所有查询只按 fund_type 过滤 → 那个索引对现有查询完全用不上，这里补一个以 fund_type 打头的
+CALL add_key_if_absent('aid_fund_item', 'idx_fund_type', 'fund_type');
+
+-- ---------------------------------------------------------------------------
+-- ② 删冗余/无用索引（纯写放大，删除零风险）
+-- ---------------------------------------------------------------------------
+-- 最左前缀已被唯一键覆盖：uk_scheme_student(scheme_id, student_id) 已含 scheme_id
+CALL drop_key_if_exists('assess_result', 'idx_scheme');
+-- uk_scheme_indicator(scheme_id, indicator_id) 已含 scheme_id
+CALL drop_key_if_exists('assess_scheme_indicator', 'idx_scheme');
+-- uk_item_student(item_id, student_id) 已含 item_id
+CALL drop_key_if_exists('award_result', 'idx_item');
+-- sys_oper_log 的唯一读取查询只有 LIKE 过滤 + ORDER BY id DESC，这两个索引永远不会被用到
+CALL drop_key_if_exists('sys_oper_log', 'idx_create_time');
+CALL drop_key_if_exists('sys_oper_log', 'idx_user');
+
+-- 上面 idx_year_type 已被 idx_fund_type 取代（academic_year 无任何查询过滤），一并删掉
+CALL drop_key_if_exists('aid_fund_item', 'idx_year_type');
+
+DROP PROCEDURE IF EXISTS add_key_if_absent;
+DROP PROCEDURE IF EXISTS drop_key_if_exists;
+
+-- ---------------------------------------------------------------------------
+-- ③ 校验：应看到新增的 8 个索引，且冗余的 6 个已消失
+-- ---------------------------------------------------------------------------
+SELECT table_name, index_name, GROUP_CONCAT(column_name ORDER BY seq_in_index) AS cols
+FROM information_schema.statistics
+WHERE table_schema = DATABASE()
+  AND (
+        (table_name = 'edu_class'        AND index_name = 'idx_counselor')
+     OR (table_name = 'assess_result'    AND index_name IN ('idx_scheme_score', 'idx_scheme'))
+     OR (table_name = 'act_activity'     AND index_name = 'idx_start_time')
+     OR (table_name = 'sys_user'         AND index_name IN ('idx_user_type', 'idx_status'))
+     OR (table_name = 'crisis_incident'  AND index_name IN ('idx_incident_type', 'idx_occur_time'))
+     OR (table_name = 'aid_fund_item'    AND index_name IN ('idx_fund_type', 'idx_year_type'))
+     OR (table_name = 'assess_scheme_indicator' AND index_name = 'idx_scheme')
+     OR (table_name = 'award_result'     AND index_name = 'idx_item')
+     OR (table_name = 'sys_oper_log'     AND index_name IN ('idx_create_time', 'idx_user'))
+  )
+GROUP BY table_name, index_name
+ORDER BY table_name, index_name;
+
+
+-- ===== 收尾：admin 全量授权 + 完整性自检 =====
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.role_code = 'admin' AND r.deleted = 0
@@ -1884,4 +1999,6 @@ SELECT '表数量' AS 指标, COUNT(*) AS 值 FROM information_schema.tables WHE
 UNION ALL SELECT '菜单总数', COUNT(*) FROM sys_menu
 UNION ALL SELECT '菜单最大id', MAX(id) FROM sys_menu
 UNION ALL SELECT '角色数', COUNT(*) FROM sys_role WHERE deleted = 0
+UNION ALL SELECT '学生档案数', COUNT(*) FROM stu_student
+UNION ALL SELECT '组织成员行数', COUNT(*) FROM org_member
 UNION ALL SELECT 'admin已授菜单数', COUNT(*) FROM sys_role_menu rm JOIN sys_role r ON r.id = rm.role_id WHERE r.role_code = 'admin';

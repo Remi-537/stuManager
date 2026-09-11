@@ -160,6 +160,9 @@ class ActivityServiceTest {
         assertThat(sg.getCancelTime()).isNotNull();
 
         assertThrows(BusinessException.class, () -> activityService.cancelSignup(id));
+        // 第 36 课：重复取消必须被 CAS 拦下，且**不能**再释放一次名额
+        // （否则计数会变负，后续 increaseSignupCountIfAvailable 会多放人进来 —— 护栏只防负数不防重复递减）
+        assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isZero();
 
         String noB = createStudentAccount();
         loginByUsername(noB);

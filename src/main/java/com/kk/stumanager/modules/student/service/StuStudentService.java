@@ -34,6 +34,14 @@ public interface StuStudentService {
     /** 按档案 ID 查实体（不限删除状态；第 12 课加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
     StuStudent findByIdAny(Long id);
 
+    /**
+     * 按主键批量查档案（第 36 课：消除跨模块"循环里逐生查档案"的 N+1）。
+     *
+     * @param ids 学生档案 ID 集合；为空返回空列表（不发空 IN 查询）
+     * @return 档案列表（顺序不保证与入参一致，调用方按 id 建 Map 使用）
+     */
+    List<StuStudent> findByIds(List<Long> ids);
+
     /** 建档：跨模块事务双写（建登录账号+学生角色+档案），返回档案 ID */
     Long create(StuStudentCreate dto);
 

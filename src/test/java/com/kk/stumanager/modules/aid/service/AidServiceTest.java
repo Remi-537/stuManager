@@ -211,8 +211,10 @@ class AidServiceTest {
         d.setReason("测试认定");
         d.setCreateTime(LocalDateTime.now());
         aidDifficultyApplyMapper.insert(d);
+        // 第 36 课：updateResult 现在带 fromStatus 做 CAS（insert 后恒为"待评议"=0）
         aidDifficultyApplyMapper.updateResult(d.getId(), level,
-                AidDifficultyStatus.PASSED.getCode(), "测试认定通过");
+                AidDifficultyStatus.PASSED.getCode(), "测试认定通过",
+                AidDifficultyStatus.PENDING_CLASS.getCode());
     }
 
     // ===== 一、项目状态机 + 角色闸 =====
