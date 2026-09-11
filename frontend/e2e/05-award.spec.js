@@ -6,7 +6,7 @@ import { loginAs, uniq, api, dismissMessages } from './helpers'
  *
  * 数据准备用接口（奖项表单字段多，接口更快更稳），
  * 关键状态流转与权限判定全部走界面按钮：
- *   发布 → 学生自荐 → 学院通过 → 学校通过 → 定名单 → 公示 → 发文结束
+ *   发布 → 学生自荐 → 学院通过 → 复审通过 → 定名单 → 公示 → 发文结束
  */
 test.describe('05 评奖评优', () => {
   test('全链路-dean发布 → 学生自荐 → 两级审核 → 定名单 → 公示 → 发文', async ({ browser }) => {
@@ -73,22 +73,22 @@ test.describe('05 评奖评优', () => {
     await expect(dean.page.getByText('已学院通过')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(dean.page)
 
-    // 学校审定（admin）：先把奖项推进到"学校审定中"
+    // 学院复审（admin）：先把奖项推进到"学院复审中"
     await dean.page.getByRole('tab', { name: '奖项管理' }).click()
     await dean.page.getByPlaceholder('名称模糊').fill(itemName)
     await dean.page.getByRole('button', { name: '查询' }).click()
-    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始学校审定' }).click()
-    await expect(dean.page.getByText('已进入学校审定阶段')).toBeVisible({ timeout: 10_000 })
+    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始学院复审' }).click()
+    await expect(dean.page.getByText('已进入学院复审阶段')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(dean.page)
 
     const admin = await loginAs(browser, 'admin')
     await admin.page.goto('/#/award')
     await admin.page.getByRole('tab', { name: '审核' }).click()
     await admin.page.getByRole('button', { name: '查询' }).click()
-    await admin.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '学校通过' }).click()
-    await admin.page.locator('.el-message-box__input input').fill('E2E 学校通过')
+    await admin.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '复审通过' }).click()
+    await admin.page.locator('.el-message-box__input input').fill('E2E 复审通过')
     await admin.page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
-    await expect(admin.page.getByText('已学校通过')).toBeVisible({ timeout: 10_000 })
+    await expect(admin.page.getByText('已复审通过')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(admin.page)
 
     // 定名单（dean，名额 1 → 张三获奖）

@@ -7,6 +7,8 @@ import { loginAs, uniq, api, dismissMessages } from './helpers'
  * ① 全链路：学生管理员建活动 → 发布 → 学生报名 → 我的报名 → 取消报名 → 名单
  * ② 权限反例：非管理者建活动一律 403；没有 activity:signup 的角色报名 403
  * ③ 可见性：学生看不到草稿（列表 0 条 + 详情 404）
+ * ④ 第 43 课院级收口：admin 发布必选主办学院（表单仅对 admin 显示学院下拉）；跨院活动/报名按 404 防探测；
+ *    学生管理员传他院 collegeId 被强制本院（stuadmin 建活动自动本院，UI 步骤无需改动）
  *
  * 前置：后端 mvn spring-boot:run（8080）+ 前端 npm run dev（5173）+ lesson32-activity.sql 已执行
  */
@@ -147,5 +149,43 @@ test.describe('08 活动管理', () => {
     expect(cList.data.total, '管理岗也不应看到草稿').toBe(0)
     await counselor.context.close()
     await stu.context.close()
+  })
+
+  test('院级收口-admin 发布须选学院、跨院活动不可见不可报（第 43 课）', async ({ browser }) => {
+    const adm = await loginAs(browser, 'admin')
+
+    // ① admin 不归属任何学院：漏选主办学院应 400（"请选择主办学院"由 Service 断言，不是注解校验）
+    const noCollege = await api(adm.page, 'post', `${API}/activity`, payload(uniq('E2E漏学院'), 5))
+    expect(noCollege.code, 'admin 建活动漏选学院应 400').toBe(400)
+
+    // ② admin 指定外国语学院（学院 2）建活动并发布；stuadmin/学生都在计算机学院（1），不该看见它
+    const p = payload(uniq('E2E跨院活动'), 5)
+    const created = await api(adm.page, 'post', `${API}/activity`, { ...p, collegeId: 2 })
+    expect(created.code, 'admin 指定学院建活动应 200').toBe(200)
+    expect(created.data, 'data 应为新活动 ID').toBeTruthy()
+    await api(adm.page, 'put', `${API}/activity/${created.data}/publish`)
+
+    // ③ 计算机学院学生：列表不含、详情 404、报名 404（跨院按"活动不存在"防探测，不是 403）
+    const stu = await loginAs(browser, 'student')
+    const list = await api(stu.page, 'get',
+      `${API}/activity/page?pageNum=1&pageSize=100&keyword=${encodeURIComponent(p.title)}`)
+    expect(list.data.total, '跨院活动不出现在本院学生活动池').toBe(0)
+    const detail = await api(stu.page, 'get', `${API}/activity/${created.data}`)
+    expect(detail.code, '跨院活动详情应 404').toBe(404)
+    const signup = await api(stu.page, 'post', `${API}/activity/${created.data}/signup`)
+    expect(signup.code, '跨院报名应 404').toBe(404)
+
+    // ④ 学生管理员传别院 collegeId=2 → 被服务端强制改回本院（学院 1）：防越权指定
+    const stuAdmin = await loginAs(browser, 'stuadmin')
+    const sneakyTitle = uniq('E2E越权指定')
+    const sneaky = await api(stuAdmin.page, 'post', `${API}/activity`, { ...payload(sneakyTitle, 5), collegeId: 2 })
+    expect(sneaky.code, 'stuadmin 建活动应成功（collegeId 被忽略、强制本院）').toBe(200)
+    const sneakyDetail = await api(adm.page, 'get', `${API}/activity/${sneaky.data}`)
+    expect(sneakyDetail.code, 'admin 全量兜底，草稿详情应可见').toBe(200)
+    expect(sneakyDetail.data.collegeId, '他院指定应被覆盖为 stuadmin 本院（1）').toBe(1)
+
+    await adm.context.close()
+    await stu.context.close()
+    await stuAdmin.context.close()
   })
 })

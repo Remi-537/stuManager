@@ -22,6 +22,7 @@
         </el-form>
 
         <el-table :data="funds" border stripe v-loading="fundLoading">
+          <el-table-column prop="collegeName" label="主办学院" width="110" show-overflow-tooltip />
           <el-table-column prop="itemName" label="项目名称" min-width="140" show-overflow-tooltip />
           <el-table-column label="类型" width="95">
             <template #default="{ row }">{{ FUND_TYPES[row.fundType] || row.fundType }}</template>
@@ -153,7 +154,7 @@
             <el-button type="primary" @click="searchApplies">查询</el-button>
           </el-form-item>
           <el-form-item class="tip-item">
-            <span class="tip">评审入口在本页行内「评审」按钮：待评议=辅导员 → 待学院审核=书记 → 待学校审定=院长</span>
+            <span class="tip">评审入口在本页行内「评审」按钮：待评议=辅导员 → 待学院审核=书记 → 待学院复审=院长</span>
           </el-form-item>
           <el-form-item class="add-btn">
             <el-button v-if="store.hasPerm('aid:apply:apply')" type="primary" plain @click="openApplyCreate">申请资助</el-button>
@@ -174,7 +175,7 @@
           <!-- 审批进度（第 35 课需求）：告诉学生资助申请审核到哪一级了 -->
           <el-table-column label="审批进度" width="300">
             <template #default="{ row }">
-              <!-- 映射规则：0待评议=第1步、1待学院审核=第2步、2待学校审定=第3步、3已通过=5步走完(success)、4未通过=停在第3步(error) -->
+              <!-- 映射规则：0待评议=第1步、1待学院审核=第2步、2待学院复审=第3步、3已通过=5步走完(success)、4未通过=停在第3步(error) -->
               <ApprovalSteps :steps="applySteps" :active="applyActive(row)" :process-status="applyProcessStatus(row)" />
             </template>
           </el-table-column>
@@ -185,7 +186,7 @@
           </el-table-column>
           <el-table-column label="操作" width="100" fixed="right">
             <template #default="{ row }">
-              <!-- 待评议/待学院/待学校 → 对应一级/二级/三级评审 -->
+              <!-- 待评议/待学院/待学院复审 → 对应一级/二级/三级评审 -->
               <el-button v-if="row.status <= 2 && store.hasPerm('aid:review:add')"
                          link type="primary" @click="openApplyReview(row)">评审</el-button>
             </template>
@@ -200,6 +201,12 @@
     <!-- 项目新建/编辑对话框 -->
     <el-dialog v-model="fundVisible" :title="fundForm.id ? '编辑资助项目' : '新建资助项目'" width="560px">
       <el-form :model="fundForm" label-width="90px">
+        <!-- 第 43 课项目院级化：admin 建项目必选主办学院；书记/辅导员/院长自动落本院 -->
+        <el-form-item v-if="isAdmin" label="主办学院" required>
+          <el-select v-model="fundForm.collegeId" style="width: 100%" :disabled="!!fundForm.id" placeholder="请选择主办学院">
+            <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="项目名称" required>
           <el-input v-model="fundForm.itemName" maxlength="100" />
         </el-form-item>
@@ -343,12 +350,12 @@ const FUND_TYPES = { grant: '助学金', inspire: '励志奖学金', subsidy: '�
 const LEVELS = { special: '特别困难', comparative: '比较困难', general: '一般困难' }
 const FUND_STATUS = { 0: { text: '草稿', type: 'info' }, 1: { text: '报名中', type: 'success' }, 2: { text: '评审中', type: 'warning' }, 3: { text: '已结束', type: 'info' } }
 const DIFF_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '已认定', type: 'success' }, 3: { text: '未通过', type: 'danger' } }
-const APPLY_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '待学校审定', type: 'warning' }, 3: { text: '已通过', type: 'success' }, 4: { text: '未通过', type: 'danger' } }
+const APPLY_STATUS = { 0: { text: '待评议', type: 'warning' }, 1: { text: '待学院审核', type: 'warning' }, 2: { text: '待学院复审', type: 'warning' }, 3: { text: '已通过', type: 'success' }, 4: { text: '未通过', type: 'danger' } }
 
 // ===== 审批进度映射（第 35 课：状态 → 已完成步数 / 进度条样式） =====
-// 资助申请：提交 → 班级评议 → 学院审核 → 学校审定 → 结果
-const applySteps = ['提交', '班级评议', '学院审核', '学校审定', '结果']
-/** 资助申请状态 → 已完成步数：0待评议→1、1待学院审核→2、2待学校审定→3、3已通过→5（走完）、4未通过→3（停在学校审定） */
+// 资助申请：提交 → 班级评议 → 学院审核 → 学院复审 → 结果
+const applySteps = ['提交', '班级评议', '学院审核', '学院复审', '结果']
+/** 资助申请状态 → 已完成步数：0待评议→1、1待学院审核→2、2待学院复审→3、3已通过→5（走完）、4未通过→3（停在学院复审） */
 const applyActive = (row) => {
   const s = Number(row.status)
   if (s === 3) return 5
@@ -416,7 +423,8 @@ function resetFundQuery() { Object.assign(fundQuery, { keyword: '', status: null
 
 const fundVisible = ref(false)
 const fundRange = ref([])
-const fundForm = reactive({ id: null, itemName: '', fundType: 'grant', academicYear: '2025-2026', quota: 10, amount: 1000, difficultyLevel: null, remark: '' })
+const isAdmin = computed(() => store.roles.includes('admin'))
+const fundForm = reactive({ id: null, collegeId: null, itemName: '', fundType: 'grant', academicYear: '2025-2026', quota: 10, amount: 1000, difficultyLevel: null, remark: '' })
 
 function openFundCreate() {
   Object.assign(fundForm, { id: null, itemName: '', fundType: 'grant', academicYear: '2025-2026', quota: 10, amount: 1000, difficultyLevel: null, remark: '' })
@@ -430,6 +438,10 @@ function openFundEdit(row) {
 }
 
 async function submitFund() {
+  if (isAdmin.value && !fundForm.id && !fundForm.collegeId) {
+    ElMessage.warning('请选择主办学院')
+    return
+  }
   if (!fundForm.itemName.trim()) return ElMessage.warning('请填写项目名称')
   if (!fundForm.academicYear.trim()) return ElMessage.warning('请填写学年')
   if (fundRange.value?.length !== 2) return ElMessage.warning('请选择申请窗口')
@@ -625,7 +637,7 @@ async function submitApplyReview() {
     await reviewAid({
       bizType: 'aid',
       bizId: currentApply.value.id,
-      reviewLevel: currentApply.value.status + 1,   // 0待评议→1级；1待学院→2级；2待学校→3级
+      reviewLevel: currentApply.value.status + 1,   // 0待评议→1级；1待学院→2级；2待复审→3级
       result: reviewForm.result,
       opinion: reviewForm.opinion,
     })

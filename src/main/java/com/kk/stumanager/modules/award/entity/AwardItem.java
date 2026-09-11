@@ -46,6 +46,9 @@ public class AwardItem {
     /** 评选学年，如 2025-2026 */
     private String academicYear;
 
+    /** 主办学院（第 43 课院级化：奖项按学院发布与可见，dean/书记恒本院，admin 建时必传） */
+    private Long collegeId;
+
     /** 申报开始日期 */
     private LocalDate applyStart;
 
@@ -67,7 +70,7 @@ public class AwardItem {
     /** 是否要求已通过困难认定：0否 1是 */
     private Integer requireDifficulty;
 
-    /** 状态机：0草稿 1申报中 2学院审核中 3学校审定中 4公示中 5已结束 6已取消 */
+    /** 状态机：0草稿 1申报中 2学院审核中 3学院复审中 4公示中 5已结束 6已取消 */
     private Integer status;
 
     /** 评选说明 */

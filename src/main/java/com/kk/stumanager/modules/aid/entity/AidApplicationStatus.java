@@ -7,16 +7,18 @@ import java.util.Set;
  * 资助申请状态机枚举（第 16 课）。
  *
  * 【总纲】资助申请的一生（三级评审，全项目最长的审批链）：
- *   待评议(0) ──班级通过──> 待学院审核(1) ──学院通过──> 待学校审定(2) ──学校通过──> 已通过(3)
+ *   待评议(0) ──班级通过──> 待学院审核(1) ──学院通过──> 待学院复审(2) ──复审通过──> 已通过(3)
  *       │                        │                        │
  *       └─────── 任一级不通过 → 未通过(4)（终态）───────────┘
- * "待X审核"与 aid_review.review_level（1班级 2学院 3学校）一一对应。
+ * "待X审核"与 aid_review.review_level（1班级评议 2学院审核 3学院复审）一一对应。
+ * 第 43 课"院级收口"：第三级由"学校审定"改名为"学院复审"（状态码 2 不变、库值零迁移）。
+ * （本文件曾被外部工具以 a→i 方式字符级损坏，第 43 课按 git 内容重写。）
  */
 public enum AidApplicationStatus {
 
     PENDING_CLASS(0, "待评议"),
-    PENDING_COLLEGE(1, "待学院审核"),
-    PENDING_SCHOOL(2, "待学校审定"),
+    PENDING_FIRST(1, "待学院审核"),
+    PENDING_FINAL(2, "待学院复审"),
     APPROVED(3, "已通过"),
     REJECTED(4, "未通过");
 
@@ -48,9 +50,9 @@ public enum AidApplicationStatus {
 
     /** 转移表：三个待审状态"通过→下一级、不通过→未通过"；已通过/未通过是终态 */
     private static final Map<AidApplicationStatus, Set<AidApplicationStatus>> ALLOWED = Map.of(
-            PENDING_CLASS, Set.of(PENDING_COLLEGE, REJECTED),
-            PENDING_COLLEGE, Set.of(PENDING_SCHOOL, REJECTED),
-            PENDING_SCHOOL, Set.of(APPROVED, REJECTED),
+            PENDING_CLASS, Set.of(PENDING_FIRST, REJECTED),
+            PENDING_FIRST, Set.of(PENDING_FINAL, REJECTED),
+            PENDING_FINAL, Set.of(APPROVED, REJECTED),
             APPROVED, Set.of(),
             REJECTED, Set.of()
     );

@@ -2,14 +2,22 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.activity.mapper.ActActivityMapper">
 
-    <!-- 列表/详情联查列：活动 → 发布人姓名（sys_user.real_name）
+    <!-- 列表/详情联查列：活动 → 发布人姓名（sys_user.real_name）→ 主办学院名（第43课院级收口，JOIN edu_college）
          注意 resultType 用 VO 的全限定名（type-aliases-package 只登记了 entity 包）。 -->
     <sql id="activityVoColumns">
         a.id, a.title, a.category, a.content, a.location,
         a.start_time, a.end_time, a.signup_deadline,
         a.capacity, a.signup_count, a.status,
         a.publisher_id, u.real_name AS publisher_name,
+        a.college_id, col.college_name,
         a.remark, a.create_time
+    </sql>
+
+    <!-- 联表：发布人 + 主办学院。列表/详情/"我的报名"共用这份 JOIN，
+         列清单里的 publisher_name / college_name 靠它取，漏一处就是 null。 -->
+    <sql id="activityVoJoins">
+        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        LEFT JOIN edu_college col ON col.id = a.college_id
     </sql>
 
     <!-- 查询条件：抽成片段，findByQuery 与 findCountByQuery 共用，
@@ -25,21 +33,27 @@
         <if test="studentVisibleOnly != null and studentVisibleOnly == true">
             AND a.status IN (1, 2, 3, 4)
         </if>
+        <!-- 第43课院级收口：非 admin 只看本院活动池。Service 的 applyScope 填值，
+             admin 不填（=全量）；拿不到学院时 Service 填 -1（恒不匹配，绝不放行全量）。
+             条件只引用 a 表列，所以列表（有 JOIN）与 count（无 JOIN）共用不会报错。 -->
+        <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO act_activity (title, category, content, location,
                                   start_time, end_time, signup_deadline,
+                                  college_id,
                                   capacity, signup_count, status, publisher_id, remark, deleted, create_time)
         VALUES (#{title}, #{category}, #{content}, #{location},
                 #{startTime}, #{endTime}, #{signupDeadline},
+                #{collegeId},
                 #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime})
     </insert>
 
     <select id="findByQuery" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
         SELECT <include refid="activityVoColumns"/>
         FROM act_activity a
-        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        <include refid="activityVoJoins"/>
         <where>
             <include refid="activityWhere"/>
         </where>
@@ -58,21 +72,22 @@
     <select id="findById" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
         SELECT <include refid="activityVoColumns"/>
         FROM act_activity a
-        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        <include refid="activityVoJoins"/>
         WHERE a.id = #{id} AND a.deleted = 0
     </select>
 
     <select id="findByIdAny" resultType="ActActivity">
         SELECT id, title, category, content, location,
                start_time, end_time, signup_deadline,
-               capacity, signup_count, status, publisher_id, remark,
+               capacity, signup_count, status, college_id, publisher_id, remark,
                create_time, update_time, deleted
         FROM act_activity WHERE id = #{id}
     </select>
 
     <!-- 编辑：只覆盖"可编辑字段"。
-         status / signup_count / publisher_id 都不在这里——
-         状态走状态机、报名计数由报名接口维护、发布人一经确定不可改。 -->
+         status / signup_count / publisher_id / college_id 都不在这里——
+         状态走状态机、报名计数由报名接口维护、发布人一经确定不可改、
+         主办学院以创建时为准（第43课：跨院搬迁不是"编辑"该碰的事）。 -->
     <update id="update">
         UPDATE act_activity
         SET title = #{title}, category = #{category}, content = #{content}, location = #{location},
@@ -117,7 +132,7 @@
                sg.status AS my_signup_status
         FROM act_signup sg
         JOIN act_activity a ON a.id = sg.activity_id
-        LEFT JOIN sys_user u ON u.id = a.publisher_id
+        <include refid="activityVoJoins"/>
         <where>
             a.deleted = 0 AND sg.deleted = 0 AND sg.student_id = #{studentId}
             <if test="keyword != null and keyword != ''">
@@ -125,6 +140,8 @@
             </if>
             <if test="category != null"> AND a.category = #{category}</if>
             <if test="status != null"> AND a.status = #{status}</if>
+            <!-- 第43课：我的报名同样限本院（学生报不到跨院活动，历史脏数据也不该在此露出） -->
+            <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
         </where>
         ORDER BY a.start_time DESC, a.id DESC
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
@@ -141,6 +158,7 @@
             </if>
             <if test="category != null"> AND a.category = #{category}</if>
             <if test="status != null"> AND a.status = #{status}</if>
+            <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
         </where>
     </select>
 

@@ -9,12 +9,12 @@ import java.time.LocalDateTime;
 /**
  * 奖项响应模型
  *
- * 用于 GET /award/item/page 分页列表项。奖项是「全校发布」的数据，不按学院过滤，无数据范围字段。
+ * 用于 GET /award/item/page 分页列表项。奖项是「本院发布」的数据，不按学院过滤，无数据范围字段。
  *
  * appliedCount 由子查询统计带出；类型/级别/状态的中文文案由 Service 翻译。
  *
- * 状态机主干单向 + 一条「取消」旁路：草稿(0) → 申报中(1) → 学院审核中(2) → 学校审定中(3)
- * → 公示中(4) → 已结束(5)，其中申报中/学院审核中/学校审定中 可 → 已取消(6)；
+ * 状态机主干单向 + 一条「取消」旁路：草稿(0) → 申报中(1) → 学院审核中(2) → 学院复审中(3)
+ * → 公示中(4) → 已结束(5)，其中申报中/学院审核中/学院复审中 可 → 已取消(6)；
  * 进入公示(4)后不再允许取消（名单已公开）。
  */
 @Data
@@ -47,6 +47,12 @@ public class AwardItemVO {
     /** 评选学年，如「2025-2026」 */
     private String academicYear;
 
+    /** 主办学院 ID（第 43 课院级化） */
+    private Long collegeId;
+
+    /** 主办学院名称（XML JOIN edu_college 带出） */
+    private String collegeName;
+
     /** 申报开始日期，格式 yyyy-MM-dd */
     private LocalDate applyStart;
 
@@ -68,10 +74,10 @@ public class AwardItemVO {
     /** 是否要求已通过困难认定：0否 1是 */
     private Integer requireDifficulty;
 
-    /** 状态：0草稿 1申报中 2学院审核中 3学校审定中 4公示中 5已结束 6已取消 */
+    /** 状态：0草稿 1申报中 2学院审核中 3学院复审中 4公示中 5已结束 6已取消 */
     private Integer status;
 
-    /** 状态文案：草稿/申报中/学院审核中/学校审定中/公示中/已结束/已取消；未回填时为 null */
+    /** 状态文案：草稿/申报中/学院审核中/学院复审中/公示中/已结束/已取消；未回填时为 null */
     private String statusText;
 
     /** 评选说明；可空 */

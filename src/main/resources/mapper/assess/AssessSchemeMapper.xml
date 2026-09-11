@@ -2,23 +2,36 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.assess.mapper.AssessSchemeMapper">
 
-    <!-- 方案全院统一，分页无数据范围条件；指标数用相关子查询带出（列表页"含 N 项"） -->
+    <!-- 第 43 课"方案院级化"：方案带归属学院（college_id），不再是全院统一公共信息。
+         【知识点：<sql> 片段复用】列表与计数共用 <sql id="schemeScope">——
+         改一处两处生效，保证"总数与当前页永远同一口径"（第 26 课危机模块同款沉淀）。
+         filterCollegeId 是 Service 填充的内部范围字段（前端不可传）：null=admin 不限；
+         -1=拿不到学院的兜底（恒不匹配，踩坑 #22）。指标数仍用相关子查询带出。 -->
+    <sql id="schemeScope">
+        s.deleted = 0
+        <if test="name != null and name != ''"> AND s.name LIKE CONCAT('%', #{name}, '%')</if>
+        <if test="academicYear != null and academicYear != ''"> AND s.academic_year = #{academicYear}</if>
+        <if test="term != null"> AND s.term = #{term}</if>
+        <if test="status != null"> AND s.status = #{status}</if>
+        <if test="filterCollegeId != null"> AND s.college_id = #{filterCollegeId}</if>
+    </sql>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO assess_scheme (name, academic_year, term, status, start_date, end_date, deleted, create_time)
-        VALUES (#{name}, #{academicYear}, #{term}, 0, #{startDate}, #{endDate}, 0, #{createTime})
+        INSERT INTO assess_scheme (name, academic_year, term, status, start_date, end_date,
+                                   college_id, deleted, create_time)
+        VALUES (#{name}, #{academicYear}, #{term}, 0, #{startDate}, #{endDate},
+                #{collegeId}, 0, #{createTime})
     </insert>
 
     <select id="findByQuery" resultType="AssessScheme">
         SELECT s.id, s.name, s.academic_year, s.term, s.status, s.start_date, s.end_date,
+               s.college_id, co.college_name,
                s.deleted, s.create_time,
                (SELECT COUNT(*) FROM assess_scheme_indicator si WHERE si.scheme_id = s.id) AS indicator_count
         FROM assess_scheme s
+        LEFT JOIN edu_college co ON co.id = s.college_id
         <where>
-            s.deleted = 0
-            <if test="name != null and name != ''"> AND s.name LIKE CONCAT('%', #{name}, '%')</if>
-            <if test="academicYear != null and academicYear != ''"> AND s.academic_year = #{academicYear}</if>
-            <if test="term != null"> AND s.term = #{term}</if>
-            <if test="status != null"> AND s.status = #{status}</if>
+            <include refid="schemeScope"/>
         </where>
         ORDER BY s.id DESC
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
@@ -28,20 +41,18 @@
         SELECT COUNT(*)
         FROM assess_scheme s
         <where>
-            s.deleted = 0
-            <if test="name != null and name != ''"> AND s.name LIKE CONCAT('%', #{name}, '%')</if>
-            <if test="academicYear != null and academicYear != ''"> AND s.academic_year = #{academicYear}</if>
-            <if test="term != null"> AND s.term = #{term}</if>
-            <if test="status != null"> AND s.status = #{status}</if>
+            <include refid="schemeScope"/>
         </where>
     </select>
 
+    <!-- findById 供写动作前置校验：必须带出 college_id（Service 断言本院，防探测 404） -->
     <select id="findById" resultType="AssessScheme">
-        SELECT id, name, academic_year, term, status, start_date, end_date, deleted, create_time
+        SELECT id, name, academic_year, term, status, start_date, end_date,
+               college_id, deleted, create_time
         FROM assess_scheme WHERE id = #{id} AND deleted = 0
     </select>
 
-    <!-- 仅草稿可编辑（Service 校验）；编辑不碰状态 -->
+    <!-- 仅草稿可编辑（Service 校验）；编辑不碰状态；第 43 课：归属学院也不可改（不 SET college_id） -->
     <update id="update">
         UPDATE assess_scheme
         SET name = #{name}, academic_year = #{academicYear}, term = #{term},

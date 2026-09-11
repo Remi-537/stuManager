@@ -29,7 +29,8 @@
         </el-form>
 
         <el-table :data="items" border stripe v-loading="itemLoading">
-          <el-table-column prop="itemName" label="奖项名称" min-width="200" />
+          <el-table-column prop="collegeName" label="主办学院" width="120" show-overflow-tooltip />
+        <el-table-column prop="itemName" label="奖项名称" min-width="200" />
           <el-table-column prop="itemTypeText" label="类型" width="90" />
           <el-table-column prop="awardLevelText" label="级别" width="80" />
           <el-table-column label="金额" width="100">
@@ -58,7 +59,7 @@
                 <el-button v-if="store.hasPerm('award:item:manage')" link type="danger" @click="handleCancel(row)">取消</el-button>
               </template>
               <template v-else-if="row.status === 2">
-                <el-button v-if="store.hasPerm('award:item:manage')" link type="primary" @click="handleStartSchool(row)">开始学校审定</el-button>
+                <el-button v-if="store.hasPerm('award:item:manage')" link type="primary" @click="handleStartFinalReview(row)">开始学院复审</el-button>
                 <el-button v-if="store.hasPerm('award:item:manage')" link type="danger" @click="handleCancel(row)">取消</el-button>
               </template>
               <template v-else-if="row.status === 3">
@@ -127,7 +128,7 @@
           <!-- 审批进度（第 35 课需求）：告诉学生评奖评优审核到哪一级了 -->
           <el-table-column label="审批进度" width="300">
             <template #default="{ row }">
-              <!-- 映射规则：0待审核=第1步、1学院通过=第2步、2学院驳回=停在第1步(error)、3学校通过=第3步、4学校驳回=停在第2步(error)、5/6已定结果=4步走完(success) -->
+              <!-- 映射规则：0待审核=第1步、1学院通过=第2步、2学院驳回=停在第1步(error)、3复审通过=第3步、4复审驳回=停在第2步(error)、5/6已定结果=4步走完(success) -->
               <ApprovalSteps :steps="awardSteps" :active="awardActive(row)" :process-status="awardProcessStatus(row)" />
             </template>
           </el-table-column>
@@ -144,7 +145,7 @@
                        :page-sizes="[10, 20, 50]" @current-change="loadApplications" @size-change="loadApplications" />
       </el-tab-pane>
 
-      <!-- Tab3：审核（学院级 / 学校级） -->
+      <!-- Tab3：审核（初审级 / 复审级） -->
       <el-tab-pane v-if="store.hasPerm('award:review:handle')" label="审核" name="review">
         <el-form inline class="toolbar">
           <el-form-item label="奖项">
@@ -169,7 +170,7 @@
             <el-button type="primary" @click="loadReviewList">查询</el-button>
           </el-form-item>
           <el-form-item class="tip-item">
-            <span class="tip">学院级审"待审核"的申请；学校级审"学院通过"的申请（仅管理员）</span>
+            <span class="tip">初审级审"待审核"的申请；复审级审"学院通过"的申请（两级均为院长/书记，业务最高院级）</span>
           </el-form-item>
         </el-form>
 
@@ -191,8 +192,8 @@
                 <el-button link type="danger" @click="handleReview(row, 1, false)">学院驳回</el-button>
               </template>
               <template v-if="row.status === 1 && store.roles.includes('admin')">
-                <el-button link type="success" @click="handleReview(row, 2, true)">学校通过</el-button>
-                <el-button link type="danger" @click="handleReview(row, 2, false)">学校驳回</el-button>
+                <el-button link type="success" @click="handleReview(row, 2, true)">复审通过</el-button>
+                <el-button link type="danger" @click="handleReview(row, 2, false)">复审驳回</el-button>
               </template>
             </template>
           </el-table-column>
@@ -244,6 +245,12 @@
     <!-- 奖项新建/编辑弹窗 -->
     <el-dialog v-model="itemDialog" :title="itemForm.id ? '编辑奖项' : '新建奖项'" width="640px">
       <el-form :model="itemForm" label-width="110px">
+                <!-- 第 43 课奖项院级化：admin 建奖必选主办学院；院长/书记建奖服务端自动落本院、无需选 -->
+        <el-form-item v-if="isAdmin" label="主办学院">
+          <el-select v-model="itemForm.collegeId" style="width: 100%" :disabled="!!itemForm.id" placeholder="请选择主办学院">
+            <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="奖项名称"><el-input v-model="itemForm.itemName" /></el-form-item>
         <el-form-item label="类型">
           <el-select v-model="itemForm.itemType" style="width: 100%">
@@ -344,7 +351,7 @@ import {
   saveItem,
   startCollegeReview,
   startPublicity,
-  startSchoolReview,
+  startFinalReview,
 } from '../api/award'
 
 const store = useUserStore()
@@ -355,7 +362,7 @@ const itemStatusOptions = [
   { label: '草稿', value: 0 },
   { label: '申报中', value: 1 },
   { label: '学院审核中', value: 2 },
-  { label: '学校审定中', value: 3 },
+  { label: '学院复审中', value: 3 },
   { label: '公示中', value: 4 },
   { label: '已结束', value: 5 },
   { label: '已取消', value: 6 },
@@ -364,8 +371,8 @@ const appStatusOptions = [
   { label: '待审核', value: 0 },
   { label: '学院通过', value: 1 },
   { label: '学院驳回', value: 2 },
-  { label: '学校通过', value: 3 },
-  { label: '学校驳回', value: 4 },
+  { label: '复审通过', value: 3 },
+  { label: '复审驳回', value: 4 },
   { label: '已获奖', value: 5 },
   { label: '未获奖', value: 6 },
 ]
@@ -383,6 +390,7 @@ const emptyItemForm = () => ({
   requireNoDiscipline: 0, requireDifficulty: 0, remark: '',
 })
 const itemForm = reactive(emptyItemForm())
+const isAdmin = computed(() => store.roles.includes('admin'))
 
 const loadItems = async () => {
   itemLoading.value = true
@@ -410,6 +418,10 @@ const openItemEdit = (row) => {
   itemDialog.value = true
 }
 const submitItem = async () => {
+  if (isAdmin.value && !itemForm.id && !itemForm.collegeId) {
+    ElMessage.warning('请选择主办学院')
+    return
+  }
   await saveItem({ ...itemForm })
   ElMessage.success('保存成功')
   itemDialog.value = false
@@ -425,9 +437,9 @@ const handleStartCollege = async (row) => {
   ElMessage.success('已进入学院审核阶段')
   loadItems()
 }
-const handleStartSchool = async (row) => {
-  await startSchoolReview(row.id)
-  ElMessage.success('已进入学校审定阶段')
+const handleStartFinalReview = async (row) => {
+  await startFinalReview(row.id)
+  ElMessage.success('已进入学院复审阶段')
   loadItems()
 }
 const handleStartPublicity = async (row) => {
@@ -524,7 +536,7 @@ const reviewQuery = reactive({ itemId: null, keyword: '', filterCollegeId: null,
 const loadReviewList = async () => {
   reviewLoading.value = true
   try {
-    // 学院级待审（0）+ 学校级待审（1）都要展示，这里按奖项+姓名过滤，状态由前端按行判断
+    // 初审级待审（0）+ 复审级待审（1）都要展示，这里按奖项+姓名过滤，状态由前端按行判断
     const data = await pageApplications(appendStudentFilters({ ...reviewQuery, status: null }, reviewQuery))
     reviewList.value = data.records.filter((r) => r.status === 0 || r.status === 1)
     reviewTotal.value = reviewList.value.length
@@ -533,7 +545,7 @@ const loadReviewList = async () => {
   }
 }
 const handleReview = async (row, level, pass) => {
-  const label = `${level === 1 ? '学院' : '学校'}${pass ? '通过' : '驳回'}`
+  const label = `${level === 1 ? '学院' : '复审'}${pass ? '通过' : '驳回'}`
   const { value } = await ElMessageBox.prompt(`${label}意见`, label, {
     inputPlaceholder: '审核意见（可选）',
     inputValue: '',
@@ -570,14 +582,14 @@ const appStatusType = (s) =>
 const resultStatusType = (s) => ({ 0: 'info', 1: 'warning', 2: 'success' }[s] || '')
 
 // ===== 审批进度映射（第 35 课：申请状态 → 已完成步数 / 进度条样式） =====
-// 申请推荐：提交 → 学院审核 → 学校审定 → 定名单公示
-const awardSteps = ['提交', '学院审核', '学校审定', '定名单公示']
-/** 申请状态 → 已完成步数：0待审核→1、1学院通过→2、2学院驳回→1（停在学院审核）、3学校通过→3、4学校驳回→2（停在学校审定）、5已获奖/6未获奖→4（走完） */
+// 申请推荐：提交 → 学院审核 → 学院复审 → 定名单公示
+const awardSteps = ['提交', '学院审核', '学院复审', '定名单公示']
+/** 申请状态 → 已完成步数：0待审核→1、1学院通过→2、2学院驳回→1（停在学院审核）、3复审通过→3、4复审驳回→2（停在学院复审）、5已获奖/6未获奖→4（走完） */
 const awardActive = (row) => {
   const map = { 0: 1, 1: 2, 2: 1, 3: 3, 4: 2, 5: 4, 6: 4 }
   return map[Number(row.status)] || 1
 }
-/** 申请状态 → 进度条样式：2学院驳回/4学校驳回 error（卡住那一级变红）、5已获奖/6未获奖 success（已定结果）、其余正常 process */
+/** 申请状态 → 进度条样式：2学院驳回/4复审驳回 error（卡住那一级变红）、5已获奖/6未获奖 success（已定结果）、其余正常 process */
 const awardProcessStatus = (row) => {
   const s = Number(row.status)
   if (s === 2 || s === 4) return 'error'

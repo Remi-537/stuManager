@@ -56,10 +56,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 评奖评优服务测试（第 25 课 · 批次 2）。
  *
  * 覆盖本课核心知识点：
- * ① 奖项状态机：草稿→申报→学院审核→学校审定→公示→结束；跨级流转拦截；公示后不可取消；
+ * ① 奖项状态机：草稿→申报→学院审核→学院复审→公示→结束；跨级流转拦截；公示后不可取消；
  * ② 申请资格自动校验：★跨模块三条线（违纪 disc / 困难认定 aid / 综测排名 assess），
  *   三种"不满足"分别报错；重复申请拦截；学生只能为自己申请；窗口期校验；
- * ③ 两级审核：学院级 dean/secretary 本院；学校级**仅 admin**（dean 403）；
+ * ③ 两级审核：学院审核/学院复审两级均为 dean/secretary 本院（第 43 课收口，业务最高院级）；
  *   审核记录 append-only + 状态机流转；
  * ④ ★名额竞争：候选池按综测总分降序取前 N，落选者自动置"未获奖"，结果表只记获奖者；
  * ⑤ 结果流转：待公示→公示中（写公示期）→已生效（回填发文号）；学生仅见已公示。
@@ -198,10 +198,10 @@ class AwardServiceTest {
         awardService.itemStartCollegeReview(itemId);
     }
 
-    /** 学院审核结束 → 学校审定阶段 */
-    private void startSchoolReview(Long itemId) {
+    /** 学院审核结束 → 学院复审阶段 */
+    private void startFinalReview(Long itemId) {
         loginDean();
-        awardService.itemStartSchoolReview(itemId);
+        awardService.itemStartFinalReview(itemId);
     }
 
     /** 学生自荐，返回申请 id */
@@ -215,7 +215,7 @@ class AwardServiceTest {
         return awardService.apply(d);
     }
 
-    /** 学院级审核（dean，本院） */
+    /** 学院审核（dean，本院） */
     private void reviewCollege(Long applicationId, boolean pass) {
         loginDean();
         AwardReviewCreate d = new AwardReviewCreate();
@@ -226,14 +226,14 @@ class AwardServiceTest {
         awardService.review(d);
     }
 
-    /** 学校级审定（admin） */
+    /** 复审级审定（admin） */
     private void reviewSchool(Long applicationId, boolean pass) {
         loginAdmin();
         AwardReviewCreate d = new AwardReviewCreate();
         d.setApplicationId(applicationId);
         d.setReviewLevel(2);
         d.setResult(pass ? 1 : 2);
-        d.setOpinion("学校审定意见");
+        d.setOpinion("学院复审意见");
         awardService.review(d);
     }
 
@@ -336,21 +336,21 @@ class AwardServiceTest {
     void itemStateMachine_shouldRejectSkipAndCancelAfterPublicity() {
         Long itemId = createItem("UT状态机" + uniqueNo(), 1);
 
-        // 草稿直接跳学校审定 → 拦截
+        // 草稿直接跳学院复审 → 拦截
         BusinessException skip = assertThrows(BusinessException.class,
-                () -> awardService.itemStartSchoolReview(itemId));
+                () -> awardService.itemStartFinalReview(itemId));
         assertThat(skip.getMessage()).contains("不能流转为");
 
-        // 逐级：申报中 → 学院审核中 → 学校审定中
+        // 逐级：申报中 → 学院审核中 → 学院复审中
         awardService.itemPublish(itemId);
         assertThat(awardItemMapper.findById(itemId).getStatus())
                 .isEqualTo(AwardItemStatus.APPLYING.getCode());
         awardService.itemStartCollegeReview(itemId);
-        awardService.itemStartSchoolReview(itemId);
+        awardService.itemStartFinalReview(itemId);
         assertThat(awardItemMapper.findById(itemId).getStatus())
-                .isEqualTo(AwardItemStatus.SCHOOL_REVIEW.getCode());
+                .isEqualTo(AwardItemStatus.FINAL_REVIEW.getCode());
 
-        // 学校审定中可取消
+        // 学院复审中可取消
         awardService.itemCancel(itemId);
         assertThat(awardItemMapper.findById(itemId).getStatus())
                 .isEqualTo(AwardItemStatus.CANCELED.getCode());
@@ -516,8 +516,8 @@ class AwardServiceTest {
     // ===== 三、两级审核 =====
 
     @Test
-    @DisplayName("审核-学院通过→学校审定；校级由院长/书记审定（第29课下放）；越级审核 400")
-    void review_twoLevelsWithStrictSchoolPermission() {
+    @DisplayName("审核-学院通过→复审通过；两级均院长/书记本院；越级审核 400")
+    void review_twoLevelsAllCollegeBounded() {
         Long itemId = createItem("UT审核流" + uniqueNo(), 2);
         publishItem(itemId);
         StudentPair student = createStudent(1L);
@@ -525,7 +525,7 @@ class AwardServiceTest {
         // 申报结束 → 进入学院审核阶段（申报期内才能提交申请）
         startCollegeReview(itemId);
 
-        // 未学院通过直接学校审定 → 状态机拦截
+        // 未学院通过直接学院复审 → 状态机拦截
         AwardReviewCreate schoolFirst = new AwardReviewCreate();
         schoolFirst.setApplicationId(appId);
         schoolFirst.setReviewLevel(2);
@@ -536,12 +536,12 @@ class AwardServiceTest {
                 () -> awardService.review(schoolFirst));
         assertThat(skip.getMessage()).contains("不允许该层级审核");
 
-        // 学院级由 dean 通过
+        // 初审级由 dean 通过
         reviewCollege(appId, true);
         assertThat(awardApplicationMapper.findById(appId).getStatus())
-                .isEqualTo(AwardApplicationStatus.COLLEGE_PASS.getCode());
+                .isEqualTo(AwardApplicationStatus.FIRST_PASS.getCode());
 
-        // 辅导员做学校级审定 → 403（校级只到院长/书记）
+        // 辅导员做复审 → 403（业务最高院级，仅院长/书记）
         Long counselorId = createAccount("counselor", 1, 1L);
         StpUtil.login(counselorId);
         AwardReviewCreate counselorSchool = new AwardReviewCreate();
@@ -551,13 +551,13 @@ class AwardServiceTest {
         counselorSchool.setOpinion("辅导员越权");
         BusinessException forbidden = assertThrows(BusinessException.class,
                 () -> awardService.review(counselorSchool));
-        assertThat(forbidden.getMessage()).contains("学校审定由院长/书记操作");
+        assertThat(forbidden.getMessage()).contains("学院复审由院长/书记操作");
 
-        // 学院审核结束 → 进入学校审定阶段；学校级由 dean 通过 → 学校通过（第 29 课：下放至院长/书记）
-        startSchoolReview(itemId);
+        // 学院审核结束 → 进入学院复审阶段；复审级由 dean 通过 → 复审通过（第 43 课：两级都院级）
+        startFinalReview(itemId);
         reviewSchool(appId, true);
         assertThat(awardApplicationMapper.findById(appId).getStatus())
-                .isEqualTo(AwardApplicationStatus.SCHOOL_PASS.getCode());
+                .isEqualTo(AwardApplicationStatus.FINAL_PASS.getCode());
     }
 
     // ===== 四、★名额竞争 =====
@@ -580,11 +580,11 @@ class AwardServiceTest {
         insertAssessResult(high.studentId(), "95.00", 1, 1, 1);
         Long appHigh = applySelf(high, itemId);
 
-        // 申报结束 → 学院审核 → 学校审定（两级都过）
+        // 申报结束 → 学院审核 → 学院复审（两级都过）
         startCollegeReview(itemId);
         reviewCollege(appLow, true);
         reviewCollege(appHigh, true);
-        startSchoolReview(itemId);
+        startFinalReview(itemId);
         reviewSchool(appLow, true);
         reviewSchool(appHigh, true);
 
@@ -633,7 +633,7 @@ class AwardServiceTest {
         Long appId = applySelf(student, itemId);
         startCollegeReview(itemId);
         reviewCollege(appId, true);
-        startSchoolReview(itemId);
+        startFinalReview(itemId);
         reviewSchool(appId, true);
         loginDean();
         awardService.itemStartPublicity(itemId);

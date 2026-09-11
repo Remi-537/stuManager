@@ -8,6 +8,9 @@ import java.time.LocalDateTime;
 /**
  * 测评指标实体：与 assess_indicator 表一一对应（树形两层）。
  * 一级（parent_id=0）仅分组展示；二级（叶子）是打分对象，max_score 为打分上限。
+ *
+ * 第 43 课口径：指标树**保持全校共享**——它是"指标标准库"（数据标准，无评审权限语义），
+ * 不做院级化；院级化的是方案（assess_scheme.college_id），各院从同一标准库勾选自己的组合。
  */
 @Data
 public class AssessIndicator {

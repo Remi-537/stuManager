@@ -40,6 +40,13 @@ public class ActivityQuery {
     private Long studentId;
 
     /**
+     * 内部字段（前端勿传，Service 填充）：本院活动池数据范围（第43课院级收口；admin 不填=全量，拿不到学院时落 -1 恒不匹配）
+     *
+     * @ignore
+     */
+    private Long filterCollegeId;
+
+    /**
      * 内部字段（前端勿传，Service 填充）：偏移量 = (pageNum-1)*pageSize
      *
      * @ignore

@@ -10,7 +10,8 @@ import java.util.List;
 /**
  * 测评方案响应模型
  *
- * 用于 GET /assess/scheme/page 分页列表项。方案全院统一，无数据范围条件。
+ * 用于 GET /assess/scheme/page 分页列表项。第 43 课"方案院级化"：
+ * 方案带归属学院（列表 JOIN edu_college 回显），列表按角色收敛到本院。
  *
  * statusText 由 Service 用枚举翻译；indicatorCount 由联表子查询带出；
  * 权重明细不随列表返回——编辑时单独查 GET /assess/scheme/{id}/indicators。
@@ -22,6 +23,12 @@ public class AssessSchemeVO {
 
     /** 方案ID */
     private Long id;
+
+    /** 归属学院 ID（第 43 课：方案院级化，建方案时按角色口径落库） */
+    private Long collegeId;
+
+    /** 归属学院名称（联表 edu_college 带出；学院被删或异常时为 null） */
+    private String collegeName;
 
     /** 方案名称，如「2025-2026学年第一学期综测」（≤100 字） */
     private String name;

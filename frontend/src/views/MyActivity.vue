@@ -1,7 +1,7 @@
 <template>
   <el-card shadow="never">
     <el-tabs v-model="activeTab" @tab-change="onTabChange">
-      <!-- ① 可报名活动：学生只能看到"非草稿、非已取消"的活动（后端 studentVisibleOnly 过滤） -->
+      <!-- ① 可报名活动：学生只能看到本院"非草稿、非已取消"的活动（第43课院级收口；后端 studentVisibleOnly + 学院范围过滤） -->
       <el-tab-pane label="可报名活动" name="all">
         <el-form inline class="toolbar">
           <el-form-item label="标题">

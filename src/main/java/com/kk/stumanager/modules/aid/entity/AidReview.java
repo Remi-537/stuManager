@@ -23,7 +23,7 @@ public class AidReview {
     /** 业务对象ID（difficulty→aid_difficulty_apply.id；aid→aid_application.id） */
     private Long bizId;
 
-    /** 评审级别：1班级评议 2学院审核 3学校审定 */
+    /** 评审级别：1班级评议 2学院审核 3学院复审 */
     private Integer reviewLevel;
 
     /** 评审人ID（→sys_user.id） */

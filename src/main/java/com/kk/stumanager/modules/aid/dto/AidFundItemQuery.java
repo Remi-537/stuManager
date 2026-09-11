@@ -13,6 +13,9 @@ public class AidFundItemQuery {
     /** 项目名称模糊匹配（可空，null 或空串不参与过滤） */
     private String keyword;
 
+    /** @ignore 内部字段：Service 按登录人写入的学院范围（第 43 课项目院级化），null=不过滤(admin) */
+    private Long filterCollegeId;
+
     /** 项目类型筛选（可空；字典 fund_type：grant助学金/inspire励志奖学金/subsidy困难补助/reduction学费减免/loan助学贷款） */
     private String fundType;
 

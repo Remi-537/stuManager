@@ -10,10 +10,10 @@
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO award_item (item_name, item_type, award_level, amount, quota, academic_year,
                                 apply_start, apply_end, assess_scheme_id, max_class_rank, max_college_rank,
-                                require_no_discipline, require_difficulty, status, remark, deleted, create_time)
+                                require_no_discipline, require_difficulty, status, remark, college_id, deleted, create_time)
         VALUES (#{itemName}, #{itemType}, #{awardLevel}, #{amount}, #{quota}, #{academicYear},
                 #{applyStart}, #{applyEnd}, #{assessSchemeId}, #{maxClassRank}, #{maxCollegeRank},
-                #{requireNoDiscipline}, #{requireDifficulty}, 0, #{remark}, 0, #{createTime})
+                #{requireNoDiscipline}, #{requireDifficulty}, 0, #{remark}, #{collegeId}, 0, #{createTime})
     </insert>
 
     <!-- 编辑奖项：只改业务字段，不碰 status/deleted（状态走 updateStatus，删除走 softDelete） -->
@@ -39,7 +39,7 @@
     <select id="findById" resultType="AwardItem">
         SELECT id, item_name, item_type, award_level, amount, quota, academic_year,
                apply_start, apply_end, assess_scheme_id, max_class_rank, max_college_rank,
-               require_no_discipline, require_difficulty, status, remark, deleted, create_time
+               require_no_discipline, require_difficulty, status, remark, college_id, deleted, create_time
         FROM award_item
         WHERE id = #{id} AND deleted = 0
     </select>
@@ -51,11 +51,16 @@
         SELECT i.id, i.item_name, i.item_type, i.award_level, i.amount, i.quota, i.academic_year,
                i.apply_start, i.apply_end, i.assess_scheme_id, i.max_class_rank, i.max_college_rank,
                i.require_no_discipline, i.require_difficulty, i.status, i.remark, i.create_time,
+               i.college_id, c.college_name,
                (SELECT COUNT(*) FROM award_application a
                  WHERE a.item_id = i.id AND a.deleted = 0) AS applied_count
         FROM award_item i
+        LEFT JOIN edu_college c ON c.id = i.college_id
         <where>
             i.deleted = 0
+            <!-- 第 43 课"奖项院级化"：filterCollegeId 是 Service 写入的内部字段（前端不可传），
+                 空范围 = -1 恒不匹配（踩坑 #22 口径）；admin 不设置 = 全量 -->
+            <if test="filterCollegeId != null"> AND i.college_id = #{filterCollegeId}</if>
             <if test="itemType != null"> AND i.item_type = #{itemType}</if>
             <if test="status != null"> AND i.status = #{status}</if>
             <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
@@ -70,6 +75,7 @@
         FROM award_item i
         <where>
             i.deleted = 0
+            <if test="filterCollegeId != null"> AND i.college_id = #{filterCollegeId}</if>
             <if test="itemType != null"> AND i.item_type = #{itemType}</if>
             <if test="status != null"> AND i.status = #{status}</if>
             <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>

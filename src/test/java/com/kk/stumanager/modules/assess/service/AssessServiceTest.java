@@ -57,7 +57,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * ② 打分 upsert：窗口期内重评=改分（不插新行）；学生只能自评；超指标满分 400；
  * ③ calculate：BigDecimal 加权（三类平均×权重/100）+ 班/院排名同分并列（1,1,3 式）；
  * ④ 结果流转：未发布学生不可见；发布/公示方案级批量推进；
- * ⑤ 数据范围：dean/书记本院、辅导员本班、学生本人（publishedOnly）。
+ * ⑤ 数据范围：dean/书记本院、辅导员本班、学生本人（publishedOnly）；
+ * ⑥（第 43 课"方案院级化"）建方案自动落本院、外院学生给本院方案打分 400、
+ *    方案写动作跨院按 404 防探测（admin=系统兜底全量）。
  */
 @SpringBootTest
 @Transactional
@@ -514,17 +516,25 @@ class AssessServiceTest {
     }
 
     @Test
-    @DisplayName("结果-院长看本院：外院学生不可见")
+    @DisplayName("结果-方案院级化：外院学生打分400；院长看本院跨班")
     void resultPage_deanOwnCollegeOnly() {
-        // 本院学生 A（班级 1）与外院学生 B（班级 4=外国语学院）**先都打分，再一次性计算+发布**：
-        // 发布后禁止重算（第 35 课加的终态守卫——已发布/已公示的成绩被清旧会丢失，且终态不可逆流）
+        // 【第 43 课改写】原用例让"外院学生 B 给本院方案打分"再断言院长看不到——
+        // 方案院级化后那个打分动作本身就不再合法。改造成两段式：
+        //   ① 反例：外院学生（班级 4=外国语学院）给本院方案打分 → 400「该生不在本方案的学院范围内」；
+        //   ② 原"院长只见本院结果"的范围断言保留，打分学生换成本院跨班（班级 1 + 班级 2），
+        //      证明"本院"含全部本院班级、外院学生双保险不可见（结果集没有他的行 + 学院过滤）。
+        // 先都打分再一次性计算+发布（发布后禁重算——第 35 课终态守卫的回归断言一并保留）。
         Long schemeId = assessService.schemeCreate(schemeDto("范围方案",
                 LocalDate.now().minusDays(1), LocalDate.now()));
         assessService.schemeEnable(schemeId);
+        // 建方案自动本院：dean 账号归属计算机学院 1，方案 college_id 必须=1（不信任入参）
+        assertThat(assessSchemeMapper.findById(schemeId).getCollegeId()).isEqualTo(1L);
+
+        // 本院学生 A（班级 1，计算机学院）：自评成功
         StudentPair a = createStudent(1L);
         assessService.scoreSubmit(recordDto(schemeId, a.studentId(), 11L, 1, "80"));
 
-        // 外院学生 B：由外院书记创建 + 打分（数据范围隔离）
+        // 外院学生 B（班级 4=外国语学院，由外院书记建档）：给本院方案打分 → 400 反例
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.login(secretary2Id);
         String noB = uniqueNo();
@@ -536,9 +546,16 @@ class AssessServiceTest {
         scB.setEnrollYear("2025");
         Long sidB = stuStudentService.create(scB);
         StpUtil.login(sysUserService.findByUsername(noB).getId());
-        assessService.scoreSubmit(recordDto(schemeId, sidB, 11L, 1, "70"));
+        BusinessException cross = assertThrows(BusinessException.class,
+                () -> assessService.scoreSubmit(recordDto(schemeId, sidB, 11L, 1, "70")));
+        assertThat(cross.getMessage()).contains("不在本方案的学院范围内");
 
-        // 计算是全量的（含外院）→ 发布
+        // 本院外班学生 C（班级 2=软件工程2班，仍是计算机学院）：正常打分（"本院"≠"本班"）
+        loginDean();
+        StudentPair c = createStudent(2L);
+        assessService.scoreSubmit(recordDto(schemeId, c.studentId(), 11L, 1, "75"));
+
+        // 计算（方案=本院口径）→ 发布
         loginDean();
         assessService.schemeCalculate(schemeId);
         assessService.resultPublish(schemeId);
@@ -549,7 +566,7 @@ class AssessServiceTest {
                 () -> assessService.schemeCalculate(schemeId));
         assertThat(recalc.getMessage()).contains("禁止重新计算");
 
-        // 院长（计算机学院 1）视角：本院可见、外院不可见（范围断言，踩坑 #24）
+        // 院长（计算机学院 1）视角：本院两个班都可见、外院学生不可见（范围断言，踩坑 #24）
         AssessResultQuery q = new AssessResultQuery();
         q.setSchemeId(schemeId);
         q.setPageNum(1);
@@ -557,6 +574,7 @@ class AssessServiceTest {
         PageResult<AssessResultVO> page = assessService.resultPage(q);
         assertThat(page.getRecords())
                 .anyMatch(vo -> vo.getStudentId().equals(a.studentId()))
+                .anyMatch(vo -> vo.getStudentId().equals(c.studentId()))
                 .noneMatch(vo -> "外院学生".equals(vo.getStudentName()));
     }
 

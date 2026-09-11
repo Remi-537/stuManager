@@ -45,11 +45,13 @@
         ON DUPLICATE KEY UPDATE score = VALUES(score), remark = VALUES(remark)
     </insert>
 
-    <!-- 学号 → 档案 批量投影（第 36 课）：导入循环里不再逐行 findByStudentNo -->
+    <!-- 学号 → 档案 批量投影（第 36 课）：导入循环里不再逐行 findByStudentNo。
+         第 43 课：多 JOIN 一列班级学院（ec.college_id），供"学生学院==方案学院"一致性校验。 -->
     <select id="findStudentsByNos" resultType="com.kk.stumanager.modules.assess.vo.AssessImportStudent">
-        SELECT s.id, u.username AS student_no, s.user_id, s.class_id
+        SELECT s.id, u.username AS student_no, s.user_id, s.class_id, ec.college_id
         FROM stu_student s
         JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class ec ON ec.id = s.class_id
         WHERE s.deleted = 0
           AND u.username IN
           <foreach collection="studentNos" item="no" open="(" separator="," close=")">#{no}</foreach>

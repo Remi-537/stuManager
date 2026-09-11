@@ -8,8 +8,8 @@ import java.util.Set;
  *
  * 【总纲】一个奖项的一生，主干单向 + 一个"取消"岔路：
  *   草稿(0) ──发布──> 申报中(1) ──开始学院审核──> 学院审核中(2)
- *        ──开始学校审定──> 学校审定中(3) ──定名单──> 公示中(4) ──发文──> 已结束(5)
- *   申报中/学院审核中/学校审定中 ──取消──> 已取消(6)
+ *        ──开始学院复审──> 学院复审中(3) ──定名单──> 公示中(4) ──发文──> 已结束(5)
+ *   申报中/学院审核中/学院复审中 ──取消──> 已取消(6)
  *
  * 【与 AssessSchemeStatus 对比】综测方案是纯线性（草稿→启用→锁定），
  * 本状态机多了"取消"这条旁路——**形状 = 业务形状**：奖项可能因故撤销，
@@ -22,8 +22,8 @@ public enum AwardItemStatus {
 
     DRAFT(0, "草稿"),
     APPLYING(1, "申报中"),
-    COLLEGE_REVIEW(2, "学院审核中"),
-    SCHOOL_REVIEW(3, "学校审定中"),
+    FIRST_REVIEW(2, "学院初审中"),
+    FINAL_REVIEW(3, "学院复审中"),
     PUBLICITY(4, "公示中"),
     FINISHED(5, "已结束"),
     CANCELED(6, "已取消");
@@ -57,9 +57,9 @@ public enum AwardItemStatus {
     /** 转移表：主干单向流转 + 前三个业务态可取消；公示后不可取消 */
     private static final Map<AwardItemStatus, Set<AwardItemStatus>> ALLOWED = Map.of(
             DRAFT, Set.of(APPLYING),
-            APPLYING, Set.of(COLLEGE_REVIEW, CANCELED),
-            COLLEGE_REVIEW, Set.of(SCHOOL_REVIEW, CANCELED),
-            SCHOOL_REVIEW, Set.of(PUBLICITY, CANCELED),
+            APPLYING, Set.of(FIRST_REVIEW, CANCELED),
+            FIRST_REVIEW, Set.of(FINAL_REVIEW, CANCELED),
+            FINAL_REVIEW, Set.of(PUBLICITY, CANCELED),
             PUBLICITY, Set.of(FINISHED),
             FINISHED, Set.of(),
             CANCELED, Set.of()

@@ -45,6 +45,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * 【为什么要用 Admin 身份建档】学生档案要跨模块建（StuStudentService.create 会同时建登录账号），
  * 这条链路只有 admin / 学生管理岗能走；建完之后再切换登录态到学生本人，模拟真实报名场景。
+ *
+ * 【第 43 课院级收口后】建活动的身份要"推得出学院"：默认用 stuadmin（sys_user.college_id=1，
+ * 建的活动自动落计算机学院）；admin 建则必须显式传 collegeId。学生账号挂班级 1（本院）报名可过，
+ * 挂班级 4（外国语学院）即跨院——两个新用例分别守住"归属规则"和"跨院 404 防探测"。
  */
 @SpringBootTest
 @Transactional
@@ -89,13 +93,15 @@ class ActivityServiceTest {
     @Test
     @DisplayName("创建活动-落库即草稿，且学生视角看不见")
     void create_shouldBeDraftAndInvisibleToStudent() {
-        // 学生管理员建活动
+        // 学生管理员建活动（stuadmin 归属学院 1 → 第43课院级收口后 college_id 由服务端自动落本院）
         Long id = activityService.create(newActivity(10));
 
         // 断言：状态是草稿、报名计数为 0、发布人是当前登录账号
         ActActivity saved = actActivityMapper.findByIdAny(id);
         assertThat(saved.getStatus()).isEqualTo(ActActivityStatus.DRAFT.getCode());
         assertThat(saved.getSignupCount()).isZero();
+        // 主办学院 = 发布者学院（种子 stuadmin 归计算机学院 id=1）
+        assertThat(saved.getCollegeId()).isEqualTo(1L);
 
         // 切到学生视角：列表里没有这条草稿，详情直接 404（用 404 而不是 403，避免被拿来探测 ID）
         String studentNo = createStudentAccount();
@@ -170,6 +176,51 @@ class ActivityServiceTest {
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
     }
 
+    // ===== 第 43 课：院级收口（全校活动池 → 本院活动池） =====
+
+    @Test
+    @DisplayName("创建活动-主办学院归属规则")
+    void create_collegeOwnershipRules() {
+        // ① admin 不归属任何学院：必须显式传 collegeId，缺失 400"请选择主办学院"
+        loginByUsername("admin");
+        ActivityCreate noCollege = newActivity(5);
+        BusinessException ex = assertThrows(BusinessException.class, () -> activityService.create(noCollege));
+        assertThat(ex.getMessage()).contains("请选择主办学院");
+
+        // ② admin 传了 collegeId → 按指定学院落库（系统兜底场景）
+        ActivityCreate asAdmin = newActivity(5);
+        asAdmin.setCollegeId(1L);
+        Long id1 = activityService.create(asAdmin);
+        assertThat(actActivityMapper.findByIdAny(id1).getCollegeId()).isEqualTo(1L);
+
+        // ③ 学生管理员传别院 id → 一律忽略、强制本院（防越权指定主办学院）
+        loginByUsername("stuadmin");
+        ActivityCreate sneaky = newActivity(5);
+        sneaky.setCollegeId(999L);
+        Long id2 = activityService.create(sneaky);
+        assertThat(actActivityMapper.findByIdAny(id2).getCollegeId()).isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("报名-跨院活动按 404 防探测")
+    void signup_crossCollegeShould404() {
+        // stuadmin（计算机学院）建并发布活动
+        Long id = createAndPublishActivity(10);
+
+        // 外国语学院的来报名：他不在本院活动池里看到它，直接调接口也按"活动不存在"拒绝——
+        // 用 404 而不是 403，连"这场活动存在但你不许报"都不透露（防探测，第 32 课详情接口的老口径）
+        String foreignNo = createStudentAccount(4L);   // 种子班级 4 = EN2401（外国语学院）
+        loginByUsername(foreignNo);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        assertThat(ex.getMessage()).contains("活动不存在");
+
+        // 列表/详情同口径：这场活动对该学生整体不可见
+        ActivityQuery q = new ActivityQuery();
+        q.setPageSize(100);
+        assertThat(activityService.page(q).getRecords()).noneMatch(v -> v.getId().equals(id));
+    }
+
     // ===== 工具方法 =====
 
     private String uniqueNo() {
@@ -196,13 +247,18 @@ class ActivityServiceTest {
 
     /** 以 admin 身份建一个学生档案（账号名 = 学号），返回学号；建档成功后登录态会变成 admin，记得切回来 */
     private String createStudentAccount() {
+        return createStudentAccount(1L);
+    }
+
+    /** 指定班级建档（第 43 课跨院反例用）：班级 1 = SE2401 计算机学院，班级 4 = EN2401 外国语学院 */
+    private String createStudentAccount(Long classId) {
         String studentNo = uniqueNo();
         loginByUsername("admin");
         StuStudentCreate d = new StuStudentCreate();
         d.setStudentNo(studentNo);
         d.setName("活动测试学生");
         d.setGender(1);
-        d.setClassId(1L);          // 种子班级 1（SE2401，计算机学院）
+        d.setClassId(classId);
         d.setEnrollYear("2025");
         stuStudentService.create(d);
         return studentNo;

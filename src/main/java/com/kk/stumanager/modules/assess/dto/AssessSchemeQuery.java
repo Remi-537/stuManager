@@ -7,8 +7,9 @@ import lombok.Data;
  *
  * 供 GET /assess/scheme/page 使用（@ModelAttribute 绑定，框架按字段展开为 query 参数）。
  *
- * 方案全院统一，所有角色看同一套方案列表，因此本条件类没有数据范围字段
- * （对比测评结果查询条件：排名是敏感数据，须按角色限定范围）。
+ * 第 43 课"方案院级化"：方案不再是全校公共信息——列表按归属学院收敛
+ * （dean/secretary/辅导员/学生侧=本院，admin 全量兜底），因此本条件类新增数据范围
+ * 内部字段 filterCollegeId（Service 填充、前端不可传，防止越权改范围）。
  */
 @Data
 public class AssessSchemeQuery {
@@ -24,6 +25,14 @@ public class AssessSchemeQuery {
 
     /** 状态：0草稿 1启用 2锁定（可空，空 = 不限） */
     private Integer status;
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：数据范围——归属学院；
+     * admin 恒 null 不限，其余=本院，拿不到学院落 -1 恒不匹配（踩坑 #22）
+     *
+     * @ignore
+     */
+    private Long filterCollegeId;
 
     /** 页码（可空，默认 1，取值 ≥1） */
     private Integer pageNum;

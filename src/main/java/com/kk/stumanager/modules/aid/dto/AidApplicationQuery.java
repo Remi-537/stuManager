@@ -18,7 +18,7 @@ public class AidApplicationQuery {
     /** 资助项目筛选（可空，null=不限，取值 ≥1） */
     private Long fundItemId;
 
-    /** 资助申请状态筛选（可空，null=全部；0待评议 1待学院审核 2待学校审定 3已通过 4未通过） */
+    /** 资助申请状态筛选（可空，null=全部；0待评议 1待学院审核 2待学院复审 3已通过 4未通过） */
     private Integer status;
 
     /** 页码（可空，默认 1，取值 ≥1） */

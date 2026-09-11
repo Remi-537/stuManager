@@ -5,6 +5,8 @@ import { loginAs, uniq, api, dismissMessages } from './helpers'
  * 04 综合素质测评（dean）
  * 覆盖：指标树渲染、方案列表/启用、结果查询页可达。
  * 方案创建涉及"选叶子指标 + 配权重"，用接口准备数据，界面验证列表与状态流转。
+ * 第 43 课"方案院级化"：dean 建方案不带 collegeId 也能成——后端强制落本院（计算机学院 1），
+ * 列表"归属学院"列回显本院名，这里顺带断言（admin 参与建方案的选学院步骤由后端 400 兜底，不在本 spec）。
  */
 test.describe('04 综合素质测评', () => {
   test('指标树-两级结构与种子指标', async ({ browser }) => {
@@ -39,6 +41,8 @@ test.describe('04 综合素质测评', () => {
     const row = page.locator('tr', { hasText: name })
     await expect(row).toBeVisible()
     await expect(row).toContainText('草稿')
+    // 第 43 课：接口建方案没传 collegeId，dean 被强制落本院 → 列表学院列应显示"计算机学院"
+    await expect(row).toContainText('计算机学院')
 
     await row.getByRole('button', { name: '启用' }).click()
     // 页面在"权重合计 ≠ 100%"时会先弹一个确认框（提示后端会拒绝）——出现就点确定，

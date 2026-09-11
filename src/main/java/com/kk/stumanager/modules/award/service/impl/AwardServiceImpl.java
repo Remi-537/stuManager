@@ -62,7 +62,7 @@ import java.util.Map;
  *   接口是契约，表是私产；对方换实现时本模块完全无感（高内聚低耦合）。
  *
  * 【本课核心二：名额竞争】（itemStartPublicity 方法）
- *   候选池（学校审定通过）→ 排序（综测总分降序，无结果排最后；同分先申请优先）→ 取前 quota
+ *   候选池（学院复审通过）→ 排序（综测总分降序，无结果排最后；同分先申请优先）→ 取前 quota
  *   → 获奖者置"已获奖"、落选者置"未获奖" → 落 award_result（rank_no=1..N）→ 奖项进公示。
  *   【顺序铁律】先把获奖者改掉，再按"剩余候选态"批量改落选者——反了会把获奖者一起打成未获奖。
  */
@@ -119,8 +119,17 @@ public class AwardServiceImpl implements AwardService {
         if (query.getPageSize() > 100) {
             query.setPageSize(100);
         }
-        // 【知识点】offset 必须强转 long：两个 int 相乘在大页码时溢出成负数，LIMIT 负数直接报错
+        // 【知识点】offset 必须强转 long：级个 int 相乘在大页码时溢出成负数，LIMIT 负数直接报错
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+
+        // ── ①.5 学院范围（第 43 课"奖项院级化"）────────────────────
+        // 奖项不再全校共享：admin=全量（系统兜底），其余角色（院长/书记/辅导员/学生）只见本院奖项。
+        // 拿不到归属学院一律落 -1（恒不匹配）——空范围绝不放行全量（踩坑 #22 口径）。
+        Long pageUserId = StpUtil.getLoginIdAsLong();
+        if (!sysUserService.findRoleCodes(pageUserId).contains("admin")) {
+            SysUser pageMe = sysUserService.findById(pageUserId);
+            query.setFilterCollegeId(pageMe.getCollegeId() != null ? pageMe.getCollegeId() : -1L);
+        }
 
         // ── ② 总数 ────────────────────────────────────────────────
         long total = awardItemMapper.findCountByQuery(query);
@@ -140,7 +149,7 @@ public class AwardServiceImpl implements AwardService {
     // ============================================================
     // 方法 2：itemSave —— 新建/编辑奖项（id null=新建，否则编辑）
     // ============================================================
-    // 【知识点：一处入口两种语义】"新建或编辑"合成一个方法很常见（前端一个表单），
+    // 【知识点：一处入口级种语义】"新建或编辑"合成一个方法很常见（前端一个表单），
     // 用 id 是否为空分流；但**校验不同**：编辑多一条"必须还是草稿"（已发布的奖项不许改规则）。
     @Override
     @Transactional
@@ -167,17 +176,33 @@ public class AwardServiceImpl implements AwardService {
         if (dto.getId() == null) {
             AwardItem item = new AwardItem();
             copyItemFields(item, dto);
+            // 第 43 课"奖项院级化"：学院归属由服务端决定，前端说了不算——
+            //   admin（系统兜底）必须显式指定主办学院；dean 恒落本院（防"替别的学院建奖"越权）。
+            List<String> itemRoles = sysUserService.findRoleCodes(userId);
+            if (itemRoles.contains("admin")) {
+                if (dto.getCollegeId() == null) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "admin 建奖项必须指定主办学院");
+                }
+                item.setCollegeId(dto.getCollegeId());
+            } else {
+                SysUser me = sysUserService.findById(userId);
+                if (me.getCollegeId() == null) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "当前账号未配置归属学院，无法建奖项");
+                }
+                item.setCollegeId(me.getCollegeId());
+            }
             item.setCreateTime(LocalDateTime.now());
             awardItemMapper.insert(item);
             log.info("用户[{}] 新建奖项[{}] id={}", userId, item.getItemName(), item.getId());
             return item.getId();
         }
 
-        // ── ⑤ 编辑：存在性 + 仅草稿可改 ────────────────────────────
+        // ── ⑤ 编辑：存在性 + 学院归属 + 仅草稿可改 ──────────────────
         AwardItem exist = awardItemMapper.findById(dto.getId());
         if (exist == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + dto.getId());
         }
+        assertItemCollege(userId, exist);   // 第 43 课：跨院编辑拦截（防探测口径）
         if (exist.getStatus() != AwardItemStatus.DRAFT.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿状态的奖项可以编辑");
         }
@@ -205,13 +230,14 @@ public class AwardServiceImpl implements AwardService {
         requireRole(userId, "dean", "奖项管理由院长操作");
 
         // ── ② 存在性 + 状态阀 ─────────────────────────────────────
-        // 【为什么允许"草稿"和"已取消"两种】已取消的奖项可能从未产生申请（可以清掉），
+        // 【为什么允许"草稿"和"已取消"级种】已取消的奖项可能从未产生申请（可以清掉），
         // 也可能已经有申请（被下面的引用阀拦住）——状态阀放开、引用阀兜底，
         // 否则"取消后想删除"永远做不到（申请态又不许删）。
         AwardItem item = awardItemMapper.findById(id);
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + id);
         }
+        assertItemCollege(userId, item);   // 第 43 课：跨院删除拦截
         if (item.getStatus() != AwardItemStatus.DRAFT.getCode()
                 && item.getStatus() != AwardItemStatus.CANCELED.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿或已取消的奖项可以删除");
@@ -251,20 +277,20 @@ public class AwardServiceImpl implements AwardService {
     public void itemStartCollegeReview(Long id) {
 
         // ── 状态机流转：申报中(1) → 学院审核中(2) ─────────────────
-        transitItem(id, AwardItemStatus.COLLEGE_REVIEW, "开始学院审核");
+        transitItem(id, AwardItemStatus.FIRST_REVIEW, "开始学院审核");
     }
 
     @Override
-    public void itemStartSchoolReview(Long id) {
+    public void itemStartFinalReview(Long id) {
 
-        // ── 状态机流转：学院审核中(2) → 学校审定中(3) ─────────────
-        transitItem(id, AwardItemStatus.SCHOOL_REVIEW, "开始学校审定");
+        // ── 状态机流转：学院审核中(2) → 学院复审中(3) ─────────────
+        transitItem(id, AwardItemStatus.FINAL_REVIEW, "开始学院复审");
     }
 
     @Override
     public void itemCancel(Long id) {
 
-        // ── 状态机流转：申报中/学院审核中/学校审定中 → 已取消(6) ───
+        // ── 状态机流转：申报中/学院审核中/学院复审中 → 已取消(6) ───
         // 公示后不可取消由状态机转移表兜底（PUBLICITY 的出边只有 FINISHED）
         transitItem(id, AwardItemStatus.CANCELED, "取消奖项");
     }
@@ -273,7 +299,7 @@ public class AwardServiceImpl implements AwardService {
     // 方法 9：itemStartPublicity —— ★定名单 + 进公示（名额竞争）
     // ============================================================
     // 【知识点：名额竞争的三步】
-    //   ① 候选池：本项目下"学校审定通过(status=3)"的申请（可能多于名额）；
+    //   ① 候选池：本项目下"学院复审通过(status=3)"的申请（可能多于名额）；
     //   ② 排序键：综测总分降序（无综测结果排最后）→ 申请 id 升序（先申请优先）；
     //   ③ 取前 quota：获奖者写 award_result + 置"已获奖"，其余置"未获奖"。
     // 【性能】综测结果用 assessService.findResults(schemeId) **一次查全**建 Map，
@@ -286,20 +312,21 @@ public class AwardServiceImpl implements AwardService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("dean", "secretary"), "定名单由院长/书记操作");
 
-        // ── ② 存在性 + 状态机校验（必须处于学校审定中(3)）──────────
+        // ── ② 存在性 + 状态机校验（必须处于学院复审中(3)）──────────
         AwardItem item = awardItemMapper.findById(id);
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + id);
         }
+        assertItemCollege(userId, item);   // 第 43 课：跨院定名单拦截
         if (!AwardItemStatus.of(item.getStatus()).canTransitTo(AwardItemStatus.PUBLICITY)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不能定名单（须处于学校审定中）");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不能定名单（须处于学院复审中）");
         }
 
-        // ── ③ 候选池：学校审定通过的申请 ───────────────────────────
+        // ── ③ 候选池：学院复审通过的申请 ───────────────────────────
         List<AwardApplication> candidates = awardApplicationMapper
-                .findByItemAndStatus(id, AwardApplicationStatus.SCHOOL_PASS.getCode());
+                .findByItemAndStatus(id, AwardApplicationStatus.FINAL_PASS.getCode());
         if (candidates.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有学校审定通过的申请，无法定名单");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有学院复审通过的申请，无法定名单");
         }
 
         // ── ④ 排序键：先一次查全综测结果，建 Map<studentId, 总分> ───
@@ -344,7 +371,7 @@ public class AwardServiceImpl implements AwardService {
         List<Long> winnerIds = winners.stream().map(AwardApplication::getId).toList();
         awardApplicationMapper.updateStatusByIds(winnerIds, AwardApplicationStatus.AWARDED.getCode());
         awardApplicationMapper.updateStatusByItemAndStatus(id,
-                AwardApplicationStatus.SCHOOL_PASS.getCode(),
+                AwardApplicationStatus.FINAL_PASS.getCode(),
                 AwardApplicationStatus.NOT_AWARDED.getCode());
 
         // ── ⑧ 奖项进公示（3 → 4）──────────────────────────────────
@@ -368,6 +395,7 @@ public class AwardServiceImpl implements AwardService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + id);
         }
+        assertItemCollege(userId, item);   // 第 43 课：跨院发文拦截
         if (!AwardItemStatus.of(item.getStatus()).canTransitTo(AwardItemStatus.FINISHED)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有公示中的奖项可以发文结束");
         }
@@ -399,6 +427,7 @@ public class AwardServiceImpl implements AwardService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + itemId);
         }
+        assertItemCollege(userId, item);   // 第 43 课：跨院结果公示拦截
         if (item.getStatus() != AwardItemStatus.PUBLICITY.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项尚未进入公示阶段");
         }
@@ -457,6 +486,15 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + targetStudentId);
         }
         assertStudentInScope(userId, student.getUserId(), student.getClassId());
+
+        // ── ③.5 学院一致性（第 43 课"奖项院级化"）────────────────────
+        // 学生的学院必须等于奖项的主办学院：列表已按学院过滤，这里防"任意 itemId 直接打接口"跨院申请。
+        // 口径=防探测：跨院与不存在同回 404，不给探测者"存在但无权限"的信息。
+        Long studentCollegeId = student.getClassId() == null ? null
+                : eduClassService.findById(student.getClassId()).getCollegeId();
+        if (studentCollegeId == null || !studentCollegeId.equals(item.getCollegeId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + dto.getItemId());
+        }
 
         // ── ④ 申请方式与角色匹配 ──────────────────────────────────
         // 【知识点】"谁能用什么方式申请"是业务规则：学生只能自荐（applyType=1），
@@ -558,23 +596,23 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 14：review —— 两级审核（学院/学校共用）
+    // 方法 14：review —— 级级审核（学院/学校共用）
     // ============================================================
-    // 【知识点：两级审核怎么共用一段代码】
+    // 【知识点：级级审核怎么共用一段代码】
     //   (层级, 结论) → 目标状态 是纯映射，写成一个 target 表达式即可；
-    //   权限相同（两级都由 dean/secretary 操作，第 29 课起"业务权限最高到院长/书记"）、
-    //   前置状态不同（学院级须待审核 0、学校级须学院通过 1）各判一次；
-    //   两级都必须复核学生范围（本院）——见 ③，这条是第 35 课补的漏。
+    //   权限相同（级级都由 dean/secretary 操作，第 29 课起"业务权限最高到院长/书记"）、
+    //   前置状态不同（初审级须待审核 0、复审级须学院通过 1）各判一次；
+    //   级级都必须复核学生范围（本院）——见 ③，这条是第 35 课补的漏。
     @Override
     @Transactional
     public void review(AwardReviewCreate dto) {
 
-        // ── ① 角色闸：两级审核均为 dean/secretary（admin/dean 在 requireAnyRole 内恒放行）──
-        // 提示文案按层级区分，方便定位是哪一级被拦（第 35 课合并了原来完全相同的 if/else 两分支）
+        // ── ① 角色闸：级级审核均为 dean/secretary（admin/dean 在 requireAnyRole 内恒放行）──
+        // 提示文案按层级区分，方便定位是哪一级被拦（第 35 课合并了原来完全相同的 if/else 级分支）
         Long userId = StpUtil.getLoginIdAsLong();
         AwardReviewLevel level = AwardReviewLevel.of(dto.getReviewLevel());
         requireAnyRole(userId, List.of("dean", "secretary"),
-                (level == AwardReviewLevel.COLLEGE ? "学院审核" : "学校审定") + "由院长/书记操作");
+                (level == AwardReviewLevel.FIRST ? "学院审核" : "学院复审") + "由院长/书记操作");
 
         // ── ② 申请存在 ────────────────────────────────────────────
         AwardApplication application = awardApplicationMapper.findById(dto.getApplicationId());
@@ -582,10 +620,10 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "申请不存在: id=" + dto.getApplicationId());
         }
 
-        // ── ③ 两级审核都要复核学生范围（本院）──────────────────────
-        // 【第 35 课修正】原实现只对学院级复核，校级审定分支漏了范围判定；
+        // ── ③ 级级审核都要复核学生范围（本院）──────────────────────
+        // 【第 35 课修正】原实现只对初审级复核，校级审定分支漏了范围判定；
         // 又因为 requireAnyRole 对 dean 恒放行，后果是"任意学院的 dean/secretary 都能审定他院申请"。
-        // 与"全项目数据范围最高到院级"的口径冲突，故两级统一复核（admin 在 assertStudentInScope 内部放行）。
+        // 与"全项目数据范围最高到院级"的口径冲突，故级级统一复核（admin 在 assertStudentInScope 内部放行）。
         StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在");
@@ -595,33 +633,34 @@ public class AwardServiceImpl implements AwardService {
         // ── ④ 目标状态 = (层级, 结论) 的映射 + 状态机校验 ───────────
         AwardReviewResult result = AwardReviewResult.of(dto.getResult());
         AwardApplicationStatus target;
-        if (level == AwardReviewLevel.COLLEGE) {
+        if (level == AwardReviewLevel.FIRST) {
             target = result == AwardReviewResult.PASS
-                    ? AwardApplicationStatus.COLLEGE_PASS : AwardApplicationStatus.COLLEGE_REJECT;
+                    ? AwardApplicationStatus.FIRST_PASS : AwardApplicationStatus.FIRST_REJECT;
         } else {
             target = result == AwardReviewResult.PASS
-                    ? AwardApplicationStatus.SCHOOL_PASS : AwardApplicationStatus.SCHOOL_REJECT;
+                    ? AwardApplicationStatus.FINAL_PASS : AwardApplicationStatus.FINAL_REJECT;
         }
         if (!AwardApplicationStatus.of(application.getStatus()).canTransitTo(target)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "当前申请状态不允许该层级审核（学院级须待审核，学校级须学院通过）");
+                    "当前申请状态不允许该层级审核（初审级须待审核，复审级须学院通过）");
         }
 
         // ── ⑤ 奖项必须处于对应审核阶段 ────────────────────────────
-        // 【知识点】申请状态机与奖项状态机是**两条独立的线**，审核时必须同时满足：
-        // 奖项在"学院审核中"才能做学院级审核，在"学校审定中"才能做学校级审核。
+        // 【知识点】申请状态机与奖项状态机是**级条独立的线**，审核时必须同时满足：
+        // 奖项在"学院审核中"才能做学院审核，在"学院复审中"才能做学院复审。
         // 只校验申请状态的话，奖项还没开审就能把学生审完——流程形同虚设。
         AwardItem item = awardItemMapper.findById(application.getItemId());
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + application.getItemId());
         }
-        if (level == AwardReviewLevel.COLLEGE
-                && item.getStatus() != AwardItemStatus.COLLEGE_REVIEW.getCode()) {
+        assertItemCollege(userId, item);   // 第 43 课：只能审本院奖项的申请
+        if (level == AwardReviewLevel.FIRST
+                && item.getStatus() != AwardItemStatus.FIRST_REVIEW.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在学院审核阶段");
         }
-        if (level == AwardReviewLevel.SCHOOL
-                && item.getStatus() != AwardItemStatus.SCHOOL_REVIEW.getCode()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在学校审定阶段");
+        if (level == AwardReviewLevel.FINAL
+                && item.getStatus() != AwardItemStatus.FINAL_REVIEW.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在学院复审阶段");
         }
 
         // ── ⑥ 写审核记录（append-only）+ 推状态 ────────────────────
@@ -677,7 +716,7 @@ public class AwardServiceImpl implements AwardService {
     // 私有助手（第六轮出现的同构零件——aid/disc/leave/party/assess/award 一模一样）
     // ============================================================
 
-    /** 奖项状态流转（五个动作共用）：角色闸 → 存在性 → 状态机合法性 → 改状态 */
+    /** 奖项状态流转（五个动作共用）：角色闸 → 存在性 → 学院归属 → 状态机合法性 → 改状态 */
     private void transitItem(Long id, AwardItemStatus target, String action) {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", action + "由院长操作");
@@ -685,6 +724,7 @@ public class AwardServiceImpl implements AwardService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + id);
         }
+        assertItemCollege(userId, item);   // 第 43 课：奖项院级化，跨院流转拦截
         AwardItemStatus current = AwardItemStatus.of(item.getStatus());
         if (!current.canTransitTo(target)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
@@ -710,6 +750,21 @@ public class AwardServiceImpl implements AwardService {
         item.setRequireNoDiscipline(dto.getRequireNoDiscipline());
         item.setRequireDifficulty(dto.getRequireDifficulty());
         item.setRemark(dto.getRemark());
+    }
+
+    /**
+     * 奖项学院归属复核（第 43 课"奖项院级化"）：admin 放行，其余角色只能动本院奖项。
+     *
+     * 不一致时按"防探测"口径回 404（与"奖项不存在"同文案）——不告诉越权者"这奖存在但在别的学院"。
+     */
+    private void assertItemCollege(Long userId, AwardItem item) {
+        if (sysUserService.findRoleCodes(userId).contains("admin")) {
+            return;
+        }
+        SysUser me = sysUserService.findById(userId);
+        if (me.getCollegeId() == null || !me.getCollegeId().equals(item.getCollegeId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + item.getId());
+        }
     }
 
     /** 单角色闸：admin/dean 恒放行；命中 roleCode 即放行 */
@@ -788,7 +843,7 @@ public class AwardServiceImpl implements AwardService {
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
      * 【踩坑 #22 的"空范围 = 全范围"陷阱】XML 里写的是
      * `&lt;if test="classIds != null and classIds.size() &gt; 0"&gt;`——空列表让条件不成立、
-     * 整个范围过滤被跳过 = 辅导员看到全校数据。空范围必须显式变成"不可能匹配的值"。
+     * 整个范围过滤被跳过 = 辅导员看到跨院数据。空范围必须显式变成"不可能匹配的值"。
      */
     private List<Long> classScopeOrNone(Long userId) {
         // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）

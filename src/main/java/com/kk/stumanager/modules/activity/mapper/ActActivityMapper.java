@@ -18,19 +18,19 @@ import java.util.List;
 @Mapper
 public interface ActActivityMapper {
 
-    /** 新增活动（useGeneratedKeys 回填主键） */
+    /** 新增活动（useGeneratedKeys 回填主键；college_id 由 Service 解析发布者学院后写入，见 ActivityServiceImpl） */
     int insert(ActActivity activity);
 
-    /** 分页查询（标题模糊 + 类别/状态过滤 + 联表带发布人姓名；学生的"只看已发布"由 studentVisibleOnly 控制） */
+    /** 分页查询（标题模糊 + 类别/状态/学院范围过滤 + 联表带发布人姓名与学院名；学生的"只看已发布"由 studentVisibleOnly 控制） */
     List<ActivityVO> findByQuery(ActivityQuery query);
 
-    /** 同条件统计总数（条件必须与 findByQuery 完全一致，否则 total 对不上） */
+    /** 同条件统计总数（条件必须与 findByQuery 完全一致，否则 total 对不上；学院过滤与列表共用同一份 where 片段） */
     long findCountByQuery(ActivityQuery query);
 
-    /** 按主键查询（联表带发布人姓名，只查未删除），详情/列表共用 */
+    /** 按主键查询（联表带发布人姓名与学院名，只查未删除），详情/列表共用；跨院可见性由 Service 断言 */
     ActivityVO findById(Long id);
 
-    /** 不限删除状态查实体（状态机推进、编辑前校验用；不要用 VO 做逻辑判断） */
+    /** 不限删除状态查实体（状态机推进、编辑前校验用；不要用 VO 做逻辑判断；含 college_id 供院级复核） */
     ActActivity findByIdAny(Long id);
 
     /** 编辑可改字段（status 不在其列——状态只能走状态机） */
@@ -58,10 +58,10 @@ public interface ActActivityMapper {
     /** 软删除（仅草稿活动允许，由 Service 校验） */
     int softDeleteById(Long id);
 
-    /** "我的报名"分页：按学生档案 ID 关联 act_signup 过滤 */
+    /** "我的报名"分页：按学生档案 ID 关联 act_signup 过滤；学院范围条件与总数查询成对维护（第 43 课） */
     List<ActivityVO> findBySignupStudent(ActivityQuery query);
 
-    /** "我的报名"总数 */
+    /** "我的报名"总数（条件必须与 findBySignupStudent 完全一致，含学院过滤） */
     long findCountBySignupStudent(ActivityQuery query);
 
     /** 查某学生对某活动的报名状态码（无记录返回 null）——Service 组装 signedUp 用 */

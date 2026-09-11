@@ -52,10 +52,10 @@ public class AwardController {
     /**
      * 分页查询奖项
      *
-     * 全校发布数据，不按学院过滤，无数据范围限制。
+     * 本院发布数据，不按学院过滤，无数据范围限制。
      *
      * @param query 查询条件（URL 查询串，全部可空）：itemType 奖项类型 1奖学金 2荣誉称号 3单项奖、
-     *              status 状态 0草稿 1申报中 2学院审核中 3学校审定中 4公示中 5已结束 6已取消、
+     *              status 状态 0草稿 1申报中 2学院审核中 3学院复审中 4公示中 5已结束 6已取消、
      *              academicYear 评选学年（如 2025-2026）、keyword 奖项名称模糊、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 AwardItemVO（含类型/级别/名额/状态/申报期）
@@ -153,20 +153,20 @@ public class AwardController {
 
     // 权限：需登录且拥有 award:item:manage 权限。
     /**
-     * 开始学校审定
+     * 开始学院复审
      *
-     * 学院审核中 → 学校审定中。
+     * 学院审核中 → 学院复审中。
      *
      * @param id 奖项 ID（路径参数，必填，≥1；须为「学院审核中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
      */
     @SaCheckPermission("award:item:manage")
-    @OperationLog(module = "评奖评优", action = "开始学校审定")
-    @PutMapping("/item/{id}/school-review")
-    public Result<Void> itemStartSchoolReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
-        log.info("用户[{}] 请求[开始学校审定 id={}], IP地址为 {}",
+    @OperationLog(module = "评奖评优", action = "开始学院复审")
+    @PutMapping("/item/{id}/final-review")
+    public Result<Void> itemStartFinalReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[开始学院复审 id={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        awardService.itemStartSchoolReview(id);
+        awardService.itemStartFinalReview(id);
         return Result.success();
     }
 
@@ -174,9 +174,9 @@ public class AwardController {
     /**
      * 定名单并进入公示
      *
-     * 学校审定中 → 公示中：按名额竞争确定获奖名单。
+     * 学院复审中 → 公示中：按名额竞争确定获奖名单。
      *
-     * @param id 奖项 ID（路径参数，必填，≥1；须为「学校审定中」状态）
+     * @param id 奖项 ID（路径参数，必填，≥1；须为「学院复审中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符/无通过申请 code=400
      */
     @SaCheckPermission("award:result:publish")
@@ -215,9 +215,9 @@ public class AwardController {
     /**
      * 取消奖项
      *
-     * 申报中/学院审核中/学校审定中 → 已取消；进入公示后不可取消。
+     * 申报中/学院审核中/学院复审中 → 已取消；进入公示后不可取消。
      *
-     * @param id 奖项 ID（路径参数，必填，≥1；须为申报中/学院审核中/学校审定中之一）
+     * @param id 奖项 ID（路径参数，必填，≥1；须为申报中/学院审核中/学院复审中之一）
      * @return 统一返回体（data 恒为 null）；已公示及之后状态不可取消，code=400
      */
     @SaCheckPermission("award:item:manage")
@@ -276,14 +276,14 @@ public class AwardController {
 
     // ===== 审核 =====
 
-    // 权限：需登录且拥有 award:review:handle 权限（学院级=院长/书记；学校级=管理员）。
+    // 权限：需登录且拥有 award:review:handle 权限（初审级=院长/书记；复审级=管理员）。
     /**
      * 审核奖项申请
      *
-     * 学院、学校两级共用；校验状态机并追加审核记录（append-only）。
+     * 学院审核、学院复审两级共用；校验状态机并追加审核记录（append-only）。
      *
      * @param dto 审核入参（JSON 请求体，必填）：applicationId 申请ID（必填，≥1）、
-     *            reviewLevel 审核层级 1学院 2学校（必填）、result 审核结论 1通过 2驳回（必填）、
+     *            reviewLevel 审核层级 1学院审核 2学院复审（必填）、result 审核结论 1通过 2驳回（必填）、
      *            opinion 审核意见（可空，≤500 字）
      * @return 统一返回体（data 恒为 null）；层级越权/状态不允许审核 code=400
      */

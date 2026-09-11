@@ -31,10 +31,10 @@ export const deleteIndicator = (id) => http.delete(`/assess/indicator/${id}`)
 
 // ===== 测评方案 =====
 
-/** 方案分页 */
+/** 方案分页（第 43 课"方案院级化"：dean/书记/学生侧只见本院方案，admin 全量；学院范围由后端按角色拼，前端不传） */
 export const pageSchemes = (params) => http.get('/assess/scheme/page', { params })
 
-/** 建方案（含指标权重整批提交） */
+/** 建方案（含指标权重整批提交；第 43 课：data 多 collegeId 字段——admin 必填，教师侧传了也忽略、后端强制本院） */
 export const createScheme = (data) => http.post('/assess/scheme', data)
 
 /** 编辑方案（仅草稿；权重整批重建） */

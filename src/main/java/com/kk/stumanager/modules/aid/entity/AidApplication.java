@@ -32,7 +32,7 @@ public class AidApplication {
     /** 申请理由 */
     private String reason;
 
-    /** 状态机：0待评议 1待学院审核 2待学校审定 3已通过 4未通过 */
+    /** 状态机：0待评议 1待学院审核 2待学院复审 3已通过 4未通过 */
     private Integer status;
 
     /** 结论备注 */

@@ -45,6 +45,9 @@ public class ActActivity {
     /** 状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消 */
     private Integer status;
 
+    /** 主办学院（第43课院级收口）：取发布者学院，非 admin 只能维护/参与本院活动 */
+    private Long collegeId;
+
     /** 发布人（sys_user.id） */
     private Long publisherId;
 

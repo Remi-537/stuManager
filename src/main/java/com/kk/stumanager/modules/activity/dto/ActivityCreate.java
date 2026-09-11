@@ -55,4 +55,7 @@ public class ActivityCreate {
     /** 备注（可空，≤255 字） */
     @Size(max = 255, message = "备注最长 255 字")
     private String remark;
+
+    /** 主办学院（仅 admin 发布时必填；其他角色可不传——服务端强制填本院，传了也会被忽略，防越权指定） */
+    private Long collegeId;
 }

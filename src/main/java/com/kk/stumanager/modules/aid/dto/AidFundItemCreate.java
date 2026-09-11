@@ -34,6 +34,9 @@ public class AidFundItemCreate {
     @Size(max = 20, message = "学年最长 20 个字符")
     private String academicYear;
 
+    /** 主办学院（可空：院长/书记/辅导员自动本院；admin 必传，否则 400） */
+    private Long collegeId;
+
     /** 名额（必填，取值 0~100000 的整数） */
     @NotNull(message = "名额不能为空")
     @Min(value = 0, message = "名额不能为负数")

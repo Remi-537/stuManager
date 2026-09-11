@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 /**
  * 资助工作业务实现（第 16 课）。
  *
- * ★★★ 本文件用法（教学模式定稿，docs/02 顶部有记录）★★★
+ * ★★★ 本文件用法（教学模式定稿，docs/0待 顶部有记录）★★★
  * import/字段/构造器/私有助手 = 骨架，已写好，不用动。
  * 14 个业务方法 = 签名真实 + 方法体内两段式注释：
  *   第一段【步骤说明】：① ② ③ 伪代码——写清楚"调什么方法、判什么条件、抛什么错"；
@@ -130,6 +130,15 @@ public class AidServiceImpl implements AidService {
         // query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         query.setOffset((long)(query.getPageNum() - 1) * (long)query.getPageSize());
 
+        // ── ③.5 学院范围（第 43 课项目院级化）──────────────────────────
+        // 资助项目不再全校共享：admin=全量（系统兜底）；院长/书记/辅导员/学生一律只看本院项目。
+        // 推不出学院落 -1 恒不匹配（踩坑 #22：空范围绝不等于全范围）。
+        Long fundPageUserId = StpUtil.getLoginIdAsLong();
+        if (!sysUserService.findRoleCodes(fundPageUserId).contains("admin")) {
+            Long myCollege = resolveUserCollege(fundPageUserId);
+            query.setFilterCollegeId(myCollege != null ? myCollege : -1L);
+        }
+
         // ── ④ 先查总数再查当前页 ────────────────────────────────
         // total = aidFundItemMapper.findCountByQuery(query)
         // list  = aidFundItemMapper.findByQuery(query)
@@ -209,6 +218,21 @@ public class AidServiceImpl implements AidService {
         // item.setRemark(dto.getRemark());
         item.setRemark(dto.getRemark());
 
+        // ── ③.5 学院归属（第 43 课项目院级化）：归属由服务端定，前端说了不算 ──
+        // admin（系统兜底）必须显式指定主办学院；书记/辅导员/院长恒落本院——防"替他院建项目"。
+        if (sysUserService.findRoleCodes(userId).contains("admin")) {
+            if (dto.getCollegeId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "admin 建资助项目必须指定主办学院");
+            }
+            item.setCollegeId(dto.getCollegeId());
+        } else {
+            Long myCollege = resolveUserCollege(userId);
+            if (myCollege == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "当前账号未归属学院，无法创建资助项目");
+            }
+            item.setCollegeId(myCollege);
+        }
+
         // ── ④ 三个固定字段 ──────────────────────────────────────
         // status=AidFundStatus.DRAFT.getCode()（新建=草稿）；deleted=0；createTime=LocalDateTime.now()
         // item.setStatus(AidFundStatus.DRAFT.getCode());
@@ -251,6 +275,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在：id=" + id);
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
 
         // ── ③ 业务规则一：仅草稿可改 ────────────────────────────
         // item.getStatus() != AidFundStatus.DRAFT.getCode() → 400"只有草稿状态的项目可以编辑"
@@ -327,6 +352,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
 
         // ── ③ 引用保护 ──────────────────────────────────────────
         // aidApplicationMapper.countByFundItem(id) > 0 → 400"该项目已有学生申请，禁止删除"
@@ -368,6 +394,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
 
         // ── ③ 状态机：草稿 → 报名中 ─────────────────────────────
         // AidFundStatus current = AidFundStatus.of(item.getStatus())
@@ -411,6 +438,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
 
         // ── ③ 业务规则：时间到才能走 ────────────────────────────
         // LocalDate.now().isBefore(item.getEndDate()) → 400"申请尚未截止，不能开始评审"
@@ -463,6 +491,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + id);
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
 
         // ── ③ 状态机：评审中 → 已结束 ───────────────────────────
         // !canTransitTo(AidFundStatus.FINISHED) → 400"状态流转不合法: ... -> ..."
@@ -591,6 +620,7 @@ public class AidServiceImpl implements AidService {
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + dto.getFundItemId());
         }
+        requireFundCollege(userId, item);   // 第 43 课：跨院项目闸（防探测口径 404）
         // if (item.getStatus() != AidFundStatus.OPEN.getCode()) {
         //     throw new BusinessException("项目不在报名中，无法申请");
         // }
@@ -763,7 +793,7 @@ public class AidServiceImpl implements AidService {
     }
 
     // ============================================================
-    // 第 12 个：review —— 评审入口（级别匹配 → 落记录 → 分流）
+    // 第 1待 个：review —— 评审入口（级别匹配 → 落记录 → 分流）
     // ============================================================
     @Override
     @Transactional
@@ -779,13 +809,13 @@ public class AidServiceImpl implements AidService {
 
         // ── ② 级别匹配 ──────────────────────────────────────────
         // reviewLevel==1 → requireRole(userId, "counselor", "一级评审由辅导员执行")
-        // reviewLevel==2 → requireRole(userId, "secretary", "二级评审由书记执行")
+        // reviewLevel==待 → requireRole(userId, "secretary", "二级评审由书记执行")
         // reviewLevel==3 → requireRole(userId, "dean", "三级评审由院长执行")
         // （dean 恒兜底——requireRole 内部处理）
         // if (dto.getReviewLevel() == 1) {
         //     requireRole(userId, "counselor", "一级评审由辅导员执行");
         // }
-        // if (dto.getReviewLevel() == 2) {
+        // if (dto.getReviewLevel() == 3) {
         //     requireRole(userId, "secretary", "二级评审由书记执行");
         // }
         // if (dto.getReviewLevel() == 3) {
@@ -793,7 +823,7 @@ public class AidServiceImpl implements AidService {
         // }
         if (dto.getReviewLevel() == 1) {
             requireRole(userId, "counselor", "一级评审由辅导员执行");
-        } else if (dto.getReviewLevel() == 2) {
+        } else if (dto.getReviewLevel() == 3) {
             requireRole(userId, "secretary", "二级评审由书记执行");
         } else if (dto.getReviewLevel() == 3) {
             requireRole(userId, "dean", "三级评审由院长执行");
@@ -869,8 +899,8 @@ public class AidServiceImpl implements AidService {
 
         // ── ③ 计算下一状态 ──────────────────────────────────────
         // !pass → REJECTED
-        // pass 且 current==PENDING_CLASS → PENDING_COLLEGE
-        // pass 且 current==PENDING_COLLEGE → PASSED
+        // pass 且 current==PENDING_CLASS → PENDING_FIRST
+        // pass 且 current==PENDING_FIRST → PASSED
         // 其他 → 400"当前状态不允许评审: " + current.getText()
         // AidDifficultyStatus current = AidDifficultyStatus.of(apply.getStatus());
         // AidDifficultyStatus next;
@@ -976,19 +1006,19 @@ public class AidServiceImpl implements AidService {
 
         // ── ③ 计算下一状态（三级逐级推进）───────────────────────
         // !pass → REJECTED
-        // pass 且 PENDING_CLASS → PENDING_COLLEGE
-        // pass 且 PENDING_COLLEGE → PENDING_SCHOOL
-        // pass 且 PENDING_SCHOOL → APPROVED
+        // pass 且 PENDING_CLASS → PENDING_FIRST
+        // pass 且 PENDING_FIRST → PENDING_FINAL
+        // pass 且 PENDING_FINAL → APPROVED
         // 其他 → 400"当前状态不允许评审: ..."
         // AidApplicationStatus current = AidApplicationStatus.of(application.getStatus());
         // AidApplicationStatus next;
         // if (!pass) {
         //     next = AidApplicationStatus.REJECTED;
         // } else if (current == AidApplicationStatus.PENDING_CLASS) {
-        //     next = AidApplicationStatus.PENDING_COLLEGE;
-        // } else if (current == AidApplicationStatus.PENDING_COLLEGE) {
-        //     next = AidApplicationStatus.PENDING_SCHOOL;
-        // } else if (current == AidApplicationStatus.PENDING_SCHOOL) {
+        //     next = AidApplicationStatus.PENDING_FIRST;
+        // } else if (current == AidApplicationStatus.PENDING_FIRST) {
+        //     next = AidApplicationStatus.PENDING_FINAL;
+        // } else if (current == AidApplicationStatus.PENDING_FINAL) {
         //     next = AidApplicationStatus.APPROVED;
         // } else {
         //     throw new BusinessException("当前状态不允许评审: " + current.getText());
@@ -998,10 +1028,10 @@ public class AidServiceImpl implements AidService {
         if (!pass) {
             next = AidApplicationStatus.REJECTED;
         } else if (current == AidApplicationStatus.PENDING_CLASS) {
-            next = AidApplicationStatus.PENDING_COLLEGE;
-        } else if (current == AidApplicationStatus.PENDING_COLLEGE) {
-            next = AidApplicationStatus.PENDING_SCHOOL;
-        } else if (current == AidApplicationStatus.PENDING_SCHOOL) {
+            next = AidApplicationStatus.PENDING_FIRST;
+        } else if (current == AidApplicationStatus.PENDING_FIRST) {
+            next = AidApplicationStatus.PENDING_FINAL;
+        } else if (current == AidApplicationStatus.PENDING_FINAL) {
             next = AidApplicationStatus.APPROVED;
         } else {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许评审: " + current.getText());
@@ -1025,7 +1055,7 @@ public class AidServiceImpl implements AidService {
         }
 
 
-        // ── ⑤ ★名额校验（只有"学校审定通过"才占名额）────────────
+        // ── ⑤ ★名额校验（只有"学院复审通过"才占名额）────────────
         // next == APPROVED 时：
         // AidFundItem item = aidFundItemMapper.findByIdAny(application.getFundItemId())
         // item != null 且 item.getQuota() > 0 时：
@@ -1087,7 +1117,7 @@ public class AidServiceImpl implements AidService {
     }
 
     /**
-     * 资助申请：当前状态应由第几级评审（0待评议→1 班级；1待学院审核→2 学院；2待学校审定→3 学校）。
+     * 资助申请：当前状态应由第几级评审（0待评议→1 班级；1待学院审核→2 学院；2待学院复审→3 学院复审）。
      *
      * @throws BusinessException 状态已是终态（已通过/未通过），不允许再评审
      */
@@ -1095,10 +1125,10 @@ public class AidServiceImpl implements AidService {
         if (current == AidApplicationStatus.PENDING_CLASS) {
             return 1;
         }
-        if (current == AidApplicationStatus.PENDING_COLLEGE) {
+        if (current == AidApplicationStatus.PENDING_FIRST) {
             return 2;
         }
-        if (current == AidApplicationStatus.PENDING_SCHOOL) {
+        if (current == AidApplicationStatus.PENDING_FINAL) {
             return 3;
         }
         throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许评审: " + current.getText());
@@ -1141,7 +1171,7 @@ public class AidServiceImpl implements AidService {
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
-    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 2） */
+    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 待） */
     private void assertStudentInScope(Long userId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
@@ -1199,7 +1229,7 @@ public class AidServiceImpl implements AidService {
     /**
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
      * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤，
-     * 辅导员就会看到全校数据——空范围必须显式变成"不可能匹配的值"。
+     * 辅导员就会看到跨院数据——空范围必须显式变成"不可能匹配的值"。
      */
     private List<Long> classScopeOrNone(Long userId) {
         // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
@@ -1226,6 +1256,33 @@ public class AidServiceImpl implements AidService {
     private Map<String, String> dictLabels(String dictCode) {
         return sysDictDataService.findByDictCode(dictCode).stream()
                 .collect(Collectors.toMap(SysDictData::getDictValue, SysDictData::getDictLabel, (a, b) -> a));
+    }
+
+    /**
+     * 登录人的归属学院（第 43 课）：教师取 sys_user.college_id；
+     * 学生/学生管理员走 stu_student → edu_class 链路；都推不出返回 null（调用方按 -1 空范围处理）。
+     */
+    private Long resolveUserCollege(Long userId) {
+        SysUser user = sysUserService.findById(userId);
+        if (user.getCollegeId() != null) {
+            return user.getCollegeId();
+        }
+        StuStudent stu = stuStudentService.findByUserId(userId);
+        if (stu != null && stu.getClassId() != null) {
+            return eduClassService.findById(stu.getClassId()).getCollegeId();
+        }
+        return null;
+    }
+
+    /** 资助项目学院归属复核（第 43 课项目院级化）：admin 放行；其余只能动/报本院项目，跨院按"不存在"口径 404 防探测 */
+    private void requireFundCollege(Long userId, AidFundItem item) {
+        if (sysUserService.findRoleCodes(userId).contains("admin")) {
+            return;
+        }
+        Long myCollege = resolveUserCollege(userId);
+        if (myCollege == null || !myCollege.equals(item.getCollegeId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + item.getId());
+        }
     }
 
     /** 站内通知学生（与业务同事务） */

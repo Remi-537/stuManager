@@ -57,6 +57,13 @@ import java.util.stream.Collectors;
  *   它们是"权限管道"，aid/disc/leave/party 五个模块长得一模一样——你已经抄过两轮，
  *   第三轮起就该当"库存零件"直接复用。这就是 DRY：重复三次的东西要沉淀。
  *
+ * 【第 43 课"方案院级化"】方案不再是全院统一的公共规则——assess_scheme 加了 college_id：
+ *   教师（dean=secretary）建/查/推进都收敛到本院，admin=系统兜底全量；
+ *   指标树（assess_indicator）仍是全校共享的"指标标准库"（数据标准，无评审权限语义，不分院）；
+ *   打分记录/结果不加列——它们跟着方案走，方案收窄后自然收窄；
+ *   只在打分提交/导入补一条"学生学院==方案学院"一致性校验（不同院 400）。
+ *   跨院访问方案的单查/写动作按**防探测 404**处理（不用 403 暴露"该方案存在"）。
+ *
  * 【本课核心算法：calculate 的四步】（先背下来再动手）
  *   ① 取数：权重 + 打分各查【一次】（N+1 问题的反面教材——循环里查库=灾难）；
  *   ② 算分：按学生分组 → 每个叶子指标取三类评分的【算术平均】→ Σ(平均 × 权重/100)；
@@ -74,6 +81,12 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class AssessServiceImpl implements AssessService {
+
+    /**
+     * 第 43 课：空范围哨兵值（学院 ID 永远为正，-1 恒不匹配）。
+     * 【踩坑 #22】拿不到学院时绝不能"不拼条件"（不拼=全范围），必须显式落成不可能匹配的值。
+     */
+    private static final long EMPTY_SCOPE = -1L;
 
     // ===== 依赖注入（骨架，不用写）=====
     private final AssessIndicatorMapper assessIndicatorMapper;
@@ -313,16 +326,27 @@ public class AssessServiceImpl implements AssessService {
     }
 
     // ============================================================
-    // 方法 4：schemePage —— 方案分页（最简单，找手感）
+    // 方法 4：schemePage —— 方案分页（第 43 课起带学院范围）
     // ============================================================
-    // 【知识点：方案为什么没有数据范围】方案是全院统一的游戏规则——
-    // 所有角色看同一套方案列表（打谁的分别看权限，但"有哪些方案"是公共信息）。
-    // 对比：结果有范围（排名是敏感数据）。**不是所有列表都要 applyScope**，
-    // 想清楚"这份数据是否因人而异"再决定加不加范围条件。
+    // 【知识点：范围跟着数据语义走】第 23 课时方案=全院统一规则，人人可见；
+    // 第 43 课"方案院级化"后方案成为本院资产（谁维护、谁打分、谁出结果都在本院内），
+    // "有哪些方案"对别院就不再是公共信息 → 列表要收范围了。
+    // 口径统一收进内部字段 filterCollegeId（@ignore 前端不可传）：
+    //   admin=系统兜底不过滤（置 null，防篡改）；其他角色=账号归属学院；
+    //   拿不到学院 → -1 恒不匹配（踩坑 #22，参照 OrgServiceImpl 的空范围写法）。
+    //   学生账号的 college_id 已由第 30 课"档案→班级→学院"同步，天然本院。
     @Override
     public PageResult<AssessSchemeVO> schemePage(AssessSchemeQuery query) {
 
-        // ── ① 分页兜底 + 偏移量（全项目统一口径，闭眼写）──────
+        // ── ① 学院范围（第 43 课：方案院级化）────────────────────
+        // 无论前端传什么都不信：该字段是内部字段不是筛选框，Service 无条件覆盖
+        // （admin 也强制置 null，杜绝拿 filterCollegeId 探测别院方案的口子）。
+        // if (!roles.contains("admin")) { query.setFilterCollegeId(myCollegeIdOrNone()); }
+        // else { query.setFilterCollegeId(null); }
+        List<String> roles = sysUserService.findRoleCodes(StpUtil.getLoginIdAsLong());
+        query.setFilterCollegeId(roles.contains("admin") ? null : myCollegeIdOrNone());
+
+        // ── ② 分页兜底 + 偏移量（全项目统一口径，闭眼写）──────
         // if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
         // if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
         // if (query.getPageSize() > 100) query.setPageSize(100);
@@ -341,8 +365,9 @@ public class AssessServiceImpl implements AssessService {
         }
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
 
-        // ── ② 总数 + 当前页 + 实体转 VO ─────────────────────────
+        // ── ③ 总数 + 当前页 + 实体转 VO ─────────────────────────
         // indicatorCount 已由 XML 相关子查询带出（SELECT 里嵌 SELECT，每行算一次）；
+        // collegeName 由 XML LEFT JOIN edu_college 带出（第 43 课）；
         // statusText 用枚举静态工厂 of() 翻译——code 进库、text 出库。
         // long total = assessSchemeMapper.findCountByQuery(query);
         long total = assessSchemeMapper.findCountByQuery(query);
@@ -351,6 +376,8 @@ public class AssessServiceImpl implements AssessService {
         //             AssessSchemeVO vo = new AssessSchemeVO();
         //             vo.setId(s.getId());
         //             vo.setName(s.getName());
+        //             vo.setCollegeId(s.getCollegeId());         // 第 43 课：方案院级化
+        //             vo.setCollegeName(s.getCollegeName());
         //             vo.setAcademicYear(s.getAcademicYear());
         //             vo.setTerm(s.getTerm());
         //             vo.setStatus(s.getStatus());
@@ -367,6 +394,8 @@ public class AssessServiceImpl implements AssessService {
                     AssessSchemeVO vo = new AssessSchemeVO();
                     vo.setId(s.getId());
                     vo.setName(s.getName());
+                    vo.setCollegeId(s.getCollegeId());         // 【第 43 课】方案院级化：列表回显归属学院
+                    vo.setCollegeName(s.getCollegeName());
                     vo.setAcademicYear(s.getAcademicYear());
                     vo.setTerm(s.getTerm());
                     vo.setStatus(s.getStatus());
@@ -386,6 +415,11 @@ public class AssessServiceImpl implements AssessService {
     // 【知识点：@Transactional 的"双写"】方案行和 N 行权重必须同时成功——
     // 没有事务时：方案插成功、权重批量插失败 → 一个没有指标的空方案留在库里，
     // 启用校验（权重和=100）会拦住它，但脏数据已经产生。事务把两步绑定成一个原子操作。
+    //
+    // 【第 43 课：归属学院谁说了算】教师（dean/secretary 口径）强制写自己账号的
+    // sys_user.college_id——**能从登录态推导的字段绝不信任入参**（与 indicatorSave 的
+    // level 由 parentId 推导同一思想）；admin=系统兜底，没有"本院"可推，必须显式传
+    // collegeId（缺失 400"请选择归属学院"）。其他角色到不了这里（角色闸先拦，现状不动）。
     @Override
     @Transactional
     public Long schemeCreate(AssessSchemeCreate dto) {
@@ -396,15 +430,35 @@ public class AssessServiceImpl implements AssessService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", "方案管理由院长操作");
 
-        // ── ② 日期先后（窗口期合法性）────────────────────────────
-        // if (dto.getEndDate().isBefore(dto.getStartDate())) {
-        //     throw new BusinessException("打分截止日期不能早于开始日期");
+        // ── ② 归属学院判定（第 43 课：方案院级化）────────────────
+        // admin 必传 collegeId；教师侧忽略入参、强制本院（推不出学院 400，绝不落成"全院通用"）。
+        // if (roles.contains("admin")) {
+        //     if (dto.getCollegeId() == null) throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择归属学院");
+        //     collegeId = dto.getCollegeId();
+        // } else {
+        //     collegeId = myCollegeIdOrNone();
+        //     if (collegeId == EMPTY_SCOPE) throw new BusinessException(ErrorCode.BAD_REQUEST, "当前账号未归属学院，无法确定方案归属");
         // }
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        Long collegeId;
+        if (roles.contains("admin")) {
+            if (dto.getCollegeId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择归属学院");
+            }
+            collegeId = dto.getCollegeId();
+        } else {
+            collegeId = myCollegeIdOrNone();
+            if (collegeId == EMPTY_SCOPE) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "当前账号未归属学院，无法确定方案归属");
+            }
+        }
+
+        // ── ③ 日期先后（窗口期合法性）────────────────────────────
         if (dto.getEndDate().isBefore(dto.getStartDate())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期不能早于开始日期");
         }
 
-        // ── ③ 落方案（初始=草稿）─────────────────────────────────
+        // ── ④ 落方案（初始=草稿）─────────────────────────────────
         // 注意 status 固定写 DRAFT——新建的方案永远是草稿，启用是独立动作（状态机语义）。
         // AssessScheme scheme = new AssessScheme();
         // scheme.setName(dto.getName());
@@ -413,6 +467,7 @@ public class AssessServiceImpl implements AssessService {
         // scheme.setStatus(AssessSchemeStatus.DRAFT.getCode());
         // scheme.setStartDate(dto.getStartDate());
         // scheme.setEndDate(dto.getEndDate());
+        // scheme.setCollegeId(collegeId);   // 第 43 课：方案院级化，归属学院随实体落库
         // scheme.setCreateTime(LocalDateTime.now());
         // assessSchemeMapper.insert(scheme);
         AssessScheme scheme = new AssessScheme();
@@ -422,10 +477,11 @@ public class AssessServiceImpl implements AssessService {
         scheme.setStatus(AssessSchemeStatus.DRAFT.getCode());
         scheme.setStartDate(dto.getStartDate());
         scheme.setEndDate(dto.getEndDate());
+        scheme.setCollegeId(collegeId);                        // 【第 43 课】方案院级化：本院/指定学院落库
         scheme.setCreateTime(LocalDateTime.now());
         assessSchemeMapper.insert(scheme);
 
-        // ── ④ 批量落权重（同事务）────────────────────────────────
+        // ── ⑤ 批量落权重（同事务）────────────────────────────────
         saveWeights(scheme.getId(), dto.getIndicators());
         return scheme.getId();
     }
@@ -437,23 +493,19 @@ public class AssessServiceImpl implements AssessService {
     // 用户在前端改权重是"整批重新勾选"，最自然的模型是 deleteBySchemeId + insertBatch
     // （先删后插 = 替换语义）。对比：学生档案的编辑是 update（单行、字段级）。
     // **集合型数据用替换，单实体用更新**——这是两种编辑模式的选择标准。
+    // 【第 43 课】编辑先过"本院"闸（requireSchemeInCollege，跨院按 404 防探测）；
+    // 入参 dto.collegeId 在此被忽略——归属学院建定时定死，编辑不换爹。
     @Override
     @Transactional
     public void schemeUpdate(Long id, AssessSchemeCreate dto) {
 
-        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // ── ① 角色闸 + 存在性 + 本院（第 43 课）─────────────────
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "方案管理由院长操作");
-        // AssessScheme scheme = assessSchemeMapper.findById(id);
-        // if (scheme == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        // }
+        // AssessScheme scheme = requireSchemeInCollege(id);
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", "方案管理由院长操作");
-        AssessScheme scheme = assessSchemeMapper.findById(id);
-        if (scheme == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        }
+        AssessScheme scheme = requireSchemeInCollege(id);
 
         // ── ② 仅草稿可编辑 ────────────────────────────────────────
         // 【知识点：为什么启用后禁改】启用瞬间权重就成了"已打分学生"的计分规则——
@@ -493,18 +545,16 @@ public class AssessServiceImpl implements AssessService {
     }
 
     // ============================================================
-    // 方法 7：schemeIndicators —— 权重明细（编辑回显）
+    // 方法 7：schemeIndicators —— 权重明细（编辑回显 + 打分面板取指标）
     // ============================================================
+    // 【第 43 课】权重明细是方案的"单查"入口——学生打分面板也走这里，
+    // 因此同样先断言本院（admin 放行，跨院 404 防探测）：别院的方案对本院就是"不存在"。
     @Override
     public List<AssessSchemeVO.IndicatorWeightVO> schemeIndicators(Long schemeId) {
 
-        // ── ① 方案存在性 ──────────────────────────────────────────
-        // if (assessSchemeMapper.findById(schemeId) == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        // }
-        if (assessSchemeMapper.findById(schemeId) == null){
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        }
+        // ── ① 方案存在性 + 本院断言（第 43 课）───────────────────
+        // requireSchemeInCollege(schemeId);
+        requireSchemeInCollege(schemeId);
 
         // ── ② 权重行 JOIN 指标名 ─────────────────────────────────
         // 中间表只有 id 没有名称——逐行查指标名转 VO。
@@ -543,19 +593,13 @@ public class AssessServiceImpl implements AssessService {
     @Transactional
     public void schemeEnable(Long id) {
 
-        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // ── ① 角色闸 + 存在性 + 本院（第 43 课）─────────────────
         // Long userId = StpUtil.getLoginIdAsLong();
         // requireRole(userId, "dean", "方案管理由院长操作");
-        // AssessScheme scheme = assessSchemeMapper.findById(id);
-        // if (scheme == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        // }
+        // AssessScheme scheme = requireSchemeInCollege(id);
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", "方案管理由院长操作");
-        AssessScheme scheme = assessSchemeMapper.findById(id);
-        if (scheme == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        }
+        AssessScheme scheme = requireSchemeInCollege(id);
 
         // ── ② 状态机：草稿 → 启用 ────────────────────────────────
         // AssessSchemeStatus current = AssessSchemeStatus.of(scheme.getStatus());
@@ -610,22 +654,11 @@ public class AssessServiceImpl implements AssessService {
     @Transactional
     public void schemeCalculate(Long id) {
 
-        // ── ① 角色闸 + 存在性 + 状态（启用中才可计算）────────────
-        // Long userId = StpUtil.getLoginIdAsLong();
-        // requireRole(userId, "dean", "计算由院长执行");
-        // AssessScheme scheme = assessSchemeMapper.findById(id);
-        // if (scheme == null) {
-        //     throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        // }
-        // if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
-        //     throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以计算");
-        // }
+        // ── ① 角色闸 + 存在性 + 本院 + 状态（启用中才可计算）────
+        // 【第 43 课】计算是方案级写动作——先过本院闸，别院的方案 id 直接 404。
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", "计算由院长执行");
-        AssessScheme scheme = assessSchemeMapper.findById(id);
-        if (scheme == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        }
+        AssessScheme scheme = requireSchemeInCollege(id);
         if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以计算");
         }
@@ -799,13 +832,10 @@ public class AssessServiceImpl implements AssessService {
     @Transactional
     public void schemeLock(Long id) {
 
-        // ── ① 角色闸 + 存在性 ────────────────────────────────────
+        // ── ① 角色闸 + 存在性 + 本院（第 43 课）─────────────────
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", "方案管理由院长操作");
-        AssessScheme scheme = assessSchemeMapper.findById(id);
-        if (scheme == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
-        }
+        AssessScheme scheme = requireSchemeInCollege(id);
 
         // ── ② 状态机：启用 → 锁定 ────────────────────────────────
         AssessSchemeStatus current = AssessSchemeStatus.of(scheme.getStatus());
@@ -831,8 +861,8 @@ public class AssessServiceImpl implements AssessService {
     // 并发双插的兜底是 DB 唯一键（uk_score 撞键抛 DuplicateKeyException）——
     // 这是"应用层判重 + 数据库层兜底"的双保险，与 party 建档同款。
     //
-    // 【校验顺序有讲究】角色闸 → 方案状态/窗口 → 指标归属 → 学生范围 →
-    // 类型-角色匹配 → 满分 → upsert。原则：**便宜的先查，贵的后查；
+    // 【校验顺序有讲究】角色闸 → 方案状态/窗口 → 指标归属 → 学生范围 → 学院一致性
+    // （第 43 课新增）→ 类型-角色匹配 → 满分 → upsert。原则：**便宜的先查，贵的后查；
     // 普遍的先拦（角色），特定的后拦（满分）**——让尽量多的非法请求死在第一步。
     @Override
     @Transactional
@@ -871,6 +901,15 @@ public class AssessServiceImpl implements AssessService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
         }
         assertStudentInScope(userId, student.getUserId(), student.getClassId());
+
+        // ── ④.5 学院一致性（第 43 课：打分跟着方案学院走）────────
+        // 【知识点：范围校验补最后一块拼图】assertStudentInScope 管"操作人能不能碰这个学生"，
+        // 但方案院级化后还差一问："这个学生该不该出现在这个学院的方案里？"
+        // 前端下拉只会列本院启用方案，但 API 可以随便拼 schemeId——写路径必须自己守住。
+        // 学生学院推导=班级→学院（班级异常/未分班按"不在范围内"处理，绝不放行）。
+        if (!isStudentInSchemeCollege(student.getClassId(), scheme)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该生不在本方案的学院范围内");
+        }
 
         // ── ⑤ 评分人类型与角色匹配 ──────────────────────────────
         // 第 29 课口径：学生管理员 = 学生（本人范围、只能自评）；只有教师侧可班评/辅导员评
@@ -945,10 +984,9 @@ public class AssessServiceImpl implements AssessService {
         requireAnyRole(userId, List.of("counselor"), "仅辅导员可导入打分");
 
         // ── ② 方案存在 + 启用中 ────────────────────────────────────
-        AssessScheme scheme = assessSchemeMapper.findById(schemeId);
-        if (scheme == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        }
+        // 第 43 课"方案院级化"：先过整体归属闸再逐行导——跨院方案整体 404（防探测），
+        // 否则会出现"整份 Excel 每行都是坏行"的无意义结果
+        AssessScheme scheme = requireSchemeInCollege(schemeId);
         if (scheme.getStatus() != AssessSchemeStatus.ENABLED.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有启用中的方案可以导入打分");
         }
@@ -1004,6 +1042,11 @@ public class AssessServiceImpl implements AssessService {
                 // 【第 36 课补】写路径数据范围复核：辅导员只能给本班学生导入打分
                 // （与 scoreSubmit 第 ④ 步同款；越班的行按"坏行"记录，不中断整份导入）
                 assertStudentInScope(userId, student.getUserId(), student.getClassId());
+                // 【第 43 课补】学院一致性：学生学院==方案学院（与 scoreSubmit 第 ④.5 步同款；
+                // 学院列由 findStudentsByNos JOIN 带出，逐行不匹配按坏行记录）
+                if (student.getCollegeId() == null || !student.getCollegeId().equals(scheme.getCollegeId())) {
+                    throw new BusinessException("该生不在本方案的学院范围内");
+                }
                 String code = row.getIndicatorCode() == null ? null : row.getIndicatorCode().trim();
                 AssessIndicator indicator = indicatorByCode.get(code);
                 if (indicator == null) {
@@ -1112,10 +1155,9 @@ public class AssessServiceImpl implements AssessService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "secretary", "结果发布由书记/院长操作");
 
-        // ── ② 方案存在性 + 已计算 ────────────────────────────────
-        if (assessSchemeMapper.findById(schemeId) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        }
+        // ── ② 方案存在性 + 本院（第 43 课）+ 已计算 ──────────────
+        // 发布是方案级写动作：别院的方案对本院"不存在"（防探测 404）。
+        requireSchemeInCollege(schemeId);
         if (assessResultMapper.countBySchemeId(schemeId) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "方案尚未计算，没有可发布的结果");
         }
@@ -1139,10 +1181,8 @@ public class AssessServiceImpl implements AssessService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "secretary", "结果公示由书记/院长操作");
 
-        // ── ② 方案存在性 ──────────────────────────────────────────
-        if (assessSchemeMapper.findById(schemeId) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        }
+        // ── ② 方案存在性 + 本院（第 43 课，防探测 404）───────────
+        requireSchemeInCollege(schemeId);
 
         // ── ③ 方案级批量推进：已发布(1) → 已公示(2)；终态 ────────
         int updated = assessResultMapper.updateStatusByScheme(schemeId,
@@ -1192,6 +1232,56 @@ public class AssessServiceImpl implements AssessService {
             list.add(si);
         }
         assessSchemeIndicatorMapper.insertBatch(list);
+    }
+
+    // ---------- 第 43 课"方案院级化"新增零件（口径参照 OrgServiceImpl） ----------
+
+    /**
+     * 当前登录账号的归属学院；未归属落 -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）。
+     * 教师按用户管理里的学院；学生账号的 college_id 已由第 30 课"档案→班级→学院"同步。
+     */
+    private Long myCollegeIdOrNone() {
+        SysUser me = sysUserService.findById(StpUtil.getLoginIdAsLong());
+        return me.getCollegeId() != null ? me.getCollegeId() : EMPTY_SCOPE;
+    }
+
+    /** 当前登录者是否 admin（系统兜底角色：方案全量放行，不加学院范围） */
+    private boolean isAdminNow() {
+        return sysUserService.findRoleCodes(StpUtil.getLoginIdAsLong()).contains("admin");
+    }
+
+    /**
+     * 方案存在性 + 本院断言（第 43 课）：admin 放行；跨院按 **404 防探测**处理——
+     * 别院的方案对本院就是"不存在"，不能用 403/400 提示"该方案确实存在但你不配"（同 OrgServiceImpl.visibleCollege 口径）。
+     * 所有"方案单查/启用/计算/锁定/发布/公示"等动作先过这道闸。
+     */
+    private AssessScheme requireSchemeInCollege(Long id) {
+        AssessScheme scheme = assessSchemeMapper.findById(id);
+        if (scheme == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+        if (!isAdminNow() && !myCollegeIdOrNone().equals(scheme.getCollegeId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + id);
+        }
+        return scheme;
+    }
+
+    /**
+     * 学生学院 == 方案学院？（第 43 课打分一致性校验）
+     * 学生学院推导链：班级 → edu_class.college_id；未分班/班级异常一律 false（绝不放行）。
+     */
+    private boolean isStudentInSchemeCollege(Long classId, AssessScheme scheme) {
+        if (classId == null) {
+            return false;
+        }
+        EduClassVO clazz;
+        try {
+            clazz = eduClassService.findById(classId);
+        } catch (BusinessException e) {
+            return false;   // 班级不存在/异常：按"不在范围"处理，让调用方统一报 400
+        }
+        return clazz != null && scheme.getCollegeId() != null
+                && scheme.getCollegeId().equals(clazz.getCollegeId());
     }
 
     /** 角色闸：dean 恒放行（admin 只做系统管理，不参与业务） */

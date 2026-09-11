@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 审核入参（学院/学校两级共用）
+ * 审核入参（学院审核/学院复审两级共用）
  *
  * 层级由 reviewLevel 区分：校验谁能审、当前状态能否审、写审核记录并推进状态；
  * 目标状态由「审核层级 + 审核结论」映射决定。
@@ -19,7 +19,7 @@ public class AwardReviewCreate {
     @Min(value = 1, message = "申请ID不合法")
     private Long applicationId;
 
-    /** 审核层级（必填）：1学院 2学校 */
+    /** 审核层级（必填）：1学院审核 2学院复审 */
     @NotNull(message = "审核层级不能为空")
     @Min(value = 1, message = "审核层级不合法")
     private Integer reviewLevel;

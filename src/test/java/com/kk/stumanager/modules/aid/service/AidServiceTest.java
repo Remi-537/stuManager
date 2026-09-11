@@ -543,9 +543,9 @@ class AidServiceTest {
         BusinessException quota = assertThrows(BusinessException.class,
                 () -> aidService.review(reviewDto("aid", appIdB, 3, 1, null)));
         assertThat(quota.getMessage()).contains("名额已满");
-        // B 仍停在学校审定前
+        // B 仍停在学院复审前
         assertThat(aidApplicationMapper.findById(appIdB).getStatus())
-                .isEqualTo(AidApplicationStatus.PENDING_SCHOOL.getCode());
+                .isEqualTo(AidApplicationStatus.PENDING_FINAL.getCode());
     }
 
     // ===== 五、数据范围（第 22 课新语义） =====

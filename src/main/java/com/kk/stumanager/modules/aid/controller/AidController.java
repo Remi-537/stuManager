@@ -256,7 +256,7 @@ public class AidController {
      * 分页返回，records 为当前页的资助申请。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配（可空）；
-     *              fundItemId 资助项目筛选（可空，取值 ≥1）；status 申请状态筛选（可空，0待评议 1待学院审核 2待学校审定 3已通过 4未通过，不传=全部）；
+     *              fundItemId 资助项目筛选（可空，取值 ≥1）；status 申请状态筛选（可空，0待评议 1待学院审核 2待学院复审 3已通过 4未通过，不传=全部）；
      *              filterCollegeId 学院筛选（可空，仅前端筛选用）；filterClassId 班级筛选（可空，仅前端筛选用）；
      *              pageNum 页码（可空，默认 1，取值 ≥1）；pageSize 每页条数（可空，默认 10，取值 1~100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 AidApplicationVO（含学生姓名/项目名/金额与状态文案）；
@@ -273,7 +273,7 @@ public class AidController {
 
     // ===== 评审 =====
 
-    // 权限：需登录且拥有 aid:review:add 权限； 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学校审定由院长执行。
+    // 权限：需登录且拥有 aid:review:add 权限； 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学院复审由院长执行。
     /**
      * 提交评审
      *
@@ -281,7 +281,7 @@ public class AidController {
      *
      * @param dto 评审入参（必填）：bizType 业务类型（必填，取值 difficulty困难认定/aid资助申请，其他值 code=400）；
      *            bizId 业务对象 ID（必填，取值 ≥1，须为当前级别待评审状态）；
-     *            reviewLevel 评审级别（必填，1班级评议 2学院审核 3学校审定，须与登录角色匹配，否则 code=403）；
+     *            reviewLevel 评审级别（必填，1班级评议 2学院审核 3学院复审，须与登录角色匹配，否则 code=403）；
      *            result 评审结论（必填，1通过 0不通过）；level 认定等级（可空，仅 bizType=difficulty 且学院审核通过时使用，字典 difficulty_level：special特别困难/comparative比较困难/general一般困难，≤50 字符）；
      *            opinion 评审意见（可空，≤500 字符）
      * @return 统一返回体（data 恒为 null）；级别不足 code=403，状态非法流转/名额已满/未知业务类型 code=400

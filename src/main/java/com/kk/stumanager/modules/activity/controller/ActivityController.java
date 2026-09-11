@@ -46,12 +46,13 @@ public class ActivityController {
     /**
      * 创建活动
      *
-     * 创建后为草稿状态，学生看不到；发布后才进入可报名列表。
+     * 创建后为草稿状态，学生看不到；发布后才进入可报名列表。主办学院按发布者归属（第 43 课院级收口）。
      *
      * @param dto 活动入参（JSON 请求体，必填）：title 标题（必填，≤100 字）；category 类别（必填，1文体 2学术 3志愿 4社团 5其他）；
      *            startTime 开始时间、endTime 结束时间、signupDeadline 报名截止（三者必填，须满足 报名截止 ≤ 开始 < 结束）；
-     *            capacity 名额（可空，默认 0=不限）；content/location/remark（可空）
-     * @return 统一返回体，data 为新活动 ID；非学生管理员 code=403；时间不合法 code=400
+     *            capacity 名额（可空，默认 0=不限）；content/location/remark（可空）；
+     *            collegeId 主办学院（仅 admin 创建必填；其他角色服务端强制填本院，传了也忽略）
+     * @return 统一返回体，data 为新活动 ID；非学生管理员 code=403；时间不合法或 admin 未选主办学院 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "创建活动")
@@ -65,11 +66,11 @@ public class ActivityController {
     /**
      * 编辑活动
      *
-     * 只有草稿或报名中的活动可以编辑；把名额改到小于已报名人数会被拒绝。
+     * 只有草稿或报名中的活动可以编辑；把名额改到小于已报名人数会被拒绝。只能编辑本院活动（跨院按 404 防探测）。
      *
      * @param id  活动 ID（路径参数，必填，取值 ≥1）
-     * @param dto 活动入参（JSON 请求体，必填，字段同创建接口）
-     * @return 统一返回体（data 恒为 null）；活动不存在 code=404；状态不允许或名额小于已报名人数 code=400
+     * @param dto 活动入参（JSON 请求体，必填，字段同创建接口；collegeId 编辑时不生效，活动归属不随编辑变更）
+     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；状态不允许或名额小于已报名人数 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "编辑活动")
@@ -86,10 +87,10 @@ public class ActivityController {
     /**
      * 发布活动
      *
-     * 草稿 → 报名中：发布后学生可见并可报名；报名截止时间已过的草稿不允许发布。
+     * 草稿 → 报名中：发布后本院学生可见并可报名；报名截止时间已过的草稿不允许发布（第 43 课：只能发布本院活动）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；活动不存在 code=404；状态机不允许或截止时间已过 code=400
+     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；状态机不允许或截止时间已过 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "发布活动")
@@ -104,10 +105,10 @@ public class ActivityController {
     /**
      * 取消活动
      *
-     * 任意非终态（草稿/报名中/报名结束/进行中）都可取消；已结束或已取消的活动不能再取消。
+     * 任意非终态（草稿/报名中/报名结束/进行中）都可取消；已结束或已取消的活动不能再取消（第 43 课：只能取消本院活动）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；活动不存在 code=404；已是终态 code=400
+     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；已是终态 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "取消活动")
@@ -122,10 +123,10 @@ public class ActivityController {
     /**
      * 删除活动
      *
-     * 只有草稿可以删除（软删）；已发布的活动请用「取消活动」，否则学生的报名记录会指向不存在的活动。
+     * 只有草稿可以删除（软删）；已发布的活动请用「取消活动」，否则学生的报名记录会指向不存在的活动（第 43 课：只能删本院草稿）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；活动不存在 code=404；非草稿 code=400
+     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；非草稿 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "删除活动")
@@ -140,12 +141,12 @@ public class ActivityController {
     /**
      * 查询报名名单
      *
-     * 按报名先后升序返回，含学号/姓名/班级，供现场点名或导出使用。
+     * 按报名先后升序返回，含学号/姓名/班级，供现场点名或导出使用（第 43 课：只能看本院活动的名单）。
      *
      * @param id    活动 ID（路径参数，必填，取值 ≥1；名单只按路径上的活动查，不接受在 query 里换活动）
      * @param query 查询条件（查询参数）：keyword 学生姓名/学号模糊匹配（可空）；
      *              status 报名状态筛选（可空，1已报名 2已取消 3已签到）；pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
-     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `SignupVO`；非管理者 code=403；活动不存在 code=404
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `SignupVO`；非管理者 code=403；活动不存在或属他院 code=404
      */
     @SaCheckPermission("activity:signup:list")
     @GetMapping("/{id}/signups")
@@ -164,10 +165,11 @@ public class ActivityController {
      * 分页查询活动
      *
      * 管理者（学生管理员/管理员）能看到草稿与已取消；其余角色只能看到非草稿、非已取消的活动。
+     * 第 43 课院级收口：非 admin 一律只看"本院活动池"（admin 系统兜底看全校）。
      *
      * @param query 查询条件（查询参数，均可空）：keyword 标题模糊匹配；category 类别（1文体 2学术 3志愿 4社团 5其他）；
      *              status 状态（0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消）；pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
-     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `ActivityVO`（含类别/状态文案与发布人姓名）
+     * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `ActivityVO`（含类别/状态文案、发布人姓名与主办学院）
      */
     @SaCheckPermission("activity:list")
     @GetMapping("/page")
@@ -183,7 +185,7 @@ public class ActivityController {
      * 学生视角会额外返回 signedUp（本人是否已报名）与 mySignupStatus（本人报名状态）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体，data 为 `ActivityVO`；活动不存在或对学生不可见（草稿/已取消）code=404
+     * @return 统一返回体，data 为 `ActivityVO`；活动不存在、对学生不可见（草稿/已取消）或属他院（第 43 课防探测）code=404
      */
     @SaCheckPermission("activity:list")
     @GetMapping("/{id}")
@@ -199,9 +201,10 @@ public class ActivityController {
      * 活动报名
      *
      * 仅「报名中」且未过截止时间的活动可报名；名额满、重复报名都会被拒绝。
+     * 第 43 课院级收口：学生只能报本院活动——跨院活动按"活动不存在"返回（防探测）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；非学生 code=403；活动不存在 code=404；
+     * @return 统一返回体（data 恒为 null）；非学生 code=403；活动不存在或属他院 code=404；
      *         状态不允许/已截止/名额已满/重复报名 code=400
      */
     @SaCheckPermission("activity:signup")
@@ -220,7 +223,7 @@ public class ActivityController {
      * 取消后名额立即释放给其他学生；活动一旦开始（进行中/已结束）就不能再取消。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；非学生 code=403；未报名 code=400；活动已开始 code=400
+     * @return 统一返回体（data 恒为 null）；非学生 code=403；未报名/活动已开始 code=400；活动属他院（第 43 课防探测）code=404
      */
     @SaCheckPermission("activity:signup")
     @OperationLog(module = "活动管理", action = "取消报名")
@@ -235,7 +238,8 @@ public class ActivityController {
     /**
      * 查询我的报名
      *
-     * 只返回当前登录学生自己的报名（数据范围在 Service 内部按登录态推导，前端传什么都没用）。
+     * 只返回当前登录学生自己的报名（数据范围在 Service 内部按登录态推导，前端传什么都没用）；
+     * 第 43 课院级收口：只出现在本院活动池的报名。
      *
      * @param query 查询条件（查询参数，均可空）：keyword 活动标题模糊匹配；category 类别；status 活动状态；
      *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）

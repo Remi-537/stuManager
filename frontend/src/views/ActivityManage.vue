@@ -48,6 +48,10 @@
       <el-table-column prop="publisherName" label="发布人" width="100">
         <template #default="{ row }">{{ row.publisherName || '-' }}</template>
       </el-table-column>
+      <!-- 第43课院级收口：活动池按学院分池，列表展示主办学院（非 admin 看到的恒是自己学院，admin 跨院时才用得上这列） -->
+      <el-table-column prop="collegeName" label="学院" width="140" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.collegeName || '-' }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <el-button v-if="store.hasPerm('activity:signup:list')" link type="primary" @click="openSignups(row)">名单</el-button>
@@ -80,6 +84,14 @@
           <el-select v-model="form.category" style="width: 100%">
             <el-option v-for="(text, code) in CATEGORY_MAP" :key="code" :label="text" :value="Number(code)" />
           </el-select>
+        </el-form-item>
+        <!-- 第43课院级收口：admin 不归属任何学院（系统兜底角色），建活动必须显式选主办学院；
+             其他角色不显示这一项——服务端会强制填成发布者本院，传了也会被忽略（防越权指定别院）。 -->
+        <el-form-item v-if="isAdmin" label="主办学院" prop="collegeId">
+          <el-select v-model="form.collegeId" :disabled="!!form.id" filterable placeholder="请选择主办学院" style="width: 100%">
+            <el-option v-for="c in colleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+          </el-select>
+          <span v-if="form.id" class="tip">主办学院创建后不可变更</span>
         </el-form-item>
         <el-form-item label="地点">
           <el-input v-model="form.location" maxlength="100" placeholder="如：大学生活动中心" />
@@ -167,6 +179,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '../stores/user'
+import { collegeOptions } from '../api/college'
 import {
   createActivity, updateActivity, publishActivity, cancelActivity, deleteActivity,
   pageActivities, signupPage,
@@ -174,12 +187,20 @@ import {
 
 /**
  * 活动管理（管理端）
- * - 能看全部状态（含草稿）：后端按角色决定可见范围，管理端不做额外过滤
+ * - 能看全部状态（含草稿）：后端按角色决定可见范围（第 43 课起收口本院活动池，admin 全量），管理端不做额外过滤
  * - 按钮由权限点 + 状态机共同决定：草稿可编辑/发布/删除，非终态可取消，报名中仍可编辑
  * - 名单单独弹窗（activity:signup:list）
  */
 const store = useUserStore()
 const canManage = computed(() => store.hasPerm('activity:manage'))
+// 第43课：只有 admin 建活动时要选"主办学院"（admin 不归属学院，必须显式指定）；
+// 学生管理员等其他角色由后端强制填本院，前端不给选择器（给了也改不动，反而误导）。
+const isAdmin = computed(() => store.roles.includes('admin'))
+const colleges = ref([])
+/** 学院下拉（/options 登录即可，admin 恒有权限；照 ClassManage 的静默降级写法） */
+async function loadColleges() {
+  try { colleges.value = await collegeOptions() } catch (e) { colleges.value = [] }
+}
 
 // 与后端 ActActivityStatus / ActCategory 同口径（编码入库、文案出库，这里只是兜底展示）
 const STATUS_MAP = { 0: '草稿', 1: '报名中', 2: '报名结束', 3: '进行中', 4: '已结束', 5: '已取消' }
@@ -227,7 +248,7 @@ const saving = ref(false)
 const formRef = ref()
 const emptyForm = {
   id: null, title: '', category: 1, location: '', content: '', remark: '',
-  signupDeadline: '', startTime: '', endTime: '', capacity: 0,
+  signupDeadline: '', startTime: '', endTime: '', capacity: 0, collegeId: null,
 }
 const form = reactive({ ...emptyForm })
 const rules = {
@@ -236,6 +257,8 @@ const rules = {
   signupDeadline: [{ required: true, message: '请选择报名截止时间', trigger: 'change' }],
   startTime: [{ required: true, message: '请选择开始时间', trigger: 'change' }],
   endTime: [{ required: true, message: '请选择结束时间', trigger: 'change' }],
+  // 主办学院必填只对 admin 生效：该项用 v-if="isAdmin" 渲染，未渲染的字段不会被 validate() 校验
+  collegeId: [{ required: true, message: '请选择主办学院', trigger: 'change' }],
 }
 
 function openCreate() {
@@ -248,7 +271,7 @@ function openEdit(row) {
     id: row.id, title: row.title, category: row.category, location: row.location,
     content: row.content, remark: row.remark,
     signupDeadline: row.signupDeadline, startTime: row.startTime, endTime: row.endTime,
-    capacity: row.capacity ?? 0,
+    capacity: row.capacity ?? 0, collegeId: row.collegeId ?? null,
   })
   formVisible.value = true
 }
@@ -328,7 +351,10 @@ async function loadSignups() {
   }
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  if (isAdmin.value) loadColleges()   // 只有 admin 的建活动表单需要学院下拉，别让其他角色白发一次请求
+})
 </script>
 
 <style scoped>

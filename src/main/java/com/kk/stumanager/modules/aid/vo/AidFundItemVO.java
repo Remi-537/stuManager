@@ -24,6 +24,12 @@ public class AidFundItemVO {
     private String fundType;
     /** 学年（如 2025-2026） */
     private String academicYear;
+
+    /** 主办学院 ID（第 43 课项目院级化） */
+    private Long collegeId;
+
+    /** 主办学院名称（列表子查询回显） */
+    private String collegeName;
     /** 名额（人），0=不限 */
     private Integer quota;
     /** 人均金额（元），精确到分 */

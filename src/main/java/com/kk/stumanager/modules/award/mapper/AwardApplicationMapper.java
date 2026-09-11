@@ -44,7 +44,7 @@ public interface AwardApplicationMapper {
                        @Param("fromStatus") Integer fromStatus,
                        @Param("toStatus") Integer toStatus);
 
-    /** 某奖项下指定状态的申请（定名单时候选池：status=3 学校通过） */
+    /** 某奖项下指定状态的申请（定名单时候选池：status=3 复审通过） */
     List<AwardApplication> findByItemAndStatus(@Param("itemId") Long itemId,
                                                @Param("status") Integer status);
 

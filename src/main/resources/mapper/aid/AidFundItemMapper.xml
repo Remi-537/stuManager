@@ -6,18 +6,20 @@
          查询统一 deleted=0（软删不可见）；动态 <if> 拼条件（可空条件不拼 WHERE 子句）。 -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO aid_fund_item (item_name, fund_type, academic_year, quota, amount,
+        INSERT INTO aid_fund_item (item_name, fund_type, academic_year, college_id, quota, amount,
                                    difficulty_level, start_date, end_date, status, remark, deleted, create_time)
-        VALUES (#{itemName}, #{fundType}, #{academicYear}, #{quota}, #{amount},
+        VALUES (#{itemName}, #{fundType}, #{academicYear}, #{collegeId}, #{quota}, #{amount},
                 #{difficultyLevel}, #{startDate}, #{endDate}, 0, #{remark}, 0, #{createTime})
     </insert>
 
     <select id="findByQuery" resultType="AidFundItem">
         SELECT id, item_name, fund_type, academic_year, quota, amount,
-               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time,
+               college_id, (SELECT c.college_name FROM edu_college c WHERE c.id = aid_fund_item.college_id) AS college_name
         FROM aid_fund_item
         <where>
             deleted = 0
+            <if test="filterCollegeId != null"> AND college_id = #{filterCollegeId}</if>
             <if test="fundType != null and fundType != ''"> AND fund_type = #{fundType}</if>
             <if test="status != null"> AND status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND item_name LIKE CONCAT('%', #{keyword}, '%')</if>
@@ -30,6 +32,7 @@
         SELECT COUNT(*) FROM aid_fund_item
         <where>
             deleted = 0
+            <if test="filterCollegeId != null"> AND college_id = #{filterCollegeId}</if>
             <if test="fundType != null and fundType != ''"> AND fund_type = #{fundType}</if>
             <if test="status != null"> AND status = #{status}</if>
             <if test="keyword != null and keyword != ''"> AND item_name LIKE CONCAT('%', #{keyword}, '%')</if>
@@ -38,13 +41,13 @@
 
     <select id="findById" resultType="AidFundItem">
         SELECT id, item_name, fund_type, academic_year, quota, amount,
-               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time, college_id
         FROM aid_fund_item WHERE id = #{id} AND deleted = 0
     </select>
 
     <select id="findByIdAny" resultType="AidFundItem">
         SELECT id, item_name, fund_type, academic_year, quota, amount,
-               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time, college_id
         FROM aid_fund_item WHERE id = #{id}
     </select>
 
@@ -52,7 +55,7 @@
          必须在事务内使用；这是"读-比较-写"竞态的标准解法（对比活动报名用的是单条条件 UPDATE）。 -->
     <select id="findByIdForUpdate" resultType="AidFundItem">
         SELECT id, item_name, fund_type, academic_year, quota, amount,
-               difficulty_level, start_date, end_date, status, remark, deleted, create_time
+               difficulty_level, start_date, end_date, status, remark, deleted, create_time, college_id
         FROM aid_fund_item WHERE id = #{id} AND deleted = 0 FOR UPDATE
     </select>
 

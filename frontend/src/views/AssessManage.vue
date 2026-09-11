@@ -34,6 +34,10 @@
 
         <el-table :data="schemes" border stripe v-loading="schemeLoading">
           <el-table-column prop="name" label="方案名称" min-width="200" />
+          <!-- 第 43 课"方案院级化"：列表回显归属学院（dean/书记只会看到本院行；admin 全量） -->
+          <el-table-column prop="collegeName" label="归属学院" width="140">
+            <template #default="{ row }">{{ row.collegeName || '-' }}</template>
+          </el-table-column>
           <el-table-column prop="academicYear" label="学年" width="110" />
           <el-table-column label="学期" width="70">
             <template #default="{ row }">{{ row.term === 1 ? '上' : '下' }}</template>
@@ -218,6 +222,17 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <!-- 第 43 课"方案院级化"：仅 admin 建方案要选归属学院（系统兜底角色没有"本院"可推）；
+             教师侧（dean/secretary）后端强制本院不显示；编辑不换归属学院也不显示 -->
+        <el-row v-if="isAdmin && !schemeForm.id" :gutter="12">
+          <el-col :span="12">
+            <el-form-item label="归属学院" required>
+              <el-select v-model="schemeForm.collegeId" filterable placeholder="请选择归属学院" style="width: 100%">
+                <el-option v-for="c in filterColleges" :key="c.id" :label="c.collegeName" :value="c.id" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="打分开始" required>
@@ -302,6 +317,8 @@ import { useStudentFilters } from '../composables/useStudentFilters'
 const store = useUserStore()
 // 学生视角：本页只保留"结果查询"，方案与打分录入不对学生开放（学生走 /my-assess 只读页）
 const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
+// 第 43 课"方案院级化"：只有 admin 建方案时需要选归属学院（教师侧后端强制本院）
+const isAdmin = computed(() => store.roles.includes('admin'))
 const tab = ref('scheme')
 const saving = ref(false)
 
@@ -312,6 +329,8 @@ const schemes = ref([])
 const schemeTotal = ref(0)
 const schemeLoading = ref(false)
 const schemeQuery = reactive({ name: '', academicYear: '', term: null, status: null, pageNum: 1, pageSize: 10 })
+// 第 43 课"方案院级化"：列表按角色收敛（本院/admin 全量），前端不加学院筛选框——
+// filterCollegeId 是后端内部范围字段（@ignore），列上的"归属学院"仅作展示。
 const enabledSchemes = computed(() => schemes.value.filter(s => s.status === 1))
 
 async function loadSchemes() {
@@ -330,9 +349,9 @@ async function loadSchemes() {
 function searchSchemes() { schemeQuery.pageNum = 1; loadSchemes() }
 function resetSchemeQuery() { Object.assign(schemeQuery, { name: '', academicYear: '', term: null, status: null, pageNum: 1 }); loadSchemes() }
 
-// 方案表单 + 权重
+// 方案表单 + 权重（collegeId：第 43 课方案院级化——仅 admin 新建可选，教师侧后端强制本院）
 const schemeVisible = ref(false)
-const schemeForm = reactive({ id: null, name: '', academicYear: '', term: 1, startDate: '', endDate: '' })
+const schemeForm = reactive({ id: null, name: '', academicYear: '', term: 1, startDate: '', endDate: '', collegeId: null })
 const weights = reactive({})
 const weightSum = computed(() => Object.values(weights).filter(v => v !== undefined && v !== null).reduce((a, b) => a + Number(b || 0), 0).toFixed(2))
 
@@ -355,14 +374,14 @@ function toggleLeaf(id) {
 function recalcWeightSum() { /* computed 自动更新 */ }
 
 async function openSchemeCreate() {
-  Object.assign(schemeForm, { id: null, name: '', academicYear: '', term: 1, startDate: '', endDate: '' })
+  Object.assign(schemeForm, { id: null, name: '', academicYear: '', term: 1, startDate: '', endDate: '', collegeId: null })
   Object.keys(weights).forEach(k => delete weights[k])
   await loadTree()
   schemeVisible.value = true
 }
 
 async function openSchemeEdit(row) {
-  Object.assign(schemeForm, { id: row.id, name: row.name, academicYear: row.academicYear, term: row.term, startDate: row.startDate, endDate: row.endDate })
+  Object.assign(schemeForm, { id: row.id, name: row.name, academicYear: row.academicYear, term: row.term, startDate: row.startDate, endDate: row.endDate, collegeId: row.collegeId ?? null })
   Object.keys(weights).forEach(k => delete weights[k])
   await loadTree()
   const rows = await schemeIndicators(row.id)
@@ -374,6 +393,8 @@ async function submitScheme() {
   if (!schemeForm.name.trim()) return ElMessage.warning('请填写方案名称')
   if (!schemeForm.academicYear.trim()) return ElMessage.warning('请填写学年')
   if (!schemeForm.startDate || !schemeForm.endDate) return ElMessage.warning('请选择打分起止日期')
+  // 第 43 课"方案院级化"：admin 新建必须选学院（后端同口径 400 兜底）；教师侧不用选（强制本院）
+  if (!schemeForm.id && isAdmin.value && !schemeForm.collegeId) return ElMessage.warning('请选择归属学院')
   const indicators = Object.entries(weights).filter(([, w]) => w !== undefined && w !== null)
     .map(([indicatorId, weight]) => ({ indicatorId: Number(indicatorId), weight: Number(weight) }))
   if (!indicators.length) return ElMessage.warning('至少选择一个指标')

@@ -16,6 +16,8 @@ import java.util.List;
  *
  * 指标与权重一起提交（整批重建：编辑 = 删旧权重 + 批量插新）；
  * 启用时由 Service 校验全部叶子权重之和 = 100。
+ * 第 43 课"方案院级化"：归属学院按角色口径处理——admin 必传 collegeId；
+ * 教师（dean/secretary）忽略本字段、强制写自己账号的学院；编辑不改归属学院。
  */
 @Data
 public class AssessSchemeCreate {
@@ -45,6 +47,9 @@ public class AssessSchemeCreate {
     /** 选定的叶子指标与权重列表（必填，至少一项；权重和须为 100 才能启用） */
     @NotEmpty(message = "至少配置一个指标")
     private List<IndicatorWeight> indicators;
+
+    /** 归属学院（第 43 课；admin 新建必填，教师侧忽略此字段——强制本院） */
+    private Long collegeId;
 
     /**
      * 指标-权重行（内嵌载体：方案细节的行级字段）。

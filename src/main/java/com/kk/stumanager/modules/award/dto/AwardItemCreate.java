@@ -52,6 +52,9 @@ public class AwardItemCreate {
     @Size(max = 20, message = "评选学年最长 20 个字符")
     private String academicYear;
 
+    /** 主办学院（可空：院长/书记建奖自动落本院；admin 必传，否则 400） */
+    private Long collegeId;
+
     /** 申报开始日期（必填，格式 yyyy-MM-dd） */
     @NotNull(message = "申报开始日期不能为空")
     private LocalDate applyStart;

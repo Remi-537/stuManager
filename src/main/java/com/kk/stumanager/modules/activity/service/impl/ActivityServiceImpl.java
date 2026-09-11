@@ -18,7 +18,10 @@ import com.kk.stumanager.modules.activity.service.ActivityService;
 import com.kk.stumanager.modules.activity.vo.ActivityVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
+import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.student.vo.EduClassVO;
+import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;   // 你写 signup() 时会用到
@@ -29,7 +32,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 活动业务实现类（第 32 课）。
+ * 活动业务实现类（第 32 课；第 43 课院级收口：全校活动池 → 本院活动池）。
  *
  * 【本课你要自己写的三个方法】publish / signup / cancelSignup ——
  * 方法体里给了分步说明，照着填即可；写完后把 ActivityServiceTest 里三个用例的
@@ -39,6 +42,11 @@ import java.util.List;
  * ① 状态机集中在 ActActivityStatus 枚举的转移表里，Service 只"问"不"判断"；
  * ② 名额控制压进一条原子 UPDATE（见 ActActivityMapper.increaseSignupCountIfAvailable），
  *    而不是"先查再改"。
+ *
+ * 【第 43 课新增的院级口径】（与第 29/35/36 课的角色模型完全一致）
+ * ① 写入：college_id 取发布者学院；admin 例外（不归属学院，DTO 必传 collegeId）；
+ * ② 读取：applyScope 把非 admin 一律收进本院活动池；
+ * ③ 动作：角色闸之外再用 assertCollegeScope 复核数据范围，跨院按 404 防探测。
  */
 @Slf4j
 @Service
@@ -47,19 +55,25 @@ public class ActivityServiceImpl implements ActivityService {
     /** 能管理活动的角色（admin 在 isManager 里恒放行，不重复列） */
     private static final List<String> MANAGER_ROLES = List.of("student_admin");
 
+    /** 空数据范围哨兵值（同 OrgServiceImpl 口径）：拿不到学院时落这里，任何真实 college_id 都不等于它（"本院"退化为"零行"，绝不退化成"全院"） */
+    private static final long EMPTY_SCOPE = -1L;
+
     private final ActActivityMapper actActivityMapper;
     private final ActSignupMapper actSignupMapper;
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
+    private final EduClassService eduClassService;
 
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
                                SysUserService sysUserService,
-                               StuStudentService stuStudentService) {
+                               StuStudentService stuStudentService,
+                               EduClassService eduClassService) {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
         this.sysUserService = sysUserService;
         this.stuStudentService = stuStudentService;
+        this.eduClassService = eduClassService;
     }
 
     // =======================================================================
@@ -86,13 +100,16 @@ public class ActivityServiceImpl implements ActivityService {
         a.setCapacity(dto.getCapacity() == null ? 0 : dto.getCapacity());
         a.setStatus(ActActivityStatus.DRAFT.getCode());   // 状态只能从草稿起步
         a.setPublisherId(uid);
+        // 第43课院级收口：主办学院取发布者学院（admin 例外须显式传）。这是"活动归谁"的唯一真相来源，
+        // 前端传不传、传什么都不能越过它——否则 dean 就能把活动挂到别的学院去（越权指定）。
+        a.setCollegeId(resolvePublishCollege(uid, sysUserService.findRoleCodes(uid), dto.getCollegeId()));
         a.setRemark(dto.getRemark());
         a.setCreateTime(LocalDateTime.now());
         actActivityMapper.insert(a);
         return a.getId();
     }
 
-    /** 分页查询：按角色自动决定可见范围（管理者看全部含草稿；其余人只看非草稿非已取消） */
+    /** 分页查询：先按第43课收口到本院活动池，再按角色决定状态可见性（管理者含草稿；其余只看非草稿非已取消） */
     @Override
     public PageResult<ActivityVO> page(ActivityQuery query) {
         Long uid = StpUtil.getLoginIdAsLong();
@@ -101,6 +118,7 @@ public class ActivityServiceImpl implements ActivityService {
             // 学生 / 管理岗（只读）统一走"学生可见范围"：status IN (1,2,3,4)
             query.setStudentVisibleOnly(true);
         }
+        applyScope(query, uid, roles);   // 学院数据范围：admin 全量，其他一律本院
         applyPaging(query);
         long total = actActivityMapper.findCountByQuery(query);
         List<ActivityVO> records = actActivityMapper.findByQuery(query);
@@ -121,6 +139,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (!isManager(roles) && (st == ActActivityStatus.DRAFT || st == ActActivityStatus.CANCELED)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
+        // 第43课院级收口：跨院活动同样按"活动不存在"处理（防探测，口径与上面一致）
+        assertCollegeScope(uid, id, vo.getCollegeId());
         fillTexts(vo);
 
         // 学生视角：回显"我报名了吗、什么状态"（管理视角不填，保持 null）
@@ -151,7 +171,8 @@ public class ActivityServiceImpl implements ActivityService {
         // 【分步说明】
         // 第 1 步｜角色闸：requireManager(StpUtil.getLoginIdAsLong());
         //          少了这一步，任何登录用户都能发布活动。
-        requireManager(StpUtil.getLoginIdAsLong());
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);
         // 第 2 步｜取实体：ActActivity a = actActivityMapper.findByIdAny(id);
         //          a == null → throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id)
         //          （为什么用 findByIdAny 而不是 findById？后者返回的是 VO，
@@ -160,6 +181,9 @@ public class ActivityServiceImpl implements ActivityService {
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
+        // 第 2.5 步｜第43课院级收口（踩坑 #22：过了功能权限 ≠ 能动别人学院的数据）：
+        //            只能发布本院活动；跨院按"活动不存在"404 处理（防探测）
+        assertCollegeScope(uid, id, a.getCollegeId());
         // 第 3 步｜状态机校验（本课核心，务必用枚举而不是 if (status == 0)）：
         //          ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
         //          if (!cur.canTransitTo(ActActivityStatus.OPEN)) {
@@ -196,11 +220,14 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional
     public void update(Long id, ActivityCreate dto) {
-        requireManager(StpUtil.getLoginIdAsLong());
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);
         ActActivity old = actActivityMapper.findByIdAny(id);
         if (old == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
+        // 第43课院级收口：只能编辑本院活动（跨院 404 防探测）
+        assertCollegeScope(uid, id, old.getCollegeId());
         ActActivityStatus st = ActActivityStatus.of(old.getStatus());
         if (st != ActActivityStatus.DRAFT && st != ActActivityStatus.OPEN) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿或报名中的活动可以编辑");
@@ -225,6 +252,7 @@ public class ActivityServiceImpl implements ActivityService {
         upd.setSignupDeadline(dto.getSignupDeadline());
         upd.setCapacity(newCapacity);
         upd.setRemark(dto.getRemark());
+        // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准
         actActivityMapper.update(upd);
     }
 
@@ -232,11 +260,14 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional
     public void cancel(Long id) {
-        requireManager(StpUtil.getLoginIdAsLong());
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);
         ActActivity a = actActivityMapper.findByIdAny(id);
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
+        // 第43课院级收口：只能取消本院活动（跨院 404 防探测）
+        assertCollegeScope(uid, id, a.getCollegeId());
         ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
         if (!cur.canTransitTo(ActActivityStatus.CANCELED)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许取消");
@@ -248,11 +279,14 @@ public class ActivityServiceImpl implements ActivityService {
     @Override
     @Transactional
     public void delete(Long id) {
-        requireManager(StpUtil.getLoginIdAsLong());
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);
         ActActivity a = actActivityMapper.findByIdAny(id);
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
+        // 第43课院级收口：只能删本院草稿（跨院 404 防探测）
+        assertCollegeScope(uid, id, a.getCollegeId());
         if (ActActivityStatus.of(a.getStatus()) != ActActivityStatus.DRAFT) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿活动可以删除；已发布的活动请使用取消");
         }
@@ -296,6 +330,9 @@ public class ActivityServiceImpl implements ActivityService {
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
         }
+        // 第 2.5 步｜第43课院级收口：学生只能报本院活动。
+        //            跨院一律 404"活动不存在"——连"这个活动存在但不让你报"都不透露（防探测）。
+        assertCollegeScope(uid, activityId, a.getCollegeId());
         // 第 3 步｜状态校验：只有"报名中"能报名。
         //          ActActivityStatus st = ActActivityStatus.of(a.getStatus());
         //          if (st != ActActivityStatus.OPEN) → 400 "活动当前状态（xxx）不可报名"
@@ -442,6 +479,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
         }
+        // 第 3 步之后｜第43课院级收口：取消报名同样复核数据范围（踩坑 #22，功能闸之外动作也要过院级闸）
+        assertCollegeScope(uid, activityId, a.getCollegeId());
         ActActivityStatus st = ActActivityStatus.of(a.getStatus());
         if (st == ActActivityStatus.ONGOING || st == ActActivityStatus.FINISHED){
             throw new BusinessException(ErrorCode.BAD_REQUEST, "活动已开始，无法取消报名");
@@ -487,13 +526,17 @@ public class ActivityServiceImpl implements ActivityService {
     /** 报名名单（管理者）：activityId 必传，分页返回学号/姓名/班级 */
     @Override
     public PageResult<SignupVO> signupPage(SignupQuery query) {
-        requireManager(StpUtil.getLoginIdAsLong());
+        Long uid = StpUtil.getLoginIdAsLong();
+        requireManager(uid);
         if (query.getActivityId() == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请指定活动");
         }
-        if (actActivityMapper.findByIdAny(query.getActivityId()) == null) {
+        ActActivity a = actActivityMapper.findByIdAny(query.getActivityId());
+        if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + query.getActivityId());
         }
+        // 第43课院级收口：名单是管理动作，同样只能看本院活动的名单（跨院 404 防探测）
+        assertCollegeScope(uid, query.getActivityId(), a.getCollegeId());
         int pageNum = (query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
         int pageSize = (query.getPageSize() == null || query.getPageSize() < 1) ? 10 : Math.min(query.getPageSize(), 100);
         query.setPageNum(pageNum);
@@ -519,6 +562,7 @@ public class ActivityServiceImpl implements ActivityService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "当前账号没有学生档案");
         }
         query.setStudentId(stu.getId());     // 数据范围：只查自己的报名，不接受前端传 studentId
+        applyScope(query, uid, roles);       // 第43课院级收口：浏览范围同样限本院活动池
         applyPaging(query);
 
         long total = actActivityMapper.findCountBySignupStudent(query);
@@ -552,6 +596,73 @@ public class ActivityServiceImpl implements ActivityService {
     private void requireManager(Long userId) {
         if (!isManager(sysUserService.findRoleCodes(userId))) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生管理员可管理活动");
+        }
+    }
+
+    /**
+     * 推出操作人所属学院（第43课院级收口，链路参照 OrgServiceImpl / StuStudentServiceImpl）。
+     *
+     * <p>学生 / 学生管理员：本人档案所在班级的学院（stu_student → edu_class.college_id，班级链是"学籍真相"）；
+     * 教师岗（dean/secretary/counselor 等，无学生档案）：sys_user.college_id（管理员在用户编辑里维护）；
+     * 两边都拿不到 → EMPTY_SCOPE（-1，恒不匹配）。
+     * 【踩坑 #22】"空范围"绝不能退化成"全范围"，所以这里宁可给 -1 也不给 null。
+     */
+    private Long resolveCollegeOf(Long userId) {
+        StuStudent stu = stuStudentService.findByUserId(userId);
+        if (stu != null && stu.getClassId() != null) {
+            EduClassVO clazz = eduClassService.findById(stu.getClassId());
+            if (clazz != null && clazz.getCollegeId() != null) {
+                return clazz.getCollegeId();
+            }
+        }
+        SysUser me = sysUserService.findById(userId);
+        if (me != null && me.getCollegeId() != null) {
+            return me.getCollegeId();
+        }
+        return EMPTY_SCOPE;
+    }
+
+    /**
+     * 发布时确定主办学院（第43课）：admin 不归属任何学院，必须显式传（系统兜底场景）；
+     * 其他角色一律强制本院、dto 传什么都忽略——否则 stuadmin 就能把活动挂到别的学院去（越权指定）。
+     */
+    private Long resolvePublishCollege(Long uid, List<String> roles, Long dtoCollegeId) {
+        if (roles.contains("admin")) {
+            if (dtoCollegeId == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择主办学院");
+            }
+            return dtoCollegeId;
+        }
+        Long mine = resolveCollegeOf(uid);
+        if (mine == EMPTY_SCOPE) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前账号未归属学院，无法确定主办学院");
+        }
+        return mine;
+    }
+
+    /**
+     * 读范围（第43课院级收口）：admin = 系统兜底看全量；其余角色（院长/书记/学生管理员/学生/管理岗）
+     * 一律收进"本院活动池"。写入 query.filterCollegeId 后由 XML 拼 AND a.college_id = #{...}。
+     */
+    private void applyScope(ActivityQuery query, Long uid, List<String> roles) {
+        if (roles.contains("admin")) {
+            return;
+        }
+        query.setFilterCollegeId(resolveCollegeOf(uid));
+    }
+
+    /**
+     * 写路径/管理动作的数据范围复核（第43课；踩坑 #22：过了角色闸 ≠ 能动别院的数据）。
+     *
+     * <p>admin 放行；其他角色要求"活动主办学院 = 操作人学院"。不一致返回 404 而不是 403
+     * ——与"活动不存在"同口径，别让外人通过状态码探测别院有没有这场活动。
+     */
+    private void assertCollegeScope(Long userId, Long activityId, Long activityCollegeId) {
+        if (sysUserService.findRoleCodes(userId).contains("admin")) {
+            return;
+        }
+        if (!resolveCollegeOf(userId).equals(activityCollegeId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
         }
     }
 

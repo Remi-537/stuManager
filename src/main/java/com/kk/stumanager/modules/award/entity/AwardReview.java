@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  *
  * 【为什么不用一张通用 review 表给 aid/disc/award 共用？】
  *   理论可行（biz_type + biz_id），但三个模块的审核层级语义不同
- *   （aid 是评议/审核，award 是学院/学校，disc 是审议/审批），
+ *   （aid 是评议/审核，award 是学院审核/学院复审，disc 是审议/审批），
  *   强行共用会让字段含义变模糊（level 到底指什么？）。
  *   现阶段各模块独立表 + 统一的"只增不改"约束，是更稳的工程选择。
  */
@@ -27,7 +27,7 @@ public class AwardReview {
     /** 申请ID（→award_application.id） */
     private Long applicationId;
 
-    /** 审核层级：1学院 2学校 */
+    /** 审核层级：1学院审核 2学院复审 */
     private Integer reviewLevel;
 
     /** 审核人用户ID（→sys_user.id，审计） */

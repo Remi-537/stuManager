@@ -10,10 +10,10 @@ import com.kk.stumanager.modules.activity.vo.SignupVO;
 /**
  * 活动业务接口
  *
- * 三类角色三种视角：
- * - 管理者（admin / student_admin）：看全部（含草稿），可创建/发布/编辑/取消/删除/看名单
- * - 管理岗（dean / secretary / counselor）：只读浏览，看不到草稿与已取消
- * - 学生（student）：只看非草稿非已取消的活动，可报名/取消/查看本人报名
+ * 三类角色三种视角（第 43 课起统一收口到"本院活动池"，admin 为系统兜底例外）：
+ * - 管理者（admin / student_admin）：admin 看全校；学生管理员看本院全部状态（含草稿）；均可创建/发布/编辑/取消/删除/看名单
+ * - 管理岗（dean / secretary / counselor）：只读浏览本院活动，看不到草稿与已取消
+ * - 学生（student）：只看本院非草稿、非已取消的活动，可报名/取消/查看本人报名
  */
 public interface ActivityService {
 

@@ -57,6 +57,12 @@ public class ActivityVO {
     /** 发布人姓名。联表带出，未关联时为 null */
     private String publisherName;
 
+    /** 主办学院 ID（第43课院级收口：非 admin 列表/详情恒为本学院） */
+    private Long collegeId;
+
+    /** 主办学院名称（联表 edu_college 带出，未关联时为 null） */
+    private String collegeName;
+
     /** 备注 */
     private String remark;
 

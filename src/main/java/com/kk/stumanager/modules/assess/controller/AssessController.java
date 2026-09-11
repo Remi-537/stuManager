@@ -113,16 +113,17 @@ public class AssessController {
 
     // ===== 测评方案 =====
 
-    // 权限：需登录且拥有 assess:scheme:list 权限。
+    // 权限：需登录且拥有 assess:scheme:list 权限；第 43 课起列表按学院收敛（dean/书记/学生侧本院，admin 全量）。
     /**
      * 分页查询测评方案
      *
-     * 方案全院统一，无数据范围限制。
+     * 第 43 课"方案院级化"：方案不再是全院统一公共信息——dean/secretary/学生侧只见本院方案，
+     * admin 系统兜底全量；归属学院为 Service 内部条件（filterCollegeId），前端不可传。
      *
      * @param query 查询条件（全部可空）：name 方案名称模糊、academicYear 学年（如 2025-2026）、
      *              term 学期 1上 2下、status 状态 0草稿 1启用 2锁定、
      *              pageNum 页码（小于 1 时按 1 处理）、pageSize 每页条数（默认 10，上限 100）
-     * @return 统一返回体，data 为 {total, records}，records 为测评方案（含学年/学期/状态/起止日期）
+     * @return 统一返回体，data 为 {total, records}，records 为测评方案（含学年/学期/状态/起止日期/归属学院 collegeId+collegeName）
      */
     @SaCheckPermission("assess:scheme:list")
     @GetMapping("/scheme/page")
@@ -133,16 +134,19 @@ public class AssessController {
         return Result.success(assessService.schemePage(query));
     }
 
-    // 权限：需登录且拥有 assess:scheme:manage 权限（院长）。
+    // 权限：需登录且拥有 assess:scheme:manage 权限（院长；admin 系统兜底可建指定学院）。
     /**
      * 新建测评方案
      *
      * 新建后为草稿态，同时批量写入指标权重。
+     * 第 43 课"方案院级化"：教师（dean/secretary）强制落自己账号的归属学院；
+     * admin 必须传 collegeId（缺失 code=400"请选择归属学院"）；编辑不换归属学院。
      *
      * @param dto 方案入参：name 方案名称（必填，≤100 字）、
      *            academicYear 学年（必填，如 2025-2026）、term 学期 1上 2下（必填）、
      *            startDate 打分开始日期（必填，yyyy-MM-dd）、endDate 打分截止日期（必填，yyyy-MM-dd）、
-     *            indicators 指标权重列表（必填，至少一项；每项 indicatorId 叶子指标ID + weight 权重，须大于 0）
+     *            indicators 指标权重列表（必填，至少一项；每项 indicatorId 叶子指标ID + weight 权重，须大于 0）、
+     *            collegeId 归属学院（admin 必填；教师侧忽略，强制本院）
      * @return 统一返回体，data 为新方案 ID
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -158,10 +162,10 @@ public class AssessController {
     /**
      * 编辑测评方案
      *
-     * 仅草稿态可编辑；编辑时清空旧权重后整批重建。
+     * 仅草稿态可编辑且限本院方案（跨院 code=404 防探测，第 43 课）；编辑时清空旧权重后整批重建。
      *
-     * @param id  方案 ID（路径参数，必填，≥1；须为草稿态）
-     * @param dto 方案入参，字段同新建；indicators 指标权重列表（整批替换，不能为空）
+     * @param id  方案 ID（路径参数，必填，≥1；须为本院草稿态）
+     * @param dto 方案入参，字段同新建；indicators 指标权重列表（整批替换，不能为空）；collegeId 编辑不生效
      * @return 统一返回体（data 恒为 null）；方案不存在/非草稿 code=400
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -180,9 +184,9 @@ public class AssessController {
     /**
      * 查询方案权重明细
      *
-     * 用于编辑回显与详情展示。
+     * 用于编辑回显与详情展示。第 43 课：先过本院闸，别院方案按 404 防探测。
      *
-     * @param id 方案 ID（路径参数，必填，≥1）
+     * @param id 方案 ID（路径参数，必填，≥1；限本院；admin 全量）
      * @return 统一返回体，data 为权重行列表（指标ID/名称/编码/权重）
      */
     @SaCheckPermission("assess:scheme:list")
@@ -198,9 +202,9 @@ public class AssessController {
     /**
      * 启用测评方案
      *
-     * 草稿→启用；要求全部叶子权重之和为 100，且打分截止日晚于当天。
+     * 本院草稿→启用（跨院 404 防探测，第 43 课）；要求全部叶子权重之和为 100，且打分截止日晚于当天。
      *
-     * @param id 方案 ID（路径参数，必填，≥1；须为草稿态）
+     * @param id 方案 ID（路径参数，必填，≥1；须为本院草稿态）
      * @return 统一返回体（data 恒为 null）；非草稿/权重和≠100/已过截止日 code=400
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -217,9 +221,9 @@ public class AssessController {
     /**
      * 计算测评总分与排名
      *
-     * 仅启用态且打分已截止时执行；清空旧结果后全量重算，事务包裹。
+     * 仅本院启用态且打分已截止时执行（跨院 404 防探测，第 43 课）；清空旧结果后全量重算，事务包裹。
      *
-     * @param id 方案 ID（路径参数，必填，≥1；须为启用态且打分已截止）
+     * @param id 方案 ID（路径参数，必填，≥1；须为本院启用态且打分已截止）
      * @return 统一返回体（data 恒为 null）；状态不符/未截止 code=400
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -236,9 +240,9 @@ public class AssessController {
     /**
      * 锁定测评方案
      *
-     * 启用→锁定，须已计算；锁定后禁止打分与重算。
+     * 本院启用→锁定，须已计算（跨院 404 防探测，第 43 课）；锁定后禁止打分与重算。
      *
-     * @param id 方案 ID（路径参数，必填，≥1；须为启用态且已计算）
+     * @param id 方案 ID（路径参数，必填，≥1；须为本院启用态且已计算）
      * @return 统一返回体（data 恒为 null）；未计算/状态不符 code=400
      */
     @SaCheckPermission("assess:scheme:manage")
@@ -278,6 +282,7 @@ public class AssessController {
      * 导入打分数据
      *
      * Excel 按学号+指标编码逐行 upsert；坏行只记录错误，不影响好行。
+     * 第 43 课：跨院学生行按坏行记「该生不在本方案的学院范围内」（与逐行打分同规则）。
      *
      * @param schemeId 测评方案 ID（表单参数，必填，≥1；须为启用中且处于打分窗口期内）
      * @param file     打分 Excel 文件（multipart/form-data 文件字段，必填；列顺序见模板，
@@ -302,11 +307,12 @@ public class AssessController {
      * 提交打分
      *
      * 窗口期内可重复提交，重复提交按 upsert 覆盖旧分。
+     * 第 43 课：学生学院须等于方案归属学院（方案院级化后跨院打分 400）。
      *
      * @param dto 打分入参：schemeId 方案ID（必填）、studentId 学生档案ID（必填）、
      *            indicatorId 叶子指标ID（必填）、scorerType 评分人类型 1自评 2班评 3辅导员评（必填）、
      *            score 分值（必填，≥0 且不超过指标满分）、remark 评分备注（可空，≤500 字）
-     * @return 统一返回体（data 恒为 null）；不在窗口期/越权/指标不属于方案 code=400
+     * @return 统一返回体（data 恒为 null）；不在窗口期/越权/指标不属于方案/学生跨院 code=400
      */
     @SaCheckPermission("assess:record:add")
     @OperationLog(module = "综合素质测评", action = "打分")
@@ -365,9 +371,9 @@ public class AssessController {
     /**
      * 发布测评结果
      *
-     * 草稿→已发布，方案级批量；学生对本人可见自此开始。
+     * 草稿→已发布，方案级批量；学生对本人可见自此开始。第 43 课：限本院方案（跨院 404 防探测）。
      *
-     * @param id 方案 ID（路径参数，必填，≥1；结果须已计算）
+     * @param id 方案 ID（路径参数，必填，≥1；须为本院方案且结果已计算）
      * @return 统一返回体（data 恒为 null）；未计算/状态不符 code=400
      */
     @SaCheckPermission("assess:result:publish")
@@ -384,9 +390,9 @@ public class AssessController {
     /**
      * 公示测评结果
      *
-     * 已发布→已公示，方案级批量，为终态。
+     * 已发布→已公示，方案级批量，为终态。第 43 课：限本院方案（跨院 404 防探测）。
      *
-     * @param id 方案 ID（路径参数，必填，≥1；结果须已发布）
+     * @param id 方案 ID（路径参数，必填，≥1；须为本院方案且结果已发布）
      * @return 统一返回体（data 恒为 null）；未发布/状态不符 code=400
      */
     @SaCheckPermission("assess:result:publish")

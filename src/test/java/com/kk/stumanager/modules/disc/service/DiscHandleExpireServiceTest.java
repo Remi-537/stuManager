@@ -265,7 +265,9 @@ class DiscHandleExpireServiceTest {
         q.setPageSize(100);
         PageResult<DiscAppealVO> page = discService.appealPage(q);
         assertThat(page.getRecords()).anyMatch(v -> v.getId().equals(appealId));
-        assertThat(page.getRecords()).allMatch(v -> v.getStudentId().equals(p.student().studentId()));
+        // 断言"范围=本院"而不是"列表里只有我"——库里存在其他用例/人工演示产生的本院申诉，
+        // 旧写法 allMatch(等于本次学生) 对无关数据没有免疫力（正确语义：出现的每一行都属于本院班级）。
+        assertThat(page.getRecords()).allMatch(v -> v.getClassName() != null && v.getClassName().contains("软件工程"));
     }
 
     @Test

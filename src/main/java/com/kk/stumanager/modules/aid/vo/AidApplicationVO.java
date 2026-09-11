@@ -40,7 +40,7 @@ public class AidApplicationVO {
     private BigDecimal amount;
     /** 申请理由（≤1000 字符） */
     private String reason;
-    /** 资助申请状态（0待评议 1待学院审核 2待学校审定 3已通过 4未通过） */
+    /** 资助申请状态（0待评议 1待学院审核 2待学院复审 3已通过 4未通过） */
     private Integer status;
 
     /** 资助申请状态文案（如 待评议） */
