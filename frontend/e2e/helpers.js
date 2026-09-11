@@ -40,7 +40,7 @@ export const MENUS = {
 
 /** 每个角色"应该看到"的菜单集合（与 docs/10 第 4.1 节矩阵一致；第 35 课补组织菜单） */
 export const EXPECTED_MENUS = {
-  admin: ['用户管理', '角色管理', '菜单权限', '系统设置', '学院管理', '专业管理', '班级管理', '学生管理',
+  admin: ['用户管理', '角色管理', '菜单权限', '学院管理', '专业管理', '班级管理', '学生管理',
     '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理',
     '活动管理', '社团与学生会', '我的组织', '重点建档', '征兵管理', '媒体信息管理', '就业升学管理', '我的消息'],
   dean: ['学生管理', '请假审批', '违纪管理', '资助管理', '党团管理', '综合素质测评', '评奖评优', '危机处理',
@@ -79,8 +79,20 @@ export async function loginAs(browser, role) {
   return { context, page }
 }
 
-/** 当前页面左侧菜单文案（去掉 emoji，只留中文） */
+/**
+ * 当前页面左侧菜单文案（去掉 emoji，只留中文）。
+ * 第 42 课：侧栏出现「系统管理」折叠子菜单——子项要等展开才挂载进 DOM，
+ * 所以采集前把未展开的折叠组点开（textContent 本身不受可见性影响，无需等动画）。
+ */
 export async function menuLabels(page) {
+  const groups = page.locator('.menu .el-sub-menu')
+  const n = await groups.count()
+  for (let i = 0; i < n; i++) {
+    const inner = groups.nth(i).locator('> .el-menu')
+    if (!(await inner.isVisible().catch(() => false))) {
+      await groups.nth(i).locator('> .el-sub-menu__title').click()
+    }
+  }
   const raw = await page.locator('.menu .el-menu-item').allTextContents()
   return raw.map((t) => t.replace(/[^\u4e00-\u9fa5]/g, '')).filter(Boolean)
 }

@@ -3,14 +3,7 @@
     <el-aside width="210px" class="aside">
       <div class="logo">学工管理系统</div>
       <el-menu :default-active="$route.path" router class="menu">
-        <el-menu-item v-if="store.hasPerm('system:user:list')" index="/user">👤 用户管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:role:list')" index="/role">🛡️ 角色管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:role:assign')" index="/menu">📚 菜单权限</el-menu-item>
-        <!-- 系统设置：数据字典/参数配置/操作日志三个页签合一；入口沿用 system:dict:list（当前仅 admin 持有） -->
-        <el-menu-item v-if="store.hasPerm('system:dict:list')" index="/settings">⚙️ 系统设置</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
+        <!-- 系统类入口收进底部「系统管理」折叠组（第 42 课）；顶部只留日常业务 -->
         <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 {{ isStudent ? '我的信息' : '学生管理' }}</el-menu-item>
         <!-- isStudent 已包含 student_admin（学生管理员 = 学生，第 29 课口径）；不要写 roles.includes('student')，那会漏掉学生管理员 -->
         <el-menu-item v-if="store.hasPerm('leave:apply') && isStudent" index="/leave">📝 我的请假</el-menu-item>
@@ -35,6 +28,20 @@
         <el-menu-item v-if="store.hasPerm('employment:fill') && isStudent" index="/employment">💼 就业升学填报</el-menu-item>
         <el-menu-item v-if="store.hasPerm('employment:list') && !isStudent" index="/employment-admin">💼 就业升学管理</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
+        <!--
+          系统管理折叠组（第 42 课）：钉在所有入口最下方，点击展开。
+          子项与 sys_menu 里 id=1「系统管理」的 C 类子菜单对齐（用户/角色/菜单权限/学院/专业/班级）。
+          字典/参数/日志的独立管理页已下线（内容用不到），后端接口与权限点原样保留。
+        -->
+        <el-sub-menu v-if="showSysGroup" index="sys-manage">
+          <template #title>🔧 系统管理</template>
+          <el-menu-item v-if="store.hasPerm('system:user:list')" index="/user">👤 用户管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system:role:list')" index="/role">🛡️ 角色管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system:role:assign')" index="/menu">📚 菜单权限</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
 
@@ -68,6 +75,11 @@ const store = useUserStore()
 
 // 学生视角（含学生管理员，第 29 课口径：学生管理员 = 学生）：菜单文案切换为"我的信息/我的违纪/我的党团/我的综测"
 const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
+
+// 系统管理折叠组的显隐：只要持有任意一个子项权限就显示（一个都没有时不留空壳）
+const showSysGroup = computed(() =>
+  ['system:user:list', 'system:role:list', 'system:role:assign',
+    'system:college:list', 'system:major:list', 'system:class:list'].some((p) => store.hasPerm(p)))
 
 // ===== 未读消息角标：进入布局拉一次 + 每 30 秒轮询（轻量方案，足够教学场景） =====
 const unread = ref(0)
