@@ -6,6 +6,8 @@
         <el-menu-item v-if="store.hasPerm('system:user:list')" index="/user">👤 用户管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:role:list')" index="/role">🛡️ 角色管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:role:assign')" index="/menu">📚 菜单权限</el-menu-item>
+        <!-- 系统设置：数据字典/参数配置/操作日志三个页签合一；入口沿用 system:dict:list（当前仅 admin 持有） -->
+        <el-menu-item v-if="store.hasPerm('system:dict:list')" index="/settings">⚙️ 系统设置</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:college:list')" index="/college">🏛️ 学院管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:major:list')" index="/major">🎓 专业管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:class:list')" index="/class">🏫 班级管理</el-menu-item>
@@ -25,6 +27,13 @@
         <!-- 组织：管理端看"社团与学生会"（树+成员+审批），学生端在"我的组织"看身份与申请 -->
         <el-menu-item v-if="store.hasPerm('org:list')" index="/org">🎭 社团与学生会</el-menu-item>
         <el-menu-item v-if="store.hasPerm('org:my')" index="/my-org">👥 我的组织</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('keyed:case:list') && !isStudent" index="/keyed">📌 重点建档</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('enlist:apply') && isStudent" index="/enlist">🎖️ 我的应征</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('enlist:record:list') && !isStudent" index="/enlist-admin">🎖️ 征兵管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('media:info:my') && isStudent" index="/media">📱 我的媒体信息</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('media:info:list') && !isStudent" index="/media-admin">📱 媒体信息管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('employment:fill') && isStudent" index="/employment">💼 就业升学填报</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('employment:list') && !isStudent" index="/employment-admin">💼 就业升学管理</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
       </el-menu>
     </el-aside>

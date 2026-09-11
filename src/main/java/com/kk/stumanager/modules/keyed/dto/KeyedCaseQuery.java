@@ -1,0 +1,65 @@
+package com.kk.stumanager.modules.keyed.dto;
+
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * 重点建档分页查询条件
+ *
+ * 数据权限：collegeId / classIds 由 Service 按当前登录角色自动填充
+ * （院长/书记本院、辅导员本班；学生等其他角色不可见），前端不传；
+ * 前端做筛选请用 filterCollegeId / filterClassId，避免被数据权限覆盖。
+ */
+@Data
+public class KeyedCaseQuery {
+
+    /** 关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他；null=全部 */
+    private Integer category;
+
+    /** 关注等级：1一般 2重点 3紧急；null=全部 */
+    private Integer level;
+
+    /** 状态：0在档 1已解除；null=全部 */
+    private Integer status;
+
+    /** 关键字模糊匹配：学生姓名/建档原因；null=不限 */
+    private String keyword;
+
+    // ===== 以下为 Service 内部字段（数据权限范围条件） =====
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：本院数据范围
+     *
+     * @ignore
+     */
+    private Long collegeId;
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：本班数据范围
+     *
+     * @ignore
+     */
+    private List<Long> classIds;
+
+    /** 页码，默认 1；小于 1 时按 1 处理 */
+    private Integer pageNum;
+
+    /** 每页条数，默认 10，上限 100 */
+    private Integer pageSize;
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：分页偏移量
+     *
+     * @ignore
+     */
+    private Long offset;
+
+    // ===== 前端筛选条件（与数据范围字段分开命名，避免被数据权限覆盖） =====
+
+    /** 学院筛选；null=全部（不受数据权限影响） */
+    private Long filterCollegeId;
+
+    /** 班级筛选；null=全部（不受数据权限影响） */
+    private Long filterClassId;
+}

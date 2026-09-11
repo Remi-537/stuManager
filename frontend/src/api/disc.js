@@ -31,3 +31,11 @@ export const approveRemove = (id, data) => http.put(`/disc/remove/${id}/approve`
 
 /** 学生下拉数据源（建档对话框选学生用） */
 export const pageStudents = (params) => http.get('/student/page', { params })
+
+// ===== 学生端 =====
+
+/** 学生提交申诉（disc:appeal:add） */
+export const submitAppeal = (data) => http.post('/disc/appeal', data)
+
+/** 学生申请解除处分（disc:remove:add） */
+export const submitRemoveApply = (data) => http.post('/disc/remove', data)

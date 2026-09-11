@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.keyed.mapper.KeyedStudentMapper">
+
+    <!-- 第 37 课：重点建档 Mapper XML。
+         与危机事件同构：列表/计数共用 <sql id="scope"> 片段，
+         class_id/college_id 冗余列直接做范围过滤（不 JOIN 学生表算范围）。 -->
+
+    <sql id="scope">
+        AND k.deleted = 0
+        <if test="category != null"> AND k.category = #{category}</if>
+        <if test="level != null"> AND k.level = #{level}</if>
+        <if test="status != null"> AND k.status = #{status}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (s.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR su.user_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR k.reason LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="filterCollegeId != null"> AND k.college_id = #{filterCollegeId}</if>
+        <if test="filterClassId != null"> AND k.class_id = #{filterClassId}</if>
+        <if test="collegeId != null"> AND k.college_id = #{collegeId}</if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND k.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO keyed_student (student_id, class_id, college_id, category, level, reason,
+                                   status, creator_id, deleted, create_time)
+        VALUES (#{studentId}, #{classId}, #{collegeId}, #{category}, #{level}, #{reason},
+                0, #{creatorId}, 0, #{createTime})
+    </insert>
+
+    <select id="findById" resultType="KeyedStudent">
+        SELECT id, student_id, class_id, college_id, category, level, reason,
+               status, resolve_reason, resolve_by, resolve_time, creator_id, deleted, create_time
+        FROM keyed_student
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 详情：JOIN 学生/账号/班级/学院/建档人/解除人 -->
+    <select id="findDetailById" resultType="com.kk.stumanager.modules.keyed.vo.KeyedCaseDetailVO">
+        SELECT k.id, k.student_id, s.name AS student_name, su.user_no AS student_no,
+               cl.class_name, co.college_name,
+               k.category, k.level, k.reason, k.status, k.resolve_reason, k.resolve_time,
+               ru.real_name AS resolve_by_name, k.creator_id, cu.real_name AS creator_name, k.create_time
+        FROM keyed_student k
+        LEFT JOIN stu_student s ON s.id = k.student_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        LEFT JOIN edu_class cl ON cl.id = k.class_id
+        LEFT JOIN edu_college co ON co.id = k.college_id
+        LEFT JOIN sys_user cu ON cu.id = k.creator_id
+        LEFT JOIN sys_user ru ON ru.id = k.resolve_by
+        WHERE k.id = #{id} AND k.deleted = 0
+    </select>
+
+    <!-- 同一学生同类别在档查重：一行 = 一个完整关注周期，同周期内不允许重复建同类档 -->
+    <select id="findActiveByStudentAndCategory" resultType="KeyedStudent">
+        SELECT id, student_id, class_id, college_id, category, level, reason,
+               status, resolve_reason, resolve_by, resolve_time, creator_id, deleted, create_time
+        FROM keyed_student
+        WHERE student_id = #{studentId} AND category = #{category} AND status = 0 AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 学号主权在 sys_user.user_no（一个编号一个主权），档案表不存学号，JOIN 账号表带出 -->
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.keyed.vo.KeyedCaseVO">
+        SELECT k.id, k.student_id, s.name AS student_name, su.user_no AS student_no,
+               cl.class_name, co.college_name,
+               k.category, k.level, k.reason, k.status, k.resolve_reason, k.resolve_time,
+               cu.real_name AS creator_name, k.create_time,
+               (SELECT COUNT(*) FROM keyed_record r WHERE r.keyed_id = k.id) AS record_count
+        FROM keyed_student k
+        LEFT JOIN stu_student s ON s.id = k.student_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        LEFT JOIN edu_class cl ON cl.id = k.class_id
+        LEFT JOIN edu_college co ON co.id = k.college_id
+        LEFT JOIN sys_user cu ON cu.id = k.creator_id
+        <where>
+            <include refid="scope"/>
+        </where>
+        ORDER BY k.level DESC, k.create_time DESC, k.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM keyed_student k
+        LEFT JOIN stu_student s ON s.id = k.student_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        <where>
+            <include refid="scope"/>
+        </where>
+    </select>
+
+    <update id="update">
+        UPDATE keyed_student
+        SET category = #{category}, level = #{level}, reason = #{reason}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 解除：状态推进与解除信息一条 UPDATE 原子完成；
+         第 36 课口径：加 status=0 前置条件做 CAS，防并发双击（影响行数 0 = 已被解除） -->
+    <update id="updateResolved">
+        UPDATE keyed_student SET status = 1, resolve_reason = #{resolveReason},
+                                 resolve_by = #{resolveBy}, resolve_time = NOW()
+        WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+    <update id="updateDeleted">
+        UPDATE keyed_student SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+</mapper>

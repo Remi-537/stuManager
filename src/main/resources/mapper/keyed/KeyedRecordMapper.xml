@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.keyed.mapper.KeyedRecordMapper">
+
+    <!-- 跟踪帮扶记录：append-only，只有 insert 与按档案查询 -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO keyed_record (keyed_id, record_time, content, helper_id, effect, create_time)
+        VALUES (#{keyedId}, #{recordTime}, #{content}, #{helperId}, #{effect}, #{createTime})
+    </insert>
+
+    <!-- 时间线按帮扶时间正序（el-timeline 直接渲染）；JOIN 帮扶人姓名 -->
+    <select id="findByKeyedId" resultType="com.kk.stumanager.modules.keyed.vo.KeyedRecordVO">
+        SELECT r.id, r.keyed_id, r.record_time, r.content, u.real_name AS helper_name,
+               r.effect, r.create_time
+        FROM keyed_record r
+        LEFT JOIN sys_user u ON u.id = r.helper_id
+        WHERE r.keyed_id = #{keyedId}
+        ORDER BY r.record_time ASC, r.id ASC
+    </select>
+
+</mapper>

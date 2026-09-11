@@ -1,10 +1,10 @@
 -- =============================================================================
--- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~36 课增量，合并终态）
--- 用途：空库一次性执行（新环境 / 答辩演示 / 测试库），比逐个回放 42 个脚本可靠。
--- 结构：① init.sql（第 2~22 课终态）② 第 23~36 课增量按课程顺序拼接 ③ admin 全量授权 + 自检
+-- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~41 课增量，合并终态）
+-- 用途：空库一次性执行（新环境 / 答辩演示 / 测试库 tools/init-test-db.ps1）。
+-- 结构：① init.sql（第 2~22 课终态）② 第 23~41 课增量按课程顺序拼接 ③ admin 全量授权 + 自检
 -- 注意：不保证重复执行（lesson29-party-person 的 ALTER 无防重）；重建请先 DROP DATABASE。
---   含 DELIMITER（mysql 客户端指令），必须用 mysql CLI 执行，不能走 JDBC。
--- 测试库请用 tools/init-test-db.ps1（会额外灌入 lesson28 的 E2E 账号）。
+--   含 DELIMITER（mysql 客户端指令，来自 lesson36 索引段），必须用 mysql CLI 执行，不能走 JDBC。
+-- ⚠️ 执行务必带 --default-character-set=utf8mb4，否则中文会被按 GBK 二次编码存进库（第 38~40 课踩过）。
 -- 重新生成方式与缺口分析：docs/14-数据库初始化补齐说明.md
 -- =============================================================================
 
@@ -1987,6 +1987,466 @@ WHERE table_schema = DATABASE()
   )
 GROUP BY table_name, index_name
 ORDER BY table_name, index_name;
+
+
+-- =============================================================================
+-- 增量：lesson37-keyed.sql
+-- =============================================================================
+-- 第 37 课：重点建档（长期关注类模块）—— 2 张核心表 + 档案种子 + 权限点（菜单 93~98，衔接组织 92）
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课曾因 GBK 通道把中文二次编码成乱码）：
+--    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < 本文件
+-- ============================================================
+-- 【设计总纲】一份重点档案的一生（与危机模块分工：crisis 管突发事件，keyed 管长期关注）：
+--   建档（辅导员为本班学生建立关注档案，类别/等级/原因）
+--     → 跟踪帮扶时间线（keyed_record：帮扶时间 + 内容 + 帮扶人 + 效果，append-only）
+--     → 解除（在档 → 已解除，写解除原因；终态不可回退）
+-- 关键设计：
+--   ① 一行 = 一个完整关注周期：同学生同类别在档不允许重复建档；
+--      解除后再出现同类问题 → 新建档案（跟踪记录不跨周期混合）；
+--   ② 解除用 CAS（WHERE status=0）防并发双击（第 36 课口径延续）；
+--   ③ 学生角色对模块完全不可见（隐私红线，同危机模块）。
+-- ============================================================
+
+-- ── 表 1：keyed_student 重点学生档案 ──────────────────────────
+-- student_id/class_id/college_id 三列冗余（与危机事件同款）：
+-- class_id/college_id 用于数据范围过滤，建档时从学生档案同源带出。
+CREATE TABLE IF NOT EXISTS keyed_student (
+    id             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    student_id     BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+    class_id       BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+    college_id     BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+    category       TINYINT       NOT NULL                COMMENT '关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他',
+    level          TINYINT       NOT NULL                COMMENT '关注等级：1一般 2重点 3紧急',
+    reason         VARCHAR(1000) NOT NULL                COMMENT '建档原因',
+    status         TINYINT       NOT NULL DEFAULT 0      COMMENT '状态：0在档 1已解除',
+    resolve_reason VARCHAR(500)  DEFAULT NULL            COMMENT '解除原因（解除时必填）',
+    resolve_by     BIGINT        DEFAULT NULL            COMMENT '解除人用户ID（→sys_user.id）',
+    resolve_time   DATETIME      DEFAULT NULL            COMMENT '解除时间',
+    creator_id     BIGINT        NOT NULL                COMMENT '建档人用户ID（→sys_user.id）',
+    deleted        TINYINT       NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
+    create_time    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_student (student_id),
+    KEY idx_status (status),
+    KEY idx_category (category),
+    KEY idx_college (college_id),
+    KEY idx_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点建档学生表';
+
+-- ── 表 2：keyed_record 跟踪帮扶记录（时间线，append-only）─────
+-- 与 crisis_action 同源：只有 insert + 查询，没有 update/delete。
+CREATE TABLE IF NOT EXISTS keyed_record (
+    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    keyed_id    BIGINT        NOT NULL                COMMENT '重点档案ID（→keyed_student.id）',
+    record_time DATETIME      NOT NULL                COMMENT '帮扶时间',
+    content     VARCHAR(1000) NOT NULL                COMMENT '帮扶内容',
+    helper_id   BIGINT        NOT NULL                COMMENT '帮扶人用户ID（→sys_user.id）',
+    effect      VARCHAR(500)  DEFAULT NULL            COMMENT '帮扶效果',
+    create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_keyed (keyed_id, record_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点学生跟踪帮扶记录表';
+
+-- ============================================================
+-- 档案种子：2 份典型档案（心理关注-重点在档、学业困难-一般已解除）
+-- 便于前端列表/详情/时间线直接有数据可看；正式环境请清空。
+-- student_id=1（zhangsan，班级1/学院1）；reporter 用用户 2。
+-- ============================================================
+INSERT IGNORE INTO keyed_student
+    (id, student_id, class_id, college_id, category, level, reason, status, creator_id)
+VALUES
+    (1, 1, 1, 1, 1, 2, '连续两周情绪低落、缺勤增多，已联系心理咨询中心介入，需持续跟踪观察。', 0, 2),
+    (2, 1, 1, 1, 2, 1, '上学期两门课程不及格，已安排学习帮扶小组结对辅导，期末成绩回升后解除。', 1, 2);
+
+UPDATE keyed_student SET resolve_reason = '期末两门课程全部通过，学业风险解除', resolve_by = 2, resolve_time = '2026-07-05 10:00:00'
+WHERE id = 2 AND resolve_by IS NULL;
+
+INSERT IGNORE INTO keyed_record (id, keyed_id, record_time, content, helper_id, effect) VALUES
+    (1, 1, '2026-09-02 15:00:00', '与该生首次面谈，了解近期情绪状态与家庭情况', 2, '学生愿意表达，同意每周一次面谈'),
+    (2, 1, '2026-09-09 14:30:00', '陪同学生前往校心理咨询中心，建立咨询档案', 2, '咨询中心安排每周固定咨询'),
+    (3, 2, '2026-06-20 10:00:00', '组建学习帮扶小组，安排两门课程结对辅导', 2, '辅导计划已开始执行');
+
+-- ============================================================
+-- 权限点种子（显式 id 93~98，衔接组织 92）
+-- 93 档案列表（页面入口） 94 建档 95 编辑 96 解除 97 跟踪记录 98 删除
+-- 角色口径：管理员●、院长●全量、书记◐本院（无建档）、辅导员◐本班、学生不可见。
+-- ============================================================
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (93, 0, '重点建档', 'C', '/keyed', 'keyed:case:list', 10),
+    (94, 93, '建档', 'F', NULL, 'keyed:case:add', 1),
+    (95, 93, '编辑', 'F', NULL, 'keyed:case:update', 2),
+    (96, 93, '解除', 'F', NULL, 'keyed:case:resolve', 3),
+    (97, 93, '跟踪记录', 'F', NULL, 'keyed:record:add', 4),
+    (98, 93, '删除', 'F', NULL, 'keyed:case:delete', 5);
+
+-- 自愈式授权（先删范围内不合规则的旧授权，再按规则重建——第 21~22 课定稿口径）
+-- dean 本院（第 35 课口径：业务最高到院级，dean=书记同权）；secretary 本院列表/编辑/解除/跟踪（无建档/删除）；counselor 本班除删除外全操作；student 无权限。
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+JOIN sys_menu m ON m.id = rm.menu_id
+WHERE m.id BETWEEN 93 AND 98
+  AND NOT (
+       (r.role_code = 'dean'       AND m.id BETWEEN 93 AND 98)
+    OR (r.role_code = 'secretary'  AND m.id IN (93, 95, 96, 97))
+    OR (r.role_code = 'counselor'  AND m.id IN (93, 94, 95, 96, 97))
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 93 AND 98)
+  );
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0 AND m.id BETWEEN 93 AND 98
+  AND (
+       (r.role_code = 'dean'       AND m.id BETWEEN 93 AND 98)
+    OR (r.role_code = 'secretary'  AND m.id IN (93, 95, 96, 97))
+    OR (r.role_code = 'counselor'  AND m.id IN (93, 94, 95, 96, 97))
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 93 AND 98)
+  );
+
+-- ============================================================
+-- 末尾自检（空库回放后人工核对）
+-- ============================================================
+SELECT 'keyed_student' AS item, COUNT(*) AS cnt FROM keyed_student
+UNION ALL SELECT 'keyed_record', COUNT(*) FROM keyed_record
+UNION ALL SELECT 'menu_93_98', COUNT(*) FROM sys_menu WHERE id BETWEEN 93 AND 98;
+
+-- =============================================================================
+-- 增量：lesson38-enlist.sql
+-- =============================================================================
+-- 第 38 课：征兵入伍（学生申请型模块）—— 1 张核心表 + 登记种子 + 权限点（菜单 99~103，衔接重点建档 98）
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课曾因 GBK 通道把中文二次编码成乱码）：
+--    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < 本文件
+-- ============================================================
+-- 【设计总纲】一条应征记录的一生（学生申请 → 教师审核的完整闭环）：
+--   学生登记（本人，一人一年一条；驳回后可重新登记 = 新记录）
+--     → 辅导员初审（本班；0→1）
+--     → 书记/院长终审（本院；1→2，站内通知学生）
+--     → 标记入伍（2→3，站内通知学生）
+--   驳回旁路：0/1 → 9（写明原因 + 通知学生；驳回为终态）
+-- 关键设计：
+--   ① 分支状态机（主干线性 + 驳回旁路）用转移表表达（与 LeaveStatus 同族）；
+--   ② 状态流转全 CAS（WHERE status=期望状态，第 36 课口径）；
+--   ③ 三列冗余同源（classId/collegeId 从学生档案带出）。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS enlist_record (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+    class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+    college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+    apply_year      VARCHAR(4)   NOT NULL                COMMENT '应征年份（yyyy，一人一年一条在途）',
+    branch          TINYINT      NOT NULL                COMMENT '军种意向：1陆军 2海军 3空军 4火箭军 5武警 6其他',
+    contact_phone   VARCHAR(20)  DEFAULT NULL            COMMENT '联系电话',
+    remark          VARCHAR(500) DEFAULT NULL            COMMENT '备注',
+    status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态机：0已登记 1初审通过 2终审通过 3已入伍 9已驳回',
+    confirm_by      BIGINT       DEFAULT NULL            COMMENT '初审人用户ID（→sys_user.id）',
+    confirm_time    DATETIME     DEFAULT NULL            COMMENT '初审时间',
+    confirm_opinion VARCHAR(500) DEFAULT NULL            COMMENT '初审意见',
+    audit_by        BIGINT       DEFAULT NULL            COMMENT '终审人用户ID（→sys_user.id）',
+    audit_time      DATETIME     DEFAULT NULL            COMMENT '终审时间',
+    audit_opinion   VARCHAR(500) DEFAULT NULL            COMMENT '终审意见',
+    reject_by       BIGINT       DEFAULT NULL            COMMENT '驳回人用户ID（→sys_user.id）',
+    reject_time     DATETIME     DEFAULT NULL            COMMENT '驳回时间',
+    reject_reason   VARCHAR(500) DEFAULT NULL            COMMENT '驳回原因（驳回时必填）',
+    enlist_time     DATETIME     DEFAULT NULL            COMMENT '入伍时间',
+    deleted         TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_student_year (student_id, apply_year),
+    KEY idx_status (status),
+    KEY idx_college (college_id),
+    KEY idx_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='应征登记表';
+
+-- ============================================================
+-- 登记种子：2 条（student_id=1 一条已入伍走完全程、一条驳回历史）
+-- ============================================================
+INSERT IGNORE INTO enlist_record
+    (id, student_id, class_id, college_id, apply_year, branch, contact_phone, status,
+     confirm_by, confirm_time, confirm_opinion, audit_by, audit_time, audit_opinion, enlist_time)
+VALUES
+    (1, 1, 1, 1, '2025', 3, '13800000001', 3, 3, '2025-06-10 10:00:00', '视力与体能达标，同意推荐',
+     2, '2025-06-15 14:00:00', '符合应征条件，同意', '2025-09-01 09:00:00'),
+    (2, 1, 1, 1, '2026', 1, '13800000001', 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+
+INSERT IGNORE INTO enlist_record
+    (id, student_id, class_id, college_id, apply_year, branch, contact_phone, status,
+     reject_by, reject_time, reject_reason)
+VALUES
+    (3, 1, 1, 1, '2024', 2, '13800000001', 9, 3, '2024-07-01 10:00:00', '年龄不符合当年征集要求');
+
+-- ============================================================
+-- 权限点种子（显式 id 99~103，衔接重点建档 98）
+-- 99 我的应征（学生登记/查看入口） 100 应征管理（列表入口）
+-- 101 初审 102 终审/驳回 103 标记入伍
+-- 角色口径：学生=登记/查看本人；辅导员=本班列表+初审+驳回；
+--           书记=本院列表+终审/驳回+标记入伍；dean 全量；admin 全量。
+-- ============================================================
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (99, 0, '征兵入伍', 'C', '/enlist', 'enlist:apply', 11),
+    (100, 0, '征兵管理', 'C', '/enlist-admin', 'enlist:record:list', 12),
+    (101, 100, '初审', 'F', NULL, 'enlist:record:confirm', 1),
+    (102, 100, '终审/驳回', 'F', NULL, 'enlist:record:audit', 2),
+    (103, 100, '标记入伍', 'F', NULL, 'enlist:record:complete', 3);
+
+-- 自愈式授权（先删范围内不合规则的旧授权，再按规则重建）
+-- 注意：菜单 99 与 100 共用一个页面路由（/enlist，学生看"我的应征"、教师看管理视图），
+-- 但权限点分开：学生只授 99；教师不授 99（教师的"我的应征"不存在——教师无档案不能登记）。
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+JOIN sys_menu m ON m.id = rm.menu_id
+WHERE m.id BETWEEN 99 AND 103
+  AND NOT (
+       (r.role_code = 'dean'       AND m.id IN (100, 101, 102, 103))
+    OR (r.role_code = 'secretary'  AND m.id IN (100, 102, 103))
+    OR (r.role_code = 'counselor'  AND m.id IN (100, 101, 102))
+    OR (r.role_code = 'student'    AND m.id = 99)
+    OR (r.role_code = 'student_admin' AND m.id = 99)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 99 AND 103)
+  );
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0 AND m.id BETWEEN 99 AND 103
+  AND (
+       (r.role_code = 'dean'       AND m.id IN (100, 101, 102, 103))
+    OR (r.role_code = 'secretary'  AND m.id IN (100, 102, 103))
+    OR (r.role_code = 'counselor'  AND m.id IN (100, 101, 102))
+    OR (r.role_code = 'student'    AND m.id = 99)
+    OR (r.role_code = 'student_admin' AND m.id = 99)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 99 AND 103)
+  );
+
+-- ============================================================
+-- 末尾自检
+-- ============================================================
+SELECT 'enlist_record' AS item, COUNT(*) AS cnt FROM enlist_record
+UNION ALL SELECT 'menu_99_103', COUNT(*) FROM sys_menu WHERE id BETWEEN 99 AND 103;
+
+-- =============================================================================
+-- 增量：lesson39-media.sql
+-- =============================================================================
+-- 第 39 课：媒体信息（教师登记型模块）—— 1 张核心表 + 种子 + 权限点（菜单 104~108，衔接应征 103）
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课曾因 GBK 通道把中文二次编码成乱码）：
+--    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < 本文件
+-- ============================================================
+-- 【设计总纲】教师为学生登记社交媒体账号信息，学生仅可查看本人记录。
+--   教师登记（辅导员本班 / 书记本院）→ 教师编辑 / 删除（书记/院长）→ 学生查看本人
+-- 关键设计：
+--   ① 无状态机（标签型 status 自由切换，与应征分支状态机对比）；
+--   ② 三列冗余同源（classId/collegeId 从学生档案带出）；
+--   ③ 关联学生不可改（编辑时 studentId 锁定，与重点建档同款）。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS media_info (
+    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+    class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+    college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+    platform        TINYINT      NOT NULL                COMMENT '平台：1微信公众号 2抖音 3B站 4微博 5小红书 6其他',
+    account_name    VARCHAR(100) NOT NULL                COMMENT '账号名称',
+    account_url     VARCHAR(500) DEFAULT NULL            COMMENT '账号链接',
+    content_type    TINYINT      DEFAULT NULL            COMMENT '内容类型：1知识分享 2生活记录 3校园宣传 4其他',
+    follower_count  INT          DEFAULT NULL            COMMENT '粉丝数',
+    status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0在运营 1已停更 2已注销',
+    remark          VARCHAR(500) DEFAULT NULL            COMMENT '备注',
+    creator_id      BIGINT       NOT NULL                COMMENT '登记人用户ID（→sys_user.id）',
+    deleted         TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
+    create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time     DATETIME     DEFAULT NULL            COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_student (student_id),
+    KEY idx_status (status),
+    KEY idx_college (college_id),
+    KEY idx_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='媒体信息表';
+
+-- ============================================================
+-- 种子：2 条（student_id=1 的微信公众号 + 抖音）
+-- ============================================================
+INSERT IGNORE INTO media_info
+    (id, student_id, class_id, college_id, platform, account_name, account_url, content_type,
+     follower_count, status, remark, creator_id)
+VALUES
+    (1, 1, 1, 1, 1, '校园生活笔记', 'https://mp.weixin.qq.com/s/xxx', 2, 1200, 0, '知识分享类公众号', 3),
+    (2, 1, 1, 1, 2, '小明同学', 'https://www.douyin.com/user/xxx', 2, 5800, 0, '校园日常记录', 3);
+
+-- ============================================================
+-- 权限点种子（显式 id 104~108，衔接应征 103）
+-- 104 媒体信息管理（教师列表入口） 105 我的媒体信息（学生入口）
+-- 106 登记 107 编辑 108 删除
+-- 角色口径：学生=查看本人；辅导员=本班列表+登记+编辑；
+--           书记/院长=本院列表+登记+编辑+删除；admin 全量。
+-- ============================================================
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (104, 0, '媒体信息管理', 'C', '/media-admin', 'media:info:list', 13),
+    (105, 0, '我的媒体信息', 'C', '/media', 'media:info:my', 14),
+    (106, 104, '登记', 'F', NULL, 'media:info:add', 1),
+    (107, 104, '编辑', 'F', NULL, 'media:info:edit', 2),
+    (108, 104, '删除', 'F', NULL, 'media:info:delete', 3);
+
+-- 自愈式授权
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+JOIN sys_menu m ON m.id = rm.menu_id
+WHERE m.id BETWEEN 104 AND 108
+  AND NOT (
+       (r.role_code = 'dean'       AND m.id IN (104, 106, 107, 108))
+    OR (r.role_code = 'secretary'  AND m.id IN (104, 106, 107, 108))
+    OR (r.role_code = 'counselor'  AND m.id IN (104, 106, 107))
+    OR (r.role_code = 'student'    AND m.id = 105)
+    OR (r.role_code = 'student_admin' AND m.id = 105)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 104 AND 108)
+  );
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0 AND m.id BETWEEN 104 AND 108
+  AND (
+       (r.role_code = 'dean'       AND m.id IN (104, 106, 107, 108))
+    OR (r.role_code = 'secretary'  AND m.id IN (104, 106, 107, 108))
+    OR (r.role_code = 'counselor'  AND m.id IN (104, 106, 107))
+    OR (r.role_code = 'student'    AND m.id = 105)
+    OR (r.role_code = 'student_admin' AND m.id = 105)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 104 AND 108)
+  );
+
+-- ============================================================
+-- 末尾自检
+-- ============================================================
+SELECT 'media_info' AS item, COUNT(*) AS cnt FROM media_info
+UNION ALL SELECT 'menu_104_108', COUNT(*) FROM sys_menu WHERE id BETWEEN 104 AND 108;
+
+-- =============================================================================
+-- 增量：lesson40-employment.sql
+-- =============================================================================
+-- 第 40 课：就业升学（学生填报型模块）—— 1 张核心表 + 种子 + 权限点（菜单 109~111，衔接媒体 108）
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课曾因 GBK 通道把中文二次编码成乱码）：
+--    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < 本文件
+-- ============================================================
+-- 【设计总纲】学生填报毕业去向 → 辅导员确认/驳回 → 书记/院长查看统计。
+--   学生填报（本人，一人一年一条；驳回后可重新填报 = 新记录）
+--     → 辅导员确认（本班；0→1）或驳回（0→2）
+--   统计：按去向类型汇总已确认记录，含占比。
+-- 关键设计：
+--   ① 简单状态机（0→1/2，无分支旁路）；
+--   ② 三列冗余同源；
+--   ③ 统计接口（学院就业率分析基础）。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS employment_info (
+    id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+    student_id       BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+    class_id         BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余）',
+    college_id       BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余）',
+    graduate_year    VARCHAR(4)    NOT NULL                COMMENT '毕业年份（yyyy，一人一年一条）',
+    destination_type TINYINT       NOT NULL                COMMENT '去向类型：1就业 2升学 3考公 4创业 5待就业 6其他',
+    company_name     VARCHAR(200)  DEFAULT NULL            COMMENT '单位名称',
+    position         VARCHAR(100)  DEFAULT NULL            COMMENT '职位',
+    school_name      VARCHAR(200)  DEFAULT NULL            COMMENT '录取院校',
+    major            VARCHAR(100)  DEFAULT NULL            COMMENT '录取专业',
+    salary           DECIMAL(10,2) DEFAULT NULL            COMMENT '薪资（元/月）',
+    status           TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0待确认 1已确认 2已驳回',
+    confirm_by       BIGINT        DEFAULT NULL            COMMENT '确认人用户ID',
+    confirm_time     DATETIME      DEFAULT NULL            COMMENT '确认时间',
+    reject_reason    VARCHAR(500)  DEFAULT NULL            COMMENT '驳回原因',
+    remark           VARCHAR(500)  DEFAULT NULL            COMMENT '备注',
+    deleted          TINYINT       NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
+    create_time      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time      DATETIME      DEFAULT NULL            COMMENT '更新时间',
+    PRIMARY KEY (id),
+    KEY idx_student_year (student_id, graduate_year),
+    KEY idx_status (status),
+    KEY idx_college (college_id),
+    KEY idx_class (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='就业升学信息表';
+
+-- ============================================================
+-- 种子：3 条（student_id=1 就业已确认、student_id=2 升学待确认、student_id=3 考公已确认）
+-- ============================================================
+INSERT IGNORE INTO employment_info
+    (id, student_id, class_id, college_id, graduate_year, destination_type, company_name, position,
+     salary, status, confirm_by, confirm_time)
+VALUES
+    (1, 1, 1, 1, '2025', 1, '华为技术有限公司', 'Java开发工程师', 18000.00, 1, 3, '2025-06-01 10:00:00'),
+    (2, 2, 1, 1, '2025', 2, NULL, NULL, NULL, 0, NULL, NULL);
+
+INSERT IGNORE INTO employment_info
+    (id, student_id, class_id, college_id, graduate_year, destination_type, company_name, position,
+     status, confirm_by, confirm_time)
+VALUES
+    (3, 3, 1, 1, '2025', 3, '某市税务局', '科员', 1, 3, '2025-06-02 14:00:00');
+
+-- ============================================================
+-- 权限点种子（显式 id 109~111，衔接媒体 108）
+-- 109 就业升学填报（学生入口） 110 就业升学管理（教师列表入口） 111 确认
+-- 角色口径：学生=填报/查看本人；辅导员=本班列表+确认；
+--           书记/院长=本院列表+统计；admin 全量。
+-- ============================================================
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (109, 0, '就业升学填报', 'C', '/employment', 'employment:fill', 15),
+    (110, 0, '就业升学管理', 'C', '/employment-admin', 'employment:list', 16),
+    (111, 110, '确认', 'F', NULL, 'employment:confirm', 1);
+
+-- 自愈式授权
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+JOIN sys_menu m ON m.id = rm.menu_id
+WHERE m.id BETWEEN 109 AND 111
+  AND NOT (
+       (r.role_code = 'dean'       AND m.id = 110)
+    OR (r.role_code = 'secretary'  AND m.id = 110)
+    OR (r.role_code = 'counselor'  AND m.id IN (110, 111))
+    OR (r.role_code = 'student'    AND m.id = 109)
+    OR (r.role_code = 'student_admin' AND m.id = 109)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 109 AND 111)
+  );
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0 AND m.id BETWEEN 109 AND 111
+  AND (
+       (r.role_code = 'dean'       AND m.id = 110)
+    OR (r.role_code = 'secretary'  AND m.id = 110)
+    OR (r.role_code = 'counselor'  AND m.id IN (110, 111))
+    OR (r.role_code = 'student'    AND m.id = 109)
+    OR (r.role_code = 'student_admin' AND m.id = 109)
+    OR (r.role_code = 'admin'      AND m.id BETWEEN 109 AND 111)
+  );
+
+-- ============================================================
+-- 末尾自检
+-- ============================================================
+SELECT 'employment_info' AS item, COUNT(*) AS cnt FROM employment_info
+UNION ALL SELECT 'menu_109_111', COUNT(*) FROM sys_menu WHERE id BETWEEN 109 AND 111;
+
+-- =============================================================================
+-- 增量：lesson41-settings-menu.sql
+-- =============================================================================
+-- ============================================================
+-- 第 41 课：系统设置菜单行（前端把 字典/参数/操作日志 收进一页 SettingsManage.vue）
+-- 说明：
+--   ① 只加 1 行 C 菜单（id 112），**不新增权限点**——入口可见性沿用 system:dict:list
+--      （当前只有 admin 持有），页内按钮仍走各功能原有的 add/update/delete 权限点；
+--   ② 字典管理(12)/参数管理(16)/日志管理(20) 三行保留：它们的 F 子行
+--      （13~15/17~19）是页内按钮权限的载体，删了会破坏既有授权数据；
+--   ③ 幂等：菜单 INSERT IGNORE（显式主键）；授权 NOT EXISTS。
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课的乱码教训）：
+--    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < lesson41-settings-menu.sql
+-- ============================================================
+
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
+VALUES (112, 0, '系统设置', 'C', '/settings', 'system:dict:list', 4);
+
+-- 授权 admin（NOT EXISTS 显式防重）
+INSERT INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.role_code = 'admin' AND r.deleted = 0 AND m.id = 112
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+
+-- 自检：应见 112/系统设置 一行 + admin 已授权
+SELECT m.id, m.menu_name, m.path, COUNT(rm.role_id) AS granted_roles
+FROM sys_menu m LEFT JOIN sys_role_menu rm ON rm.menu_id = m.id
+WHERE m.id = 112 GROUP BY m.id, m.menu_name, m.path;
 
 
 -- ===== 收尾：admin 全量授权 + 完整性自检 =====

@@ -58,10 +58,12 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="150" fixed="right">
+          <el-table-column label="操作" width="220" fixed="right">
             <template #default="{ row }">
               <el-button v-if="row.status === 0 && store.hasPerm('disc:decision:add')" link type="primary" @click="openDecision(row)">作出决定</el-button>
               <el-button v-if="row.decisionStatus === 0 && store.hasPerm('disc:decision:add')" link type="success" @click="handleEffect(row)">告知生效</el-button>
+              <el-button v-if="row.decisionStatus === 1 && store.hasPerm('disc:appeal:add')" link type="warning" @click="openAppeal(row)">申诉</el-button>
+              <el-button v-if="row.decisionStatus === 1 && store.hasPerm('disc:remove:add')" link type="success" @click="openRemove(row)">申请解除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -234,6 +236,32 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 学生申诉对话框 -->
+    <el-dialog v-model="stuAppealVisible" title="提交申诉" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="申诉理由" required>
+          <el-input v-model="stuAppealForm.reason" type="textarea" :rows="4" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="stuAppealVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitStuAppeal">提交申诉</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 学生申请解除对话框 -->
+    <el-dialog v-model="stuRemoveVisible" title="申请解除处分" width="480px">
+      <el-form label-position="top">
+        <el-form-item label="表现总结/解除理由" required>
+          <el-input v-model="stuRemoveForm.reason" type="textarea" :rows="4" maxlength="1000" show-word-limit />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="stuRemoveVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitStuRemove">提交申请</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -243,6 +271,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pageDiscCases, createDiscCase, createDiscDecision, effectDecision,
   pageAppeals, handleAppeal, pageRemoves, approveRemove, pageStudents,
+  submitAppeal, submitRemoveApply,
 } from '../api/disc'
 import { useUserStore } from '../stores/user'
 import { useStudentFilters } from '../composables/useStudentFilters'
@@ -441,6 +470,46 @@ async function submitRemoveApprove() {
 }
 
 const saving = ref(false)
+
+// ===== 学生端：申诉 / 申请解除 =====
+const stuAppealVisible = ref(false)
+const stuAppealForm = reactive({ decisionId: null, reason: '' })
+const stuRemoveVisible = ref(false)
+const stuRemoveForm = reactive({ decisionId: null, reason: '' })
+
+function openAppeal(row) {
+  stuAppealForm.decisionId = row.decisionId
+  stuAppealForm.reason = ''
+  stuAppealVisible.value = true
+}
+
+async function submitStuAppeal() {
+  if (!stuAppealForm.reason.trim()) { ElMessage.warning('请填写申诉理由'); return }
+  saving.value = true
+  try {
+    await submitAppeal(stuAppealForm)
+    ElMessage.success('申诉已提交')
+    stuAppealVisible.value = false
+    loadCases()
+  } finally { saving.value = false }
+}
+
+function openRemove(row) {
+  stuRemoveForm.decisionId = row.decisionId
+  stuRemoveForm.reason = ''
+  stuRemoveVisible.value = true
+}
+
+async function submitStuRemove() {
+  if (!stuRemoveForm.reason.trim()) { ElMessage.warning('请填写解除理由'); return }
+  saving.value = true
+  try {
+    await submitRemoveApply(stuRemoveForm)
+    ElMessage.success('解除申请已提交')
+    stuRemoveVisible.value = false
+    loadCases()
+  } finally { saving.value = false }
+}
 
 onMounted(() => {
   loadFilterOptions()
