@@ -58,7 +58,7 @@ test.describe('01 权限矩阵', () => {
   test('登录与退出-退出后回到登录页', async ({ browser }) => {
     const { context, page } = await loginAs(browser, 'admin')
     await page.getByRole('button', { name: '退出登录' }).click()
-    await expect(page.getByPlaceholder('请输入登录账号')).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByPlaceholder('学生=学号')).toBeVisible({ timeout: 10_000 })
     await context.close()
   })
 })

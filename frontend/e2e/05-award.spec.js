@@ -2,14 +2,15 @@ import { test, expect } from '@playwright/test'
 import { loginAs, uniq, api, dismissMessages } from './helpers'
 
 /**
- * 05 评奖评优（跨模块资格校验 + 两级审核 + 名额竞争 + 公示发文）
+ * 05 评奖评优（跨模块资格校验 + 单级审核 + 名额竞争 + 公示发文）
  *
  * 数据准备用接口（奖项表单字段多，接口更快更稳），
  * 关键状态流转与权限判定全部走界面按钮：
- *   发布 → 学生自荐 → 学院通过 → 复审通过 → 定名单 → 公示 → 发文结束
+ *   发布 → 学生自荐 → 开始审核 → 一次审批定结果 → 定名单 → 公示 → 发文结束
+ *   （第 44 课项 9：原"学院审核+学院复审"两级合并为"一次审批"）
  */
 test.describe('05 评奖评优', () => {
-  test('全链路-dean发布 → 学生自荐 → 两级审核 → 定名单 → 公示 → 发文', async ({ browser }) => {
+  test('全链路-dean发布 → 学生自荐 → 一次审批 → 定名单 → 公示 → 发文', async ({ browser }) => {
     const dean = await loginAs(browser, 'dean')
     const itemName = uniq('E2E奖项')
 
@@ -56,43 +57,31 @@ test.describe('05 评奖评优', () => {
     // 否则 .el-table__body 会匹配到多个表格而触发 strict mode 报错
     await expect(student.page.locator('.el-tab-pane:visible .el-table__body')).toContainText(itemName)
 
-    // 学院审核（dean）：先把奖项推进到"学院审核中"
+    // 单级审核（dean）：先把奖项推进到审核阶段（申报中→复审中，一个动作）
     await dean.page.goto('/#/award')
     await dean.page.getByPlaceholder('名称模糊').fill(itemName)
     await dean.page.getByRole('button', { name: '查询' }).click()
-    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始学院审核' }).click()
-    await expect(dean.page.getByText('已进入学院审核阶段')).toBeVisible({ timeout: 10_000 })
+    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始审核' }).click()
+    await expect(dean.page.getByText('已进入审核阶段')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(dean.page)
 
+    // 一次审批定结果（dean 通过 → 复审通过进候选池）
     await dean.page.getByRole('tab', { name: '审核' }).click()
     await dean.page.locator('.el-tab-pane:visible').getByPlaceholder('姓名模糊').fill('张三')
     await dean.page.getByRole('button', { name: '查询' }).click()
-    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '学院通过' }).click()
-    await dean.page.locator('.el-message-box__input input').fill('E2E 学院通过')
+    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '通过' }).click()
+    await dean.page.locator('.el-message-box__input input').fill('E2E 审批通过')
     await dean.page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
-    await expect(dean.page.getByText('已学院通过')).toBeVisible({ timeout: 10_000 })
-    await dismissMessages(dean.page)
-
-    // 学院复审（admin）：先把奖项推进到"学院复审中"
-    await dean.page.getByRole('tab', { name: '奖项管理' }).click()
-    await dean.page.getByPlaceholder('名称模糊').fill(itemName)
-    await dean.page.getByRole('button', { name: '查询' }).click()
-    await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始学院复审' }).click()
-    await expect(dean.page.getByText('已进入学院复审阶段')).toBeVisible({ timeout: 10_000 })
+    await expect(dean.page.getByText('已通过')).toBeVisible({ timeout: 10_000 })
     await dismissMessages(dean.page)
 
     const admin = await loginAs(browser, 'admin')
-    await admin.page.goto('/#/award')
-    await admin.page.getByRole('tab', { name: '审核' }).click()
-    await admin.page.getByRole('button', { name: '查询' }).click()
-    await admin.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '复审通过' }).click()
-    await admin.page.locator('.el-message-box__input input').fill('E2E 复审通过')
-    await admin.page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
-    await expect(admin.page.getByText('已复审通过')).toBeVisible({ timeout: 10_000 })
-    await dismissMessages(admin.page)
 
     // 定名单（dean，名额 1 → 张三获奖）
+    // 【用例规范】goto 同一 URL 是同文档跳转、不重新挂载组件（lesson34 坑#15）：
+    // dean 页面此刻还停在"审核"页签，必须先点回"奖项管理"，否则"名称模糊"在隐藏面板里不可见。
     await dean.page.goto('/#/award')
+    await dean.page.getByRole('tab', { name: '奖项管理' }).click()
     await dean.page.getByPlaceholder('名称模糊').fill(itemName)
     await dean.page.getByRole('button', { name: '查询' }).click()
     await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '定名单' }).click()
@@ -103,8 +92,8 @@ test.describe('05 评奖评优', () => {
     // 结果查询：张三 rank 1
     // 【用例规范】先按"唯一关键字"过滤查询，再断言——原因有两条，都踩过坑：
     //   ① 结果表默认查全量且 ORDER BY item_id ASC + LIMIT 10，历史数据堆积后新记录会被挤到第 2 页（偶发红）；
-    //   ② admin 的页面在第 85 行就打开过，这里 goto 同一 URL 属于同文档跳转，不会重新挂载组件，
-    //      表格里还是"定名单之前"的旧数据 → 必须触发一次查询把数据重新拉回来。
+    //   ② admin 登录后（本用例第 78 行）页面早已打开过，这里 goto 同一 URL 属于同文档跳转，不会重新挂载组件，
+    //      表格里可能还是"定名单之前"的旧数据 → 必须触发一次查询把数据重新拉回来。
     await admin.page.goto('/#/award')
     await admin.page.getByRole('tab', { name: '结果查询' }).click()
     const resultPane = admin.page.locator('.el-tab-pane:visible')
@@ -119,6 +108,7 @@ test.describe('05 评奖评优', () => {
 
     // 公示 + 发文
     await dean.page.goto('/#/award')
+    await dean.page.getByRole('tab', { name: '奖项管理' }).click()   // 同文档跳转防御（同上）
     await dean.page.getByPlaceholder('名称模糊').fill(itemName)
     await dean.page.getByRole('button', { name: '查询' }).click()
     await dean.page.locator('tr:visible', { hasText: itemName }).getByRole('button', { name: '开始公示' }).click()

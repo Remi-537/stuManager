@@ -46,7 +46,7 @@
           <el-table-column prop="reporterName" label="登记人" width="90" />
           <el-table-column label="事件状态" width="85">
             <template #default="{ row }">
-              <el-tag size="small" :type="row.status === 0 ? 'warning' : 'success'">{{ row.status === 0 ? '待处理' : '已处分' }}</el-tag>
+              <el-tag size="small" :type="caseStatusInfo(row).type">{{ caseStatusInfo(row).text }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column label="处分" min-width="150">
@@ -58,12 +58,15 @@
               <span v-else>-</span>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="220" fixed="right">
+          <el-table-column label="操作" width="250" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.status === 0 && store.hasPerm('disc:decision:add')" link type="primary" @click="openDecision(row)">作出决定</el-button>
-              <el-button v-if="row.decisionStatus === 0 && store.hasPerm('disc:decision:add')" link type="success" @click="handleEffect(row)">告知生效</el-button>
-              <el-button v-if="row.decisionStatus === 1 && store.hasPerm('disc:appeal:add')" link type="warning" @click="openAppeal(row)">申诉</el-button>
-              <el-button v-if="row.decisionStatus === 1 && store.hasPerm('disc:remove:add')" link type="success" @click="openRemove(row)">申请解除</el-button>
+              <!-- 第 44 课：按钮按身份显隐——教师侧只显示审批动作（决定/生效），
+                   申诉/申请解除是"本人动作"仅学生侧显示；所有身份统一有"查看详情"。 -->
+              <el-button v-if="!isStudent && row.status === 0 && store.hasPerm('disc:decision:add')" link type="primary" @click="openDecision(row)">作出决定</el-button>
+              <el-button v-if="!isStudent && row.decisionStatus === 0 && store.hasPerm('disc:decision:add')" link type="success" @click="handleEffect(row)">告知生效</el-button>
+              <el-button v-if="isStudent && row.decisionStatus === 1 && store.hasPerm('disc:appeal:add')" link type="warning" @click="openAppeal(row)">申诉</el-button>
+              <el-button v-if="isStudent && row.decisionStatus === 1 && store.hasPerm('disc:remove:add')" link type="success" @click="openRemove(row)">申请解除</el-button>
+              <el-button link type="info" @click="openCaseDetail(row)">查看详情</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -100,7 +103,8 @@
           <el-table-column prop="remark" label="处理意见" min-width="140" show-overflow-tooltip />
           <el-table-column label="操作" width="100" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.status === 0" link type="primary" @click="openHandle(row)">处理</el-button>
+              <!-- 第 44 课：处理按钮是书记侧审批动作，学生身份恒不显示 -->
+              <el-button v-if="!isStudent && row.status === 0" link type="primary" @click="openHandle(row)">处理</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -136,7 +140,8 @@
           </el-table-column>
           <el-table-column label="操作" width="140" fixed="right">
             <template #default="{ row }">
-              <template v-if="row.status === 0">
+              <!-- 第 44 课：批准/驳回是书记侧审批动作，学生身份恒不显示 -->
+              <template v-if="!isStudent && row.status === 0">
                 <el-button link type="success" @click="openRemoveApprove(row, 1)">批准</el-button>
                 <el-button link type="danger" @click="openRemoveApprove(row, 0)">驳回</el-button>
               </template>
@@ -262,6 +267,69 @@
         <el-button type="primary" :loading="saving" @click="submitStuRemove">提交申请</el-button>
       </template>
     </el-dialog>
+
+    <!-- 事件详情对话框（第 44 课）：所有身份统一入口，一次请求拿聚合数据
+         GET /disc/case/{id}/detail（disc:case:list；数据范围本院/本班/本人，越权=404） -->
+    <el-dialog v-model="caseDetailVisible" title="违纪事件详情" width="700px">
+      <div v-loading="caseDetailLoading">
+        <el-descriptions :column="2" border size="small">
+          <el-descriptions-item label="学生">{{ detail.studentName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="班级">{{ detail.className || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="发生时间">{{ fmt(detail.occurTime) }}</el-descriptions-item>
+          <el-descriptions-item label="地点">{{ detail.location || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="事件状态">
+            <el-tag size="small" :type="caseStatusInfo(detail).type">{{ caseStatusInfo(detail).text }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="登记人">{{ detail.reporterName || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="违纪事实" :span="2">{{ detail.description || '-' }}</el-descriptions-item>
+        </el-descriptions>
+
+        <el-divider content-position="left">处分决定</el-divider>
+        <el-descriptions v-if="detail.decisionId" :column="2" border size="small">
+          <el-descriptions-item label="决定文号">{{ detail.decisionNo || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="处分级别">{{ detail.discLevelText || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="决定日期">{{ detail.decisionDate || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="处分期限">{{ detail.validPeriod ? `${detail.validPeriod} 个月` : '无期限' }}</el-descriptions-item>
+          <el-descriptions-item label="决定状态" :span="2">
+            <el-tag size="small" :type="dStatusType(detail.decisionStatus)">{{ detail.decisionStatusText || '-' }}</el-tag>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-empty v-else description="尚未作出处分决定" :image-size="60" />
+
+        <el-divider content-position="left">申诉记录</el-divider>
+        <el-table v-if="detail.appeals && detail.appeals.length" :data="detail.appeals" border size="small">
+          <el-table-column label="申诉时间" width="150">
+            <template #default="{ row }">{{ fmt(row.createTime) }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="申诉理由" min-width="150" show-overflow-tooltip />
+          <el-table-column label="状态" width="80">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === 0 ? 'warning' : 'info'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="处理意见" min-width="110" show-overflow-tooltip />
+        </el-table>
+        <el-empty v-else description="暂无申诉记录" :image-size="60" />
+
+        <el-divider content-position="left">解除申请记录</el-divider>
+        <el-table v-if="detail.removes && detail.removes.length" :data="detail.removes" border size="small">
+          <el-table-column label="申请时间" width="150">
+            <template #default="{ row }">{{ fmt(row.createTime) }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="解除理由" min-width="150" show-overflow-tooltip />
+          <el-table-column label="状态" width="80">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === 1 ? 'success' : row.status === 2 ? 'danger' : 'warning'">{{ row.statusText }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="remark" label="审批意见" min-width="110" show-overflow-tooltip />
+        </el-table>
+        <el-empty v-else description="暂无解除申请记录" :image-size="60" />
+      </div>
+      <template #footer>
+        <el-button @click="caseDetailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -269,7 +337,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
-  pageDiscCases, createDiscCase, createDiscDecision, effectDecision,
+  pageDiscCases, getDiscCaseDetail, createDiscCase, createDiscDecision, effectDecision,
   pageAppeals, handleAppeal, pageRemoves, approveRemove, pageStudents,
   submitAppeal, submitRemoveApply,
 } from '../api/disc'
@@ -291,6 +359,17 @@ const LEVELS = [
 const D_STATUS = { 0: { text: '决定中', type: 'warning' }, 1: { text: '已生效', type: 'danger' }, 2: { text: '已解除', type: 'success' } }
 const dStatusType = (code) => (D_STATUS[code] || {}).type || 'info'
 const fmt = (s) => (s ? String(s).replace('T', ' ') : '-')
+
+// 第 44 课：事件状态三态——待处理 → 已处分 → 已解除（联动"最新决定"的状态，
+// 决定=已解除时不再显示"已处分"，改 success 色"已解除"；decisionStatus 由列表接口带出）
+function caseStatusInfo(row) {
+  if (row.status === 0) return { text: '待处理', type: 'warning' }
+  if (row.status === 1) {
+    if (row.decisionStatus === 2) return { text: '已解除', type: 'success' }
+    return { text: '已处分', type: 'primary' }
+  }
+  return { text: '-', type: 'info' }   // 详情弹窗加载中：字段未回填时不误显示"已处分"
+}
 
 // ===== Tab1 事件 =====
 const cases = ref([])
@@ -509,6 +588,22 @@ async function submitStuRemove() {
     stuRemoveVisible.value = false
     loadCases()
   } finally { saving.value = false }
+}
+
+// ===== 第 44 课：事件详情（所有身份统一的"查看详情"弹窗，聚合接口一次请求） =====
+const caseDetailVisible = ref(false)
+const caseDetailLoading = ref(false)
+const detail = ref({})
+
+async function openCaseDetail(row) {
+  detail.value = {}
+  caseDetailVisible.value = true
+  caseDetailLoading.value = true
+  try {
+    detail.value = await getDiscCaseDetail(row.id)
+  } finally {
+    caseDetailLoading.value = false
+  }
 }
 
 onMounted(() => {

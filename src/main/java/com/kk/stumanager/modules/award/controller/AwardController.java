@@ -52,10 +52,10 @@ public class AwardController {
     /**
      * 分页查询奖项
      *
-     * 本院发布数据，不按学院过滤，无数据范围限制。
+     * 第 43 课"奖项院级化"：admin 看全量，其余角色只见本院（主办学院=所属学院）发布的奖项。
      *
      * @param query 查询条件（URL 查询串，全部可空）：itemType 奖项类型 1奖学金 2荣誉称号 3单项奖、
-     *              status 状态 0草稿 1申报中 2学院审核中 3学院复审中 4公示中 5已结束 6已取消、
+     *              status 状态 0草稿 1申报中 2学院初审中(历史) 3学院复审中(审核中) 4公示中 5已结束 6已取消、
      *              academicYear 评选学年（如 2025-2026）、keyword 奖项名称模糊、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 AwardItemVO（含类型/级别/名额/状态/申报期）
@@ -134,39 +134,21 @@ public class AwardController {
 
     // 权限：需登录且拥有 award:item:manage 权限。
     /**
-     * 开始学院审核
+     * 开始审核
      *
-     * 申报中 → 学院审核中。
+     * 第 44 课项 9：单级审核——原"开始学院审核 + 开始学院复审"合并为这一个动作。
+     * 申报中 → 学院复审中（历史停在学院初审中的奖项走旧边推进到学院复审中）。
      *
-     * @param id 奖项 ID（路径参数，必填，≥1；须为「申报中」状态）
+     * @param id 奖项 ID（路径参数，必填，≥1；须为「申报中」或历史「学院初审中」状态）
      * @return 统一返回体（data 恒为 null）；状态不符 code=400
      */
     @SaCheckPermission("award:item:manage")
-    @OperationLog(module = "评奖评优", action = "开始学院审核")
-    @PutMapping("/item/{id}/college-review")
-    public Result<Void> itemStartCollegeReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
-        log.info("用户[{}] 请求[开始学院审核 id={}], IP地址为 {}",
+    @OperationLog(module = "评奖评优", action = "开始审核")
+    @PutMapping("/item/{id}/start-review")
+    public Result<Void> itemStartReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[开始审核 id={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        awardService.itemStartCollegeReview(id);
-        return Result.success();
-    }
-
-    // 权限：需登录且拥有 award:item:manage 权限。
-    /**
-     * 开始学院复审
-     *
-     * 学院审核中 → 学院复审中。
-     *
-     * @param id 奖项 ID（路径参数，必填，≥1；须为「学院审核中」状态）
-     * @return 统一返回体（data 恒为 null）；状态不符 code=400
-     */
-    @SaCheckPermission("award:item:manage")
-    @OperationLog(module = "评奖评优", action = "开始学院复审")
-    @PutMapping("/item/{id}/final-review")
-    public Result<Void> itemStartFinalReview(@PathVariable @Min(1) Long id, HttpServletRequest request) {
-        log.info("用户[{}] 请求[开始学院复审 id={}], IP地址为 {}",
-                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        awardService.itemStartFinalReview(id);
+        awardService.itemStartReview(id);
         return Result.success();
     }
 
@@ -276,23 +258,24 @@ public class AwardController {
 
     // ===== 审核 =====
 
-    // 权限：需登录且拥有 award:review:handle 权限（初审级=院长/书记；复审级=管理员）。
+    // 权限：需登录且拥有 award:review:handle 权限（院长/书记，业务最高院级）。
     /**
      * 审核奖项申请
      *
-     * 学院审核、学院复审两级共用；校验状态机并追加审核记录（append-only）。
+     * 第 44 课项 9 单级审核：书记/院长一次审批定结果。校验状态机并追加审核记录（append-only）。
+     * 通过 → 复审通过(3，进入候选池，等待定名单)；驳回 → 复审驳回(4，终态)。
      *
-     * @param dto 审核入参（JSON 请求体，必填）：applicationId 申请ID（必填，≥1）、
-     *            reviewLevel 审核层级 1学院审核 2学院复审（必填）、result 审核结论 1通过 2驳回（必填）、
-     *            opinion 审核意见（可空，≤500 字）
-     * @return 统一返回体（data 恒为 null）；层级越权/状态不允许审核 code=400
+     * @param dto 审核入参（JSON 请求体，必填）：applicationId 申请ID（必填，≥1；申请须为待审核 0 或历史学院通过 1）、
+     *            reviewLevel 审核层级（历史字段，可空；单级审核后该字段无效，服务端忽略）、
+     *            result 审核结论 1通过 2驳回（必填）、opinion 审核意见（可空，≤500 字）
+     * @return 统一返回体（data 恒为 null）；奖项不在审核阶段/申请状态不允许审核 code=400
      */
     @SaCheckPermission("award:review:handle")
     @OperationLog(module = "评奖评优", action = "审核申请")
     @PostMapping("/review")
     public Result<Void> review(@RequestBody @Valid AwardReviewCreate dto, HttpServletRequest request) {
-        log.info("用户[{}] 请求[审核申请 app={} level={} result={}], IP地址为 {}",
-                StpUtil.getLoginIdAsString(), dto.getApplicationId(), dto.getReviewLevel(),
+        log.info("用户[{}] 请求[审核申请 app={} result={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getApplicationId(),
                 dto.getResult(), IPUtils.getClientIp(request));
         awardService.review(dto);
         return Result.success();

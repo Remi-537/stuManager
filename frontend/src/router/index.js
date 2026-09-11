@@ -6,8 +6,9 @@ const routes = [
   {
     path: '/',
     component: () => import('../views/Layout.vue'),
-    redirect: '/user',
+    redirect: '/dashboard',
     children: [
+      { path: 'dashboard', name: '仪表盘', component: () => import('../views/Dashboard.vue') },
       { path: 'user', name: '用户管理', component: () => import('../views/UserManage.vue'), meta: { perm: 'system:user:list' } },
       { path: 'role', name: '角色管理', component: () => import('../views/RoleManage.vue'), meta: { perm: 'system:role:list' } },
       { path: 'menu', name: '菜单权限', component: () => import('../views/MenuManage.vue'), meta: { perm: 'system:role:assign' } },
@@ -35,6 +36,7 @@ const routes = [
       { path: 'media-admin', name: '媒体信息管理', component: () => import('../views/MediaManage.vue'), meta: { perm: 'media:info:list' } },
       { path: 'employment', name: '就业升学填报', component: () => import('../views/EmploymentManage.vue'), meta: { perm: 'employment:fill' } },
       { path: 'employment-admin', name: '就业升学管理', component: () => import('../views/EmploymentManage.vue'), meta: { perm: 'employment:list' } },
+      { path: 'notice', name: '公告通知', component: () => import('../views/NoticeManage.vue'), meta: { perm: 'notice:list' } },
       { path: 'message', name: '我的消息', component: () => import('../views/MessageCenter.vue') },
     ],
   },

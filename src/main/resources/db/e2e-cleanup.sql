@@ -14,9 +14,25 @@ WHERE i.item_name LIKE 'E2E奖项-%';
 
 DELETE a FROM award_application a
 JOIN award_item i ON i.id = a.item_id
-WHERE i.item_name LIKE 'E2E奖项-%';
+WHERE i.item_name LIKE 'E2E%奖项-%';
 
-DELETE FROM award_item WHERE item_name LIKE 'E2E奖项-%';
+DELETE FROM award_item WHERE item_name LIKE 'E2E%奖项-%';
+
+-- ===== 违纪（第 44 课补段：03-disc spec 中途失败会留下"已生效未解除"的处分，
+--       跨模块资格线会把 05-award 的学生申请拦死——链式污染的源头必须清） =====
+DELETE ap FROM disc_appeal ap
+JOIN disc_decision d ON d.id = ap.decision_id
+WHERE d.decision_no LIKE '校学字E2E%' OR d.decision_no LIKE 'E2E%';
+
+DELETE rm FROM disc_remove rm
+JOIN disc_decision d ON d.id = rm.decision_id
+WHERE d.decision_no LIKE '校学字E2E%' OR d.decision_no LIKE 'E2E%';
+
+DELETE FROM disc_decision WHERE decision_no LIKE '校学字E2E%' OR decision_no LIKE 'E2E%';
+
+DELETE FROM disc_case WHERE description LIKE 'E2E违纪事实-%';
+
+DELETE FROM sys_message WHERE content LIKE '%E2E违纪%' OR content LIKE '%E2E申诉%' OR content LIKE '%E2E解除%';
 
 -- ===== 危机处理（含站内通知） =====
 DELETE a FROM crisis_action a

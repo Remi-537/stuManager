@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.disc.dto.DiscRemoveApproveCreate;
 import com.kk.stumanager.modules.disc.dto.DiscRemoveCreate;
 import com.kk.stumanager.modules.disc.dto.DiscRemoveQuery;
 import com.kk.stumanager.modules.disc.vo.DiscAppealVO;
+import com.kk.stumanager.modules.disc.vo.DiscCaseDetailVO;
 import com.kk.stumanager.modules.disc.vo.DiscCaseVO;
 import com.kk.stumanager.modules.disc.vo.DiscRemoveVO;
 
@@ -34,6 +35,14 @@ public interface DiscService {
 
     /** 事件分页（dean/书记本院 / 辅导员本班 / 学生本人） */
     PageResult<DiscCaseVO> page(DiscCaseQuery query);
+
+    /**
+     * 事件详情聚合（第 44 课）：事件 + 最新处分决定 + 全部申诉记录 + 全部解除申请记录。
+     *
+     * 数据范围同事件分页（dean/书记本院 / 辅导员本班 / 学生本人）；
+     * 越权与不存在同口径返回 404（防探测——别人的事件"不存在"）。
+     */
+    DiscCaseDetailVO caseDetail(Long caseId);
 
     Long appeal(DiscAppealCreate dto);
 

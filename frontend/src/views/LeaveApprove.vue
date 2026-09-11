@@ -51,8 +51,10 @@
           <el-tag size="small" :type="statusInfo(row.status).type">{{ row.statusText || statusInfo(row.status).text }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
+          <!-- 第 44 课：所有行提供"查看详情"（请假单全字段 + 审批记录时间线） -->
+          <el-button link type="info" @click="openDetail(row)">查看详情</el-button>
           <!-- 待辅导员/待书记：同意/驳回（第 29 课整改：销假功能已移除） -->
           <template v-if="row.status === 1 || row.status === 2">
             <el-button link type="success" @click="openApprove(row, 1)">同意</el-button>
@@ -77,13 +79,50 @@
                    @click="submitApprove">确认{{ approveAction === 1 ? '同意' : '驳回' }}</el-button>
       </template>
     </el-dialog>
+
+    <!-- 请假单详情对话框（第 44 课）：主数据取列表行；审批记录走 GET /leave/apply/{id}/approves -->
+    <el-dialog v-model="detailVisible" title="请假单详情" width="640px">
+      <el-descriptions :column="2" border size="small">
+        <el-descriptions-item label="学生">{{ currentRow.studentName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="班级">{{ currentRow.className || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="请假类型">{{ currentRow.leaveTypeText || currentRow.leaveType || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="天数">{{ currentRow.days != null ? `${currentRow.days} 天` : '-' }}</el-descriptions-item>
+        <el-descriptions-item label="开始时间">{{ fmt(currentRow.startTime) }}</el-descriptions-item>
+        <el-descriptions-item label="结束时间">{{ fmt(currentRow.endTime) }}</el-descriptions-item>
+        <el-descriptions-item label="提交时间">{{ fmt(currentRow.createTime) }}</el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag size="small" :type="statusInfo(currentRow.status).type">
+            {{ currentRow.statusText || statusInfo(currentRow.status).text }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="事由" :span="2">{{ currentRow.reason || '-' }}</el-descriptions-item>
+      </el-descriptions>
+
+      <el-divider content-position="left">审批记录</el-divider>
+      <div v-loading="approvesLoading">
+        <el-timeline v-if="approves.length">
+          <el-timeline-item v-for="a in approves" :key="a.id" :timestamp="fmt(a.approveTime)" placement="top"
+                            :type="a.result === 1 ? 'success' : a.result === 0 ? 'danger' : 'primary'">
+            <div class="ap-title">
+              {{ a.approveLevelText || `级别${a.approveLevel ?? '-'}` }}：{{ a.approverName || '-' }}
+              <el-tag size="small" :type="a.result === 1 ? 'success' : 'danger'">{{ a.resultText || '-' }}</el-tag>
+            </div>
+            <div class="ap-opinion">意见：{{ a.opinion || '（无）' }}</div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else-if="!approvesLoading" description="暂无审批记录" :image-size="60" />
+      </div>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { pageApproveLeaves, approveLeave } from '../api/leave'
+import { pageApproveLeaves, approveLeave, listLeaveApproves } from '../api/leave'
 import { collegeOptions } from '../api/college'
 import { classOptions } from '../api/class'
 import { useUserStore } from '../stores/user'
@@ -181,6 +220,24 @@ async function submitApprove() {
   }
 }
 
+// ===== 第 44 课：请假单详情（主数据直接用行数据，审批记录一次请求拉时间线） =====
+const detailVisible = ref(false)
+const approvesLoading = ref(false)
+const approves = ref([])
+const currentRow = ref({})
+
+async function openDetail(row) {
+  currentRow.value = row
+  approves.value = []
+  detailVisible.value = true
+  approvesLoading.value = true
+  try {
+    approves.value = await listLeaveApproves(row.id)
+  } finally {
+    approvesLoading.value = false
+  }
+}
+
 // ===== 销假（第 29 课已移除：业务与数据库同步下线） =====
 
 onMounted(() => {
@@ -193,4 +250,6 @@ onMounted(() => {
 .toolbar { margin-bottom: 12px; }
 .pager { margin-top: 14px; justify-content: flex-end; }
 .dlg-student { margin: 0 0 12px; color: #606266; font-size: 14px; }
+.ap-title { font-size: 14px; color: #303133; display: flex; align-items: center; gap: 8px; }
+.ap-opinion { margin-top: 4px; font-size: 13px; color: #606266; }
 </style>

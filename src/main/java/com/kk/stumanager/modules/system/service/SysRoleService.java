@@ -16,10 +16,10 @@ public interface SysRoleService {
     /** 按 ID 查询角色；不存在抛 404 */
     SysRole findById(Long id);
 
-    /** 新增角色 */
+    /** 新增角色（dto.menuIds 非空时一并写入角色-菜单授权，与角色行同事务） */
     Long create(SysRoleCreate dto);
 
-    /** 修改角色（编码不可改） */
+    /** 修改角色（编码不可改；dto.menuIds 非空时覆盖式更新菜单授权，为空则保持原关联） */
     void update(Long id, SysRoleCreate dto);
 
     /** 删除角色（软删除：deleted=1，权限查询自动过滤） */

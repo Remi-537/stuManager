@@ -67,4 +67,17 @@
         </where>
     </select>
 
+    <!-- 第 44 课：某事件的全部解除申请（经决定表中转：remove.decision_id → decision.case_id），
+         展示字段与分页查询同一套 JOIN，最新在前——事件详情弹窗用。 -->
+    <select id="findVoListByCaseId" resultType="com.kk.stumanager.modules.disc.vo.DiscRemoveVO">
+        SELECT r.id, r.decision_id, d.decision_no, r.student_id, s.name AS student_name, cl.class_name,
+               r.reason, r.status, r.approve_by, r.approve_time, r.remark, r.create_time
+        FROM disc_remove r
+        JOIN disc_decision d ON d.id = r.decision_id
+        LEFT JOIN stu_student s ON s.id = r.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        WHERE d.case_id = #{caseId}
+        ORDER BY r.id DESC
+    </select>
+
 </mapper>

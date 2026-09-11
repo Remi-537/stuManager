@@ -11,7 +11,7 @@
         VALUES (#{applicationId}, #{reviewLevel}, #{reviewerId}, #{result}, #{opinion}, #{createTime})
     </insert>
 
-    <!-- 审核时间线：按 id 正序（先学院后学校，天然就是流程顺序） -->
+    <!-- 审核时间线：按 id 正序（一次审批一条记录；两级时代的历史记录也是这个顺序） -->
     <select id="findByApplicationId" resultType="AwardReview">
         SELECT id, application_id, review_level, reviewer_id, result, opinion, create_time
         FROM award_review

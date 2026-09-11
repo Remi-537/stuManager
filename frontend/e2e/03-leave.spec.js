@@ -42,6 +42,17 @@ test.describe('03 请假', () => {
     await counselor.page.getByRole('button', { name: '查询' }).click()
     await expect(counselor.page.locator('tr', { hasText: reason })).toContainText('已批准', { timeout: 10_000 })
 
+    // 第 44 课：查看详情弹窗——请假单全字段（行数据渲染）+ 审批记录时间线（GET /leave/apply/{id}/approves）
+    await counselor.page.locator('tr', { hasText: reason }).getByRole('button', { name: '查看详情' }).click()
+    const detailDlg = counselor.page.locator('.el-dialog:visible').filter({ hasText: '请假单详情' })
+    await expect(detailDlg.getByRole('button', { name: '关闭' }).first()).toBeVisible()
+    await expect(detailDlg).toContainText('审批记录')
+    await expect(detailDlg).toContainText('辅导员')      // 审批级别文案（一级）
+    await expect(detailDlg).toContainText('同意')        // 结论文案
+    await expect(detailDlg).toContainText('E2E 同意')    // 审批意见
+    await expect(detailDlg).toContainText(reason)        // 事由回显
+    await detailDlg.getByRole('button', { name: '关闭' }).first().click()
+
     // 学生端状态同步
     await student.page.reload()
     await expect(student.page.locator('tr', { hasText: reason })).toContainText('已批准')

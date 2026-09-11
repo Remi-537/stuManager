@@ -12,8 +12,9 @@ import java.time.LocalDateTime;
  * itemName / studentName / className / collegeName / recommendByName 联表带出；
  * applyType、status 的中文文案由 Service 翻译。
  *
- * 状态机：0待审核 → 1学院通过 → 3复审通过 → 定名单「5已获奖 / 6未获奖」；
- * 2学院驳回、4复审驳回 是终态，驳回后需重新申请。
+ * 状态机（第 44 课项 9 单级审核）：0待审核 →（审批通过）→ 3复审通过（候选池）
+ * → 定名单「5已获奖 / 6未获奖」；审批驳回 → 4复审驳回；
+ * 1学院通过、2学院驳回 仅作历史数据存在；驳回是终态，驳回后需重新申请。
  */
 @Data
 public class AwardApplicationVO {
@@ -51,7 +52,7 @@ public class AwardApplicationVO {
     /** 证明材料说明（附件清单或路径）；可空 */
     private String materials;
 
-    /** 状态：0待审核 1学院通过 2学院驳回 3复审通过 4复审驳回 5已获奖 6未获奖 */
+    /** 状态：0待审核 1学院通过(历史) 2学院驳回(历史) 3复审通过(审批通过) 4复审驳回(审批驳回) 5已获奖 6未获奖 */
     private Integer status;
 
     /** 状态文案：待审核/学院通过/学院驳回/复审通过/复审驳回/已获奖/未获奖；未回填时为 null */

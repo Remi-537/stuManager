@@ -7,7 +7,7 @@ import http from './http'
 
 // ===== 奖项 =====
 
-/** 奖项分页（本院发布数据，无数据范围） */
+/** 奖项分页（第 43 课奖项院级化：admin 全量，其余角色只见本院奖项） */
 export const pageItems = (params) => http.get('/award/item/page', { params })
 
 /** 新建/编辑奖项（id 有值=编辑，仅草稿可改） */
@@ -19,11 +19,8 @@ export const deleteItem = (id) => http.delete(`/award/item/${id}`)
 /** 发布申报（草稿→申报中） */
 export const publishItem = (id) => http.put(`/award/item/${id}/publish`)
 
-/** 开始学院审核（申报中→学院审核中） */
-export const startCollegeReview = (id) => http.put(`/award/item/${id}/college-review`)
-
-/** 开始学院复审（学院审核中→学院复审中） */
-export const startFinalReview = (id) => http.put(`/award/item/${id}/final-review`)
+/** 开始审核（申报中→学院复审中；第 44 课项 9 两级合并单级，替代原 college-review + final-review 两个动作） */
+export const startReview = (id) => http.put(`/award/item/${id}/start-review`)
 
 /** 定名单并进入公示（学院复审中→公示中；★名额竞争） */
 export const startPublicity = (id) => http.put(`/award/item/${id}/publicity`)
@@ -32,7 +29,7 @@ export const startPublicity = (id) => http.put(`/award/item/${id}/publicity`)
 export const finishItem = (id, docNo) =>
   http.put(`/award/item/${id}/finish`, null, { params: { docNo } })
 
-/** 取消奖项（申报中/学院审核中/学院复审中→已取消） */
+/** 取消奖项（申报中/学院初审中(历史)/学院复审中→已取消） */
 export const cancelItem = (id) => http.put(`/award/item/${id}/cancel`)
 
 // ===== 申请 / 推荐 =====
@@ -45,7 +42,7 @@ export const pageApplications = (params) => http.get('/award/application/page', 
 
 // ===== 审核 =====
 
-/** 审核（reviewLevel：1学院审核 2学院复审） */
+/** 审核（第 44 课项 9 单级审核：1通过→复审通过(候选池) 2驳回→复审驳回(终态)；reviewLevel 字段保留但服务端已忽略，可不传） */
 export const review = (data) => http.post('/award/review', data)
 
 // ===== 结果 =====

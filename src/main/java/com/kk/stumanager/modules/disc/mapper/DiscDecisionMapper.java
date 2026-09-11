@@ -26,6 +26,9 @@ public interface DiscDecisionMapper {
     /** 某事件下的决定（一事件一决定约定；将来多决定时改列表） */
     DiscDecision findByCaseId(Long caseId);
 
+    /** 第 44 课：某事件的最新一条决定（详情弹窗用；脏数据多条时不抛 TooManyResults） */
+    DiscDecision findLatestByCaseId(Long caseId);
+
     /** 状态流转：只改 status（合法转移由 Service 校验） */
     int updateStatus(Long id, Integer status);
 

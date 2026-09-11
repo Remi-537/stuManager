@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.notice.mapper.NoticeMapper">
+
+    <!-- 第 44 课⑥：公告通知。可见性=发布范围（本校 or 全院）在 Service 算好参数，XML 只做条件拼装。 -->
+
+    <sql id="noticeVoColumns">
+        n.id, n.title, n.content, n.notice_type, n.status, n.publisher_id,
+        n.college_id, n.publish_time, n.deleted, n.create_time,
+        u.real_name AS publisher_name, c.college_name
+    </sql>
+
+    <!-- 可见范围片段：filterCollegeId=null → admin 全量；
+         否则"本院公告 或（includeGlobal 时的）全校公告（college_id IS NULL）"。
+         列表与 count 共用，保证口径对称（第 35 课审查的 JOIN 不对称教训）。 -->
+    <sql id="visibility">
+        n.deleted = 0
+        <if test="filterCollegeId != null">
+            AND (n.college_id = #{filterCollegeId}
+                 <!-- 全校公告（college_id IS NULL）只有"已发布"才对非 admin 放开：admin 的草稿别人不应看到 -->
+                 <if test="includeGlobal != null and includeGlobal">OR (n.college_id IS NULL AND n.status = 1)</if>)
+        </if>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_notice (title, content, notice_type, status, publisher_id, college_id, publish_time, deleted, create_time)
+        VALUES (#{title}, #{content}, #{noticeType}, #{status}, #{publisherId}, #{collegeId}, #{publishTime}, 0, #{createTime})
+    </insert>
+
+    <select id="findById" resultType="Notice">
+        SELECT id, title, content, notice_type, status, publisher_id, college_id, publish_time, deleted, create_time
+        FROM sys_notice WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByIdVO" resultType="com.kk.stumanager.modules.notice.vo.NoticeVO">
+        SELECT <include refid="noticeVoColumns"/>
+        FROM sys_notice n
+        LEFT JOIN sys_user u ON u.id = n.publisher_id
+        LEFT JOIN edu_college c ON c.id = n.college_id
+        WHERE n.id = #{id} AND n.deleted = 0
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.notice.vo.NoticeVO">
+        SELECT <include refid="noticeVoColumns"/>
+        FROM sys_notice n
+        LEFT JOIN sys_user u ON u.id = n.publisher_id
+        LEFT JOIN edu_college c ON c.id = n.college_id
+        <where>
+            <include refid="visibility"/>
+            <if test="status != null"> AND n.status = #{status}</if>
+            <if test="noticeType != null"> AND n.notice_type = #{noticeType}</if>
+            <if test="keyword != null and keyword != ''"> AND n.title LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+        ORDER BY n.status DESC, IFNULL(n.publish_time, n.create_time) DESC, n.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_notice n
+        <where>
+            <include refid="visibility"/>
+            <if test="status != null"> AND n.status = #{status}</if>
+            <if test="noticeType != null"> AND n.notice_type = #{noticeType}</if>
+            <if test="keyword != null and keyword != ''"> AND n.title LIKE CONCAT('%', #{keyword}, '%')</if>
+        </where>
+    </select>
+
+    <update id="update">
+        UPDATE sys_notice
+        SET title = #{title}, content = #{content}, notice_type = #{noticeType}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 状态 CAS：发布 0→1（回填发布时间）、撤回 1→0；0 行 = 并发/重复操作 -->
+    <update id="updateStatus">
+        UPDATE sys_notice
+        SET status = #{toStatus}
+        <if test="publishTime != null">, publish_time = #{publishTime}</if>
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_notice SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+</mapper>

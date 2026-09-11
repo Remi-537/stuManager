@@ -51,6 +51,18 @@ sa-token:
     same-site: lax     # 跨站请求不携带 Cookie，防大多数 CSRF
     # secure: true     # 生产 HTTPS 部署时再开启
 
+# ===== 文件上传（第 44 课）：本地磁盘 / 阿里云 OSS 双模式，切换只改环境变量，不动代码 =====
+file:
+  storage: ${FILE_STORAGE:local}      # local=本地磁盘（开发默认） | oss=阿里云
+  local-dir: ${FILE_LOCAL_DIR:./uploads}
+  max-size: ${FILE_MAX_SIZE:10MB}     # 单文件上限（业务层校验，可配置）；改大要同步 spring.servlet.multipart 那两处
+  oss:
+    endpoint: ${OSS_ENDPOINT:}        # 如 oss-cn-hangzhou.aliyuncs.com
+    bucket: ${OSS_BUCKET:}
+    access-key-id: ${OSS_AK_ID:}      # 生产用 jasypt ENC() 包裹
+    access-key-secret: ${OSS_AK_SECRET:}
+    url-prefix: ${OSS_URL_PREFIX:}    # 自定义域名/CDN 前缀，空则用默认 bucket 域名拼 URL
+
 logging:
   level:
     root: info
@@ -62,7 +74,7 @@ mybatis-plus:
   # SQL 与 Java 分离：映射器 XML 的位置（classpath*: 允许 jar 内/多模块通配）
   mapper-locations: classpath*:mapper/**/*.xml
   # 别名包：XML 里 resultType 可直接写 SysUser（不用写全限定名）
-  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.award.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.activity.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity
+  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.award.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.activity.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity,com.kk.stumanager.modules.notice.entity
   configuration:
     # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
     map-underscore-to-camel-case: true

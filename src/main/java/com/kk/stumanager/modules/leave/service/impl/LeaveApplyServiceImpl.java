@@ -14,6 +14,7 @@ import com.kk.stumanager.modules.leave.mapper.LeaveApproveMapper;
 import com.kk.stumanager.modules.leave.mapper.LeaveApplyMapper;
 import com.kk.stumanager.modules.leave.service.LeaveApplyService;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -216,6 +217,26 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return new PageResult<>(total, records);
     }
 
+    // ===== 第 44 课：审批记录时间线（请假审批详情弹窗，前端一次请求） =====
+
+    @Override
+    public List<LeaveApproveVO> approveRecords(Long applyId) {
+        // ① 存在性 + 数据范围复核（审批列表同口径；越权按"不存在"处理——404 防探测）
+        LeaveApply apply = leaveApplyMapper.findById(applyId);
+        if (apply == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
+        }
+        assertApplyVisible(apply);
+        // ② 审批历史（JOIN sys_user 带出审批人姓名，时间正序：先辅导员后书记）
+        List<LeaveApproveVO> records = leaveApproveMapper.findVoListByApplyId(applyId);
+        // ③ 编码 → 文案翻译（级别/结论）
+        records.forEach(vo -> {
+            vo.setApproveLevelText(approveLevelText(vo.getApproveLevel()));
+            vo.setResultText(approveResultText(vo.getResult()));
+        });
+        return records;
+    }
+
     // ===== 第 12 课私有助手 =====
 
     /** 要求当前用户具备某角色（dean 恒放行——业务兜底；admin 只做系统管理），否则 403 */
@@ -224,6 +245,46 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         if (!roles.contains("admin") && !roles.contains("dean") && !roles.contains(roleCode)) {
             throw new BusinessException(ErrorCode.FORBIDDEN, message);
         }
+    }
+
+    /**
+     * 审批记录读路径数据范围复核（第 44 课，与 applyScope 同口径）：
+     * admin 全部 / dean·书记本院 / 辅导员本班；其余角色（含学生）不在审批详情可见范围内。
+     * 越权不报 403 而是 404——防探测口径：别人范围内的单子对你而言"不存在"。
+     */
+    private void assertApplyVisible(LeaveApply apply) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
+        StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
+        Long classId = student != null ? student.getClassId() : null;
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && classId != null) {
+                EduClassVO clazz = eduClassService.findById(classId);
+                if (clazz != null && me.getCollegeId().equals(clazz.getCollegeId())) return;
+            }
+        }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
+        throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + apply.getId());
+    }
+
+    /** 审批级别码 → 文案：1辅导员 2书记（未知码返回 null，前端兜底显示码值） */
+    private String approveLevelText(Integer level) {
+        if (level == null) return null;
+        if (level == 1) return "辅导员";
+        if (level == 2) return "书记";
+        return null;
+    }
+
+    /** 审批结果码 → 文案：1同意 0驳回（未知码返回 null） */
+    private String approveResultText(Integer result) {
+        if (result == null) return null;
+        if (result == 1) return "同意";
+        if (result == 0) return "驳回";
+        return null;
     }
 
     /** 是否需书记二级审批：请假天数 > sys_config 参数 leave.maxDays（默认 3 天；解析失败兜底默认） */

@@ -1,7 +1,7 @@
 -- =============================================================================
--- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~43 课增量，合并终态）
+-- init-full.sql —— 学工管理系统 全量建库脚本（init.sql + 第 23~46 课增量，合并终态）
 -- 用途：空库一次性执行（新环境 / 答辩演示 / 测试库 tools/init-test-db.ps1）。
--- 结构：① init.sql（第 2~22 课终态）② 第 23~43 课增量按课程顺序拼接 ③ admin 全量授权 + 自检
+-- 结构：① init.sql（第 2~22 课终态）② 第 23~46 课增量按课程顺序拼接 ③ admin 全量授权 + 自检
 -- 注意：不保证重复执行（lesson29-party-person 的 ALTER 无防重）；重建请先 DROP DATABASE。
 --   含 DELIMITER（mysql 客户端指令，来自 lesson36/43），必须用 mysql CLI 执行，不能走 JDBC。
 -- ⚠️ 执行务必带 --default-character-set=utf8mb4，否则中文会被按 GBK 二次编码存进库（第 38~40 课踩过）。
@@ -2510,6 +2510,135 @@ SELECT 'award_item' AS tbl, COUNT(*) AS rows_total, MIN(college_id) AS min_col, 
 UNION ALL SELECT 'act_activity', COUNT(*), MIN(college_id), MAX(college_id) FROM act_activity
 UNION ALL SELECT 'assess_scheme', COUNT(*), MIN(college_id), MAX(college_id) FROM assess_scheme
 UNION ALL SELECT 'aid_fund_item', COUNT(*), MIN(college_id), MAX(college_id) FROM aid_fund_item;
+
+
+-- =============================================================================
+-- 增量：lesson44-login-identity.sql
+-- =============================================================================
+-- ============================================================
+-- 第 44 课①：登录身份改造的数据层——学生用"学号"、教师用"工号"登录（admin 不变）
+-- 登录代码侧已支持 user_no 通道（SysUserMapper.findByLoginAccount），
+-- 本脚本给缺编号的账号补齐 user_no（幂等：只补 NULL；撞唯一键的自动跳过）。
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4。
+-- ============================================================
+
+-- ① 三个 E2E/演示账号给"好记"的固定编号（登录时可直接用）
+UPDATE sys_user SET user_no = 'GZ000001' WHERE username = 'secretary' AND user_no IS NULL;
+UPDATE sys_user SET user_no = 'GZ000002' WHERE username = 'counselor' AND user_no IS NULL;
+-- 学生管理员=学生（第 29 课口径），发学号不发工号
+UPDATE sys_user SET user_no = '20240000' WHERE username = 'stuadmin' AND user_no IS NULL;
+
+-- ② 其余缺编号的账号按身份批量生成：教师=工号 GZ+6位ID；学生=学号 2024+ID 后 4 位
+--    （NOT EXISTS 防与既有编号撞 uk_user_no；撞号的行保持 NULL，下次再补）
+UPDATE sys_user u
+SET u.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
+                    ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+WHERE u.user_no IS NULL
+  AND u.deleted = 0
+  AND NOT EXISTS (
+      SELECT 1 FROM (SELECT user_no FROM sys_user WHERE user_no IS NOT NULL) t
+      WHERE t.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
+                             ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+  );
+
+-- ③ 菜单名对齐第 44 课④口径：管理端侧栏改叫"社团学生会管理"
+UPDATE sys_menu SET menu_name = '社团学生会管理' WHERE id = 86 AND menu_name = '社团与学生会';
+
+-- ④ 自检：应无 deleted=0 且 user_no IS NULL 的账号；固定编号三条在位
+SELECT '无编号账号(期望0)' AS 指标, COUNT(*) AS 值 FROM sys_user WHERE deleted = 0 AND user_no IS NULL
+UNION ALL SELECT 'secretary编号', IFNULL(MAX(user_no), '-') FROM sys_user WHERE username = 'secretary'
+UNION ALL SELECT 'counselor编号', IFNULL(MAX(user_no), '-') FROM sys_user WHERE username = 'counselor'
+UNION ALL SELECT 'stuadmin编号', IFNULL(MAX(user_no), '-') FROM sys_user WHERE username = 'stuadmin'
+UNION ALL SELECT '菜单86名', IFNULL(MAX(menu_name), '-') FROM sys_menu WHERE id = 86;
+
+-- =============================================================================
+-- 增量：lesson45-notice.sql
+-- =============================================================================
+-- ============================================================
+-- 第 44 课⑥：公告通知（sys_notice）——教师发布、全员可见的院内广播
+-- 设计口径（与全项目一致）：
+--   · 业务最高院级：书记/院长发本院公告（college_id=本院）；admin 可发"全校可见"（college_id=NULL，系统兜底）；
+--   · 学生/辅导员只能看"已发布"且（本院 或 全校）的公告；
+--   · 草稿(0)→已发布(1)→可撤回(0)；删除仅草稿/已撤回可删（已发布先撤回再删，状态 CAS）。
+-- 幂等：IF NOT EXISTS + 显式主键 INSERT IGNORE + 授权 NOT EXISTS。
+-- ⚠️ 执行必须带 --default-character-set=utf8mb4。
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS sys_notice (
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    title        VARCHAR(100) NOT NULL COMMENT '标题',
+    content      VARCHAR(5000) NOT NULL COMMENT '正文（纯文本/简单换行）',
+    notice_type  TINYINT      NOT NULL DEFAULT 1 COMMENT '类型：1公告 2通知 3紧急',
+    status       TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0草稿/已撤回 1已发布',
+    publisher_id BIGINT       NOT NULL COMMENT '发布人（sys_user.id）',
+    college_id   BIGINT       DEFAULT NULL COMMENT '归属学院：教师=本院；NULL=admin发布的全校可见',
+    publish_time DATETIME     DEFAULT NULL COMMENT '最近一次发布时间',
+    deleted      TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1已删除',
+    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_college (college_id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告通知';
+
+-- 菜单：113 公告通知（全员可见的浏览页）+ 114 公告管理（发布/编辑/撤回/删除按钮权限）
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
+VALUES (113, 0, '公告通知', 'C', '/notice', 'notice:list', 17),
+       (114, 113, '公告管理', 'F', NULL, 'notice:manage', 1);
+
+-- 授权（自愈式：先删非目标角色残留，再按 role_code 绑定）
+DELETE rm FROM sys_role_menu rm
+JOIN sys_menu m ON m.id = rm.menu_id
+JOIN sys_role r ON r.id = rm.role_id
+WHERE m.id IN (113, 114)
+  AND r.role_code NOT IN ('admin', 'dean', 'secretary', 'counselor', 'student', 'student_admin', 'club_leader');
+
+INSERT INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0
+  AND (
+        (m.id = 113 AND r.role_code IN ('admin','dean','secretary','counselor','student','student_admin','club_leader'))
+     OR (m.id = 114 AND r.role_code IN ('admin','dean','secretary'))
+  )
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+
+-- 种子：一条全校公告 + 一条计算机学院公告（admin/书记可见效果）
+INSERT IGNORE INTO sys_notice (id, title, content, notice_type, status, publisher_id, college_id, publish_time, deleted)
+VALUES (1, '欢迎使用学工管理系统', '系统已上线请假、违纪、资助、党团、综测、评奖、危机、活动、组织等模块，请按需使用。', 1, 1, 1, NULL, NOW(), 0),
+       (2, '计算机学院本学期评奖通知', '请符合条件同学在申报期内通过"评奖评优"提交申请，逾期不再受理。', 2, 1, 267, 1, NOW(), 0);
+
+-- 自检
+SELECT '公告总数' AS 指标, COUNT(*) AS 值 FROM sys_notice WHERE deleted = 0
+UNION ALL SELECT '已发布', COUNT(*) FROM sys_notice WHERE deleted = 0 AND status = 1
+UNION ALL SELECT '菜单113/114', COUNT(*) FROM sys_menu WHERE id IN (113, 114)
+UNION ALL SELECT '授权行数', COUNT(*) FROM sys_role_menu WHERE menu_id IN (113, 114);
+
+-- =============================================================================
+-- 增量：lesson46-award-single-review.sql
+-- =============================================================================
+-- 第 46 课（第 44 课项 9）：评奖评优"两级审核"简化为"单级审核" —— 历史数据迁移
+-- ============================================================
+-- 【背景】原流程：申报中 → 学院审核(申请 0→1) → 学院复审(申请 1→3) 两步；
+--   现合并为一次审批：申报后申请恒为待审核(0)，书记/院长点一次"通过/驳回"
+--   直接落 复审通过(3)=进候选池 / 复审驳回(4)=终态。
+--   状态码值全部保留（奖项 2/3、申请 1/2 不再产生新数据，只作历史存在），
+--   转移表新增 1→3（奖项 APPLYING→FINAL_REVIEW）与 0→3/4（申请 PENDING→FINAL_*）两条边。
+--
+-- 【迁移策略】把"停在中间态"的历史数据推到新流程的等价位置：
+--   ① 申请 status=1（学院通过，旧流程的中间态）→ 3（复审通过/候选池）：
+--      旧流程"学院审核已点头"，等价于新流程"审批通过进候选池"，等待定名单；
+--   ② 奖项 status=2（学院初审中）→ 3（学院复审中）：
+--      单级审核后"审核阶段"统一停在 3，只有 3 可以定名单（定名单仍要求 3）。
+--
+-- 【幂等性】两条 UPDATE 的 WHERE 条件（status=1 / status=2）在迁移完成后不再命中
+--   任何行——重复执行影响 0 行，天然防重，无需额外的版本表/条件守卫。
+--   驳回态（2 学院驳回）是旧流程终态，保持原样不动（对应迁移只碰"通过"线）。
+-- ============================================================
+
+-- ① 停在"学院审核通过"的申请 → 视同复审通过，进候选池（可被定名单）
+UPDATE award_application SET status = 3 WHERE status = 1 AND deleted = 0;
+
+-- ② 停在"学院初审中"的奖项 → 直接进"复审中"（审核阶段合并后的统一停留态，可审批/可定名单）
+UPDATE award_item SET status = 3 WHERE status = 2;
 
 
 -- ===== 收尾：admin 全量授权 + 完整性自检 =====

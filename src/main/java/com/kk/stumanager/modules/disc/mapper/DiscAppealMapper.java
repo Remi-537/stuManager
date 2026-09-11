@@ -29,4 +29,7 @@ public interface DiscAppealMapper {
     List<DiscAppealVO> findByQuery(DiscAppealQuery query);
 
     long findCountByQuery(DiscAppealQuery query);
+
+    /** 第 44 课：某违纪事件（经决定表中转）的全部申诉记录，最新在前——详情弹窗用 */
+    List<DiscAppealVO> findVoListByCaseId(@Param("caseId") Long caseId);
 }

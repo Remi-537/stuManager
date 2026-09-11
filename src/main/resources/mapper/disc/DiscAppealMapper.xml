@@ -61,4 +61,17 @@
         </where>
     </select>
 
+    <!-- 第 44 课：某事件的全部申诉（经决定表中转：appeal.decision_id → decision.case_id），
+         展示字段与分页查询同一套 JOIN，最新在前——事件详情弹窗用。 -->
+    <select id="findVoListByCaseId" resultType="com.kk.stumanager.modules.disc.vo.DiscAppealVO">
+        SELECT a.id, a.decision_id, d.decision_no, a.student_id, s.name AS student_name, cl.class_name,
+               a.reason, a.status, a.handle_by, a.handle_time, a.remark, a.create_time
+        FROM disc_appeal a
+        JOIN disc_decision d ON d.id = a.decision_id
+        LEFT JOIN stu_student s ON s.id = a.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        WHERE d.case_id = #{caseId}
+        ORDER BY a.id DESC
+    </select>
+
 </mapper>

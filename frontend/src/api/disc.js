@@ -8,6 +8,9 @@ import http from './http'
 /** 违纪事件分页 */
 export const pageDiscCases = (params) => http.get('/disc/case/page', { params })
 
+/** 违纪事件详情聚合（事件+最新决定+申诉/解除记录；disc:case:list，越权/不存在均 404） */
+export const getDiscCaseDetail = (id) => http.get(`/disc/case/${id}/detail`)
+
 /** 登记违纪事件 */
 export const createDiscCase = (data) => http.post('/disc/case', data)
 

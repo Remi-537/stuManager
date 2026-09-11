@@ -35,6 +35,13 @@ public interface SysUserMapper {
     /** 登录按账号查（只查未删除） */
     SysUser findByUsername(String username);
 
+    /**
+     * 登录账号双通道（第 44 课）：用户名 或 学号/工号（user_no）都命中；只查未删除。
+     *
+     * @return 命中的用户；查不到返回 null（调用方与"密码错"共用一句提示，防账号枚举）
+     */
+    SysUser findByLoginAccount(String account);
+
     /** 统计账号占用（含已删） */
     int countByUsername(String username);
 

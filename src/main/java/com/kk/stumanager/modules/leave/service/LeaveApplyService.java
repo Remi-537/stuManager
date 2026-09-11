@@ -5,6 +5,9 @@ import com.kk.stumanager.modules.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyQuery;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
+
+import java.util.List;
 
 /**
  * 请假申请业务接口（第 11 课：状态机第一步——提交申请 + 我的申请）。
@@ -30,4 +33,11 @@ public interface LeaveApplyService {
 
     /** 审批列表分页（按当前登录角色自动附加数据范围：dean/书记本院 / 辅导员本班） */
     PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query);
+
+    /**
+     * 某请假单的审批记录时间线（第 44 课，详情弹窗用）。
+     *
+     * 数据范围同审批列表（dean/书记本院 / 辅导员本班）；越权与不存在同口径返回 404（防探测）。
+     */
+    List<LeaveApproveVO> approveRecords(Long applyId);
 }

@@ -17,6 +17,7 @@ import com.kk.stumanager.modules.disc.dto.DiscRemoveCreate;
 import com.kk.stumanager.modules.disc.dto.DiscRemoveQuery;
 import com.kk.stumanager.modules.disc.service.DiscService;
 import com.kk.stumanager.modules.disc.vo.DiscAppealVO;
+import com.kk.stumanager.modules.disc.vo.DiscCaseDetailVO;
 import com.kk.stumanager.modules.disc.vo.DiscCaseVO;
 import com.kk.stumanager.modules.disc.vo.DiscRemoveVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -83,6 +84,24 @@ public class DiscController {
         log.info("用户[{}] 请求[违纪事件分页 status={} keyword={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), query.getStatus(), query.getKeyword(), IPUtils.getClientIp(request));
         return Result.success(discService.page(query));
+    }
+
+    // 权限：需登录且拥有 disc:case:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人；越权与不存在同返 404（防探测）。
+    /**
+     * 查询违纪事件详情
+     *
+     * 聚合返回：事件 + 最新处分决定（含决定状态文案）+ 申诉记录列表 + 解除申请记录列表。
+     *
+     * @param id 违纪事件 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体，data 为 DiscCaseDetailVO（在列表 VO 基础上追加决定日期/期限与 appeals/removes 两组记录，
+     *         各状态文案由后端翻译）；事件不存在或不在本人数据范围 code=404
+     */
+    @SaCheckPermission("disc:case:list")
+    @GetMapping("/case/{id}/detail")
+    public Result<DiscCaseDetailVO> caseDetail(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[违纪事件详情 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(discService.caseDetail(id));
     }
 
     // 权限：需登录且拥有 disc:decision:add 权限；仅书记（本院）/管理员可作出决定。 决定落库为"决定中"，告知生效走 PUT /disc/decision/{id}/effect。

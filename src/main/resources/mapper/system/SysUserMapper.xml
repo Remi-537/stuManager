@@ -55,6 +55,16 @@
         SELECT <include refid="userColumns"/> FROM sys_user WHERE username = #{username} AND deleted = 0
     </select>
 
+    <!-- 登录账号双通道（第 44 课）：学生用学号、教师用工号（都存 user_no），
+         username 通道保留——admin 不变 + 兼容旧习惯。
+         ORDER BY FIELD(username=?) 让"用户名精确命中"优先于"编号命中"（两列各有唯一键，正常数据不会同时命中两行）。 -->
+    <select id="findByLoginAccount" resultType="SysUser">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE deleted = 0 AND (username = #{account} OR user_no = #{account})
+        ORDER BY FIELD(username, #{account}) DESC
+        LIMIT 1
+    </select>
+
     <select id="countByUsername" resultType="int">
         SELECT COUNT(*) FROM sys_user WHERE username = #{username}
     </select>

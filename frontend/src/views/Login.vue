@@ -4,7 +4,8 @@
       <h2 class="title">学工管理系统</h2>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item label="登录账号" prop="username">
-          <el-input v-model="form.username" placeholder="请输入登录账号" />
+          <!-- 第 44 课：学生用学号、教师用工号登录（管理员保持原账号） -->
+          <el-input v-model="form.username" placeholder="学生=学号 / 教师=工号 / 管理员=账号" />
         </el-form-item>
         <el-form-item label="密码" prop="password">
           <el-input v-model="form.password" type="password" show-password placeholder="请输入密码"

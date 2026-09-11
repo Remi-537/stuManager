@@ -54,12 +54,8 @@
                 <el-button v-if="store.hasPerm('award:item:manage')" link type="success" @click="handlePublish(row)">发布申报</el-button>
                 <el-button v-if="store.hasPerm('award:item:manage')" link type="danger" @click="handleDelete(row)">删除</el-button>
               </template>
-              <template v-else-if="row.status === 1">
-                <el-button v-if="store.hasPerm('award:item:manage')" link type="primary" @click="handleStartCollege(row)">开始学院审核</el-button>
-                <el-button v-if="store.hasPerm('award:item:manage')" link type="danger" @click="handleCancel(row)">取消</el-button>
-              </template>
-              <template v-else-if="row.status === 2">
-                <el-button v-if="store.hasPerm('award:item:manage')" link type="primary" @click="handleStartFinalReview(row)">开始学院复审</el-button>
+              <template v-else-if="row.status === 1 || row.status === 2">
+                <el-button v-if="store.hasPerm('award:item:manage')" link type="primary" @click="handleStartReview(row)">开始审核</el-button>
                 <el-button v-if="store.hasPerm('award:item:manage')" link type="danger" @click="handleCancel(row)">取消</el-button>
               </template>
               <template v-else-if="row.status === 3">
@@ -128,7 +124,7 @@
           <!-- 审批进度（第 35 课需求）：告诉学生评奖评优审核到哪一级了 -->
           <el-table-column label="审批进度" width="300">
             <template #default="{ row }">
-              <!-- 映射规则：0待审核=第1步、1学院通过=第2步、2学院驳回=停在第1步(error)、3复审通过=第3步、4复审驳回=停在第2步(error)、5/6已定结果=4步走完(success) -->
+              <!-- 审批进度（第 44 课项 9 单级审核）：0待审核=第1步、3审批通过=第2步、4审批驳回=停在第2步(error)、5/6已定结果=3步走完(success) -->
               <ApprovalSteps :steps="awardSteps" :active="awardActive(row)" :process-status="awardProcessStatus(row)" />
             </template>
           </el-table-column>
@@ -145,7 +141,7 @@
                        :page-sizes="[10, 20, 50]" @current-change="loadApplications" @size-change="loadApplications" />
       </el-tab-pane>
 
-      <!-- Tab3：审核（初审级 / 复审级） -->
+      <!-- Tab3：审核（第 44 课项 9：单级审核，一次审批定结果） -->
       <el-tab-pane v-if="store.hasPerm('award:review:handle')" label="审核" name="review">
         <el-form inline class="toolbar">
           <el-form-item label="奖项">
@@ -170,7 +166,7 @@
             <el-button type="primary" @click="loadReviewList">查询</el-button>
           </el-form-item>
           <el-form-item class="tip-item">
-            <span class="tip">初审级审"待审核"的申请；复审级审"学院通过"的申请（两级均为院长/书记，业务最高院级）</span>
+            <span class="tip">申报后申请为待审核，书记/院长一次审批定结果；通过后在"奖项管理"点定名单按名额取人</span>
           </el-form-item>
         </el-form>
 
@@ -185,15 +181,12 @@
               <el-tag size="small" :type="appStatusType(row.status)">{{ row.statusText }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column label="操作" width="160" fixed="right">
             <template #default="{ row }">
-              <template v-if="row.status === 0">
-                <el-button link type="success" @click="handleReview(row, 1, true)">学院通过</el-button>
-                <el-button link type="danger" @click="handleReview(row, 1, false)">学院驳回</el-button>
-              </template>
-              <template v-if="row.status === 1 && store.roles.includes('admin')">
-                <el-button link type="success" @click="handleReview(row, 2, true)">复审通过</el-button>
-                <el-button link type="danger" @click="handleReview(row, 2, false)">复审驳回</el-button>
+              <!-- 单级审核（第 44 课项 9）：待审核(0) 与历史"学院通过"(1) 都由一次审批定结果 -->
+              <template v-if="row.status === 0 || row.status === 1">
+                <el-button link type="success" @click="handleReview(row, true)">通过</el-button>
+                <el-button link type="danger" @click="handleReview(row, false)">驳回</el-button>
               </template>
             </template>
           </el-table-column>
@@ -349,9 +342,8 @@ import {
   publishItem,
   review,
   saveItem,
-  startCollegeReview,
   startPublicity,
-  startFinalReview,
+  startReview,
 } from '../api/award'
 
 const store = useUserStore()
@@ -362,7 +354,7 @@ const itemStatusOptions = [
   { label: '草稿', value: 0 },
   { label: '申报中', value: 1 },
   { label: '学院审核中', value: 2 },
-  { label: '学院复审中', value: 3 },
+  { label: '审核中', value: 3 },
   { label: '公示中', value: 4 },
   { label: '已结束', value: 5 },
   { label: '已取消', value: 6 },
@@ -371,8 +363,8 @@ const appStatusOptions = [
   { label: '待审核', value: 0 },
   { label: '学院通过', value: 1 },
   { label: '学院驳回', value: 2 },
-  { label: '复审通过', value: 3 },
-  { label: '复审驳回', value: 4 },
+  { label: '审核通过', value: 3 },
+  { label: '审核驳回', value: 4 },
   { label: '已获奖', value: 5 },
   { label: '未获奖', value: 6 },
 ]
@@ -432,14 +424,9 @@ const handlePublish = async (row) => {
   ElMessage.success('已发布申报')
   loadItems()
 }
-const handleStartCollege = async (row) => {
-  await startCollegeReview(row.id)
-  ElMessage.success('已进入学院审核阶段')
-  loadItems()
-}
-const handleStartFinalReview = async (row) => {
-  await startFinalReview(row.id)
-  ElMessage.success('已进入学院复审阶段')
+const handleStartReview = async (row) => {
+  await startReview(row.id)
+  ElMessage.success('已进入审核阶段')
   loadItems()
 }
 const handleStartPublicity = async (row) => {
@@ -536,7 +523,7 @@ const reviewQuery = reactive({ itemId: null, keyword: '', filterCollegeId: null,
 const loadReviewList = async () => {
   reviewLoading.value = true
   try {
-    // 初审级待审（0）+ 复审级待审（1）都要展示，这里按奖项+姓名过滤，状态由前端按行判断
+    // 待审集合 = 待审核(0) + 历史"学院通过"(1)（单级审核后一次审批统一收尾），按奖项+姓名过滤，状态由前端按行判断
     const data = await pageApplications(appendStudentFilters({ ...reviewQuery, status: null }, reviewQuery))
     reviewList.value = data.records.filter((r) => r.status === 0 || r.status === 1)
     reviewTotal.value = reviewList.value.length
@@ -544,13 +531,14 @@ const loadReviewList = async () => {
     reviewLoading.value = false
   }
 }
-const handleReview = async (row, level, pass) => {
-  const label = `${level === 1 ? '学院' : '复审'}${pass ? '通过' : '驳回'}`
-  const { value } = await ElMessageBox.prompt(`${label}意见`, label, {
+const handleReview = async (row, pass) => {
+  const label = pass ? '通过' : '驳回'
+  const { value } = await ElMessageBox.prompt(`${label}意见`, `审核${label}`, {
     inputPlaceholder: '审核意见（可选）',
     inputValue: '',
   })
-  await review({ applicationId: row.id, reviewLevel: level, result: pass ? 1 : 2, opinion: value })
+  // 第 44 课项 9：单级审核不再传 reviewLevel（服务端该字段已无效）
+  await review({ applicationId: row.id, result: pass ? 1 : 2, opinion: value })
   ElMessage.success(`已${label}`)
   loadReviewList()
   loadApplications()
@@ -581,15 +569,14 @@ const appStatusType = (s) =>
   ({ 0: 'warning', 1: 'primary', 2: 'danger', 3: 'primary', 4: 'danger', 5: 'success', 6: 'info' }[s] || '')
 const resultStatusType = (s) => ({ 0: 'info', 1: 'warning', 2: 'success' }[s] || '')
 
-// ===== 审批进度映射（第 35 课：申请状态 → 已完成步数 / 进度条样式） =====
-// 申请推荐：提交 → 学院审核 → 学院复审 → 定名单公示
-const awardSteps = ['提交', '学院审核', '学院复审', '定名单公示']
-/** 申请状态 → 已完成步数：0待审核→1、1学院通过→2、2学院驳回→1（停在学院审核）、3复审通过→3、4复审驳回→2（停在学院复审）、5已获奖/6未获奖→4（走完） */
+// ===== 审批进度映射（第 35 课需求；第 44 课项 9 改单级审核三步：提交 → 学院审核 → 定名单公示） =====
+const awardSteps = ['提交', '学院审批', '定名单公示']
+/** 申请状态 → 已完成步数：0待审核→1、3审批通过(候选池)→2、4审批驳回→2（停在学院审核，error）、5已获奖/6未获奖→3（走完）；历史 1学院通过→1、2学院驳回→1 */
 const awardActive = (row) => {
-  const map = { 0: 1, 1: 2, 2: 1, 3: 3, 4: 2, 5: 4, 6: 4 }
+  const map = { 0: 1, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3 }
   return map[Number(row.status)] || 1
 }
-/** 申请状态 → 进度条样式：2学院驳回/4复审驳回 error（卡住那一级变红）、5已获奖/6未获奖 success（已定结果）、其余正常 process */
+/** 申请状态 → 进度条样式：2学院驳回(历史)/4复审驳回 error（审批被否，学院审核那一步变红）、5已获奖/6未获奖 success（已定结果）、其余正常 process */
 const awardProcessStatus = (row) => {
   const s = Number(row.status)
   if (s === 2 || s === 4) return 'error'

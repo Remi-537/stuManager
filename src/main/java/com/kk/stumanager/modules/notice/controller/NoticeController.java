@@ -1,0 +1,154 @@
+package com.kk.stumanager.modules.notice.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.result.Result;
+import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.modules.notice.dto.NoticeCreate;
+import com.kk.stumanager.modules.notice.dto.NoticeQuery;
+import com.kk.stumanager.modules.notice.service.NoticeService;
+import com.kk.stumanager.modules.notice.vo.NoticeVO;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 公告通知（教师发布院内公告，admin 可发全校公告；全员可读）。
+ */
+@Slf4j
+@Validated
+@RestController
+@RequestMapping("/notice")
+@RequiredArgsConstructor
+public class NoticeController {
+
+    private final NoticeService noticeService;
+
+    // 权限：需登录且拥有 notice:list 权限（全院角色+学生均已授权，学生端只见"已发布"）。
+    /**
+     * 分页查公告
+     *
+     * @param query 查询条件：keyword 标题模糊（可空）、noticeType 类型 1公告 2通知 3紧急（可空）、
+     *              status 状态 0草稿 1已发布（可空，学生端后端强制 1）、pageNum/pageSize 分页（可空默认 1/10，上限 100）
+     * @return 统一返回体，data 为分页结果（发布时间倒序，草稿排最后）
+     */
+    @SaCheckPermission("notice:list")
+    @GetMapping("/page")
+    public Result<PageResult<NoticeVO>> page(@ModelAttribute NoticeQuery query, HttpServletRequest request) {
+        log.info("用户[{}] 请求[公告分页], IP地址为 {}", currentId(), IPUtils.getClientIp(request));
+        return Result.success(noticeService.page(query));
+    }
+
+    // 权限：需登录且拥有 notice:list 权限；跨院/草稿越权访问统一 404 防探测。
+    /**
+     * 查公告详情
+     *
+     * @param id 公告 ID（路径参数，必填，取值 ≥1）
+     * @return 统一返回体，data 为公告详情（含正文/发布人/学院）；不可见 code=404
+     */
+    @SaCheckPermission("notice:list")
+    @GetMapping("/{id}")
+    public Result<NoticeVO> detail(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[公告详情 id={}], IP地址为 {}", currentId(), id, IPUtils.getClientIp(request));
+        return Result.success(noticeService.detail(id));
+    }
+
+    // 权限：需登录且拥有 notice:manage 权限（院长/书记/admin）。
+    /**
+     * 发布公告
+     *
+     * @param dto 入参：title 标题（必填 ≤100）、content 正文（必填 ≤5000）、
+     *            noticeType 类型 1公告 2通知 3紧急（必填）、publishNow 是否立即发布（可空，默认存草稿）
+     * @return 统一返回体，data 为新公告 ID
+     */
+    @SaCheckPermission("notice:manage")
+    @OperationLog(module = "公告通知", action = "新建公告")
+    @PostMapping
+    public Result<Long> create(@RequestBody @Valid NoticeCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[新建公告], IP地址为 {}", currentId(), IPUtils.getClientIp(request));
+        return Result.success(noticeService.create(dto));
+    }
+
+    // 权限：需登录且拥有 notice:manage 权限；仅草稿可编辑（已发布先撤回）。
+    /**
+     * 编辑公告
+     *
+     * @param id  公告 ID（路径参数，必填，取值 ≥1）
+     * @param dto 入参（字段同新建）
+     * @return 统一返回体（data 恒为 null）；非草稿 code=400；不存在/跨院 code=404
+     */
+    @SaCheckPermission("notice:manage")
+    @OperationLog(module = "公告通知", action = "编辑公告")
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable @Min(1) Long id,
+                               @RequestBody @Valid NoticeCreate dto, HttpServletRequest request) {
+        log.info("用户[{}] 请求[编辑公告 id={}], IP地址为 {}", currentId(), id, IPUtils.getClientIp(request));
+        noticeService.update(id, dto);
+        return Result.success();
+    }
+
+    // 权限：需登录且拥有 notice:manage 权限；本院/全校公告各管各的。
+    /**
+     * 上线公告
+     *
+     * @param id 公告 ID（路径参数，必填，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；已发布或并发处理 code=400
+     */
+    @SaCheckPermission("notice:manage")
+    @OperationLog(module = "公告通知", action = "发布公告")
+    @PutMapping("/{id}/publish")
+    public Result<Void> publish(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[发布公告 id={}], IP地址为 {}", currentId(), id, IPUtils.getClientIp(request));
+        noticeService.publish(id);
+        return Result.success();
+    }
+
+    // 权限：需登录且拥有 notice:manage 权限。
+    /**
+     * 下线公告
+     *
+     * @param id 公告 ID（路径参数，必填，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；未发布或并发处理 code=400
+     */
+    @SaCheckPermission("notice:manage")
+    @OperationLog(module = "公告通知", action = "撤回公告")
+    @PutMapping("/{id}/revoke")
+    public Result<Void> revoke(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[撤回公告 id={}], IP地址为 {}", currentId(), id, IPUtils.getClientIp(request));
+        noticeService.revoke(id);
+        return Result.success();
+    }
+
+    // 权限：需登录且拥有 notice:manage 权限；已发布须先撤回才能删。
+    /**
+     * 删除公告
+     *
+     * @param id 公告 ID（路径参数，必填，取值 ≥1）
+     * @return 统一返回体（data 恒为 null）；已发布 code=400；不存在/跨院 code=404
+     */
+    @SaCheckPermission("notice:manage")
+    @OperationLog(module = "公告通知", action = "删除公告")
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[删除公告 id={}], IP地址为 {}", currentId(), id, IPUtils.getClientIp(request));
+        noticeService.delete(id);
+        return Result.success();
+    }
+
+    private long currentId() {
+        return cn.dev33.satoken.stp.StpUtil.getLoginIdAsLong();
+    }
+}

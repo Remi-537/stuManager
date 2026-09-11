@@ -13,7 +13,12 @@
         VALUES (#{studentId}, #{occurTime}, #{location}, #{description}, #{reporterId}, 0, 0, #{createTime})
     </insert>
 
-    <!-- 分页查询：三表 JOIN（学生/班级/登记人）+ 决定 LEFT JOIN + 数据权限范围条件 -->
+    <!-- 分页查询：三表 JOIN（学生/班级/登记人）+ 决定 LEFT JOIN + 数据权限范围条件。
+         第 44 课：决定侧不再直接 LEFT JOIN disc_decision——case↔decision 是一对多
+         （脏数据/并发双写会留多条决定），一行事件会被放大成多行、把分页条数挤乱。
+         改为「派生表取每个 case 的最新决定（MAX(id)）」：一个 case 在派生表里恒一行，
+         LEFT JOIN 回 disc_decision 也只配这一行 → 列表行数恒等于事件行数；
+         findCountByQuery 完全不碰决定表（无放大），与列表天然对称。 -->
     <select id="findByQuery" resultType="com.kk.stumanager.modules.disc.vo.DiscCaseVO">
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
@@ -23,7 +28,9 @@
         LEFT JOIN stu_student s ON s.id = c.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
         LEFT JOIN sys_user u ON u.id = c.reporter_id
-        LEFT JOIN disc_decision d ON d.case_id = c.id
+        LEFT JOIN (SELECT case_id, MAX(id) AS id FROM disc_decision GROUP BY case_id) ld
+                  ON ld.case_id = c.id
+        LEFT JOIN disc_decision d ON d.id = ld.id
         <where>
             c.deleted = 0
             <if test="status != null"> AND c.status = #{status}</if>
@@ -62,7 +69,8 @@
         </where>
     </select>
 
-    <!-- 按主键查询（联表，只查未删除） -->
+    <!-- 按主键查询（联表，只查未删除）。第 44 课：决定侧同款派生表取最新决定——
+         一事件多条决定时单行映射会抛 TooManyResultsException（500），派生表保证恒一行。 -->
     <select id="findById" resultType="com.kk.stumanager.modules.disc.vo.DiscCaseVO">
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
                c.occur_time, c.location, c.description, c.reporter_id, u.real_name AS reporter_name,
@@ -72,7 +80,9 @@
         LEFT JOIN stu_student s ON s.id = c.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
         LEFT JOIN sys_user u ON u.id = c.reporter_id
-        LEFT JOIN disc_decision d ON d.case_id = c.id
+        LEFT JOIN (SELECT case_id, MAX(id) AS id FROM disc_decision GROUP BY case_id) ld
+                  ON ld.case_id = c.id
+        LEFT JOIN disc_decision d ON d.id = ld.id
         WHERE c.id = #{id} AND c.deleted = 0
     </select>
 

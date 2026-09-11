@@ -185,9 +185,11 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public String login(SysUserLogin dto) {
-        SysUser user = sysUserMapper.findByUsername(dto.getUsername());
+        // 第 44 课：登录账号 = 用户名 或 学号/工号（user_no）——学生用学号、教师用工号登录，admin 仍用用户名。
+        // "查不到"与"密码错"共用一句提示（防账号枚举）。
+        SysUser user = sysUserMapper.findByLoginAccount(dto.getUsername());
         if (user == null || !PASSWORD_ENCODER.matches(dto.getPassword(), user.getPassword())) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, "用户名或密码错误");
+            throw new BusinessException(ErrorCode.UNAUTHORIZED, "账号或密码错误");
         }
         if (user.getStatus() != null && user.getStatus() != 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已停用");

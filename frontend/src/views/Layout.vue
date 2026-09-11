@@ -3,7 +3,7 @@
     <el-aside width="210px" class="aside">
       <div class="logo">学工管理系统</div>
       <el-menu :default-active="$route.path" router class="menu">
-        <!-- 系统类入口收进底部「系统管理」折叠组（第 42 课）；顶部只留日常业务 -->
+        <el-menu-item index="/dashboard">🏠 仪表盘</el-menu-item>
         <el-menu-item v-if="store.hasPerm('system:student:list')" index="/student">🎒 {{ isStudent ? '我的信息' : '学生管理' }}</el-menu-item>
         <!-- isStudent 已包含 student_admin（学生管理员 = 学生，第 29 课口径）；不要写 roles.includes('student')，那会漏掉学生管理员 -->
         <el-menu-item v-if="store.hasPerm('leave:apply') && isStudent" index="/leave">📝 我的请假</el-menu-item>
@@ -18,7 +18,9 @@
         <el-menu-item v-if="store.hasPerm('activity:list') && (store.hasPerm('activity:manage') || !isStudent)" index="/activity">🎪 活动管理</el-menu-item>
         <el-menu-item v-if="isStudent && store.hasPerm('activity:signup')" index="/my-activity">🎫 我的活动</el-menu-item>
         <!-- 组织：管理端看"社团与学生会"（树+成员+审批），学生端在"我的组织"看身份与申请 -->
-        <el-menu-item v-if="store.hasPerm('org:list')" index="/org">🎭 社团与学生会</el-menu-item>
+        <!-- 组织（第 44 课④）：有管理身份（本院组织管理/审批/成员管理）→"社团学生会管理"；
+             纯学生/辅导员 → "社团学生会"（浏览各组织介绍 + 申请加入）；"我的组织"独立入口不变 -->
+        <el-menu-item v-if="store.hasPerm('org:list')" index="/org">🎭 {{ isOrgManager ? '社团学生会管理' : '社团学生会' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('org:my')" index="/my-org">👥 我的组织</el-menu-item>
         <el-menu-item v-if="store.hasPerm('keyed:case:list') && !isStudent" index="/keyed">📌 重点建档</el-menu-item>
         <el-menu-item v-if="store.hasPerm('enlist:apply') && isStudent" index="/enlist">🎖️ 我的应征</el-menu-item>
@@ -27,6 +29,7 @@
         <el-menu-item v-if="store.hasPerm('media:info:list') && !isStudent" index="/media-admin">📱 媒体信息管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('employment:fill') && isStudent" index="/employment">💼 就业升学填报</el-menu-item>
         <el-menu-item v-if="store.hasPerm('employment:list') && !isStudent" index="/employment-admin">💼 就业升学管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('notice:list')" index="/notice">📢 公告通知</el-menu-item>
         <el-menu-item index="/message">🔔 我的消息</el-menu-item>
         <!--
           系统管理折叠组（第 42 课）：钉在所有入口最下方，点击展开。
@@ -80,6 +83,10 @@ const isStudent = computed(() => store.roles.includes('student') || store.roles.
 const showSysGroup = computed(() =>
   ['system:user:list', 'system:role:list', 'system:role:assign',
     'system:college:list', 'system:major:list', 'system:class:list'].some((p) => store.hasPerm(p)))
+
+// 组织管理身份（第 44 课④）：管组织/管成员/能审批 任一 → 管理文案
+const isOrgManager = computed(() =>
+  store.hasPerm('org:manage') || store.hasPerm('org:approve') || store.hasPerm('org:member:manage'))
 
 // ===== 未读消息角标：进入布局拉一次 + 每 30 秒轮询（轻量方案，足够教学场景） =====
 const unread = ref(0)

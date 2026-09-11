@@ -70,7 +70,7 @@ public class AwardItem {
     /** 是否要求已通过困难认定：0否 1是 */
     private Integer requireDifficulty;
 
-    /** 状态机：0草稿 1申报中 2学院审核中 3学院复审中 4公示中 5已结束 6已取消 */
+    /** 状态机：0草稿 1申报中 2学院初审中(历史) 3学院复审中(审核中) 4公示中 5已结束 6已取消 */
     private Integer status;
 
     /** 评选说明 */

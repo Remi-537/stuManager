@@ -5,6 +5,7 @@ import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.modules.system.dto.SysRoleCreate;
 import com.kk.stumanager.modules.system.entity.SysRole;
 import com.kk.stumanager.modules.system.mapper.SysRoleMapper;
+import com.kk.stumanager.modules.system.service.SysMenuService;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,11 @@ import java.util.List;
  * 两步都是数据库写操作，要么都成功、要么都失败（否则会出现"角色没了但关联还在"的脏数据），
  * 所以用 @Transactional 包住：方法内任何一步抛异常，两步一起回滚。
  *
+ * 第 44 课补充（新增角色直接配权限）：
+ * create/update 也变成"多步写"（角色行 + sys_role_menu 关联行），所以同样要 @Transactional。
+ * 菜单授权不另写一套 SQL——直接复用 SysMenuService.assignMenus（覆盖式：先清空再插），
+ * 一个业务动作只留一个实现出口，避免两处逻辑各自演化后对不上。
+ *
  * 删除分两级（与用户/专业模块一致）：
  * delete=软删（deleted=1，权限聚合自动过滤）；deleteHard=物理删除（清关联+删行，事务包住）。
  */
@@ -26,9 +32,11 @@ import java.util.List;
 public class SysRoleServiceImpl implements SysRoleService {
 
     private final SysRoleMapper sysRoleMapper;
+    private final SysMenuService sysMenuService;
 
-    public SysRoleServiceImpl(SysRoleMapper sysRoleMapper) {
+    public SysRoleServiceImpl(SysRoleMapper sysRoleMapper, SysMenuService sysMenuService) {
         this.sysRoleMapper = sysRoleMapper;
+        this.sysMenuService = sysMenuService;
     }
 
     @Override
@@ -46,6 +54,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
+    @Transactional    // 第 44 课：角色行 + sys_role_menu 关联行，两步写操作必须同生共死
     public Long create(SysRoleCreate dto) {
         if (sysRoleMapper.countByCode(dto.getRoleCode()) > 0) {
             throw new BusinessException("角色编码已存在: " + dto.getRoleCode());
@@ -57,10 +66,13 @@ public class SysRoleServiceImpl implements SysRoleService {
         role.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         role.setRemark(dto.getRemark());
         sysRoleMapper.insert(role);
+        // 新增时直接带权限：menuIds 非空才授权（空表示只建角色，不改菜单关联）
+        assignMenusIfPresent(role.getId(), dto.getMenuIds());
         return role.getId();
     }
 
     @Override
+    @Transactional    // 第 44 课：改角色基础信息 + 覆盖式改菜单关联，同样要事务
     public void update(Long id, SysRoleCreate dto) {
         findById(id); // 不存在直接抛 404
         SysRole role = new SysRole();
@@ -70,6 +82,29 @@ public class SysRoleServiceImpl implements SysRoleService {
         role.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         role.setRemark(dto.getRemark());
         sysRoleMapper.update(role);
+        // 修改时同样支持带权限；menuIds 为空 = 本次不动菜单关联（与专用授权接口「不允许清空」口径一致）
+        assignMenusIfPresent(id, dto.getMenuIds());
+    }
+
+    /**
+     * 授权菜单（可空则跳过）。
+     *
+     * 复用 SysMenuService.assignMenus 的覆盖式授权（清空旧关联 + 重插），
+     * 不在角色模块重写一遍 SQL——两处实现迟早会漂移。
+     *
+     * @param roleId  角色 ID
+     * @param menuIds 菜单 ID 集合，null/空 视为「本次不调整权限」直接跳过
+     */
+    private void assignMenusIfPresent(Long roleId, List<Long> menuIds) {
+        if (menuIds == null || menuIds.isEmpty()) {
+            return;
+        }
+        // 去重去空，避免前端把勾选+半选合并提交时出现重复 ID
+        List<Long> distinct = menuIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        if (distinct.isEmpty()) {
+            return;
+        }
+        sysMenuService.assignMenus(roleId, distinct);
     }
 
     @Override

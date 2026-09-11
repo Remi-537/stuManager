@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyQuery;
 import com.kk.stumanager.modules.leave.service.LeaveApplyService;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -24,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** 请假申请 */
 @Slf4j
@@ -119,5 +122,23 @@ public class LeaveApplyController {
         log.info("用户[{}] 请求[审批列表 status={} keyword={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), query.getStatus(), query.getKeyword(), IPUtils.getClientIp(request));
         return Result.success(leaveApplyService.approvePage(query));
+    }
+
+    // 权限：需登录且拥有 leave:approve 权限。 数据范围与审批列表同口径：dean/书记本院 / 辅导员本班；越权与不存在同返 404（防探测）。
+    /**
+     * 查询请假审批记录
+     *
+     * 返回某请假单的审批历史时间线（按审批顺序正序：先辅导员后书记）。
+     *
+     * @param id 请假申请 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体，data 为 LeaveApproveVO 数组（审批级别/审批人姓名/结论/意见/时间，级别与结论带文案）；
+     *         申请不存在或不在本人数据范围 code=404；尚无审批记录时为空数组
+     */
+    @SaCheckPermission("leave:approve")
+    @GetMapping("/apply/{id}/approves")
+    public Result<List<LeaveApproveVO>> approveRecords(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询请假审批记录 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(leaveApplyService.approveRecords(id));
     }
 }

@@ -61,13 +61,13 @@ public class SysRoleController {
         return Result.success(SysRoleVO.from(sysRoleService.findById(id)));
     }
 
-    // 权限：需登录且拥有 system:role:add 权限。
+    // 权限：需登录且拥有 system:role:add 权限；若携带 menuIds（附带授权），额外要求 system:role:assign 权限。
     /**
      * 新增角色
      *
      * @param dto 角色入参 `SysRoleCreate`（JSON 请求体，必填）：roleCode 角色编码（必填，2~50 位且唯一）、
      *            roleName 角色名称（必填）、sort 显示排序（可空，默认 0）、status 状态（可空，0正常/1停用，默认 0）、
-     *            remark 备注（可空）
+     *            remark 备注（可空）、menuIds 菜单 ID 集合（可空，非空时同步为该角色授权，与角色同事务落库）
      * @return 统一返回体；成功时 code=200 且 data 为新角色 ID（Long）；角色编码已存在时 code=400
      */
     @SaCheckPermission("system:role:add")
@@ -75,17 +75,22 @@ public class SysRoleController {
     @PostMapping
     public Result<Long> create(@RequestBody @Valid SysRoleCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增角色 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getRoleCode(), IPUtils.getClientIp(request));
+        // 带了 menuIds 就等于顺带做了一次角色授权，而授权口（PUT /system/menu/role-menu/{id}）要求
+        // system:role:assign——这里补同样的关卡，否则只有 role:add 的人也能给自己造个"超管角色"
+        if (dto.getMenuIds() != null && !dto.getMenuIds().isEmpty()) {
+            StpUtil.checkPermission("system:role:assign");
+        }
         return Result.success(sysRoleService.create(dto));
     }
 
-    // 权限：需登录且拥有 system:role:update 权限。角色编码不可修改。
+    // 权限：需登录且拥有 system:role:update 权限（角色编码不可修改）；若携带 menuIds（附带授权），额外要求 system:role:assign 权限。
     /**
      * 修改角色
      *
      * @param id  角色 ID（路径参数，必填）
      * @param dto 角色入参 `SysRoleCreate`（JSON 请求体）：roleCode 角色编码（校验必填但服务端不参与修改，传原值即可）、
      *            roleName 角色名称（必填）、sort 显示排序（可空，默认 0）、status 状态（可空，0正常/1停用，默认 0）、
-     *            remark 备注（可空）
+     *            remark 备注（可空）、menuIds 菜单 ID 集合（可空，非空时覆盖式更新该角色权限；为空则保持原有关联不变）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；角色不存在或已软删时 code=404
      */
     @SaCheckPermission("system:role:update")
@@ -93,6 +98,10 @@ public class SysRoleController {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid SysRoleCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[修改角色 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        // 同 create：带 menuIds 就是授权动作，必须持有 system:role:assign（口径与专用授权接口一致）
+        if (dto.getMenuIds() != null && !dto.getMenuIds().isEmpty()) {
+            StpUtil.checkPermission("system:role:assign");
+        }
         sysRoleService.update(id, dto);
         return Result.success();
     }

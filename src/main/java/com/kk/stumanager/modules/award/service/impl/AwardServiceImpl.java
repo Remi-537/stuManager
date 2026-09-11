@@ -254,10 +254,10 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 4~8：奖项状态流转（五个动作共用私有助手 transitItem）
+    // 方法 4~6：奖项状态流转（发布/开始审核/取消 三个动作共用私有助手 transitItem）
     // ============================================================
     // 【知识点：把"重复的校验"抽成 helper】
-    //   五个动作的校验骨架完全一样（角色闸 → 存在性 → 状态机合法性 → 改状态），
+    //   各动作的校验骨架完全一样（角色闸 → 存在性 → 状态机合法性 → 改状态），
     //   差别只在"目标状态"和"额外前置校验"。所以抽 transitItem(id, target) 当零件，
     //   业务方法只剩"语义 + 额外校验"——**方法名讲业务，helper 管流程**。
     @Override
@@ -274,17 +274,12 @@ public class AwardServiceImpl implements AwardService {
     }
 
     @Override
-    public void itemStartCollegeReview(Long id) {
+    public void itemStartReview(Long id) {
 
-        // ── 状态机流转：申报中(1) → 学院审核中(2) ─────────────────
-        transitItem(id, AwardItemStatus.FIRST_REVIEW, "开始学院审核");
-    }
-
-    @Override
-    public void itemStartFinalReview(Long id) {
-
-        // ── 状态机流转：学院审核中(2) → 学院复审中(3) ─────────────
-        transitItem(id, AwardItemStatus.FINAL_REVIEW, "开始学院复审");
+        // ── 状态机流转：申报中(1) → 学院复审中(3)（第 44 课项 9 单级审核）──
+        // 【第 44 课项 9】原"开始学院审核(1→2) + 开始学院复审(2→3)"两步合并为这一个动作；
+        // 历史停在"学院初审中(2)"的奖项走同一条旧边 2→3 也能推进（转移表新旧边并存）。
+        transitItem(id, AwardItemStatus.FINAL_REVIEW, "开始审核");
     }
 
     @Override
@@ -296,7 +291,7 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 9：itemStartPublicity —— ★定名单 + 进公示（名额竞争）
+    // 方法 7：itemStartPublicity —— ★定名单 + 进公示（名额竞争）
     // ============================================================
     // 【知识点：名额竞争的三步】
     //   ① 候选池：本项目下"学院复审通过(status=3)"的申请（可能多于名额）；
@@ -319,14 +314,14 @@ public class AwardServiceImpl implements AwardService {
         }
         assertItemCollege(userId, item);   // 第 43 课：跨院定名单拦截
         if (!AwardItemStatus.of(item.getStatus()).canTransitTo(AwardItemStatus.PUBLICITY)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不能定名单（须处于学院复审中）");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不能定名单（须处于审核中）");
         }
 
         // ── ③ 候选池：学院复审通过的申请 ───────────────────────────
         List<AwardApplication> candidates = awardApplicationMapper
                 .findByItemAndStatus(id, AwardApplicationStatus.FINAL_PASS.getCode());
         if (candidates.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有学院复审通过的申请，无法定名单");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "没有审核通过的申请，无法定名单");
         }
 
         // ── ④ 排序键：先一次查全综测结果，建 Map<studentId, 总分> ───
@@ -380,7 +375,7 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 10：itemFinish —— 发文结束（公示中→已结束，结果生效）
+    // 方法 8：itemFinish —— 发文结束（公示中→已结束，结果生效）
     // ============================================================
     @Override
     @Transactional
@@ -412,7 +407,7 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 11：resultPublicize —— 开始公示（结果 0→1，奖项级批量）
+    // 方法 9：resultPublicize —— 开始公示（结果 0→1，奖项级批量）
     // ============================================================
     @Override
     @Transactional
@@ -443,7 +438,7 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 12：apply —— ★申请/推荐（跨模块资格自动校验）
+    // 方法 10：apply —— ★申请/推荐（跨模块资格自动校验）
     // ============================================================
     // 【校验顺序有讲究】角色闸 → 奖项状态/窗口 → 学生范围 → 申请方式匹配 →
     // 重复申请 → 三条资格线。原则：**便宜的先查、贵的后查；普遍的先拦、特定的后拦**。
@@ -564,7 +559,7 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 13：applicationPage —— 申请分页（数据范围）
+    // 方法 11：applicationPage —— 申请分页（数据范围）
     // ============================================================
     @Override
     public PageResult<AwardApplicationVO> applicationPage(AwardApplicationQuery query) {
@@ -596,23 +591,20 @@ public class AwardServiceImpl implements AwardService {
     }
 
     // ============================================================
-    // 方法 14：review —— 级级审核（学院/学校共用）
+    // 方法 12：review —— ★单级审核（第 44 课项 9：一次审批定结果）
     // ============================================================
-    // 【知识点：级级审核怎么共用一段代码】
-    //   (层级, 结论) → 目标状态 是纯映射，写成一个 target 表达式即可；
-    //   权限相同（级级都由 dean/secretary 操作，第 29 课起"业务权限最高到院长/书记"）、
-    //   前置状态不同（初审级须待审核 0、复审级须学院通过 1）各判一次；
-    //   级级都必须复核学生范围（本院）——见 ③，这条是第 35 课补的漏。
+    // 【第 44 课项 9】原"学院审核 + 学院复审"两级合并为一级：学生/辅导员申报后，
+    //   书记/院长点一次"通过/驳回"直接定结果——通过→复审通过(3) 进候选池，驳回→复审驳回(4) 终态。
+    //   入参 reviewLevel 保留字段但已无效（兼容旧调用，服务端不再据其分流）。
+    // 【知识点：两级合并一级怎么改状态机】不动任何码值，只在转移表加 0→3/4 两条新边；
+    //   旧边（0→1/2、1→3/4）保留，历史数据仍能被一次审批收尾——见 AwardApplicationStatus 注释。
     @Override
     @Transactional
     public void review(AwardReviewCreate dto) {
 
-        // ── ① 角色闸：级级审核均为 dean/secretary（admin/dean 在 requireAnyRole 内恒放行）──
-        // 提示文案按层级区分，方便定位是哪一级被拦（第 35 课合并了原来完全相同的 if/else 级分支）
+        // ── ① 角色闸：单级审核由 dean/secretary 操作（admin/dean 在 requireAnyRole 内恒放行）──
         Long userId = StpUtil.getLoginIdAsLong();
-        AwardReviewLevel level = AwardReviewLevel.of(dto.getReviewLevel());
-        requireAnyRole(userId, List.of("dean", "secretary"),
-                (level == AwardReviewLevel.FIRST ? "学院审核" : "学院复审") + "由院长/书记操作");
+        requireAnyRole(userId, List.of("dean", "secretary"), "评奖审核由院长/书记操作");
 
         // ── ② 申请存在 ────────────────────────────────────────────
         AwardApplication application = awardApplicationMapper.findById(dto.getApplicationId());
@@ -620,69 +612,62 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "申请不存在: id=" + dto.getApplicationId());
         }
 
-        // ── ③ 级级审核都要复核学生范围（本院）──────────────────────
-        // 【第 35 课修正】原实现只对初审级复核，校级审定分支漏了范围判定；
-        // 又因为 requireAnyRole 对 dean 恒放行，后果是"任意学院的 dean/secretary 都能审定他院申请"。
-        // 与"全项目数据范围最高到院级"的口径冲突，故级级统一复核（admin 在 assertStudentInScope 内部放行）。
+        // ── ③ 复核学生范围（本院）──────────────────────────────────
+        // 【第 35 课修正】数据范围最高到院级：跨院 dean/secretary 也不能审他院申请
+        //（admin 在 assertStudentInScope 内部放行）。
         StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在");
         }
         assertStudentInScope(userId, student.getUserId(), student.getClassId());
 
-        // ── ④ 目标状态 = (层级, 结论) 的映射 + 状态机校验 ───────────
+        // ── ④ 目标状态 = 审核结论的映射 + 申请状态机校验 ────────────
+        // 通过→复审通过(3)、驳回→复审驳回(4)，与层级无关（reviewLevel 入参被忽略）。
+        // 可审的前置状态 = 转移表说了算：待审核(0)（新流程）或学院通过(1)（历史数据）。
         AwardReviewResult result = AwardReviewResult.of(dto.getResult());
-        AwardApplicationStatus target;
-        if (level == AwardReviewLevel.FIRST) {
-            target = result == AwardReviewResult.PASS
-                    ? AwardApplicationStatus.FIRST_PASS : AwardApplicationStatus.FIRST_REJECT;
-        } else {
-            target = result == AwardReviewResult.PASS
-                    ? AwardApplicationStatus.FINAL_PASS : AwardApplicationStatus.FINAL_REJECT;
-        }
+        AwardApplicationStatus target = result == AwardReviewResult.PASS
+                ? AwardApplicationStatus.FINAL_PASS : AwardApplicationStatus.FINAL_REJECT;
         if (!AwardApplicationStatus.of(application.getStatus()).canTransitTo(target)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "当前申请状态不允许该层级审核（初审级须待审核，复审级须学院通过）");
+                    "当前申请状态不允许审核（仅待审核/学院通过（历史）的申请可审批）");
         }
 
-        // ── ⑤ 奖项必须处于对应审核阶段 ────────────────────────────
-        // 【知识点】申请状态机与奖项状态机是**级条独立的线**，审核时必须同时满足：
-        // 奖项在"学院审核中"才能做学院审核，在"学院复审中"才能做学院复审。
-        // 只校验申请状态的话，奖项还没开审就能把学生审完——流程形同虚设。
+        // ── ⑤ 奖项必须处于审核阶段 ────────────────────────────────
+        // 【知识点】申请状态机与奖项状态机是**两条独立的线**，审核时必须同时满足。
+        // 初审中(2) 或 复审中(3) 都允许审批：单级审核产出的奖项恒为 3，
+        // 放行 2 只是为了兼容改造时仍停在"学院初审中"的历史奖项。
         AwardItem item = awardItemMapper.findById(application.getItemId());
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + application.getItemId());
         }
         assertItemCollege(userId, item);   // 第 43 课：只能审本院奖项的申请
-        if (level == AwardReviewLevel.FIRST
-                && item.getStatus() != AwardItemStatus.FIRST_REVIEW.getCode()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在学院审核阶段");
-        }
-        if (level == AwardReviewLevel.FINAL
+        if (item.getStatus() != AwardItemStatus.FIRST_REVIEW.getCode()
                 && item.getStatus() != AwardItemStatus.FINAL_REVIEW.getCode()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在学院复审阶段");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项不在审核阶段");
         }
 
         // ── ⑥ 写审核记录（append-only）+ 推状态 ────────────────────
+        // 层级统一落 FINAL(2)：与结论状态 3复审通过/4复审驳回 对齐（入参 reviewLevel 无效）。
         AwardReview review = new AwardReview();
         review.setApplicationId(dto.getApplicationId());
-        review.setReviewLevel(dto.getReviewLevel());
+        review.setReviewLevel(AwardReviewLevel.FINAL.getCode());
         review.setReviewerId(userId);
         review.setResult(dto.getResult());
         review.setOpinion(dto.getOpinion());
         review.setCreateTime(LocalDateTime.now());
         awardReviewMapper.insert(review);
-        // 状态 CAS（第 36 课）：影响行数 0 = 该申请已被并发审核 → 抛错回滚（审核记录也不留）
+        // 状态 CAS（第 36 课）：带读取时的状态做条件，影响行数 0 = 该申请已被并发审核
+        // → 抛错回滚（审核记录也不留）。顺序重复审批先被 ④ 的状态机拦下，CAS 兜的是并发场景。
         if (awardApplicationMapper.updateStatusIf(dto.getApplicationId(),
                 application.getStatus(), target.getCode()) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被审核，请刷新后重试");
         }
-        log.info("用户[{}] 审核申请[{}] 层级={} 结论={} → {}",
-                userId, dto.getApplicationId(), level.getText(), result.getText(), target.getText());
+        log.info("用户[{}] 审核申请[{}] 结论={} → {}",
+                userId, dto.getApplicationId(), result.getText(), target.getText());
     }
 
     // ============================================================
-    // 方法 15：resultPage —— 结果分页（数据范围 + 学生仅见已公示）
+    // 方法 13：resultPage —— 结果分页（数据范围 + 学生仅见已公示）
     // ============================================================
     @Override
     public PageResult<AwardResultVO> resultPage(AwardResultQuery query) {
@@ -716,7 +701,7 @@ public class AwardServiceImpl implements AwardService {
     // 私有助手（第六轮出现的同构零件——aid/disc/leave/party/assess/award 一模一样）
     // ============================================================
 
-    /** 奖项状态流转（五个动作共用）：角色闸 → 存在性 → 学院归属 → 状态机合法性 → 改状态 */
+    /** 奖项状态流转（发布/开始审核/取消 三个动作共用）：角色闸 → 存在性 → 学院归属 → 状态机合法性 → 改状态 */
     private void transitItem(Long id, AwardItemStatus target, String action) {
         Long userId = StpUtil.getLoginIdAsLong();
         requireRole(userId, "dean", action + "由院长操作");

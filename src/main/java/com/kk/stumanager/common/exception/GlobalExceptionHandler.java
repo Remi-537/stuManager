@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotPermissionException;
@@ -115,6 +118,25 @@ public class GlobalExceptionHandler {
     public Result<Void> handleNotReadable(HttpMessageNotReadableException e) {
         log.warn("请求体解析失败: {}", e.getMessage());
         return Result.error(ErrorCode.BAD_REQUEST.getCode(), "请求体缺失或格式错误");
+    }
+
+    /**
+     * 上传文件超过限制（第 44 课：文件模块引入，默认 10MB）——回 400 文案，不落 500 兜底
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<Void> handleMaxUpload(MaxUploadSizeExceededException e) {
+        log.warn("上传文件超限: {}", e.getMessage());
+        return Result.error(ErrorCode.BAD_REQUEST.getCode(), "上传文件超过大小限制");
+    }
+
+    /**
+     * multipart 请求缺文件部分（漏传 file 字段）——同样回 400 而非 500
+     * （MissingServletRequestPartException 不是 MultipartException 子类，要并列声明）
+     */
+    @ExceptionHandler({MultipartException.class, MissingServletRequestPartException.class})
+    public Result<Void> handleMultipart(Exception e) {
+        log.warn("multipart 请求解析失败: {}", e.getMessage());
+        return Result.error(ErrorCode.BAD_REQUEST.getCode(), "缺少上传文件或文件格式错误");
     }
 
     /**

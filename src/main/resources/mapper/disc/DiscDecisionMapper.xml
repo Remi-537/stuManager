@@ -28,6 +28,16 @@
         FROM disc_decision WHERE case_id = #{caseId}
     </select>
 
+    <!-- 第 44 课：某事件的最新一条决定（详情聚合用；多条决定也只取一行） -->
+    <select id="findLatestByCaseId" resultType="DiscDecision">
+        SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
+               valid_period, status, remark, expire_notified, create_time
+        FROM disc_decision
+        WHERE case_id = #{caseId}
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
     <!-- 状态流转：只改 status（合法转移由 Service 用 DiscStatus 状态机校验） -->
     <update id="updateStatus">
         UPDATE disc_decision SET status = #{status} WHERE id = #{id}

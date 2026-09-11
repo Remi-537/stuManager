@@ -27,6 +27,7 @@ import com.kk.stumanager.modules.disc.mapper.DiscDecisionMapper;
 import com.kk.stumanager.modules.disc.mapper.DiscRemoveMapper;
 import com.kk.stumanager.modules.disc.service.DiscService;
 import com.kk.stumanager.modules.disc.vo.DiscAppealVO;
+import com.kk.stumanager.modules.disc.vo.DiscCaseDetailVO;
 import com.kk.stumanager.modules.disc.vo.DiscCaseVO;
 import com.kk.stumanager.modules.disc.vo.DiscRemoveVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
@@ -37,6 +38,7 @@ import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -216,6 +218,67 @@ public class DiscServiceImpl implements DiscService {
             }
         });
         return new PageResult<>(total, records);
+    }
+
+    // ===== 第 44 课：事件详情聚合（查看详情弹窗，前端一次请求） =====
+
+    @Override
+    public DiscCaseDetailVO caseDetail(Long caseId) {
+        // ① 存在性（XML 派生表只带出"最新决定"，多条决定不会放大成多行）
+        DiscCaseVO base = discCaseMapper.findById(caseId);
+        if (base == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "违纪事件不存在: id=" + caseId);
+        }
+        // ② 数据范围复核：本院/本班/本人（applyScope 同口径）；越权按"不存在"处理（404 防探测）
+        assertCaseVisible(base);
+        // ③ 聚合：列表字段 + 文案翻译直接沿用分页口径
+        DiscCaseDetailVO vo = new DiscCaseDetailVO();
+        BeanUtils.copyProperties(base, vo);
+        if (vo.getDiscLevel() != null) {
+            vo.setDiscLevelText(DiscLevel.of(vo.getDiscLevel()).getText());
+        }
+        if (vo.getDecisionStatus() != null) {
+            vo.setDecisionStatusText(DiscStatus.of(vo.getDecisionStatus()).getText());
+        }
+        // ④ 决定完整字段：取该事件最新一条决定（与 ① 的"最新决定"同一 MAX(id) 口径）
+        DiscDecision decision = discDecisionMapper.findLatestByCaseId(caseId);
+        if (decision != null) {
+            vo.setDecisionDate(decision.getDecisionDate());
+            vo.setValidPeriod(decision.getValidPeriod());
+        }
+        // ⑤ 申诉 / 解除申请记录（复用各自 VO，逐条翻译状态文案）
+        List<DiscAppealVO> appeals = discAppealMapper.findVoListByCaseId(caseId);
+        appeals.forEach(a -> a.setStatusText(DiscAppealStatus.of(a.getStatus()).getText()));
+        vo.setAppeals(appeals);
+        List<DiscRemoveVO> removes = discRemoveMapper.findVoListByCaseId(caseId);
+        removes.forEach(r -> r.setStatusText(DiscRemoveStatus.of(r.getStatus()).getText()));
+        vo.setRemoves(removes);
+        return vo;
+    }
+
+    /**
+     * 事件详情的读路径数据范围复核（applyScope 同口径：admin 全部 / dean·书记本院 /
+     * 辅导员本班 / 学生本人）。越权不报 403 而是 404——防探测口径：别人的事件对你而言"不存在"。
+     */
+    private void assertCaseVisible(DiscCaseVO vo) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
+        StuStudent student = stuStudentService.findByIdAny(vo.getStudentId());
+        Long classId = student != null ? student.getClassId() : null;
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            SysUser me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && classId != null) {
+                EduClassVO clazz = eduClassService.findById(classId);
+                if (clazz != null && me.getCollegeId().equals(clazz.getCollegeId())) return;
+            }
+        }
+        if (roles.contains("counselor")) {
+            if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
+        }
+        StuStudent me = stuStudentService.findByUserId(userId);
+        if (me != null && me.getId().equals(vo.getStudentId())) return;
+        throw new BusinessException(ErrorCode.NOT_FOUND, "违纪事件不存在: id=" + vo.getId());
     }
 
     // ===== 第 14 课：申诉 + 解除申请 =====

@@ -4,9 +4,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 角色新增/修改入参。
- * 注意：修改时 role_code 不允许变更（角色编码是身份标识，只增不改）。
+ * 注意：修改时 role_code 不允许变更（角色编码是身份标识，只增不改）；
+ * menuIds 可空——传了就顺带把菜单权限一次配好（第 44 课：新增角色直接授权），不传则不动原有关联。
  */
 @Data
 public class SysRoleCreate {
@@ -28,4 +31,7 @@ public class SysRoleCreate {
 
     /** 备注（可空） */
     private String remark;
+
+    /** 菜单 ID 集合（可空）。传了则覆盖式授权；为空则保持该角色原有菜单权限不变 */
+    private List<Long> menuIds;
 }

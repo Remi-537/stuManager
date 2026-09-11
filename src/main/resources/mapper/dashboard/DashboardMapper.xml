@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.dashboard.mapper.DashboardMapper">
+
+    <!-- 第 44 课⑦：仪表盘只读统计。每个数字一句话能说清口径，全部走索引列。 -->
+
+    <select id="countTeachers" resultType="long">
+        SELECT COUNT(DISTINCT ur.user_id)
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        WHERE u.deleted = 0 AND u.status = 0
+          AND r.role_code IN ('dean', 'secretary', 'counselor')
+    </select>
+
+    <select id="countStudents" resultType="long">
+        SELECT COUNT(*) FROM stu_student WHERE deleted = 0 AND status = 0
+    </select>
+
+    <select id="countClubs" resultType="long">
+        SELECT COUNT(*) FROM org_unit WHERE deleted = 0 AND status = 0 AND unit_type = 2
+    </select>
+
+    <select id="countUnions" resultType="long">
+        SELECT COUNT(*) FROM org_unit
+        WHERE deleted = 0 AND status = 0 AND unit_type = 1 AND (parent_id IS NULL OR parent_id = 0)
+    </select>
+
+    <select id="countLeaveTodo" resultType="long">
+        SELECT COUNT(*)
+        FROM leave_apply la
+        JOIN stu_student s ON s.id = la.student_id
+        JOIN edu_class c ON c.id = s.class_id
+        <where>
+            la.deleted = 0
+            <choose>
+                <when test="kind == 'counselor'">AND la.status = 1 AND c.counselor_id = #{userId}</when>
+                <when test="kind == 'college'">AND la.status = 2 AND c.college_id = #{collegeId}</when>
+                <when test="kind == 'student'">AND la.student_id = #{studentId} AND la.status IN (1, 2)</when>
+                <otherwise>AND la.status IN (1, 2)</otherwise>
+            </choose>
+        </where>
+    </select>
+
+    <select id="countOrgTodo" resultType="long">
+        SELECT (SELECT COUNT(*) FROM org_apply
+                 WHERE deleted = 0 AND status = 0
+                   <if test="kind == 'college'">AND college_id = #{collegeId}</if>
+               )
+             + (SELECT COUNT(*) FROM org_member_apply ma
+                 JOIN org_unit t ON t.id = ma.unit_id
+                 WHERE ma.deleted = 0 AND ma.status = 0
+                   <if test="kind == 'college'">AND t.college_id = #{collegeId}</if>
+               )
+    </select>
+
+</mapper>

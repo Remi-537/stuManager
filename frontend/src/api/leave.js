@@ -19,3 +19,6 @@ export const pageApproveLeaves = (params) => http.get('/leave/approve/page', { p
 
 /** 审批（result：1同意 0驳回；opinion 意见） */
 export const approveLeave = (id, data) => http.post(`/leave/approve/${id}`, data)
+
+/** 某请假单的审批记录时间线（leave:approve；数据范围同审批列表，越权按 404） */
+export const listLeaveApproves = (id) => http.get(`/leave/apply/${id}/approves`)
