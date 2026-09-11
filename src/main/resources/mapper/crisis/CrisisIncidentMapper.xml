@@ -90,10 +90,11 @@
         UPDATE crisis_incident SET status = #{status} WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 标记已处置：状态 1→2 与结论一次写入（避免"状态变了结论没写"的中间态） -->
+    <!-- 标记已处置：状态 1→2 与结论一次写入（避免"状态变了结论没写"的中间态）
+         第 36 课：加 status=1 前置条件做 CAS，防并发双击互相覆盖处置结论（影响行数 0 = 已被处理） -->
     <update id="updateHandled">
         UPDATE crisis_incident SET status = 2, conclusion = #{conclusion}
-        WHERE id = #{id} AND deleted = 0
+        WHERE id = #{id} AND status = 1 AND deleted = 0
     </update>
 
     <select id="countByNoPrefix" resultType="long">

@@ -26,10 +26,16 @@ public interface AidDifficultyApplyMapper {
 
     AidDifficultyApply findByIdAny(Long id);
 
+    /**
+     * 回填认定结果（等级+状态+意见一次 UPDATE），带状态前置条件做 CAS（第 36 课）。
+     *
+     * @return 影响行数；0 = 已被并发处理
+     */
     int updateResult(@Param("id") Long id,
                      @Param("level") String level,
                      @Param("status") Integer status,
-                     @Param("remark") String remark);
+                     @Param("remark") String remark,
+                     @Param("fromStatus") Integer fromStatus);
 
     AidDifficultyApply findLatestPassedByStudent(@Param("studentId") Long studentId);
 }

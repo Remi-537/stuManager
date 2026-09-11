@@ -26,12 +26,15 @@
         ORDER BY id ASC
     </select>
 
-    <!-- 完成当前行：回填完成字段 + 置已完成(1) -->
+    <!-- 完成当前行：回填完成字段 + 置已完成(1)
+         第 36 课：加 stage_status=0 前置条件做 CAS —— 否则双击"推进"会连着完成两个阶段
+         （第一次插入的下一阶段行立刻成为"进行中"，第二个请求又把它完成掉），末段可直达"正式党员"，
+         还会留下两行 stage_status=0 的幽灵阶段污染时间线。影响行数 0 = 已被推进过。 -->
     <update id="updateComplete">
         UPDATE party_process
         SET stage_status = 1, complete_date = #{completeDate},
             approver_id = #{approverId}, opinion = #{opinion}
-        WHERE id = #{id}
+        WHERE id = #{id} AND stage_status = 0
     </update>
 
 </mapper>

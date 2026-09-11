@@ -176,7 +176,7 @@ PageResult<T>    { total: Long, records: T[] }
 
 ---
 
-## 五、Apifox 目录结构（2025 版整改：单级目录名，20 个目录 / 20 个 Controller / 151 个接口）
+## 五、Apifox 目录结构（2025 版整改：单级目录名，22 个目录 / 22 个 Controller / 183 个接口）
 
 目录名 = 类注释那一行（单级，无 `/`）。原「系统维护/…」等父级前缀已去除；
 导入后如需层级，在 Apifox 里把目录**拖到父目录下**即可（学院/专业/班级管理 3 个拖到「系统维护」下）。
@@ -203,11 +203,14 @@ PageResult<T>    { total: Long, records: T[] }
 | 测评方案 | `AssessController` | `/assess` | 17 |
 | 奖项管理 | `AwardController` | `/award` | 14 |
 | 突发事件 | `CrisisController` | `/crisis` | 8 |
+| 活动管理 | `ActivityController` | `/activity` | 11 |
+| 社团与学生会 | `OrgController` | `/org` | 21 |
 
 > 原父级归属（备查）：认证/用户/角色/菜单/字典/参数/站内消息/日志/学院/专业/班级管理 → 「系统维护」；
-> 学生档案、请假、违纪、资助、党团、测评、评奖、危机 → 各自的业务域一级目录。
+> 学生档案、请假、违纪、资助、党团、测评、评奖、危机、活动、社团 → 各自的业务域一级目录。
 
-导入后的自查：Apifox 左侧应出现 **20 个目录**，接口总数 **151**；
+导入后的自查：Apifox 左侧应出现 **22 个目录**，接口总数 **183**（与 docs/12 头部口径一致，
+活动管理/社团与学生会分别于第 32/35 课加入）；
 随机点开「学生档案 → 分页查询学生档案」，应看到 `filterCollegeId`/`filterClassId` 说明；
 `offset`/`userId`/`classIds` 等内部字段带 `@ignore`，不应出现在参数表里。
 

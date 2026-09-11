@@ -83,6 +83,15 @@
         FROM stu_student WHERE id = #{id}
     </select>
 
+    <!-- 按主键批量查（第 36 课）：把"循环里逐生查档案"的 2N 次往返压成 1 次 -->
+    <select id="findByIds" resultType="StuStudent">
+        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
+               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
+        FROM stu_student
+        WHERE id IN
+        <foreach collection="ids" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </select>
+
     <!-- 按账号 ID 查档案（学生「本人」数据权限用） -->
     <select id="findByUserId" resultType="StuStudent">
         SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,

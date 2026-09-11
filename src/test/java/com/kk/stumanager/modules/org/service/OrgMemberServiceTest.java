@@ -177,9 +177,13 @@ class OrgMemberServiceTest {
     @Test
     @DisplayName("添加成员-重复入册 400（uk_unit_student 前的友好校验）")
     void add_duplicate_400() {
+        // 自给自足（docs/10 用例规范）：自己建组织、自己加成员，再重复添加——
+        // 不依赖种子里"张三已在计算机协会"，换库/清库后照样能跑，也不会因种子缺失而假绿。
+        Long studentId = studentIdOf("zhangsan");
         login("secretary");
-        assertBiz(() -> orgService.addMember(unitIdByCode("CLUB_CS"), memberDto(studentIdOf("zhangsan"), 5)),
-                ErrorCode.BAD_REQUEST);
+        Long orgId = orgService.createUnit(unitDto(uniqueName(), 1));
+        orgService.addMember(orgId, memberDto(studentId, 5));
+        assertBiz(() -> orgService.addMember(orgId, memberDto(studentId, 5)), ErrorCode.BAD_REQUEST);
     }
 
     @Test

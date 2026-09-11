@@ -34,4 +34,20 @@ public interface AssessRecordMapper {
 
     /** 某方案的全部打分（计算用；一次全取内存分组，避免 N+1） */
     List<AssessRecord> findByScheme(@Param("schemeId") Long schemeId);
+
+    /**
+     * 打分 upsert（第 36 课）：靠 uk_score(scheme_id, student_id, indicator_id, scorer_type)
+     * 把"查重 + 写入"压成一条 SQL——导入 5000 行从 3N 次往返降到 N 次。
+     *
+     * 冲突时只更新 score/remark（其余列保持原值）。
+     */
+    int upsertScore(AssessRecord record);
+
+    /**
+     * 按学号批量取"学号 → 档案"投影（第 36 课：消除导入循环里的逐行查学生）。
+     *
+     * @param studentNos 学号（= sys_user.username）集合，调用方保证非空且已去重
+     */
+    List<com.kk.stumanager.modules.assess.vo.AssessImportStudent> findStudentsByNos(
+            @Param("studentNos") List<String> studentNos);
 }

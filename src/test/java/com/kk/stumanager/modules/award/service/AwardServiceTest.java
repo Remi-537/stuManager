@@ -266,7 +266,8 @@ class AwardServiceTest {
         a.setReason("测试家庭情况");
         a.setCreateTime(LocalDateTime.now());
         aidDifficultyApplyMapper.insert(a);
-        aidDifficultyApplyMapper.updateResult(a.getId(), "A", 2, "测试认定通过");
+        // 第 36 课：updateResult 带 fromStatus 做 CAS（insert 后恒为"待评议"=0）
+        aidDifficultyApplyMapper.updateResult(a.getId(), "A", 2, "测试认定通过", 0);
     }
 
     // ===== 一、奖项分页与维护 =====

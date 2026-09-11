@@ -283,8 +283,10 @@ public class CrisisServiceImpl implements CrisisService {
                     "只有处置中的事件可以标记已处置（当前：" + current.getText() + "）");
         }
 
-        // ── ③ 状态 + 结论一条 UPDATE 写入 ─────────────────────────
-        crisisIncidentMapper.updateHandled(id, dto.getConclusion());
+        // ── ③ 状态 + 结论一条 UPDATE 写入（第 36 课：带 status=1 前置条件做 CAS）──
+        if (crisisIncidentMapper.updateHandled(id, dto.getConclusion()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该事件已被处置，请刷新后重试");
+        }
         log.info("用户[{}] 事件[{}] 标记已处置", userId, id);
     }
 
@@ -459,8 +461,8 @@ public class CrisisServiceImpl implements CrisisService {
      * XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤（踩坑 #28）。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 
     /** 统计 code 字符串 → int（GROUP BY 返回的是字符串，空值兜底 0） */

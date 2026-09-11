@@ -35,4 +35,24 @@
         WHERE scheme_id = #{schemeId}
     </select>
 
+    <!-- 打分 upsert（第 36 课）：把"findByUnique 查重 + insert/updateScore"三段式压成一条 SQL。
+         依赖唯一键 uk_score(scheme_id, student_id, indicator_id, scorer_type)：
+         撞键即改为只更新 score/remark（其余列保持原值），导入 5000 行由 3N 次往返降到 N 次。
+         注：VALUES(col) 在 MySQL 8.0.20+ 有弃用告警但仍可用；要彻底换新写法需 8.0.19+ 的别名语法。 -->
+    <insert id="upsertScore">
+        INSERT INTO assess_record (scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time)
+        VALUES (#{schemeId}, #{studentId}, #{indicatorId}, #{scorerType}, #{scorerId}, #{score}, #{remark}, #{createTime})
+        ON DUPLICATE KEY UPDATE score = VALUES(score), remark = VALUES(remark)
+    </insert>
+
+    <!-- 学号 → 档案 批量投影（第 36 课）：导入循环里不再逐行 findByStudentNo -->
+    <select id="findStudentsByNos" resultType="com.kk.stumanager.modules.assess.vo.AssessImportStudent">
+        SELECT s.id, u.username AS student_no, s.user_id, s.class_id
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id
+        WHERE s.deleted = 0
+          AND u.username IN
+          <foreach collection="studentNos" item="no" open="(" separator="," close=")">#{no}</foreach>
+    </select>
+
 </mapper>

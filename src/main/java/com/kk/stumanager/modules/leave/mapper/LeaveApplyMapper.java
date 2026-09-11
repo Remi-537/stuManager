@@ -42,4 +42,13 @@ public interface LeaveApplyMapper {
 
     /** 审批：只改状态（状态机转移由 Service 校验后调用） */
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+
+    /**
+     * 审批状态 CAS：带"读取时的状态"作为前置条件（第 36 课）。
+     *
+     * @return 影响行数；0 = 已被并发审批（调用方必须判 0 报错，否则会插两条审批记录、结论互相覆盖）
+     */
+    int updateStatusIf(@Param("id") Long id,
+                       @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
 }

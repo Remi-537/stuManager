@@ -81,6 +81,12 @@
         UPDATE award_application SET status = #{status} WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 审核状态 CAS（第 36 课）：防止同一级被审两次（插两条 award_review、结论互相覆盖） -->
+    <update id="updateStatusIf">
+        UPDATE award_application SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
     <!-- 定名单候选池：某奖项下状态=3（学校通过）的申请 -->
     <select id="findByItemAndStatus" resultType="AwardApplication">
         SELECT id, item_id, student_id, apply_type, reason, materials, status, recommend_by, deleted, create_time

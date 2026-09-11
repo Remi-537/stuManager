@@ -126,6 +126,15 @@ public class StuStudentServiceImpl implements StuStudentService {
         return stuStudentMapper.findByIdAny(id);
     }
 
+    /** 批量查档案（第 36 课）：一次 IN 查询替代循环里的 N 次单查；空集合直接短路 */
+    @Override
+    public List<StuStudent> findByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return stuStudentMapper.findByIds(ids);
+    }
+
     @Override
     @Transactional
     public Long create(StuStudentCreate dto) {
@@ -200,6 +209,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     }
 
     @Override
+    @Transactional   // 第 36 课补：本方法同时写 sys_user（学院/姓名）与 stu_student，缺事务会两处漂移
     public void update(Long id, StuStudentCreate dto) {
         // ① 先查（未删）+ 数据权限复核
         StuStudentVO vo = stuStudentMapper.findById(id);
@@ -270,10 +280,13 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ② 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
         //    且学号被 uk_username/uk_user_no 唯一索引占用，必须一并删除才能复用）
         stuStudentMapper.hardDeleteById(id);
-        try {
+        // 【第 36 课修正】原来用 try-catch 吞掉 BusinessException 来表达"账号已被先删就跳过"：
+        //   sysUserService.deleteHard 带 @Transactional(REQUIRED)，会加入当前物理事务；
+        //   异常一旦穿出内层代理，事务即被标记 rollback-only，外层继续执行到提交时抛
+        //   UnexpectedRollbackException —— 本意"跳过"反而让整个彻底删除失败（500）且档案删除被回滚。
+        //   正确做法：先判存在性再决定要不要调用，不靠吞异常（findByIdAny 不抛异常、不开事务）。
+        if (s.getUserId() != null && sysUserService.findByIdAny(s.getUserId()) != null) {
             sysUserService.deleteHard(s.getUserId());   // 内部连带清理用户-角色关联
-        } catch (BusinessException ignored) {
-            // 账号可能已在用户管理里被先删掉，目标状态已达成，跳过即可
         }
     }
 

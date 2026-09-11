@@ -1,0 +1,20 @@
+# 测试专用 profile（第 36 课新增）
+# ============================================================
+# 为什么要有它：审查发现 src/test 下没有 resources、没有 test profile，
+#   20+ 个 @SpringBootTest 全部直连开发库 stuwork_manager —— 测试数据与开发数据互相污染，
+#   换机器/CI 上更是必然整片红（库不存在或没跑过 lesson 脚本）。
+#
+# 用法（两步）：
+#   1) 建隔离库：powershell -ExecutionPolicy Bypass -File tools/init-test-db.ps1
+#   2) 跑测试：  $env:SPRING_PROFILES_ACTIVE='test'; mvn test
+#
+# 不设 SPRING_PROFILES_ACTIVE 时仍走 dev（直连开发库），既有习惯不变——
+# 这是刻意选择：本项目是教学项目，平时在 IDEA 里点单个测试更顺手；CI/换机时用 test profile 保证可复现。
+#
+# 这里只覆盖数据源，其余配置（sa-token / mybatis / jasypt / 日志）继承 application.yml。
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/stuwork_manager_test?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver

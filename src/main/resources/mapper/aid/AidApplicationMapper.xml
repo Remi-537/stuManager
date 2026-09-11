@@ -75,6 +75,14 @@
         UPDATE aid_application SET status = #{status} WHERE id = #{id}
     </update>
 
+    <!-- 状态 CAS（第 36 课）：AND status = 读取时的状态。
+         没有这条 WHERE，两个并发审定会各写一次状态、各发一条通知，后写的结论覆盖先写的；
+         加上之后只有一方影响行数=1，另一方=0 → Service 报"已被处理"。 -->
+    <update id="updateStatusIf">
+        UPDATE aid_application SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
     <!-- 某项目已通过数（名额校验：>= quota 就拒绝） -->
     <select id="countApprovedByFundItem" resultType="long">
         SELECT COUNT(*) FROM aid_application

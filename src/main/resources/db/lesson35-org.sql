@@ -205,6 +205,19 @@ INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, st
 SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
 FROM sys_user u WHERE u.username IN ('stux1', 'stux2', 'stux3', 'stux4');
 
+-- 【第 36 课补】zhangsan / lisi 的学生档案：
+--   init.sql 只建了登录账号、没建 stu_student 档案行（历史缺口），
+--   而下面的成员种子是按 user_id JOIN 档案表的 —— 档案缺失会让成员种子**静默少插几行**
+--   （全新库上表现为"计算机协会只有社长、学生会主席团少一人、宣传部没有负责人"）。
+--   这里补上，保证空库种子完整；开发库已有档案时 INSERT IGNORE 自动跳过（uk_user_id）。
+INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
+SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
+FROM sys_user u WHERE u.username = 'zhangsan';
+
+INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
+SELECT u.id, u.real_name, 2, 2, '2024', 0, 0
+FROM sys_user u WHERE u.username = 'lisi';
+
 -- 种子学生补学号（user_no 可空是合法状态，但导出/列表展示需要；uk_user_no 幂等）
 UPDATE sys_user SET user_no = 'STUX000' WHERE username = 'clubleader' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX001' WHERE username = 'stux1' AND (user_no IS NULL OR user_no = '');

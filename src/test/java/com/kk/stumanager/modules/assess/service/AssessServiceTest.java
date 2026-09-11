@@ -575,7 +575,8 @@ class AssessServiceTest {
                 new com.kk.stumanager.modules.assess.dto.AssessRecordImport();
         ok.setStudentNo(studentNo);
         ok.setIndicatorCode("IDEO-11");
-        ok.setScorerTypeText("自评");
+        // 第 36 课：导入不再支持"自评"（教师侧不能用一张 Excel 伪造全班自评），合法行改用"辅导员评"
+        ok.setScorerTypeText("辅导员评");
         ok.setScore(new BigDecimal("90"));
         ok.setRemark("导入-合法行");
 
@@ -583,24 +584,33 @@ class AssessServiceTest {
                 new com.kk.stumanager.modules.assess.dto.AssessRecordImport();
         bad.setStudentNo(studentNo);
         bad.setIndicatorCode("NOT-EXIST");
-        bad.setScorerTypeText("自评");
+        bad.setScorerTypeText("辅导员评");
         bad.setScore(new BigDecimal("80"));
+
+        // 第 36 课新增反例：自评行必须被拒（防伪造自评成绩）
+        com.kk.stumanager.modules.assess.dto.AssessRecordImport selfRow =
+                new com.kk.stumanager.modules.assess.dto.AssessRecordImport();
+        selfRow.setStudentNo(studentNo);
+        selfRow.setIndicatorCode("IDEO-11");
+        selfRow.setScorerTypeText("自评");
+        selfRow.setScore(new BigDecimal("95"));
 
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         com.alibaba.excel.EasyExcel.write(out,
-                com.kk.stumanager.modules.assess.dto.AssessRecordImport.class).sheet().doWrite(List.of(ok, bad));
+                com.kk.stumanager.modules.assess.dto.AssessRecordImport.class).sheet().doWrite(List.of(ok, bad, selfRow));
 
         // Act：切到院长（dean 恒放行；辅导员/学生管理员为正式授权角色）
         loginDean();
         var result = assessService.importRecords(schemeId,
                 new java.io.ByteArrayInputStream(out.toByteArray()));
 
-        // Assert：1 成功 1 失败，错误信息定位到行号与原因；合法行已落库
-        assertThat(result.getTotal()).isEqualTo(2);
+        // Assert：1 成功 2 失败（指标不存在 + 自评被拒），错误信息定位到行号与原因；合法行已落库
+        assertThat(result.getTotal()).isEqualTo(3);
         assertThat(result.getSuccess()).isEqualTo(1);
-        assertThat(result.getFail()).isEqualTo(1);
-        assertThat(result.getErrors()).hasSize(1);
+        assertThat(result.getFail()).isEqualTo(2);
+        assertThat(result.getErrors()).hasSize(2);
         assertThat(result.getErrors().get(0)).contains("第 3 行").contains("指标编码不存在");
+        assertThat(result.getErrors().get(1)).contains("第 4 行").contains("自评");
         assertThat(assessRecordMapper.findBySchemeAndStudent(schemeId, s.studentId())).hasSize(1);
     }
 }

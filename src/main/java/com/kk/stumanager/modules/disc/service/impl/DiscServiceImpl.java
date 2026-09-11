@@ -148,7 +148,13 @@ public class DiscServiceImpl implements DiscService {
         decision.setRemark(dto.getRemark());
         decision.setCreateTime(LocalDateTime.now());
         discDecisionMapper.insert(decision);
-        discCaseMapper.updateStatus(caseId, 1);
+        // 第 36 课：事件侧改状态走 CAS（0待处理 → 1已处分）。
+        // 原来是无条件 UPDATE：两个并发请求都能通过前面的"status==1 就拒绝"检查（都读到 0），
+        // 于是各插一条处分决定、各发一条通知（disc_decision.case_id 没有唯一键兜底）。
+        // CAS 返回 0 → 抛错，整个事务回滚，刚插的决定行也不会留下。
+        if (discCaseMapper.updateStatusIf(caseId, 0, 1) == 0) {
+            throw new BusinessException("该事件已作出处分决定，不能重复处分");
+        }
         // ⑤ 消息通知学生（与业务同事务：回滚则消息不落库）
         sysMessageService.sendMessage(student.getUserId(),
                 "违纪处分决定",
@@ -314,15 +320,25 @@ public class DiscServiceImpl implements DiscService {
         assertStudentInScope(userId, student.getClassId());
         // ④ 状态机二（决定侧）：批准时联动处分状态 已生效→已解除——两层校验都过才动手
         DiscDecision decision = discDecisionMapper.findById(remove.getDecisionId());
+        if (decision == null) {
+            // 第 36 课：原来没判空就 decision.getStatus()，脏数据（决定被物理删）会 NPE → 500
+            throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + remove.getDecisionId());
+        }
         if (approve) {
             DiscStatus dCurrent = DiscStatus.of(decision.getStatus());
             if (!dCurrent.canTransitTo(DiscStatus.REMOVED)) {
                 throw new BusinessException("决定当前状态不允许解除: " + dCurrent.getText());
             }
-            discDecisionMapper.updateStatus(decision.getId(), DiscStatus.REMOVED.getCode());
+            // CAS：并发两次"批准解除"只有一方生效
+            if (discDecisionMapper.updateStatusIf(decision.getId(), dCurrent.getCode(), DiscStatus.REMOVED.getCode()) == 0) {
+                throw new BusinessException("该处分决定已被处理，请刷新后重试");
+            }
         }
         // ⑤ 申请侧落状态 + 回填审批信息（同表回填模式：审批轮数一，无需子表）+ 通知
-        discRemoveMapper.updateApprove(removeId, next.getCode(), userId, LocalDateTime.now(), dto.getRemark());
+        // 第 36 课：updateApprove 带 status=0 前置条件（CAS），0 行 = 已被并发审批 → 报错回滚
+        if (discRemoveMapper.updateApprove(removeId, next.getCode(), userId, LocalDateTime.now(), dto.getRemark()) == 0) {
+            throw new BusinessException("该申请已被处理，请刷新后重试");
+        }
         sysMessageService.sendMessage(student.getUserId(),
                 approve ? "处分已解除" : "解除申请被驳回",
                 approve ? "你的处分（文号：" + decision.getDecisionNo() + "）已解除。"
@@ -355,14 +371,26 @@ public class DiscServiceImpl implements DiscService {
 
         boolean maintain = Integer.valueOf(1).equals(dto.getResult());   // 1维持原决定 0撤销处分
         // 撤销处分：联动决定状态机 已生效→已解除（与 approveRemove 同款衔接）
+        // 【第 36 课修正】原来写成"能改就改、不能改就跳过"，却仍然把申诉置为已处理、
+        //   并给学生发"处分已撤销"的通知 —— 决定其实还是"已生效"，属于**静默失败 + 错误结论**。
+        //   现在与 approveRemove 对齐：决定不存在 → 404，状态不允许 → 400，先联动成功再落申诉结果。
         if (!maintain) {
             DiscDecision decision = discDecisionMapper.findById(appeal.getDecisionId());
-            if (decision != null && DiscStatus.of(decision.getStatus()).canTransitTo(DiscStatus.REMOVED)) {
-                discDecisionMapper.updateStatus(decision.getId(), DiscStatus.REMOVED.getCode());
+            if (decision == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + appeal.getDecisionId());
+            }
+            DiscStatus dCurrent = DiscStatus.of(decision.getStatus());
+            if (!dCurrent.canTransitTo(DiscStatus.REMOVED)) {
+                throw new BusinessException("决定当前状态不允许撤销: " + dCurrent.getText());
+            }
+            if (discDecisionMapper.updateStatusIf(decision.getId(), dCurrent.getCode(), DiscStatus.REMOVED.getCode()) == 0) {
+                throw new BusinessException("该处分决定已被处理，请刷新后重试");
             }
         }
-        // 申诉落处理结果（同表回填）+ 通知学生
-        discAppealMapper.updateHandle(appealId, DiscAppealStatus.HANDLED.getCode(), userId, LocalDateTime.now(), dto.getRemark());
+        // 申诉落处理结果（同表回填，带 status=0 前置条件做 CAS）+ 通知学生
+        if (discAppealMapper.updateHandle(appealId, DiscAppealStatus.HANDLED.getCode(), userId, LocalDateTime.now(), dto.getRemark()) == 0) {
+            throw new BusinessException("该申诉已被处理，请刷新后重试");
+        }
         String remarkTip = (dto.getRemark() == null || dto.getRemark().isBlank()) ? "" : "（" + dto.getRemark() + "）";
         sysMessageService.sendMessage(student.getUserId(),
                 maintain ? "申诉处理结果：维持原决定" : "申诉成功：处分已撤销",
@@ -501,7 +529,7 @@ public class DiscServiceImpl implements DiscService {
      * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 }

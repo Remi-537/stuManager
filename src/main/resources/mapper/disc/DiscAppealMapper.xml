@@ -17,11 +17,12 @@
         FROM disc_appeal WHERE decision_id = #{decisionId}
     </select>
 
-    <!-- 处理申诉：状态 + 处理人/时间/意见回填（同表回填模式） -->
+    <!-- 处理申诉：状态 + 处理人/时间/意见回填（同表回填模式）
+         第 36 课：加 status=0（待处理）前置条件做 CAS，防并发双处理互相覆盖结论 -->
     <update id="updateHandle">
         UPDATE disc_appeal
         SET status = #{status}, handle_by = #{handleBy}, handle_time = #{handleTime}, remark = #{remark}
-        WHERE id = #{id}
+        WHERE id = #{id} AND status = 0
     </update>
 
     <!-- 分页查询（JOIN 学生/班级/决定带出展示字段；userId/collegeId 为数据权限范围条件） -->

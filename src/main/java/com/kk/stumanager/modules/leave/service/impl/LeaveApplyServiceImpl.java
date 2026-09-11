@@ -185,7 +185,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         record.setOpinion(dto.getOpinion());
         record.setApproveTime(LocalDateTime.now());
         leaveApproveMapper.insert(record);
-        leaveApplyMapper.updateStatus(applyId, next.getCode());
+        // 状态 CAS（第 36 课）：影响行数 0 = 该申请已被并发审批 → 抛错让整个事务回滚（审批记录也不留）
+        if (leaveApplyMapper.updateStatusIf(applyId, current.getCode(), next.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被审批，请刷新后重试");
+        }
 
         // ⑥ 站内通知学生（与业务同事务：业务回滚则消息不落库——不产生"假通知"）
         notifyStudent(apply, next, dto.getOpinion());
@@ -277,8 +280,8 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
      * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 
     /** 审批后站内通知学生（跨模块只走 SysMessageService 接口） */

@@ -29,6 +29,15 @@ public interface AidApplicationMapper {
 
     int updateStatus(Long id, Integer status);
 
+    /**
+     * 状态 CAS：带"读取时的状态"作为前置条件（第 36 课）。
+     *
+     * @return 影响行数；0 = 已被并发处理（调用方必须判 0 并报错，不能静默成功）
+     */
+    int updateStatusIf(@Param("id") Long id,
+                       @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
+
     long countApprovedByFundItem(@Param("fundItemId") Long fundItemId);
 
     long countByStudentAndFundItem(@Param("studentId") Long studentId,

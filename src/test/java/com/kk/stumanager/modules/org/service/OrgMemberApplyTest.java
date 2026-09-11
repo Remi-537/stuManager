@@ -198,9 +198,15 @@ class OrgMemberApplyTest {
     @Test
     @DisplayName("入社-已在册成员重复申请 400")
     void submitJoin_alreadyMember_400() {
+        // 自给自足：先由书记把张三加进一个新组织，再让张三申请加入同一组织。
+        // （原先直接断言"张三申请计算机协会被拒"，在档案/成员种子缺失的库里会因为
+        //   另一条 400「没有学生档案」而**假绿**——错误码对了，但验的不是这个原因。）
+        Long zhangSanId = studentIdOf("zhangsan");
+        login("secretary");
+        Long orgId = orgService.createUnit(unitDto(uniqueName(), 1));
+        orgService.addMember(orgId, memberDto(zhangSanId, 5));
         login("zhangsan");
-        assertBiz(() -> orgService.submitMemberApply(applyDto(1, unitIdByCode("CLUB_CS"), null)),
-                ErrorCode.BAD_REQUEST);
+        assertBiz(() -> orgService.submitMemberApply(applyDto(1, orgId, null)), ErrorCode.BAD_REQUEST);
     }
 
     @Test

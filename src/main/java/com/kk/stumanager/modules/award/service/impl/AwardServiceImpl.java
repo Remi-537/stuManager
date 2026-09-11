@@ -633,7 +633,11 @@ public class AwardServiceImpl implements AwardService {
         review.setOpinion(dto.getOpinion());
         review.setCreateTime(LocalDateTime.now());
         awardReviewMapper.insert(review);
-        awardApplicationMapper.updateStatus(dto.getApplicationId(), target.getCode());
+        // 状态 CAS（第 36 课）：影响行数 0 = 该申请已被并发审核 → 抛错回滚（审核记录也不留）
+        if (awardApplicationMapper.updateStatusIf(dto.getApplicationId(),
+                application.getStatus(), target.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被审核，请刷新后重试");
+        }
         log.info("用户[{}] 审核申请[{}] 层级={} 结论={} → {}",
                 userId, dto.getApplicationId(), level.getText(), result.getText(), target.getText());
     }
@@ -787,8 +791,8 @@ public class AwardServiceImpl implements AwardService {
      * 整个范围过滤被跳过 = 辅导员看到全校数据。空范围必须显式变成"不可能匹配的值"。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        List<Long> classIds = eduClassService.findClassIdsByCounselorId(userId);
-        return classIds == null || classIds.isEmpty() ? List.of(-1L) : classIds;
+        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        return eduClassService.findClassIdsOrNone(userId);
     }
 
     /** 奖项类型文案 */

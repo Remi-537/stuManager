@@ -63,11 +63,11 @@
         FROM aid_difficulty_apply WHERE id = #{id}
     </select>
 
-    <!-- 认定通过：一次性回填 等级+状态+意见 -->
+    <!-- 认定通过：一次性回填 等级+状态+意见；带 fromStatus 做 CAS（第 36 课，防并发双审互相覆盖） -->
     <update id="updateResult">
         UPDATE aid_difficulty_apply
         SET level = #{level}, status = #{status}, remark = #{remark}
-        WHERE id = #{id}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
     <!-- 学生最近一次"已认定"记录（申请资助的资格依据） -->

@@ -35,6 +35,15 @@ public interface AwardApplicationMapper {
     /** 状态流转：只改 status */
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
+    /**
+     * 审核状态 CAS：带"读取时的状态"作为前置条件（第 36 课）。
+     *
+     * @return 影响行数；0 = 已被并发审核（同一级被审两次会插两条 award_review 并互相覆盖结论）
+     */
+    int updateStatusIf(@Param("id") Long id,
+                       @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
+
     /** 某奖项下指定状态的申请（定名单时候选池：status=3 学校通过） */
     List<AwardApplication> findByItemAndStatus(@Param("itemId") Long itemId,
                                                @Param("status") Integer status);

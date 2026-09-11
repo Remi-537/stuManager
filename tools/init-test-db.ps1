@@ -1,0 +1,60 @@
+﻿# 用途：创建/重建**测试专用库** stuwork_manager_test（第 36 课）
+# ============================================================
+# 背景：审查发现所有 @SpringBootTest 都直连开发库 stuwork_manager，
+#       测试数据与开发数据互相污染，换机器/CI 上必然整片红。
+# 做法：用 db/init-full.sql（第 2~36 课全量终态）建一个同结构的隔离库，
+#       跑测试时切到 test profile：$env:SPRING_PROFILES_ACTIVE='test'; mvn test
+#
+# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools/init-test-db.ps1
+# 可选参数：-MySql <mysql.exe 路径> -User <用户> -Password <口令>
+#           口令默认取环境变量 DB_PASSWORD（与 application*.yml 的 ${DB_PASSWORD:...} 同口径）
+#
+# 注意：本文件必须保存为 UTF-8 **带 BOM**，否则 Windows PowerShell 5.1 会按 ANSI 读中文注释而报 ParserError。
+# ============================================================
+param(
+    [string]$MySql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe",
+    [string]$User = $(if ($env:DB_USERNAME) { $env:DB_USERNAME } else { 'root' }),
+    [string]$Password = $(if ($env:DB_PASSWORD) { $env:DB_PASSWORD } else { '123456' })
+)
+
+# 用 MYSQL_PWD 传口令：既能被 cmd 子进程继承，又不会让 mysql 往 stderr 打
+# "Using a password on the command line interface can be insecure"
+# （那条告警在 $ErrorActionPreference='Stop' 下会被当成错误直接中断脚本 —— 本脚本踩过一次）
+$env:MYSQL_PWD = $Password
+$ErrorActionPreference = 'Continue'
+
+$dbName = 'stuwork_manager_test'
+$src = Join-Path $PSScriptRoot '..\src\main\resources\db\init-full.sql'
+
+if (-not (Test-Path $src)) { throw "找不到全量建库脚本：$src" }
+if (-not (Test-Path $MySql)) { throw "找不到 mysql.exe：$MySql（用 -MySql 指定路径）" }
+
+# init-full.sql 里写死了 CREATE DATABASE / USE stuwork_manager，
+# 直接执行会打到开发库上 —— 复制到临时文件并只替换这两条语句里的库名。
+$tmp = Join-Path $env:TEMP 'init-full-test.sql'
+$text = [System.IO.File]::ReadAllText((Resolve-Path $src).Path, [System.Text.Encoding]::UTF8)
+$text = $text -replace 'CREATE DATABASE IF NOT EXISTS stuwork_manager\b', "CREATE DATABASE IF NOT EXISTS $dbName"
+$text = $text -replace '(?m)^USE stuwork_manager;', "USE $dbName;"
+[System.IO.File]::WriteAllText($tmp, $text, (New-Object System.Text.UTF8Encoding($false)))
+
+Write-Host "① 删除旧的测试库（如果存在）..." -ForegroundColor Cyan
+& $MySql --default-character-set=utf8mb4 "-u$User" -e "DROP DATABASE IF EXISTS $dbName;" 2>$null
+
+Write-Host "② 用 init-full.sql 建库（含第 23~36 课全部表/菜单/种子/索引）..." -ForegroundColor Cyan
+# 脚本里有 DELIMITER（mysql 客户端指令），必须走 CLI 的重定向，不能用 PowerShell 管道
+cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
+
+Write-Host "②.5 灌入测试账号种子（lesson28-e2e-accounts.sql）..." -ForegroundColor Cyan
+# init-full.sql 刻意不含 E2E 账号（那是测试数据，不属于业务初始化），
+# 但 @SpringBootTest 用例要登录 secretary / counselor / stuadmin，还要靠它把班级 1 绑给辅导员 ——
+# 所以只在**测试库**里补这一步（开发库本来就跑过该脚本）。
+$seed = Join-Path $PSScriptRoot '..\src\main\resources\db\lesson28-e2e-accounts.sql'
+cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User $dbName < `"$seed`"" 2>$null | Select-Object -Last 3
+
+Write-Host "③ 校验：" -ForegroundColor Cyan
+& $MySql --default-character-set=utf8mb4 "-u$User" -N -B -e "SELECT CONCAT('表数量=', COUNT(*)) FROM information_schema.tables WHERE table_schema='$dbName'; SELECT CONCAT('菜单数=', COUNT(*)) FROM $dbName.sys_menu; SELECT CONCAT('角色数=', COUNT(*)) FROM $dbName.sys_role WHERE deleted=0;" 2>$null
+
+Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+Write-Host ''
+Write-Host "测试库 $dbName 已就绪。跑隔离测试：" -ForegroundColor Green
+Write-Host "  `$env:SPRING_PROFILES_ACTIVE='test'; mvn test" -ForegroundColor Green
