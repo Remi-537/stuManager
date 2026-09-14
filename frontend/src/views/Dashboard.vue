@@ -44,12 +44,24 @@
         </div>
       </template>
       <el-empty v-if="!data.latestNotices?.length" description="暂无可见公告" :image-size="60" />
-      <div v-for="n in data.latestNotices" :key="n.id" class="notice-row" @click="router.push('/notice')">
+      <!-- 点公告行不再跳转公告页，直接弹窗看详情（列表接口本就带回 content，零额外请求） -->
+      <div v-for="n in data.latestNotices" :key="n.id" class="notice-row" @click="openView(n)">
         <el-tag size="small" :type="n.noticeType === 3 ? 'danger' : (n.noticeType === 2 ? 'warning' : 'info')">{{ n.noticeTypeText }}</el-tag>
         <span class="n-title">{{ n.title }}</span>
         <span class="n-meta">{{ n.collegeName }} · {{ fmt(n.publishTime) }}</span>
       </div>
     </el-card>
+
+    <!-- 公告详情弹窗 -->
+    <el-dialog v-model="viewVisible" title="公告详情" width="620px">
+      <h3 class="view-title">{{ view.noticeType === 3 ? '🔴' : '📢' }} {{ view.title }}</h3>
+      <p class="view-meta">{{ view.collegeName }} · {{ view.publisherName }} · {{ fmt(view.publishTime || view.createTime) }}</p>
+      <el-divider />
+      <div class="view-content">{{ view.content }}</div>
+      <template #footer>
+        <el-button @click="viewVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -74,6 +86,14 @@ const leavePath = computed(() =>
     ? '/approve' : '/leave')
 
 const fmt = (t) => (t ? String(t).replace('T', ' ').slice(0, 16) : '')
+
+// 公告详情弹窗（数据就在 latestNotices 行里，直接展示）
+const viewVisible = ref(false)
+const view = ref({})
+function openView(n) {
+  view.value = n
+  viewVisible.value = true
+}
 function go(has, path) {
   router.push(path)
   void has
@@ -103,4 +123,7 @@ onMounted(async () => {
 .notice-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; cursor: pointer; border-bottom: 1px dashed #f0f0f0; }
 .n-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .n-meta { color: #909399; font-size: 12px; }
+.view-title { margin: 0 0 6px; }
+.view-meta { color: #909399; font-size: 13px; margin: 0; }
+.view-content { white-space: pre-wrap; line-height: 1.7; }
 </style>
