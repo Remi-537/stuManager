@@ -8,7 +8,11 @@
       数据仍来自 unitTree()（roots 按 unit_type 分组，部门在 children），一次拉全、内存下钻。
     -->
     <el-breadcrumb separator="/" class="crumb">
-      <el-breadcrumb-item>组织管理</el-breadcrumb-item>
+      <el-breadcrumb-item>
+        <!-- 非入口态时"组织管理"可点回入口中心；入口态就是当前页 -->
+        <a v-if="view !== 'hub'" @click="backToHub">组织管理</a>
+        <span v-else>组织管理</span>
+      </el-breadcrumb-item>
       <el-breadcrumb-item v-if="view !== 'hub'">
         <a @click="backToHub">{{ catLabel || '审批中心' }}</a>
       </el-breadcrumb-item>
@@ -43,6 +47,8 @@
     <!-- ============ ②分类页 ============ -->
     <template v-else-if="view === 'cat'">
       <div class="toolbar">
+        <!-- 第 47 课补丁：分类页补返回按钮（详情/审批层本就有，唯独这层只能点面包屑） -->
+        <el-button link @click="backToHub">← 返回</el-button>
         <span class="cat-title">{{ catIcon }} {{ catLabel }}</span>
         <el-input v-model="catKeyword" placeholder="名称搜索" clearable style="width: 180px" />
         <el-button v-if="canManage" type="success" @click="openUnitDialog()">
