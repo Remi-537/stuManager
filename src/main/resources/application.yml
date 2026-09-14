@@ -57,8 +57,8 @@ file:
   local-dir: ${FILE_LOCAL_DIR:./uploads}
   max-size: ${FILE_MAX_SIZE:10MB}     # 单文件上限（业务层校验，可配置）；改大要同步 spring.servlet.multipart 那两处
   oss:
-    endpoint: ${OSS_ENDPOINT:}        # 如 oss-cn-hangzhou.aliyuncs.com
-    bucket: ${OSS_BUCKET:}
+    endpoint: ${OSS_ENDPOINT:oss-cn-hangzhou.aliyuncs.com}        # 如 oss-cn-hangzhou.aliyuncs.com
+    bucket: ${OSS_BUCKET:java-ai537}
     access-key-id: ${OSS_AK_ID:}      # 生产用 jasypt ENC() 包裹
     access-key-secret: ${OSS_AK_SECRET:}
     url-prefix: ${OSS_URL_PREFIX:}    # 自定义域名/CDN 前缀，空则用默认 bucket 域名拼 URL

@@ -1,51 +1,38 @@
 package com.kk.stumanager.modules.media.entity;
 
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
 /**
- * 媒体平台枚举（第 39 课）。
+ * 媒体平台字典实体（第 48 课）。
  *
- * 封闭集合枚举化，集中取值与文案。
+ * 【为什么从枚举改成字典表】旧 MediaPlatform 枚举把平台写死在代码里，学院每加一个
+ * 发布渠道都要改代码、重新发版；平台/栏目类数据的变化频率由业务决定，属于"配置数据"，
+ * 正确形态是字典表 + 后台维护。判断口诀：**会变的数据进表，不变的规则进代码**。
+ * 级别（国家级/省级…）暂用字符串存，需要动态化时同样升字典。
  */
-public enum MediaPlatform {
+@Data
+public class MediaPlatform {
 
-    WECHAT(1, "微信公众号"),
-    DOUYIN(2, "抖音"),
-    BILIBILI(3, "B站"),
-    WEIBO(4, "微博"),
-    REDNOTE(5, "小红书"),
-    OTHER(6, "其他");
+    /** 平台 ID */
+    private Long id;
 
-    private final int code;
-    private final String text;
+    /** 平台名称（唯一键 uk_name，如"外媒""学校网站""微信原创"） */
+    private String name;
 
-    MediaPlatform(int code, String text) {
-        this.code = code;
-        this.text = text;
-    }
+    /** 排序号，越小越靠前（下拉与列表共用此顺序） */
+    private Integer sortOrder;
 
-    public int getCode() {
-        return code;
-    }
+    /** 状态：1启用 0停用（停用后登记下拉不再出现，历史作品不受影响） */
+    private Integer status;
 
-    public String getText() {
-        return text;
-    }
+    /** 逻辑删除：0正常 1删除（出库前恒为 0，前端可忽略） */
+    private Integer deleted;
 
-    public static MediaPlatform of(int code) {
-        for (MediaPlatform p : values()) {
-            if (p.code == code) {
-                return p;
-            }
-        }
-        throw new IllegalArgumentException("未知的媒体平台码: " + code);
-    }
+    /** 创建时间 */
+    private LocalDateTime createTime;
 
-    /** 编码→文案 空安全翻译（项目「枚举四件套」口径）：查不到返回「未知」，绝不返回 null 让前端标签空白 */
-    public static String textOf(Integer code) {
-        for (MediaPlatform x : values()) {
-            if (code != null && x.code == code) {
-                return x.text;
-            }
-        }
-        return "未知";
-    }
+    /** 更新时间 */
+    private LocalDateTime updateTime;
 }

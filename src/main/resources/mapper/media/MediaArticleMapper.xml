@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.media.mapper.MediaArticleMapper">
+
+    <!-- 第 48 课：学院宣传作品登记。数据范围（filterCollegeId）由 Service 算好，XML 只拼条件。 -->
+
+    <sql id="articleWhere">
+        a.deleted = 0
+        <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
+        <if test="platformId != null"> AND a.platform_id = #{platformId}</if>
+        <if test="level != null and level != ''"> AND a.level = #{level}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (a.title LIKE CONCAT('%', #{keyword}, '%') OR a.author LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="startDate != null"> AND a.publish_time &gt;= #{startDate}</if>
+        <if test="endDate != null"> AND a.publish_time &lt;= #{endDate}</if>
+    </sql>
+
+    <sql id="articleVoColumns">
+        a.id, a.platform_id, a.platform_name, a.college_id, c.college_name,
+        a.title, a.level, a.publish_time, a.url, a.author, a.content, a.cover_image,
+        a.read_count, a.like_count, a.watch_count, a.comment_count, a.score, a.remark,
+        u.real_name AS creator_name, a.create_time
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO media_article (platform_id, platform_name, college_id, title, level, publish_time,
+                                   url, author, content, cover_image,
+                                   read_count, like_count, watch_count, comment_count, score,
+                                   remark, creator_id)
+        VALUES (#{platformId}, #{platformName}, #{collegeId}, #{title}, #{level}, #{publishTime},
+                #{url}, #{author}, #{content}, #{coverImage},
+                #{readCount}, #{likeCount}, #{watchCount}, #{commentCount}, #{score},
+                #{remark}, #{creatorId})
+    </insert>
+
+    <select id="findById" resultType="MediaArticle">
+        SELECT id, platform_id, platform_name, college_id, title, level, publish_time,
+               url, author, content, cover_image, read_count, like_count, watch_count, comment_count,
+               score, remark, creator_id, deleted, create_time, update_time
+        FROM media_article WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByIdVO" resultType="com.kk.stumanager.modules.media.vo.MediaArticleVO">
+        SELECT <include refid="articleVoColumns"/>
+        FROM media_article a
+        LEFT JOIN edu_college c ON c.id = a.college_id
+        LEFT JOIN sys_user u ON u.id = a.creator_id
+        WHERE a.id = #{id} AND a.deleted = 0
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.media.vo.MediaArticleVO">
+        SELECT <include refid="articleVoColumns"/>
+        FROM media_article a
+        LEFT JOIN edu_college c ON c.id = a.college_id
+        LEFT JOIN sys_user u ON u.id = a.creator_id
+        <where><include refid="articleWhere"/></where>
+        ORDER BY a.publish_time DESC, a.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <!-- count 与列表共用 articleWhere，口径永远对称（第 35 课审查教训） -->
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM media_article a
+        <where><include refid="articleWhere"/></where>
+    </select>
+
+    <!-- 动态 SET：Update DTO 的 null=不修改（计数清零需显式传 0） -->
+    <update id="update">
+        UPDATE media_article
+        <set>
+            <if test="platformId != null">platform_id = #{platformId}, platform_name = #{platformName},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="level != null">level = #{level},</if>
+            <if test="publishTime != null">publish_time = #{publishTime},</if>
+            <if test="url != null">url = #{url},</if>
+            <if test="author != null">author = #{author},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="coverImage != null">cover_image = #{coverImage},</if>
+            <if test="readCount != null">read_count = #{readCount},</if>
+            <if test="likeCount != null">like_count = #{likeCount},</if>
+            <if test="watchCount != null">watch_count = #{watchCount},</if>
+            <if test="commentCount != null">comment_count = #{commentCount},</if>
+            <if test="score != null">score = #{score},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE media_article SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 统计：GROUP BY 出"作品数 + 阅读/点赞/分值合计"；停用的平台也计入历史（快照在作品行上） -->
+    <select id="statisticsByPlatform" resultType="map">
+        SELECT a.platform_id                    AS platformId,
+               a.platform_name                  AS platformName,
+               COUNT(*)                         AS articleCount,
+               IFNULL(SUM(a.read_count), 0)     AS readTotal,
+               IFNULL(SUM(a.like_count), 0)     AS likeTotal,
+               IFNULL(SUM(a.score), 0)          AS scoreTotal
+        FROM media_article a
+        <where>
+            a.deleted = 0
+            <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
+        </where>
+        GROUP BY a.platform_id, a.platform_name
+        ORDER BY articleCount DESC
+    </select>
+
+    <select id="statisticsByLevel" resultType="map">
+        SELECT IFNULL(NULLIF(a.level, ''), '未标注') AS level,
+               COUNT(*)                        AS articleCount,
+               IFNULL(SUM(a.read_count), 0)    AS readTotal,
+               IFNULL(SUM(a.score), 0)         AS scoreTotal
+        FROM media_article a
+        <where>
+            a.deleted = 0
+            <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
+        </where>
+        GROUP BY IFNULL(NULLIF(a.level, ''), '未标注')
+        ORDER BY articleCount DESC
+    </select>
+
+</mapper>

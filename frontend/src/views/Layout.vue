@@ -25,8 +25,7 @@
         <el-menu-item v-if="store.hasPerm('keyed:case:list') && !isStudent" index="/keyed">📌 重点建档</el-menu-item>
         <el-menu-item v-if="store.hasPerm('enlist:apply') && isStudent" index="/enlist">🎖️ 我的应征</el-menu-item>
         <el-menu-item v-if="store.hasPerm('enlist:record:list') && !isStudent" index="/enlist-admin">🎖️ 征兵管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('media:info:my') && isStudent" index="/media">📱 我的媒体信息</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('media:info:list') && !isStudent" index="/media-admin">📱 媒体信息管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('media:article:list')" index="/media">📣 媒体宣传</el-menu-item>
         <el-menu-item v-if="store.hasPerm('employment:fill') && isStudent" index="/employment">💼 就业升学填报</el-menu-item>
         <el-menu-item v-if="store.hasPerm('employment:list') && !isStudent" index="/employment-admin">💼 就业升学管理</el-menu-item>
         <el-menu-item v-if="store.hasPerm('notice:list')" index="/notice">📢 公告通知</el-menu-item>

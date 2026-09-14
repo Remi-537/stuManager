@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.media.mapper.MediaPlatformMapper">
+
+    <!-- 第 48 课：媒体平台字典。平台从枚举改为字典表——"会变的数据进表，不变的规则进代码"。 -->
+
+    <sql id="platformColumns">
+        id, name, sort_order, status, deleted, create_time, update_time
+    </sql>
+
+    <select id="findAllActive" resultType="MediaPlatform">
+        SELECT <include refid="platformColumns"/>
+        FROM media_platform
+        WHERE deleted = 0 AND status = 1
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="findById" resultType="MediaPlatform">
+        SELECT <include refid="platformColumns"/>
+        FROM media_platform WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countByName" resultType="long">
+        SELECT COUNT(*) FROM media_platform WHERE name = #{name} AND deleted = 0
+    </select>
+
+    <select id="findByQuery" resultType="MediaPlatform">
+        SELECT <include refid="platformColumns"/>
+        FROM media_platform
+        <where>
+            deleted = 0
+            <if test="name != null and name != ''">AND name LIKE CONCAT('%', #{name}, '%')</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+        ORDER BY sort_order ASC, id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM media_platform
+        <where>
+            deleted = 0
+            <if test="name != null and name != ''">AND name LIKE CONCAT('%', #{name}, '%')</if>
+            <if test="status != null">AND status = #{status}</if>
+        </where>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO media_platform (name, sort_order, status)
+        VALUES (#{name}, #{sortOrder}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE media_platform
+        SET name = #{name}, sort_order = #{sortOrder}, status = #{status}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE media_platform SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 引用校验：字典行的"删除"必须是软删，且先确认没有作品挂着——
+         否则作品的 platform_name 快照成了孤本，统计页按 platform_id 聚合会出现无名平台 -->
+    <select id="countArticlesByPlatformId" resultType="long">
+        SELECT COUNT(*) FROM media_article WHERE platform_id = #{platformId} AND deleted = 0
+    </select>
+
+</mapper>

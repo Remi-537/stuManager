@@ -29,6 +29,6 @@ public class NoticeQuery {
     /** @ignore 内部字段：只看"全校可见(college_id IS NULL) 或本院"由 XML 用该列配合 filterCollegeId 处理 */
     private Boolean includeGlobal;
 
-    /** @ignore Service 写入的分页偏移 */
+    /** @ignore 内部字段：Service 写入的分页偏移，前端勿传 */
     private Long offset;
 }

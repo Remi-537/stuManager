@@ -1,26 +1,22 @@
 import http from './http'
 
 /**
- * 媒体信息 API（第 39 课后端契约）。
+ * 学院宣传统计 API（第 48 课重构版）。
+ * 平台=字典表动态维护（media:platform:*），作品=院级登记（media:article:*）。
+ * 旧"学生媒体账号"接口（/media/page、/media/my/page）已随后端模块下线。
  */
 
-/** 管理列表分页（辅导员本班、书记/院长本院） */
-export const pageMedia = (params) => http.get('/media/page', { params })
+// —— 平台字典 ——
+export const listPlatforms = () => http.get('/media/platform/list')
+export const pagePlatforms = (params) => http.get('/media/platform/page', { params })
+export const createPlatform = (data) => http.post('/media/platform', data)
+export const updatePlatform = (id, data) => http.put(`/media/platform/${id}`, data)
+export const deletePlatform = (id) => http.delete(`/media/platform/${id}`)
 
-/** 我的媒体信息分页（学生本人） */
-export const myMediaPage = (params) => http.get('/media/my/page', { params })
-
-/** 详情 */
-export const mediaDetail = (id) => http.get(`/media/${id}`)
-
-/** 登记（教师为学生登记） */
-export const createMedia = (data) => http.post('/media', data)
-
-/** 编辑 */
-export const updateMedia = (id, data) => http.put(`/media/${id}`, data)
-
-/** 删除（书记/院长） */
-export const deleteMedia = (id) => http.delete(`/media/${id}`)
-
-/** 学生下拉 */
-export const pageStudents = (params) => http.get('/student/page', { params })
+// —— 宣传作品 ——
+export const pageArticles = (params) => http.get('/media/article/page', { params })
+export const articleDetail = (id) => http.get(`/media/article/${id}`)
+export const createArticle = (data) => http.post('/media/article', data)
+export const updateArticle = (id, data) => http.put(`/media/article/${id}`, data)
+export const deleteArticle = (id) => http.delete(`/media/article/${id}`)
+export const articleStatistics = () => http.get('/media/article/statistics')
