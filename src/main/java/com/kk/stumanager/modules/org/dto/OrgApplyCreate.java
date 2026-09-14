@@ -26,8 +26,8 @@ public class OrgApplyCreate {
     private Long targetUnitId;
 
     /** 成立时必填：1社团 2学生会 */
-    @Min(value = 1, message = "组织类型只能为 1~2")
-    @Max(value = 2, message = "组织类型只能为 1~2")
+    @Min(value = 1, message = "组织类型只能为 1~3")
+    @Max(value = 3, message = "组织类型只能为 1~3")
     private Integer unitType;
 
     /** 成立时必填：组织名称（≤100 字） */

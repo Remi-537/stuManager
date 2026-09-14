@@ -23,7 +23,7 @@ const PAGES = [
   { path: '/#/assess', name: '综合素质测评', expect: '测评方案' },
   { path: '/#/award', name: '评奖评优', expect: '奖项管理' },
   { path: '/#/crisis', name: '危机处理', expect: '事件列表' },
-  { path: '/#/org', name: '社团与学生会', expect: '组织树' },
+  { path: '/#/org', name: '社团学生会管理', expect: '学生会' },   // 第 47 课：树面板改三入口下钻，入口卡恒有"学生会"
   { path: '/#/message', name: '我的消息', expect: '标为已读' },
 ]
 

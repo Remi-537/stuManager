@@ -29,8 +29,8 @@ public class OrgUnitCreate {
 
     /** 类型：1社团 2学生会（必填） */
     @NotNull(message = "请选择组织类型")
-    @Min(value = 1, message = "组织类型只能为 1~2")
-    @Max(value = 2, message = "组织类型只能为 1~2")
+    @Min(value = 1, message = "组织类型只能为 1~3")
+    @Max(value = 3, message = "组织类型只能为 1~3")
     private Integer unitType;
 
     /** 上级组织 ID（可空，0=顶层；成立"部门"时指向所属学生会） */

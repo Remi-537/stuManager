@@ -13,7 +13,10 @@ public enum OrgUnitType {
     CLUB(1, "社团"),
 
     /** 学生会：含其下属部门（部门也是本类型，用 parent_id 挂在学生会下） */
-    STUDENT_UNION(2, "学生会");
+    STUDENT_UNION(2, "学生会"),
+
+    /** 团委（学院团委）：第 47 课新增——学生工作的"顶线"，下辖组织部等部门；与学生会平级两类组织 */
+    LEAGUE(3, "团委");
 
     private final int code;
     private final String text;

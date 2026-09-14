@@ -54,7 +54,9 @@ test.describe('09 社团与学生会', () => {
     // 学生在界面上选中该组织 → 申请加入
     const student = await loginAs(browser, 'student')
     await student.page.goto('/#/org')
-    await student.page.locator('.el-tree-node__content', { hasText: unitName }).first().click()
+    // 第 47 课改版：树面板 → 入口中心下钻（hub 卡片→社团列表卡片→详情）
+    await student.page.locator('.hub-card').filter({ has: student.page.locator('.hub-name', { hasText: '社团' }) }).click()
+    await student.page.locator('.org-card', { hasText: unitName }).first().click()
     await student.page.getByRole('button', { name: '申请加入' }).click()
     const dlg = student.page.getByRole('dialog', { name: '申请加入组织' })
     await dlg.getByPlaceholder('申请理由（必填）').fill('E2E 想加入这个组织')

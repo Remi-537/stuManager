@@ -108,10 +108,11 @@
             <el-radio-group v-model="orgApplyForm.unitType">
               <el-radio :value="1">社团</el-radio>
               <el-radio :value="2">学生会（部门）</el-radio>
+              <el-radio :value="3">团委（部门）</el-radio>
             </el-radio-group>
           </el-form-item>
-          <el-form-item v-if="orgApplyForm.unitType === 2" label="上级组织">
-            <el-select v-model="orgApplyForm.parentId" clearable placeholder="成立部门时选择所属学生会" style="width: 100%">
+          <el-form-item v-if="orgApplyForm.unitType !== 1" label="上级组织">
+            <el-select v-model="orgApplyForm.parentId" clearable placeholder="成立部门时选择所属学生会/团委（不选=成立顶层组织）" style="width: 100%">
               <el-option v-for="u in unionOptions" :key="u.id" :label="u.unitName" :value="u.id" />
             </el-select>
           </el-form-item>
@@ -217,7 +218,7 @@ const openOrgApply = async () => {
   const flat = []
   const walk = (nodes) => nodes.forEach((n) => { flat.push(n); if (n.children?.length) walk(n.children) })
   walk(tree)
-  unionOptions.value = flat.filter((n) => n.unitType === 2)
+  unionOptions.value = flat.filter((n) => n.unitType === 2 || n.unitType === 3)
   orgApplyDialog.value = true
 }
 

@@ -794,7 +794,7 @@ public class OrgServiceImpl implements OrgService {
         return apply;
     }
 
-    /** 上级组织合法性：仅学生会可作上级（部门挂在学生会下）、必须同学院；顶层传 0/空 */
+    /** 上级组织合法性：学生会/团委可作上级（部门挂在对应类别下、类型一致）、必须同学院；顶层传 0/空 */
     private Long normalizeParent(Long parentId, Integer unitType, Long collegeId) {
         if (parentId == null || parentId == 0L) {
             return 0L;
@@ -806,8 +806,13 @@ public class OrgServiceImpl implements OrgService {
         if (parent == null || parent.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "上级组织不存在: id=" + parentId);
         }
-        if (parent.getUnitType() != OrgUnitType.STUDENT_UNION.getCode()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "上级组织必须是学生会");
+        // 第 47 课：团委与学生会同为"有部门的组织"，部门类型必须与上级一致（团委部门挂团委、学生会部门挂学生会）
+        if (parent.getUnitType() != OrgUnitType.STUDENT_UNION.getCode()
+                && parent.getUnitType() != OrgUnitType.LEAGUE.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "上级组织必须是学生会或团委");
+        }
+        if (unitType != null && !unitType.equals(parent.getUnitType())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "部门类型必须与上级组织一致");
         }
         if (!parent.getCollegeId().equals(collegeId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "上级组织与组织必须同学院");

@@ -40,6 +40,9 @@ public class OrgUnitTreeVO {
     /** 指导老师（团委书记/指导老师，教师） */
     private String advisor;
 
+    /** 组织简介（分类页卡片展示用） */
+    private String description;
+
     /** 状态：1正常 2已解散 */
     private Integer status;
 
