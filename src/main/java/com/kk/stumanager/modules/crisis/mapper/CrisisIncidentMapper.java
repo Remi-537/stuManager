@@ -33,8 +33,12 @@ public interface CrisisIncidentMapper {
 
     long findCountByQuery(CrisisIncidentQuery query);
 
-    /** 状态流转（合法转移由 Service 用 CrisisStatus 校验） */
-    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+    /** 追加处置记录前锁定主表行（FOR UPDATE，须在事务内调用） */
+    CrisisIncident findByIdForUpdate(Long id);
+
+    /** 状态流转 CAS（合法转移由 Service 用 CrisisStatus 校验；带期望前置状态） */
+    int updateStatusIf(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
 
     /** 标记已处置：状态推进 + 写处置结论（一条 UPDATE 原子完成） */
     int updateHandled(@Param("id") Long id, @Param("conclusion") String conclusion);

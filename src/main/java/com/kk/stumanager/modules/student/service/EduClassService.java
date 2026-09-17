@@ -9,6 +9,7 @@ import com.kk.stumanager.modules.student.vo.EduClassVO;
 
 import java.io.InputStream;
 import java.util.List;
+import com.kk.stumanager.modules.student.entity.EduClass;
 
 /**
  * 班级业务接口（手写 SQL 风格）。
@@ -69,4 +70,11 @@ public interface EduClassService {
      * @return 所带班级 ID 列表；没带班返回 [-1]（恒不匹配）
      */
     List<Long> findClassIdsOrNone(Long counselorId);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的班级管理记录 */
+    PageResult<EduClass> recycleEduClassPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreEduClass(Long id);
+
 }

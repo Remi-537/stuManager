@@ -27,4 +27,11 @@ public interface EduCollegeService {
 
     /** 彻底删除（仅限已软删学院：先删后清，防误删） */
     void deleteHard(Long id);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的学院管理记录 */
+    PageResult<EduCollege> recycleEduCollegePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreEduCollege(Long id);
+
 }

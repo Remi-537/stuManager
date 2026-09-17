@@ -234,14 +234,14 @@ class OrgMemberServiceTest {
     }
 
     @Test
-    @DisplayName("成员分页-辅导员跨院 403（本院口径）")
-    void page_crossCollege_403() {
+    @DisplayName("成员分页-辅导员跨院 404（H-15：与「组织不存在」同口径，防 ID 探测）")
+    void page_crossCollege_404() {
         login("admin");
         OrgUnitCreate dto = unitDto(uniqueName(), 1);
         dto.setCollegeId(2L);
         Long otherCollegeOrg = orgService.createUnit(dto);
         login("counselor");
-        assertBiz(() -> orgService.memberPage(otherCollegeOrg, new OrgMemberQuery()), ErrorCode.FORBIDDEN);
+        assertBiz(() -> orgService.memberPage(otherCollegeOrg, new OrgMemberQuery()), ErrorCode.NOT_FOUND);
     }
 
     @Test

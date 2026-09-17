@@ -22,7 +22,7 @@ public interface PartyProcessMapper {
 
     /**
      * 某学生"当前停留"的一行：stage_status IN (0,1)——进行中或已提交待审都算停留阶段。
-     * 排序取最新（id 倒序），理论上最多一行。
+     * M-10 排序与 Service.latestActiveRow / 列表 curFlowJoin 统一：stage 倒序、同阶段 id 倒序，理论上最多一行。
      */
     PartyProcess findCurrentByStudent(@Param("studentId") Long studentId);
 
@@ -41,8 +41,11 @@ public interface PartyProcessMapper {
                       @Param("approverId") Long approverId,
                       @Param("opinion") String opinion);
 
-    /** 打回联动 CAS：某学生某阶段的 1已提交待审 → 0进行中（影响行数 0 = 不在待审态，正常放行） */
-    int revertToInProgress(@Param("studentId") Long studentId, @Param("stage") Integer stage);
+    /**
+     * 打回联动 CAS：按停留行 id 的 1已提交待审 → 0进行中。
+     * M-08：影响行数 0 = 阶段已被推进/不在待审态，Service 据此不发"已打回"通知，避免矛盾话术。
+     */
+    int revertToInProgress(@Param("id") Long id);
 
     /**
      * 存量语义归一（幂等）：旧"已完成"=1 的行升为 2（旧写入必带 complete_date，与"待审但没完成"天然可分）。

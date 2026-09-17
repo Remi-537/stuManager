@@ -124,4 +124,18 @@
         ORDER BY articleCount DESC
     </select>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="MediaArticle">
+        SELECT * FROM media_article WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM media_article WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE media_article SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

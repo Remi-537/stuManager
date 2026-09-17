@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
 import java.util.List;
+import cn.dev33.satoken.annotation.SaCheckRole;
 
 /** 用户管理 */
 @Slf4j
@@ -107,14 +108,17 @@ public class SysUserController {
         return Result.success(vo);
     }
 
+    // 整改 H-20：出参按当前登录者的数据范围收口（admin 全量 / dean·书记本院 / 辅导员本班学生（查教师为本院）/ 学生仅本人），
+    // 绝不返回全校账号——旧实现直接把 page() 结果透出，任意登录用户可枚举全校 PII。
     // 权限：仅需登录。**不要用 system:user:list 替代**——业务角色没有该菜单权限。
     /**
      * 查询用户下拉选项
      *
-     * 登录即可访问；供党团等业务页选择教师/学生账号。
+     * 登录即可访问；供党团等业务页选择教师/学生账号，出参按当前登录者的数据范围自动收口。
      *
      * @param userType 用户身份过滤（query 参数，可空，1教师/2学生，不传默认 1）
-     * @return 统一返回体；成功时 code=200 且 data 为用户列表（`SysUserVO`，最多 100 条——传 500 被 Service 分页上限收敛，不含密码、不填充 roles）
+     * @return 统一返回体；成功时 code=200 且 data 为用户列表（`SysUserVO`，最多 100 条，不含密码、不填充 roles）；
+     *         范围收口：admin 全量 / dean·书记本院 / 辅导员本班学生（查教师为本院）/ 学生仅本人
      */
     @SaCheckLogin
     @GetMapping("/user/options")
@@ -122,12 +126,9 @@ public class SysUserController {
                                                HttpServletRequest request) {
         log.info("用户[{}] 请求[用户下拉选项 userType={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), userType, IPUtils.getClientIp(request));
-        SysUserQuery query = new SysUserQuery();
-        query.setPageNum(1);
-        query.setPageSize(500);
-        query.setUserType(userType == null ? 1 : userType);
-        PageResult<SysUser> page = sysUserService.page(query);
-        return Result.success(page.getRecords().stream().map(SysUserVO::from).toList());
+        return Result.success(sysUserService.optionsInScope(null, userType).stream()
+                .map(SysUserVO::from)
+                .toList());
     }
 
     // 权限：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。
@@ -241,6 +242,44 @@ public class SysUserController {
         return Result.success();
     }
 
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 用户管理回收站分页
+     *
+     * 查询该业务已软删（deleted=1）的数据，供管理员在回收站中查看与恢复。仅 admin 角色可访问。
+     *
+     * @param pageNum  页码（查询参数，可空，默认 1；小于 1 按 1 处理）
+     * @param pageSize 每页条数（查询参数，可空，默认 10；上限 100）
+     * @return 统一返回体；成功时 code=200 且 data 为 {total, records}，records 为已软删记录列表
+     */
+    @SaCheckRole("admin")
+    @GetMapping("/user/recycle/page")
+    public Result<PageResult<SysUser>> recyclePage(@RequestParam(required = false) Integer pageNum,
+                                                       @RequestParam(required = false) Integer pageSize,
+                                                       HttpServletRequest request) {
+        log.info("用户[{}] 请求[用户管理回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(sysUserService.recyclePage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
+    }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 用户管理回收站恢复
+     *
+     * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
+     *
+     * @param id 记录 ID（路径参数，必填，须为已软删记录）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "用户管理", action = "回收站恢复")
+    @PutMapping("/user/recycle/{id}/restore")
+    public Result<Void> restore(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[用户管理回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        sysUserService.restore(id);
+        return Result.success();
+    }
+
     /** 安全阀：不允许删除当前登录用户自己 */
     private void checkNotSelf(Long id) {
         if (StpUtil.getLoginIdAsLong() == id) {
@@ -254,4 +293,5 @@ public class SysUserController {
             throw new BusinessException("不能删除当前登录用户");
         }
     }
+
 }

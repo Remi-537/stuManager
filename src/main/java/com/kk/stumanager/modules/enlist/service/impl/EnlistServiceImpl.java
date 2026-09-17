@@ -266,14 +266,17 @@ public class EnlistServiceImpl implements EnlistService {
         if (roles.contains("dean") || roles.contains("secretary")) {
             var me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && me.getCollegeId().equals(record.getCollegeId())) return record;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他学院的应征记录");
+            // 跨院与"不存在"同口径 404（防探测）；角色不足才是 403（requireAnyRole 层）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + record.getId());
         }
         if (roles.contains("counselor")) {
             if (record.getClassId() != null
                     && eduClassService.findClassIdsOrNone(userId).contains(record.getClassId())) return record;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他班级的应征记录");
+            // 跨班与"不存在"同口径 404
+            throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + record.getId());
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作应征记录");
+        // 其他无权限角色：与"不存在"同口径 404（角色闸在 requireAnyRole，那里才 403）
+        throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + record.getId());
     }
 
     /** 状态机转移校验（统一文案） */
@@ -285,12 +288,20 @@ public class EnlistServiceImpl implements EnlistService {
         }
     }
 
-    /** 站内通知学生（经档案反查登录账号；无档案则跳过不阻断业务） */
+    /** 站内通知学生（经档案反查登录账号；无档案/无账号则跳过不阻断业务） */
     private void notifyStudent(Long studentId, String title, String content) {
         StuStudent student = stuStudentService.findByIdAny(studentId);
         if (student != null && student.getUserId() != null) {
-            sysMessageService.sendMessage(student.getUserId(), title, content);
+            // 发送前按列长截断：sys_message.title VARCHAR(100)、content VARCHAR(500)，
+            // 驳回原因可长 500，拼接后超长会在发送时 500 并回滚整个驳回事务
+            sysMessageService.sendMessage(student.getUserId(), truncate(title, 100), truncate(content, 500));
         }
+    }
+
+    /** 列长截断：超长直接截到列上限（null 原样返回） */
+    private String truncate(String text, int maxLen) {
+        if (text == null) return null;
+        return text.length() > maxLen ? text.substring(0, maxLen) : text;
     }
 
     /** 读路径数据范围（管理列表）：dean/书记本院、辅导员本班、其他角色恒不匹配 */

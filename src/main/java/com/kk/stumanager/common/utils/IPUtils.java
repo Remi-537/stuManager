@@ -8,11 +8,24 @@ import jakarta.servlet.http.HttpServletRequest;
 public class IPUtils {
 
     /**
+     * 是否信任反向代理下发的 X-Forwarded-For 等请求头（整改 L-06）。
+     * 默认 false —— 直连部署下这些头可被客户端任意伪造，只能用于日志、不可作为安全判定依据；
+     * 反向代理（Nginx）部署时用 -Dapp.trust-proxy=true 或环境变量 APP_TRUST_PROXY=true 开启。
+     */
+    private static final boolean TRUST_PROXY = Boolean.parseBoolean(
+            System.getProperty("app.trust-proxy", System.getenv().getOrDefault("APP_TRUST_PROXY", "false")));
+
+    /**
      * 获取客户端真实 IP
      */
     public static String getClientIp(HttpServletRequest request) {
         if (request == null) {
             return "unknown";
+        }
+
+        // 不信任代理头时直接用连接对端地址，杜绝伪造 X-Forwarded-For 污染日志/审计
+        if (!TRUST_PROXY) {
+            return request.getRemoteAddr();
         }
 
         String ip = request.getHeader("X-Forwarded-For");

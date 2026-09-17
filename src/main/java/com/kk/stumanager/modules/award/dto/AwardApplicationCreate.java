@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.award.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,9 +25,10 @@ public class AwardApplicationCreate {
     @Min(value = 1, message = "学生ID不合法")
     private Long studentId;
 
-    /** 申请方式（必填）：1自荐 2辅导员推荐 */
+    /** 申请方式（必填）：1自荐 2辅导员推荐（只有两档，补 @Max 防 3+ 脏码入库/走错分支） */
     @NotNull(message = "申请方式不能为空")
     @Min(value = 1, message = "申请方式不合法")
+    @Max(value = 2, message = "申请方式不合法")
     private Integer applyType;
 
     /** 申请理由（必填，最长 1000 个字符） */

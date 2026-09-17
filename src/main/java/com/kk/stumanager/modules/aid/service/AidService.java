@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.aid.dto.AidReviewCreate;
 import com.kk.stumanager.modules.aid.vo.AidApplicationVO;
 import com.kk.stumanager.modules.aid.vo.AidDifficultyApplyVO;
 import com.kk.stumanager.modules.aid.vo.AidFundItemVO;
+import com.kk.stumanager.modules.aid.entity.AidFundItem;
 
 /**
  * 资助工作业务接口（第 16 课）。
@@ -58,4 +59,11 @@ public interface AidService {
      * @return 困难等级字典值（如 "A" / "B" / "C"）；null = 从未通过困难认定
      */
     String findApprovedDifficultyLevel(Long studentId);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的资助项目记录 */
+    PageResult<AidFundItem> recycleAidFundItemPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreAidFundItem(Long id);
+
 }

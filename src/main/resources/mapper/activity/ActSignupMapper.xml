@@ -60,6 +60,15 @@
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
     </select>
 
+    <!-- H-18：活动取消的站内信收件人 = 该活动"有效报名（已报名/已签到）"且有登录账号的学生。
+         无账号（s.user_id 为空）或已软删的档案发不了消息，直接过滤掉。 -->
+    <select id="findActiveStudentUserIdsByActivity" resultType="java.lang.Long">
+        SELECT s.user_id FROM act_signup sg
+        JOIN stu_student s ON s.id = sg.student_id
+        WHERE sg.activity_id = #{activityId} AND sg.deleted = 0
+          AND sg.status IN (1, 3) AND s.deleted = 0 AND s.user_id IS NOT NULL
+    </select>
+
     <select id="findCountByActivity" resultType="long">
         SELECT COUNT(*)
         FROM act_signup sg

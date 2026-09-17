@@ -44,6 +44,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.kk.stumanager.modules.assess.entity.AssessScheme;
+import com.kk.stumanager.modules.assess.entity.AssessIndicator;
 
 /**
  * 综合素质测评业务实现（第 23 课 · 照抄学习版）。
@@ -637,9 +639,13 @@ public class AssessServiceImpl implements AssessService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "打分截止日期早于今天，不能启用");
         }
 
-        // ── ⑤ 落状态 ──────────────────────────────────────────────
-        // assessSchemeMapper.updateStatus(id, AssessSchemeStatus.ENABLED.getCode());
-        assessSchemeMapper.updateStatus(id, AssessSchemeStatus.ENABLED.getCode());
+        // ── ⑤ 落状态（H-13：CAS，带读取时的状态做前置条件）─────────
+        // 原来是无前置 UPDATE：并发下两个请求都通过 ② 的状态机检查，
+        // 后写者覆盖先写者（可能把已锁定又"启用"回去）。0 行 = 状态已被并发改动。
+        int rows = assessSchemeMapper.updateStatusIf(id, current.getCode(), AssessSchemeStatus.ENABLED.getCode());
+        if (rows == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
     }
 
     // ============================================================
@@ -806,7 +812,13 @@ public class AssessServiceImpl implements AssessService {
         if (hasPublished) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该方案存在已发布/已公示的成绩，禁止重新计算");
         }
-        assessResultMapper.deleteBySchemeId(id);
+        // 【H-14】读后删仍有 TOCTOU：读侧守卫通过后、DELETE 前若有人发布/公示，
+        //   无条件 DELETE 会把已发布成绩抹掉。改成"只删草稿行"的条件删除，并核对影响行数：
+        //   少于读取到的行数说明有行被并发改成已发布/已公示（或已被别处删除）→ 拒绝重算。
+        int deleted = assessResultMapper.deleteBySchemeId(id, AssessResultStatus.DRAFT.getCode());
+        if (deleted < oldResults.size()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "存在已发布/已公示成绩，禁止重新计算");
+        }
         if (!rows.isEmpty()) {
             List<AssessResult> results = new ArrayList<>(rows.size());
             for (CalcRow row : rows) {
@@ -849,8 +861,11 @@ public class AssessServiceImpl implements AssessService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "方案尚未计算，不能锁定");
         }
 
-        // ── ④ 落状态（锁定后打分/重算全部冻结）──────────────────
-        assessSchemeMapper.updateStatus(id, AssessSchemeStatus.LOCKED.getCode());
+        // ── ④ 落状态（锁定后打分/重算全部冻结；H-13：CAS）──────────
+        int rows = assessSchemeMapper.updateStatusIf(id, current.getCode(), AssessSchemeStatus.LOCKED.getCode());
+        if (rows == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
     }
 
     // ============================================================
@@ -900,7 +915,7 @@ public class AssessServiceImpl implements AssessService {
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
         }
-        assertStudentInScope(userId, student.getUserId(), student.getClassId());
+        assertStudentInScope(userId, student.getId(), student.getUserId(), student.getClassId());
 
         // ── ④.5 学院一致性（第 43 课：打分跟着方案学院走）────────
         // 【知识点：范围校验补最后一块拼图】assertStudentInScope 管"操作人能不能碰这个学生"，
@@ -954,10 +969,10 @@ public class AssessServiceImpl implements AssessService {
     @Override
     public List<AssessRecord> recordPanel(Long schemeId, Long studentId) {
 
-        // ── ① 方案存在性 ──────────────────────────────────────────
-        if (assessSchemeMapper.findById(schemeId) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "测评方案不存在: id=" + schemeId);
-        }
+        // ── ① 方案存在性 + 本院断言（第 43 课；H-15 补闸）──────────
+        // 原实现只查存在性、未过 requireSchemeInCollege——外院账号能读到别院方案的打分明细。
+        // 换成 requireSchemeInCollege：跨院按 404 防探测（与不存在逐字一致），admin 放行。
+        requireSchemeInCollege(schemeId);
 
         // ── ② 学生存在 + 数据范围复核（学生只能看自己）──────────
         StuStudent student = stuStudentService.findByIdAny(studentId);
@@ -965,7 +980,7 @@ public class AssessServiceImpl implements AssessService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + studentId);
         }
         Long userId = StpUtil.getLoginIdAsLong();
-        assertStudentInScope(userId, student.getUserId(), student.getClassId());
+        assertStudentInScope(userId, student.getId(), student.getUserId(), student.getClassId());
 
         // ── ③ 返回该生该方案全部已有评分 ─────────────────────────
         return assessRecordMapper.findBySchemeAndStudent(schemeId, studentId);
@@ -1041,7 +1056,7 @@ public class AssessServiceImpl implements AssessService {
                 }
                 // 【第 36 课补】写路径数据范围复核：辅导员只能给本班学生导入打分
                 // （与 scoreSubmit 第 ④ 步同款；越班的行按"坏行"记录，不中断整份导入）
-                assertStudentInScope(userId, student.getUserId(), student.getClassId());
+                assertStudentInScope(userId, student.getId(), student.getUserId(), student.getClassId());
                 // 【第 43 课补】学院一致性：学生学院==方案学院（与 scoreSubmit 第 ④.5 步同款；
                 // 学院列由 findStudentsByNos JOIN 带出，逐行不匹配按坏行记录）
                 if (student.getCollegeId() == null || !student.getCollegeId().equals(scheme.getCollegeId())) {
@@ -1223,8 +1238,24 @@ public class AssessServiceImpl implements AssessService {
 
     /** 方案权重行批量落库（建/编辑共用；同事务） */
     private void saveWeights(Long schemeId, List<AssessSchemeCreate.IndicatorWeight> indicators) {
+        // 【C-03 服务端兜底】DTO 的 @Valid 只在 Controller @Valid 生效时才级联；
+        //   Service 被直接调用或注解漏配时，权重仍可能 null/<=0，指标也可能是失效/一级维度。
+        //   这里再兜一层：权重必须 >0，indicatorId 必须是存在的 level==2 叶子指标。
+        if (indicators == null || indicators.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "至少配置一个指标");
+        }
+        Map<Long, Integer> levelById = assessIndicatorMapper.findAll().stream()
+                .collect(Collectors.toMap(AssessIndicator::getId, AssessIndicator::getLevel, (a, b) -> a));
         List<AssessSchemeIndicator> list = new ArrayList<>(indicators.size());
         for (AssessSchemeCreate.IndicatorWeight iw : indicators) {
+            if (iw.getWeight() == null || iw.getWeight().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "权重必须大于 0");
+            }
+            Integer level = iw.getIndicatorId() == null ? null : levelById.get(iw.getIndicatorId());
+            if (level == null || level != 2) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST,
+                        "指标不存在或不是二级叶子指标: id=" + iw.getIndicatorId());
+            }
             AssessSchemeIndicator si = new AssessSchemeIndicator();
             si.setSchemeId(schemeId);
             si.setIndicatorId(iw.getIndicatorId());
@@ -1302,8 +1333,11 @@ public class AssessServiceImpl implements AssessService {
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
-    /** 写路径数据范围复核：dean/书记本院、辅导员/学生管理员本班、学生本人（自评） */
-    private void assertStudentInScope(Long userId, Long studentUserId, Long classId) {
+    /**
+     * 写路径数据范围复核：dean/书记本院、辅导员/学生管理员本班、学生本人（自评）。
+     * 【H-15】跨院/非本人一律与"学生档案不存在"逐字一致地报 404（防存在性探测），不再返回 403。
+     */
+    private void assertStudentInScope(Long userId, Long studentId, Long studentUserId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
@@ -1317,7 +1351,7 @@ public class AssessServiceImpl implements AssessService {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
         if (studentUserId.equals(userId)) return;
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+        throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + studentId);
     }
 
     /** 读路径数据范围：dean/书记本院 / 辅导员本班 / 学生（含学生管理员）本人（仅已发布） */
@@ -1400,4 +1434,60 @@ public class AssessServiceImpl implements AssessService {
             }
         }
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<AssessScheme> recycleAssessSchemePage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = assessSchemeMapper.countRecycle();
+        List<AssessScheme> records = assessSchemeMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreAssessScheme(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (assessSchemeMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<AssessIndicator> recycleAssessIndicatorPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = assessIndicatorMapper.countRecycle();
+        List<AssessIndicator> records = assessIndicatorMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreAssessIndicator(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (assessIndicatorMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

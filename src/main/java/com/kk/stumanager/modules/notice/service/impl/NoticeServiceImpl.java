@@ -68,7 +68,7 @@ public class NoticeServiceImpl implements NoticeService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "公告不存在: id=" + id);
         }
         // 越权/不可见一律 404 同文案（防探测）；非管理角色看不到草稿
-        if (!isAdmin(userId) && !visibleTo(userId, vo.getCollegeId())) {
+        if (!isAdmin(userId) && !canRead(userId, vo.getCollegeId())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "公告不存在: id=" + id);
         }
         if (!hasManage(userId) && vo.getStatus() != null && vo.getStatus() != NoticeStatus.PUBLISHED.getCode()) {
@@ -146,11 +146,11 @@ public class NoticeServiceImpl implements NoticeService {
     @Override
     @Transactional
     public void delete(Long id) {
-        Notice notice = requireVisibleNotice(id);
-        if (notice.getStatus() != null && notice.getStatus() == NoticeStatus.PUBLISHED.getCode()) {
+        // 归属/范围复核后走 CAS 删除：WHERE status=0（草稿）——与"发布"并发竞争时只可能一方成功
+        requireVisibleNotice(id);
+        if (noticeMapper.softDeleteDraft(id) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "已发布的公告不能直接删除，请先撤回");
         }
-        noticeMapper.softDelete(id);
     }
 
     // ============================================================
@@ -164,16 +164,25 @@ public class NoticeServiceImpl implements NoticeService {
         if (notice == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "公告不存在: id=" + id);
         }
-        if (!isAdmin(userId) && !visibleTo(userId, notice.getCollegeId())) {
+        if (!isAdmin(userId) && !canManage(userId, notice.getCollegeId())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "公告不存在: id=" + id);
         }
         return notice;
     }
 
-    /** 该公告学院对当前用户是否可见：全校(null) 或 与本人学院相同 */
-    private boolean visibleTo(Long userId, Long noticeCollegeId) {
+    /** 读可见性：全校公告(null) 人人可读；本院公告仅本院可读（跨院=不可见） */
+    private boolean canRead(Long userId, Long noticeCollegeId) {
         if (noticeCollegeId == null) {
-            return isAdmin(userId);   // 全校公告人人"可见"，但管理动作里 null=admin 独占编辑
+            return true;   // 全校公告面向所有登录用户（含学生）
+        }
+        Long mine = sysUserService.findById(userId).getCollegeId();
+        return mine != null && mine.equals(noticeCollegeId);
+    }
+
+    /** 管理归属：全校公告(null) 仅 admin 可管理；本院公告本院可管理（跨院=不可管理） */
+    private boolean canManage(Long userId, Long noticeCollegeId) {
+        if (noticeCollegeId == null) {
+            return isAdmin(userId);   // 全校公告只有 admin 拥有编辑/流转权
         }
         Long mine = sysUserService.findById(userId).getCollegeId();
         return mine != null && mine.equals(noticeCollegeId);
@@ -215,4 +224,32 @@ public class NoticeServiceImpl implements NoticeService {
             vo.setCollegeName("全校");
         }
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<Notice> recycleNoticePage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = noticeMapper.countRecycle();
+        List<Notice> records = noticeMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreNotice(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (noticeMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

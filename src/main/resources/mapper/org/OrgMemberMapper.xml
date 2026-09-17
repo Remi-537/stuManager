@@ -120,4 +120,18 @@
         WHERE unit_id = #{unitId} AND status = 1 AND deleted = 0
     </update>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="OrgMember">
+        SELECT * FROM org_member WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM org_member WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE org_member SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

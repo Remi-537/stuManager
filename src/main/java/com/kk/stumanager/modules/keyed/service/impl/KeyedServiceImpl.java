@@ -271,8 +271,8 @@ public class KeyedServiceImpl implements KeyedService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor", "secretary"), "跟踪记录由辅导员/书记录入");
 
-        // ── ② 档案存在 + 范围复核 + 状态闸 ─────────────────────────
-        KeyedStudent keyed = keyedStudentMapper.findById(dto.getKeyedId());
+        // ── ② 档案存在 + 范围复核 + 状态闸（FOR UPDATE 锁行，防校验后被并发解除）──
+        KeyedStudent keyed = keyedStudentMapper.findByIdForUpdate(dto.getKeyedId());
         if (keyed == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "重点档案不存在: id=" + dto.getKeyedId());
         }
@@ -335,14 +335,17 @@ public class KeyedServiceImpl implements KeyedService {
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && me.getCollegeId().equals(keyed.getCollegeId())) return;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他学院的重点档案");
+            // 跨院与"不存在"同口径 404（防探测）；角色不足才是 403（requireAnyRole 层）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "重点档案不存在: id=" + keyed.getId());
         }
         if (roles.contains("counselor")) {
             if (keyed.getClassId() != null
                     && eduClassService.findClassIdsOrNone(userId).contains(keyed.getClassId())) return;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他班级的重点档案");
+            // 跨班与"不存在"同口径 404
+            throw new BusinessException(ErrorCode.NOT_FOUND, "重点档案不存在: id=" + keyed.getId());
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看重点建档信息");
+        // 其他无权限角色：与"不存在"同口径 404（角色闸在 requireAnyRole，那里才 403）
+        throw new BusinessException(ErrorCode.NOT_FOUND, "重点档案不存在: id=" + keyed.getId());
     }
 
     /** 读路径数据范围：dean/书记本院、辅导员本班、其他角色空范围（恒查不到） */
@@ -378,4 +381,32 @@ public class KeyedServiceImpl implements KeyedService {
     private String statusText(Integer code) {
         return KeyedStatus.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<KeyedStudent> recycleKeyedStudentPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = keyedStudentMapper.countRecycle();
+        List<KeyedStudent> records = keyedStudentMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreKeyedStudent(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (keyedStudentMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

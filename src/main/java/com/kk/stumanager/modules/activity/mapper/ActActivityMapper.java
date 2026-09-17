@@ -36,8 +36,20 @@ public interface ActActivityMapper {
     /** 编辑可改字段（status 不在其列——状态只能走状态机） */
     int update(ActActivity activity);
 
+    /**
+     * 收窄名额（CAS，H-19）：仅当"不限名额（capacity=0）或已报人数 &lt;= 新名额"时才写入。
+     * 把"判断 + 写入"压进一条 UPDATE，避免"先读 signup_count 再改容量"的 TOCTOU。
+     *
+     * @return 1 = 写入成功；0 = 已报名人数已超过新名额（Service 据此抛 400）
+     */
+    int updateCapacityIf(@Param("id") Long id, @Param("capacity") Integer capacity);
+
     /** 状态推进（合法转移由 Service 用 ActActivityStatus 校验后再调用） */
     int updateStatus(Long id, Integer status);
+
+    /** 状态推进（CAS：仅当前状态 = fromStatus 时生效；返回 0 = 已被并发处理，M-16） */
+    int updateStatusIf(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
 
     /**
      * 占用一个名额（原子）：仅当"不限名额 或 已报人数 &lt; 名额上限"时才 +1。
@@ -66,4 +78,14 @@ public interface ActActivityMapper {
 
     /** 查某学生对某活动的报名状态码（无记录返回 null）——Service 组装 signedUp 用 */
     Integer findMySignupStatus(@Param("activityId") Long activityId, @Param("studentId") Long studentId);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<ActActivity> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

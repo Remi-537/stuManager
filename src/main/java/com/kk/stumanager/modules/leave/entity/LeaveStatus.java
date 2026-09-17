@@ -15,6 +15,7 @@ import java.util.Set;
  */
 public enum LeaveStatus {
 
+    /** L-01：当前不可达（apply 直接落 PENDING_COUNSELOR）—— 保留为扩展位，勿静默删除，避免历史脏数据 of() 抛错 */
     DRAFT(0, "草稿"),
     PENDING_COUNSELOR(1, "待辅导员审批"),
     PENDING_SECRETARY(2, "待书记审批"),
@@ -25,7 +26,7 @@ public enum LeaveStatus {
     private final int code;
     private final String text;
 
-    // 枚举的构造器默认 private（不用写修饰符）：它只在上面 8 个常量创建时被调用
+    // 枚举的构造器默认 private（不用写修饰符）：它只在上面 6 个常量创建时被调用
     LeaveStatus(int code, String text) {
         this.code = code;
         this.text = text;

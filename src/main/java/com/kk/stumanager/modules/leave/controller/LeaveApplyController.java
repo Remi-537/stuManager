@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -78,6 +79,25 @@ public class LeaveApplyController {
         log.info("用户[{}] 请求[查询我的请假 pageNum={} pageSize={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), pageNum, pageSize, IPUtils.getClientIp(request));
         return Result.success(leaveApplyService.myPage(pageNum, pageSize));
+    }
+
+    // 权限：需登录且拥有 leave:apply 权限；数据范围恒为"本人"（Service 从登录态推导，非本人与不存在同返 404）。
+    /**
+     * 撤回请假申请
+     *
+     * 学生本人撤回尚未审批完成的申请（待辅导员/待书记），撤回后状态变为"已撤销"。
+     *
+     * @param id 请假申请 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体，data 恒为 null；申请不存在或不属于本人 code=404；当前状态不允许撤回、或已被并发处理 code=400
+     */
+    @SaCheckPermission("leave:apply")
+    @OperationLog(module = "请假管理", action = "撤回请假申请")
+    @PutMapping("/apply/{id}/withdraw")
+    public Result<Void> withdraw(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[撤回请假申请 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        leaveApplyService.withdraw(id);
+        return Result.success();
     }
 
     // 权限：需登录且拥有 leave:approve 权限；另有三重业务校验： 状态机（可转移）、级别匹配（一级辅导员/二级书记）、数据范围（本班/本院）。 同意且天数超过 leave.maxDays 阈值时，一级审批转入"待书记审批"。

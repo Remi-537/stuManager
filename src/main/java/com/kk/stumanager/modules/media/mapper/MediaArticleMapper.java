@@ -34,4 +34,14 @@ public interface MediaArticleMapper {
 
     /** 按级别统计（level 为空归入"未标注"） */
     List<Map<String, Object>> statisticsByLevel(@Param("filterCollegeId") Long filterCollegeId);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<MediaArticle> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

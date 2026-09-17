@@ -49,6 +49,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -177,11 +178,14 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             profile.setStudentId(dto.getStudentId());
         }
 
-        // ── ④ 同类型判重（uk_student_type 兜底前的业务话术前置）────────
+        // ── ④ 同类型判重 + 软删旧行探测（F2/M-09 复活式重建的前置）────────
         // 第 49 课：一个学生允许"团员档案 + 入党流程档案"并存，判重必须按 (studentId, profileType) 口径，
         // 不能再按"学生有没有档案"——否则有团员档案的学生永远建不了入党档案。
-        if (personType == 2
-                && partyProfileMapper.findByStudentAndType(dto.getStudentId(), profileType) != null) {
+        // F2/M-09：uk_student_type 不含 deleted，软删行仍占键，所以这里查"不限删除状态"：命中未删 → 400；
+        // 命中软删 → ⑤ 走复活岔路复用旧行 id，否则 insert 必撞唯一键（软删后永久无法重建）。
+        PartyProfile anyProfile = personType == 2
+                ? partyProfileMapper.findByStudentAndTypeAny(dto.getStudentId(), profileType) : null;
+        if (anyProfile != null && anyProfile.getDeleted() == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
                     "该学生已有" + PartyProfileType.textOf(profileType) + "档案");
         }
@@ -193,12 +197,25 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         profile.setDeleted(0);
         profile.setCreateTime(LocalDateTime.now());
 
-        // ── ⑤ 落档案：捕获唯一键冲突 → 业务话术（并发双建档时数据库拦下）──
-        try {
-            partyProfileMapper.insert(profile);
-        } catch (DuplicateKeyException e) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    (personType == 1 ? "该教师已有" : "该学生已有") + PartyProfileType.textOf(profileType) + "档案");
+        // ── ⑤ 落档案：软删旧行复活复用其 id，其余 insert；唯一键冲突兜底为业务话术 ──
+        if (anyProfile != null) {
+            // 复用旧行 id：uk_student_type(student_id, profile_type) 不含 deleted，insert 必撞键
+            profile.setId(anyProfile.getId());
+            partyProfileMapper.restore(anyProfile.getId(), personType, dto.getBranchName(), dto.getRemark());
+        } else {
+            try {
+                partyProfileMapper.insert(profile);
+            } catch (DuplicateKeyException e) {
+                // 并发双建档：数据库拦下后重查一次——命中的若是软删旧行同样复活复用
+                PartyProfile race = personType == 2
+                        ? partyProfileMapper.findByStudentAndTypeAny(dto.getStudentId(), profileType) : null;
+                if (race == null || race.getDeleted() == 0) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST,
+                            (personType == 1 ? "该教师已有" : "该学生已有") + PartyProfileType.textOf(profileType) + "档案");
+                }
+                profile.setId(race.getId());
+                partyProfileMapper.restore(race.getId(), personType, dto.getBranchName(), dto.getRemark());
+            }
         }
 
         // ── ⑥ 学生入党流程档案：同事务开起始阶段行；团员档案无流程行 ────
@@ -232,12 +249,25 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         if (exist == null || exist.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
         }
-        // 数据范围复核：学生档案按班级，教师档案按学院
+        // M-26 数据范围复核：学生档案按班级，教师档案按学院；跨院/越界一律与"档案不存在"逐字一致的
+        // 404（与 requireDevelopProfile 同口径，不给探测者"存在但无权"的信号）。角色不足仍由上面的
+        // requireAnyRole 抛 403，不在这里降级。
         if (exist.getStudentId() != null) {
             StuStudent student = stuStudentService.findByIdAny(exist.getStudentId());
-            if (student != null) assertStudentInScope(userId, student.getClassId());
+            if (student == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
+            try {
+                assertStudentInScope(userId, student.getClassId());
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
         } else {
-            assertCollegeInScope(userId, exist.getUserId());
+            try {
+                assertCollegeInScope(userId, exist.getUserId());
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
         }
         int profileType = dto.getProfileType() == null ? exist.getProfileType() : dto.getProfileType();
         requireSelectableProfileType(profileType);
@@ -274,11 +304,23 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         if (exist == null || exist.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
         }
+        // M-26：跨院/越界与"档案不存在"同 404 同文案（防探测）；角色不足仍由 requireAnyRole 抛 403
         if (exist.getStudentId() != null) {
             StuStudent student = stuStudentService.findByIdAny(exist.getStudentId());
-            if (student != null) assertStudentInScope(userId, student.getClassId());
+            if (student == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
+            try {
+                assertStudentInScope(userId, student.getClassId());
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
         } else {
-            assertCollegeInScope(userId, exist.getUserId());
+            try {
+                assertCollegeInScope(userId, exist.getUserId());
+            } catch (BusinessException e) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + id);
+            }
         }
         partyProfileMapper.softDelete(id);
     }
@@ -307,8 +349,12 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生本人可递交入党申请书");
         }
 
-        // 判重按 (studentId, profileType=1) 口径：团员档案不挡入党申请（第 49 课双档案并存）
-        if (partyProfileMapper.findByStudentAndType(student.getId(), PartyProfileType.MEMBER.getCode()) != null) {
+        // 判重按 (studentId, profileType=1) 口径：团员档案不挡入党申请（第 49 课双档案并存）。
+        // F2/M-09：唯一键不含 deleted，软删的入党档案仍占键，所以查"不限删除状态"——命中未删 → 400；
+        // 命中软删 → 复活旧行复用其 id 继续建流程行/材料，否则软删后学生永久递不上（每次撞键 400）。
+        PartyProfile anyProfile = partyProfileMapper.findByStudentAndTypeAny(
+                student.getId(), PartyProfileType.MEMBER.getCode());
+        if (anyProfile != null && anyProfile.getDeleted() == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "已提交过入党申请");
         }
         guardImageUrl(dto.getImageUrl());
@@ -320,11 +366,23 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         profile.setProfileType(PartyProfileType.MEMBER.getCode());
         profile.setDeleted(0);
         profile.setCreateTime(LocalDateTime.now());
-        try {
-            partyProfileMapper.insert(profile);
-        } catch (DuplicateKeyException e) {
-            // 并发双击"递交"：库里的唯一键替我们拦住，话术与前置判重一致
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "已提交过入党申请");
+        if (anyProfile != null) {
+            // 复活软删旧档案：复用 id，新流程行/新申请书继续挂同一档案
+            profile.setId(anyProfile.getId());
+            partyProfileMapper.restore(anyProfile.getId(), 2, null, null);
+        } else {
+            try {
+                partyProfileMapper.insert(profile);
+            } catch (DuplicateKeyException e) {
+                // 并发双击"递交"：重查一次，命中的若是软删旧行同样复活复用；否则话术与前置判重一致
+                PartyProfile race = partyProfileMapper.findByStudentAndTypeAny(
+                        student.getId(), PartyProfileType.MEMBER.getCode());
+                if (race == null || race.getDeleted() == 0) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "已提交过入党申请");
+                }
+                profile.setId(race.getId());
+                partyProfileMapper.restore(race.getId(), 2, null, null);
+            }
         }
 
         PartyProcess first = new PartyProcess();
@@ -605,6 +663,10 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         if (!teacher) {
             // 学生：只能传本人档案、只能传当前停留阶段（待审阶段材料已被教师接手，禁止追加）
+            // M-11：only_league 步骤（如团组织推荐表）仅团员适用——无团员档案的群众不得上传
+            if (Integer.valueOf(1).equals(step.getOnlyLeague()) && !hasLeagueProfile(student.getId())) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "该步骤仅适用于团员");
+            }
             PartyProcess current = partyProcessMapper.findCurrentByStudent(student.getId());
             assertStudentStageAllowed(current, step.getStage(), "当前阶段不包含该步骤，不能上传");
         }
@@ -664,9 +726,14 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             PartyProcess current = partyProcessMapper.findCurrentByStudent(student.getId());
             assertStudentStageAllowed(current, step.getStage(), "当前阶段不包含该步骤，不能修改");
         }
-        // 换图在 XML 里同步重置审核态：旧图意见对新图无效，教师需重新过目
-        partyDevMaterialMapper.updateContent(id, imageUrl,
-                StringUtils.hasText(dto.getTitle()) ? dto.getTitle().trim() : null);
+        // 换图在 XML 里同步重置审核态：旧图意见对新图无效，教师需重新过目。
+        // M-07：学生路径附 audit_status<>1 守卫并校验影响行数——堵住"读到未审→教师刚好审过→学生换图"
+        // 的 TOCTOU，避免静默撤销教师通过；教师（审核权限持有者）不加守卫，历史纠正仍可改已过审材料。
+        int changed = partyDevMaterialMapper.updateContent(id, imageUrl,
+                StringUtils.hasText(dto.getTitle()) ? dto.getTitle().trim() : null, !teacher);
+        if (!teacher && changed == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "已通过审核的材料不能修改");
+        }
     }
 
     @Override
@@ -705,19 +772,30 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         StuStudent student = requireStudentOf(profile);
 
         int auditStatus = dto.getPass() ? MaterialAuditStatus.PASSED.getCode() : MaterialAuditStatus.REJECTED.getCode();
-        partyDevMaterialMapper.updateAudit(id, auditStatus,
+        // H-07 版本 CAS：以"读到的 image_url"为期望值——教师审读期间学生换图则 0 行，直接 400，
+        // 绝不把审核意见写进学生刚换上的新图（杜绝"审的是旧图、通过的却是新图"）。
+        if (partyDevMaterialMapper.updateAudit(id, auditStatus,
                 StringUtils.hasText(dto.getOpinion()) ? dto.getOpinion().trim() : null,
-                userId, LocalDateTime.now());
+                userId, LocalDateTime.now(), material.getImageUrl()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "材料已被修改，请刷新后重审");
+        }
 
         if (!dto.getPass()) {
-            // 【打回联动】任一材料被打回 → 所属阶段 1(待审)→0(进行中)，学生恢复可改可重传。
-            // 影响行数 0 是常态（阶段本来就进行中/已推进），不视为错误；教师改历史阶段材料天然无副作用。
+            // 【打回联动】M-08：按停留行 id 做单行 CAS（1待审→0进行中），不再按 (student_id,stage) 批量改。
+            // 命中才发通知；0 行 = 阶段已被推进/不在待审态（教师改历史阶段材料也算），此时"材料打回"
+            // 与"阶段推进"已经错位——不发通知，杜绝"材料已打回但阶段已推进"的矛盾话术。
             PartyDevStep step = partyDevStepMapper.findByIdAny(material.getStepId());
+            boolean reverted = false;
             if (step != null) {
-                partyProcessMapper.revertToInProgress(student.getId(), step.getStage());
+                PartyProcess stay = partyProcessMapper.findCurrentByStudent(student.getId());
+                if (stay != null && step.getStage().equals(stay.getStage())) {
+                    reverted = partyProcessMapper.revertToInProgress(stay.getId()) > 0;
+                }
             }
-            sysMessageService.sendMessage(student.getUserId(), "入党材料被打回",
-                    "「" + material.getStepName() + "」的材料未通过审核：" + dto.getOpinion().trim());
+            if (reverted) {
+                sysMessageService.sendMessage(student.getUserId(), "入党材料被打回",
+                        "「" + material.getStepName() + "」的材料未通过审核：" + dto.getOpinion().trim());
+            }
         }
     }
 
@@ -831,12 +909,17 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return PartyDerivedIdentity.FULL_MEMBER;
     }
 
-    /** 停留行（0/1）取阶段码最大的一行：正常流程最多一行，取 max 是对"幽灵 0 行"历史脏数据的防御 */
+    /**
+     * 停留行（0/1）取"阶段码最大、同阶段 id 最大"的一行：正常流程最多一行，取 max 是对"幽灵 0 行"历史脏数据的防御。
+     * M-10：排序规则与 findCurrentByStudent / 列表 curFlowJoin 完全一致（stage 倒序、同阶段 id 倒序），
+     * 否则重复活跃行会让列表与详情各取一行、自相矛盾。
+     */
     private PartyProcess latestActiveRow(List<PartyProcess> rows) {
         return rows.stream()
                 .filter(r -> r.getStageStatus() == PartyStageStatus.IN_PROGRESS.getCode()
                         || r.getStageStatus() == PartyStageStatus.SUBMITTED.getCode())
-                .max((a, b) -> Integer.compare(a.getStage(), b.getStage()))
+                .max(Comparator.comparingInt((PartyProcess r) -> r.getStage())
+                        .thenComparing(PartyProcess::getId))
                 .orElse(null);
     }
 
@@ -1118,4 +1201,60 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
         return eduClassService.findClassIdsOrNone(userId);
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<PartyProfile> recyclePartyProfilePage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = partyProfileMapper.countRecycle();
+        List<PartyProfile> records = partyProfileMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restorePartyProfile(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (partyProfileMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<PartyDevMaterial> recyclePartyDevMaterialPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = partyDevMaterialMapper.countRecycle();
+        List<PartyDevMaterial> records = partyDevMaterialMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restorePartyDevMaterial(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (partyDevMaterialMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

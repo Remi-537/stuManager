@@ -80,8 +80,23 @@
         WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
-    <update id="softDelete">
-        UPDATE sys_notice SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    <!-- 删除 CAS：带 status=0 前置，已发布公告并发下也删不掉（0 行 = 已发布/已被删/状态已变） -->
+    <update id="softDeleteDraft">
+        UPDATE sys_notice SET deleted = 1 WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="Notice">
+        SELECT * FROM sys_notice WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM sys_notice WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE sys_notice SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
 </mapper>

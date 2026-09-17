@@ -95,10 +95,12 @@
         ORDER BY id ASC
     </select>
 
-    <!-- 获奖者批量置状态（ids 来自内存排序结果，一条 UPDATE 搞定） -->
+    <!-- 获奖者批量置状态（ids 来自内存排序结果，一条 UPDATE 搞定）。
+         第 47 课 H-04：加 status = #{fromStatus} 前置——只有仍是"审核通过(候选池)"的申请能被置为已获奖，
+         兑现"先改获奖者、再按剩余候选态改落选者"的顺序铁律；影响行数不符由 Service 抛 400 回滚 -->
     <update id="updateStatusByIds">
-        UPDATE award_application SET status = #{status}
-        WHERE deleted = 0 AND id IN
+        UPDATE award_application SET status = #{toStatus}
+        WHERE status = #{fromStatus} AND deleted = 0 AND id IN
         <foreach collection="ids" item="aid" open="(" separator="," close=")">#{aid}</foreach>
     </update>
 

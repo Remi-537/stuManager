@@ -28,4 +28,10 @@ public interface SysMenuService {
     /** 某角色的菜单列表（角色详情展示用） */
     List<SysMenu> findMenusByRoleId(Long roleId);
 
+
+    /** 权限标识集合（整改 L-04）：含用户存活校验，一次查询完成（StpInterface 数据源） */
+    List<String> findPermsByUserIdAlive(Long userId);
+
+    /** 角色编码集合（整改 L-04）：含用户存活校验，一次查询完成 */
+    List<String> findRoleCodesByUserIdAlive(Long userId);
 }

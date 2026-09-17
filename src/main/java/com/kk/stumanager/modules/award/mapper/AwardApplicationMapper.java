@@ -48,8 +48,15 @@ public interface AwardApplicationMapper {
     List<AwardApplication> findByItemAndStatus(@Param("itemId") Long itemId,
                                                @Param("status") Integer status);
 
-    /** 批量改状态（获奖者：候选池排序取前 N 后一次性置"已获奖"） */
-    int updateStatusByIds(@Param("ids") List<Long> ids, @Param("status") Integer status);
+    /**
+     * 批量改状态（获奖者：候选池排序取前 N 后一次性置"已获奖"）。
+     *
+     * 【第 47 课 H-04】带 fromStatus 前置：并发场景下已被别人改走状态的申请不会被再次覆盖；
+     * 影响行数应等于 ids.size()，不符由 Service 抛 400 回滚。
+     */
+    int updateStatusByIds(@Param("ids") List<Long> ids,
+                          @Param("fromStatus") Integer fromStatus,
+                          @Param("toStatus") Integer toStatus);
 
     /** 按奖项+状态批量改（落选者：定完获奖者后，剩余候选态整体置"未获奖"） */
     int updateStatusByItemAndStatus(@Param("itemId") Long itemId,

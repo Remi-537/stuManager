@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.assess.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -44,8 +45,9 @@ public class AssessSchemeCreate {
     @NotNull(message = "打分截止日期不能为空")
     private LocalDate endDate;
 
-    /** 选定的叶子指标与权重列表（必填，至少一项；权重和须为 100 才能启用） */
+    /** 选定的叶子指标与权重列表（必填；权重和须为 100 才能启用）。加 @Valid 才会级联校验元素内部的 @NotNull/@DecimalMin。 */
     @NotEmpty(message = "至少配置一个指标")
+    @Valid
     private List<IndicatorWeight> indicators;
 
     /** 归属学院（第 43 课；admin 新建必填，教师侧忽略此字段——强制本院） */

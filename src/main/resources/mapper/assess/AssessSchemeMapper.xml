@@ -64,8 +64,29 @@
         UPDATE assess_scheme SET status = #{status} WHERE id = #{id}
     </update>
 
+    <!-- 状态 CAS（H-13）：AND status = 读取时的状态，0 行=并发下已被处理。
+         保留无前置的 updateStatus 供历史调用，新流转一律走 updateStatusIf。 -->
+    <update id="updateStatusIf">
+        UPDATE assess_scheme SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
     <update id="softDeleteById">
         UPDATE assess_scheme SET deleted = 1 WHERE id = #{id}
+    </update>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="AssessScheme">
+        SELECT * FROM assess_scheme WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM assess_scheme WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE assess_scheme SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
 </mapper>

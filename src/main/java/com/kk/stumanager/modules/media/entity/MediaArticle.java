@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 @Data
 public class MediaArticle {
 
+    /** 主键 ID */
     private Long id;
 
     /** 平台 ID → media_platform.id */
@@ -70,9 +71,12 @@ public class MediaArticle {
     /** 登记人（sys_user.id） */
     private Long creatorId;
 
+    /** 逻辑删除：0正常 1已删除（回收站） */
     private Integer deleted;
 
+    /** 创建时间 */
     private LocalDateTime createTime;
 
+    /** 最近更新时间 */
     private LocalDateTime updateTime;
 }

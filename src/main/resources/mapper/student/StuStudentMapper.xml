@@ -150,4 +150,18 @@
         DELETE FROM stu_student WHERE id = #{id}
     </delete>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="StuStudent">
+        SELECT * FROM stu_student WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM stu_student WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE stu_student SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

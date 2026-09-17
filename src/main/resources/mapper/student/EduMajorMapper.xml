@@ -91,4 +91,18 @@
         DELETE FROM edu_major WHERE id = #{id}
     </delete>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="EduMajor">
+        SELECT * FROM edu_major WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM edu_major WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE edu_major SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

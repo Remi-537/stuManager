@@ -504,7 +504,11 @@ class AidServiceTest {
     @Test
     @DisplayName("评审-三级推进到已通过；名额满时第三级拦截")
     void reviewAid_threeLevels_andQuotaExceeded() {
-        Long itemId = aidService.createFundItem(fundItemDto("名额1个", 1, null, new BigDecimal("500")));
+        // H-02：审批要求项目已进入"评审中"。取截止日=今天：当天学生仍可申请，
+        // 申请完成后 startReview 即可推到评审中（走真实流转，不直改状态）。
+        AidFundItemCreate fundDto = fundItemDto("名额1个", 1, null, new BigDecimal("500"));
+        fundDto.setEndDate(LocalDate.now());
+        Long itemId = aidService.createFundItem(fundDto);
         aidService.publishFundItem(itemId);
 
         Long counselorId = createAccount("counselor", 1, null);
@@ -521,6 +525,10 @@ class AidServiceTest {
         appB.setFundItemId(itemId);
         appB.setReason("学生B申请");
         Long appIdB = aidService.applyAid(appB);
+
+        // 申请提交完毕、截止已到 → 开始评审（H-02 起审批前项目必须处于"评审中"）
+        loginDean();
+        aidService.startReview(itemId);
 
         // 三级逐级推进 A：辅导员 → 书记 → 院长（数据范围都在本院/本班）
         StpUtil.login(counselorId);

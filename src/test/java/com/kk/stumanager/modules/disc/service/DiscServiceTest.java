@@ -9,6 +9,7 @@ import cn.dev33.satoken.context.mock.SaStorageForMock;
 import cn.dev33.satoken.context.model.SaResponse;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.disc.dto.DiscCaseCreate;
 import com.kk.stumanager.modules.disc.dto.DiscCaseQuery;
@@ -206,7 +207,7 @@ class DiscServiceTest {
     }
 
     @Test
-    @DisplayName("登记-非本班辅导员应 403（写路径数据权限）")
+    @DisplayName("登记-非本班辅导员按'不存在'404（写路径数据权限，H-15：归属失败与不存在同文案）")
     void createCase_outOfScope_shouldThrow() {
         Long counselor1 = createAccount("counselor", 1, null);
         Long counselor2 = createAccount("counselor", 1, null);   // 不带任何班
@@ -216,7 +217,9 @@ class DiscServiceTest {
         StpUtil.login(counselor2);
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> discService.createCase(caseDto(s.studentId())));
-        assertThat(ex.getMessage()).contains("无权操作该学生");
+        // H-15：有辅导员角色（功能权限够）但学生不在本班 → 资源归属失败 → 与"不存在"同 404
+        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND);
+        assertThat(ex.getMessage()).contains("学生档案不存在");
     }
 
     @Test

@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 覆盖本课四大知识点：
  * ① 多级审批：≤3 天辅导员一级通过；>3 天转书记二级（阈值来自 sys_config）；
  * ② 级别匹配：一级只能辅导员批、二级只能书记批；
- * ③ 数据范围：辅导员本班、书记本院，越界 403；
+ * ③ 数据范围：辅导员本班、书记本院，越界 404（与"申请不存在"同口径，防探测，整改 H-15）；
  * ④ 审批留痕 + 站内消息：只增不改的记录 + 与业务同事务的通知。
  */
 @SpringBootTest
@@ -275,7 +275,7 @@ class LeaveApproveServiceTest {
     }
 
     @Test
-    @DisplayName("审批-非本班辅导员审批应 403（数据范围）")
+    @DisplayName("审批-非本班辅导员审批应 404（数据范围，与申请不存在同口径）")
     void approve_outOfScopeCounselor_shouldThrow() {
         Long counselor1 = createAccount("counselor", 1, null);
         Long counselor2 = createAccount("counselor", 1, null);   // 不带任何班
@@ -286,7 +286,8 @@ class LeaveApproveServiceTest {
         StpUtil.login(counselor2);
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> leaveApplyService.approve(applyId, approveDto(1, null)));
-        assertThat(ex.getMessage()).contains("无权审批该学生");
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(404);
+        assertThat(ex.getMessage()).contains("请假申请不存在");
     }
 
     @Test

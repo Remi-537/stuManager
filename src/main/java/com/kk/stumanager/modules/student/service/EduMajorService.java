@@ -4,6 +4,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.student.dto.EduMajorCreate;
 import com.kk.stumanager.modules.student.dto.EduMajorQuery;
 import com.kk.stumanager.modules.student.vo.EduMajorVO;
+import com.kk.stumanager.modules.student.entity.EduMajor;
 
 /**
  * 专业业务接口（手写 SQL 风格）。
@@ -27,4 +28,11 @@ public interface EduMajorService {
 
     /** 彻底删除（仅限已软删） */
     void deleteHard(Long id);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的专业管理记录 */
+    PageResult<EduMajor> recycleEduMajorPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreEduMajor(Long id);
+
 }

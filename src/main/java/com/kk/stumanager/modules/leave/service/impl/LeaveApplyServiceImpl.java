@@ -139,7 +139,48 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return new PageResult<>(total, records);
     }
 
-    // ===== 第 12 课：多级审批 + 销假 =====
+    /**
+     * 学生撤回本人申请（整改 M-02：补齐 CANCELED 状态入口，否则该状态不可达）。
+     *
+     * 四道闸：① 登录态推导本人档案（非学生看不到任何申请）；② 申请属于本人（否则与不存在同 404 同文案，防探测）；
+     * ③ 仅【待辅导员/待书记】可撤回（状态机 ALLOWED 是唯一权威）；④ CAS 改状态防与审批赛跑。
+     */
+    @Override
+    @Transactional
+    public void withdraw(Long applyId) {
+        // ① 身份推导：当前登录人 → 学生档案；非学生没有"本人的申请"，一律按不存在处理
+        Long userId = StpUtil.getLoginIdAsLong();
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
+        }
+        // ② 存在性 + 归属校验：不属于本人与不存在同口径（404 同文案），不给"存在但无权"的探测信号
+        LeaveApply apply = leaveApplyMapper.findById(applyId);
+        if (apply == null || !apply.getStudentId().equals(student.getId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
+        }
+        // ③ 仅待辅导员/待书记可撤回；已批准/已驳回/已撤销都是终态
+        LeaveStatus current = LeaveStatus.of(apply.getStatus());
+        if (current != LeaveStatus.PENDING_COUNSELOR && current != LeaveStatus.PENDING_SECRETARY) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态不允许撤回: " + current.getText());
+        }
+        // 状态机转移合法性（枚举转移表是唯一权威）
+        if (!current.canTransitTo(LeaveStatus.CANCELED)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "状态流转不合法: " + current.getText() + " -> " + LeaveStatus.CANCELED.getText());
+        }
+        // ④ 状态 CAS（第 36 课）：影响行数 0 = 该申请已被并发审批/撤回 → 抛错让整个事务回滚
+        if (leaveApplyMapper.updateStatusIf(applyId, current.getCode(), LeaveStatus.CANCELED.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被处理，请刷新后重试");
+        }
+        // ⑤ 站内通知本人（与业务同事务：业务回滚则消息不落库——不产生"假通知"）
+        if (student.getUserId() != null) {
+            sysMessageService.sendMessage(student.getUserId(), "请假申请已撤回",
+                    "你的请假申请（ID=" + apply.getId() + "）已撤回。");
+        }
+    }
+
+    // ===== 第 12 课：多级审批 =====
 
     @Override
     @Transactional
@@ -175,7 +216,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         // ④ 数据范围复核：只能批自己范围（本班/本院）的学生（踩坑 #22：写路径也要过数据权限）
         StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
-        assertApproverScope(userId, student.getClassId());
+        assertApproverScope(userId, student.getClassId(), applyId);
 
         // ⑤ 落审批记录（只增不改）+ 改状态——同一事务原子完成
         LeaveApprove record = new LeaveApprove();
@@ -301,8 +342,13 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return apply.getDays().compareTo(threshold) > 0;
     }
 
-    /** 审批数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；角色级别不满足的已在 requireRole 拦截） */
-    private void assertApproverScope(Long userId, Long classId) {
+    /**
+     * 审批数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；角色级别不满足的已在 requireRole 拦截）。
+     *
+     * 整改 H-15：范围外与"请假申请不存在"逐字同口径 404——单资源跨院/非本人在调用方看来就是"不存在"，
+     * 403 会泄漏"这条申请存在但不属于你"的存在性信号（防探测）。角色/权限不足仍由 requireRole 抛 403。
+     */
+    private void assertApproverScope(Long userId, Long classId, Long applyId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
@@ -315,7 +361,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权审批该学生的请假申请");
+        throw new BusinessException(ErrorCode.NOT_FOUND, "请假申请不存在: id=" + applyId);
     }
 
     /** 审批列表数据范围：dean/书记本院 / 辅导员本班 / 其他角色空范围（-1 恒不匹配） */

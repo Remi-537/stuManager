@@ -70,6 +70,23 @@ public enum AidFundStatus {
         throw new IllegalArgumentException("未知的资助项目状态码: " + code);
     }
 
+    /**
+     * 状态码 → 展示文案（列表翻译专用，M-25）。
+     * 与 of() 的区别：null 或未知脏码一律返回"未知"，**绝不抛异常**——
+     * 分页翻译遇到一条脏数据不能让整页 500。
+     */
+    public static String textOf(Integer code) {
+        if (code == null) {
+            return "未知";
+        }
+        for (AidFundStatus s : values()) {
+            if (s.code == code) {
+                return s.text;
+            }
+        }
+        return "未知";
+    }
+
     // ── 转移表 ALLOWED：状态机的"宪法"，声明谁可以走到谁 ─────────────
     // Map.of：创建【不可变】Map——规则定义后任何代码都改不了（并发安全、防手滑）；
     // 注意 Map.of 最多 10 个键值对，本类 4 个键，够用（第 11 课讲过这个限制）。

@@ -75,4 +75,18 @@
         UPDATE aid_fund_item SET deleted = 1 WHERE id = #{id}
     </update>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="AidFundItem">
+        SELECT * FROM aid_fund_item WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM aid_fund_item WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE aid_fund_item SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

@@ -49,6 +49,46 @@ public class SysUserServiceImpl implements SysUserService {
         return new PageResult<>(total, records);
     }
 
+    /**
+     * 用户下拉选项数据范围收口（整改 H-20）：把「当前登录者能看哪些账号」翻译成 SQL 范围参数。
+     *
+     * 安全底线：任何分支都不得返回全量——范围取不到时返回空列表（空范围 ≠ 全范围，踩坑 #22）。
+     */
+    @Override
+    public List<SysUser> optionsInScope(String keyword, Integer userType) {
+        Long uid = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserMapper.findRoleCodesByUserId(uid);
+        String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
+        int type = userType == null ? 1 : userType;   // 与旧接口一致：不传默认查教师
+        SysUser me = sysUserMapper.findById(uid);
+
+        // ① admin：全量（仍按身份过滤 + 限制条数）
+        if (roles.contains("admin")) {
+            return sysUserMapper.findOptionsInScope(kw, type, null, null, null, 100);
+        }
+        // ② dean / 书记：仅本院；未配置归属学院 → 空范围（绝不放行全量）
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            Long collegeId = me == null ? null : me.getCollegeId();
+            if (collegeId == null) {
+                return List.of();
+            }
+            return sysUserMapper.findOptionsInScope(kw, type, collegeId, null, null, 100);
+        }
+        // ③ 辅导员：查学生 → 仅本班（edu_class.counselor_id）；查教师 → 仅本院
+        if (roles.contains("counselor")) {
+            if (Integer.valueOf(2).equals(type)) {
+                return sysUserMapper.findOptionsInScope(kw, type, null, uid, null, 100);
+            }
+            Long collegeId = me == null ? null : me.getCollegeId();
+            if (collegeId == null) {
+                return List.of();
+            }
+            return sysUserMapper.findOptionsInScope(kw, type, collegeId, null, null, 100);
+        }
+        // ④ 学生/其他角色：仅本人
+        return sysUserMapper.findOptionsInScope(kw, type, null, null, uid, 100);
+    }
+
     @Override
     public void update(Long id, SysUserUpdate dto) {
         // 基于"查出来的完整实体"修改：只覆盖提交的字段，
@@ -184,7 +224,7 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public String login(SysUserLogin dto) {
+    public SysUser login(SysUserLogin dto) {
         // 第 44 课：登录账号 = 用户名 或 学号/工号（user_no）——学生用学号、教师用工号登录，admin 仍用用户名。
         // "查不到"与"密码错"共用一句提示（防账号枚举）。
         SysUser user = sysUserMapper.findByLoginAccount(dto.getUsername());
@@ -195,7 +235,9 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已停用");
         }
         StpUtil.login(user.getId());
-        return StpUtil.getTokenValue();
+        // 整改 C-01：返回已认证实体。绝不能让调用方再按 username 回查——
+        // 用学号/工号登录时 username 列并不等于入参，回查必为 null。
+        return user;
     }
 
     @Override
@@ -239,4 +281,60 @@ public class SysUserServiceImpl implements SysUserService {
             sysUserMapper.insertUserRole(userId, roleId);
         }
     }
+
+    /**
+     * 追加一个角色（幂等，M-18）。
+     *
+     * 【与 assignRoles 的区别】assignRoles 是"清空 + 重插"的覆盖式，两个并发调用
+     * 会互相删除对方刚插的角色（丢角色）；本方法只做"缺则补插"，
+     * 对已有角色零删除，配合 INSERT IGNORE 保证并发安全。
+     */
+    @Override
+    @Transactional
+    public void addRoleIfAbsent(Long userId, String roleCode) {
+        if (userId == null || roleCode == null || roleCode.isBlank()) {
+            return;
+        }
+        // 已持有该角色 → 幂等返回，不做任何写操作
+        if (sysUserMapper.findRoleCodesByUserId(userId).contains(roleCode)) {
+            return;
+        }
+        // 角色不存在（种子未执行）→ 跳过，不阻断业务
+        Long roleId = sysUserMapper.findRoleIdByCode(roleCode);
+        if (roleId == null) {
+            return;
+        }
+        // INSERT IGNORE：并发下另一方已插入时静默忽略，不会 500
+        sysUserMapper.insertUserRoleIgnore(userId, roleId);
+    }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<SysUser> recyclePage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = sysUserMapper.countRecycle();
+        List<SysUser> records = sysUserMapper.findRecycle(offset, pageSize);
+        // 用户实体含 BCrypt 密码摘要：回收站出参一律抹掉，绝不外泄
+        records.forEach(u -> u.setPassword(null));
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restore(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 一条带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (sysUserMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

@@ -17,6 +17,7 @@ import com.kk.stumanager.modules.employment.vo.EmploymentStatsVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,15 +43,18 @@ public class EmploymentServiceImpl implements EmploymentService {
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
     private final SysUserService sysUserService;
+    private final SysMessageService sysMessageService;
 
     public EmploymentServiceImpl(EmploymentInfoMapper employmentInfoMapper,
                                  StuStudentService stuStudentService,
                                  EduClassService eduClassService,
-                                 SysUserService sysUserService) {
+                                 SysUserService sysUserService,
+                                 SysMessageService sysMessageService) {
         this.employmentInfoMapper = employmentInfoMapper;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysUserService = sysUserService;
+        this.sysMessageService = sysMessageService;
     }
 
     @Override
@@ -120,6 +124,9 @@ public class EmploymentServiceImpl implements EmploymentService {
             if (employmentInfoMapper.updateConfirmed(id, userId) == 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录状态已变化，请刷新后重试");
             }
+            // 站内通知学生（与业务同事务：业务回滚则消息不落库）
+            notifyStudent(info.getStudentId(), "【就业升学】填报已确认",
+                    "您的 " + info.getGraduateYear() + " 年就业升学填报已确认通过。");
             log.info("用户[{}] 确认就业记录 id={}", userId, id);
         } else {
             if (dto.getRejectReason() == null || dto.getRejectReason().isBlank()) {
@@ -128,6 +135,9 @@ public class EmploymentServiceImpl implements EmploymentService {
             if (employmentInfoMapper.updateRejected(id, userId, dto.getRejectReason()) == 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录状态已变化，请刷新后重试");
             }
+            // 驳回原因随通知带出（发送前按列长截断，防撑爆 sys_message.content）
+            notifyStudent(info.getStudentId(), "【就业升学】填报被驳回",
+                    "您的 " + info.getGraduateYear() + " 年就业升学填报被驳回，原因：" + dto.getRejectReason());
             log.info("用户[{}] 驳回就业记录 id={}", userId, id);
         }
     }
@@ -194,14 +204,17 @@ public class EmploymentServiceImpl implements EmploymentService {
         if (roles.contains("dean") || roles.contains("secretary")) {
             var me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && me.getCollegeId().equals(info.getCollegeId())) return info;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他学院的就业记录");
+            // 跨院与"不存在"同口径 404（防探测）；角色不足才是 403（requireAnyRole 层）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "就业记录不存在: id=" + info.getId());
         }
         if (roles.contains("counselor")) {
             if (info.getClassId() != null
                     && eduClassService.findClassIdsOrNone(userId).contains(info.getClassId())) return info;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作其他班级的就业记录");
+            // 跨班与"不存在"同口径 404
+            throw new BusinessException(ErrorCode.NOT_FOUND, "就业记录不存在: id=" + info.getId());
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作就业记录");
+        // 其他无权限角色：与"不存在"同口径 404（角色闸在 requireAnyRole，那里才 403）
+        throw new BusinessException(ErrorCode.NOT_FOUND, "就业记录不存在: id=" + info.getId());
     }
 
     private void assertCanTransit(EmploymentInfo info, boolean approved) {
@@ -228,6 +241,21 @@ public class EmploymentServiceImpl implements EmploymentService {
         }
         query.setCollegeId(-1L);
         query.setClassIds(List.of(-1L));
+    }
+
+    /** 站内通知学生（经档案反查登录账号；user_id 为空则跳过不阻断业务） */
+    private void notifyStudent(Long studentId, String title, String content) {
+        StuStudent student = stuStudentService.findByIdAny(studentId);
+        if (student != null && student.getUserId() != null) {
+            // 发送前按列长截断：sys_message.title VARCHAR(100)、content VARCHAR(500)，超长会 500 且整事务回滚
+            sysMessageService.sendMessage(student.getUserId(), truncate(title, 100), truncate(content, 500));
+        }
+    }
+
+    /** 列长截断：超长直接截到列上限（null 原样返回） */
+    private String truncate(String text, int maxLen) {
+        if (text == null) return null;
+        return text.length() > maxLen ? text.substring(0, maxLen) : text;
     }
 
     private String typeText(Integer code) {

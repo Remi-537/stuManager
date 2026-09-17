@@ -61,16 +61,20 @@
           AND DATE_ADD(decision_date, INTERVAL valid_period MONTH) &lt;= #{deadline}
     </select>
 
-    <!-- 标记已提醒（幂等去重） -->
+    <!-- 标记已提醒（第 47 课 M-04：CAS，带 expire_notified=0 前置做"抢占"）。
+         定时任务先抢标记成功才发送：多实例/重复执行只有一方拿到 1 行，天然幂等 -->
     <update id="updateExpireNotified">
-        UPDATE disc_decision SET expire_notified = 1 WHERE id = #{id}
+        UPDATE disc_decision SET expire_notified = 1 WHERE id = #{id} AND expire_notified = 0
     </update>
 
-    <!-- 某学生"未解除"的处分数量：0决定中 / 1已生效 都算在身；2已解除不算（第 25 课评奖资格校验用） -->
+    <!-- 某学生"未解除且已生效"的处分数量（第 25 课评奖资格校验用）：
+         只拦"已生效"(status=1)——"决定中"(0) 尚未告知生效，不算在身；"已解除"(2) 也不算。
+         【H-01 修正】原 status IN (0,1) 会把"已作出决定但未告知生效"的处分也拦在评奖之外，
+         违反资格线「未解除且已生效」的口径（业务规则 B④）。 -->
     <select id="countActiveByStudent" resultType="long">
         SELECT COUNT(*)
         FROM disc_decision
-        WHERE student_id = #{studentId} AND status IN (0, 1)
+        WHERE student_id = #{studentId} AND status = 1
     </select>
 
 </mapper>

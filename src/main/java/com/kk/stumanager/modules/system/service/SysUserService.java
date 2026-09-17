@@ -18,6 +18,18 @@ public interface SysUserService {
     /** 分页查询用户（条件均可空；返回 total + 当前页数据） */
     PageResult<SysUser> page(SysUserQuery query);
 
+    /**
+     * 用户下拉选项（整改 H-20：按当前登录者的数据范围收口，绝不返回全量）。
+     *
+     * 范围口径：admin→全量；dean/secretary→本院（sys_user.college_id，取不到学院则返回空）；
+     * counselor→本班学生（经 edu_class.counselor_id），查教师则仅本院；其他（学生）→仅本人。
+     *
+     * @param keyword  关键字（可空）：账号 / 姓名 / 学号工号模糊匹配
+     * @param userType 用户身份（可空，1教师/2学生，不传默认 1）
+     * @return 范围内的用户列表（最多 100 条，含密码字段由调用方自行脱敏出参）
+     */
+    List<SysUser> optionsInScope(String keyword, Integer userType);
+
     /** 管理员编辑用户（账号/密码不可改） */
     void update(Long id, SysUserUpdate dto);
 
@@ -56,7 +68,7 @@ public interface SysUserService {
 
     SysUser findByUsername(String username);
 
-    String login(SysUserLogin dto);
+    SysUser login(SysUserLogin dto);   // 整改 C-01：登录双通道（用户名 或 学号/工号）后返回认证实体，供 Controller 直接使用
 
     SysUser getCurrentUser();
 
@@ -67,8 +79,24 @@ public interface SysUserService {
     void assignRoles(Long userId, List<Long> roleIds);
 
     /**
+     * 追加一个角色（幂等，M-18）：已持有则该角色不动，未持有才补插一条。
+     * 与 assignRoles 的区别：**不删任何已有角色**，并发授权不会把用户已有角色弄丢。
+     *
+     * @param userId   用户 ID
+     * @param roleCode 系统角色编码（角色不存在时静默跳过，不阻断业务）
+     */
+    void addRoleIfAbsent(Long userId, String roleCode);
+
+    /**
      * 按角色编码取用户 id 列表（跨模块能力：危机事件按等级即时通知书记/管理员）。
      * 过滤软删用户与软删/停用角色——通知只发给"当前有效"的账号。
      */
     List<Long> findUserIdsByRoleCode(String roleCode);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的记录 */
+    PageResult<SysUser> recyclePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restore(Long id);
+
 }

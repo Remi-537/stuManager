@@ -44,6 +44,17 @@
         WHERE id = #{id} AND deleted = 0
     </select>
 
+    <!-- 行锁查询（第 47 课 H-03）：定名单前 SELECT ... FOR UPDATE 锁住奖项行，
+         让同一奖项的并发"定名单"在此串行化，再配合 updateStatusIf 做状态 CAS 双保险 -->
+    <select id="findByIdForUpdate" resultType="AwardItem">
+        SELECT id, item_name, item_type, award_level, amount, quota, academic_year,
+               apply_start, apply_end, assess_scheme_id, max_class_rank, max_college_rank,
+               require_no_discipline, require_difficulty, status, remark, college_id, deleted, create_time
+        FROM award_item
+        WHERE id = #{id} AND deleted = 0
+        FOR UPDATE
+    </select>
+
     <!-- 分页列表：applied_count 用相关子查询带出"已申请人数"
          （N 条列表只多 N 次索引命中，比在 Service 里循环查库干净；
            若列表规模变大，再改成 LEFT JOIN 聚合子表——现在没必要提前优化） -->
@@ -88,8 +99,29 @@
         UPDATE award_item SET status = #{status} WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 状态流转 CAS（第 47 课 H-03）：带"读取时的状态"做前置条件，兑现"读→校验→写"的原子性。
+         0 行 = 该奖项已被并发处理，由 Service 抛 400 回滚 -->
+    <update id="updateStatusIf">
+        UPDATE award_item SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
     <update id="softDelete">
         UPDATE award_item SET deleted = 1 WHERE id = #{id}
+    </update>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="AwardItem">
+        SELECT * FROM award_item WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM award_item WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE award_item SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
 </mapper>

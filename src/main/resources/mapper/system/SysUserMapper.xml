@@ -43,6 +43,37 @@
         </where>
     </select>
 
+    <!-- 用户下拉选项（整改 H-20）：按数据范围收口，绝不放行全量。
+         collegeId → 本院（sys_user.college_id）；counselorId → 该辅导员所带班级的学生
+         （经 stu_student → edu_class.counselor_id，三表均过滤 deleted=0）；selfId → 仅本人。
+         三个范围参数由 Service 按登录者角色择一传入，全为 null 只有 admin 分支会出现。 -->
+    <select id="findOptionsInScope" resultType="SysUser">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        <where>
+            deleted = 0
+            <if test="userType != null"> AND user_type = #{userType}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                     OR real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR user_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null"> AND college_id = #{collegeId}</if>
+            <if test="selfId != null"> AND id = #{selfId}</if>
+            <if test="counselorId != null">
+                AND user_type = 2
+                AND EXISTS (
+                    SELECT 1 FROM stu_student s
+                    JOIN edu_class c ON c.id = s.class_id
+                    WHERE s.user_id = sys_user.id
+                      AND s.deleted = 0 AND c.deleted = 0
+                      AND c.counselor_id = #{counselorId}
+                )
+            </if>
+        </where>
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
     <select id="findById" resultType="SysUser">
         SELECT <include refid="userColumns"/> FROM sys_user WHERE id = #{id} AND deleted = 0
     </select>
@@ -116,6 +147,11 @@
         WHERE ur.user_id = #{userId} AND r.deleted = 0 AND r.status = 0
     </select>
 
+    <!-- M-18：按编码解析角色 ID（补插缺失角色用）；只认未软删/未停用的角色 -->
+    <select id="findRoleIdByCode" resultType="java.lang.Long">
+        SELECT id FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0 AND status = 0
+    </select>
+
     <delete id="deleteUserRoles">
         DELETE FROM sys_user_role WHERE user_id = #{userId}
     </delete>
@@ -129,6 +165,12 @@
         INSERT INTO sys_user_role (user_id, role_id) VALUES (#{userId}, #{roleId})
     </insert>
 
+    <!-- M-18：幂等补插（撞 uk_user_role(user_id, role_id) 静默忽略），
+         配合"不清空已有角色"的语义，避免并发授权把用户已有角色覆盖丢弃 -->
+    <insert id="insertUserRoleIgnore">
+        INSERT IGNORE INTO sys_user_role (user_id, role_id) VALUES (#{userId}, #{roleId})
+    </insert>
+
     <!-- 按角色编码取用户 id（跨模块即时通知用：危机事件通知书记/管理员）；
          过滤软删用户与软删/停用角色，口径与 findRoleCodesByUserId 保持一致 -->
     <select id="findUserIdsByRoleCode" resultType="long">
@@ -137,5 +179,19 @@
         JOIN sys_role r ON r.id = ur.role_id
         WHERE r.role_code = #{roleCode} AND r.deleted = 0 AND r.status = 0 AND u.deleted = 0
     </select>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="SysUser">
+        SELECT * FROM sys_user WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM sys_user WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE sys_user SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
 
 </mapper>

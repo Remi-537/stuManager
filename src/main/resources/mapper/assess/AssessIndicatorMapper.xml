@@ -36,4 +36,18 @@
         SELECT COUNT(*) FROM assess_scheme_indicator WHERE indicator_id = #{indicatorId}
     </select>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="AssessIndicator">
+        SELECT * FROM assess_indicator WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM assess_indicator WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE assess_indicator SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

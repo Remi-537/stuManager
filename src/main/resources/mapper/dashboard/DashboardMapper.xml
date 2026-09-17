@@ -33,6 +33,7 @@
         JOIN edu_class c ON c.id = s.class_id
         <where>
             la.deleted = 0
+            AND c.deleted = 0
             <choose>
                 <when test="kind == 'counselor'">AND la.status = 1 AND c.counselor_id = #{userId}</when>
                 <when test="kind == 'college'">AND la.status = 2 AND c.college_id = #{collegeId}</when>

@@ -67,4 +67,18 @@
         SELECT COUNT(*) FROM media_article WHERE platform_id = #{platformId} AND deleted = 0
     </select>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="MediaPlatform">
+        SELECT * FROM media_platform WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM media_platform WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE media_platform SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

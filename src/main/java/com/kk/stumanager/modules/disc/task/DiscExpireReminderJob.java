@@ -25,6 +25,11 @@ import java.util.List;
  *   expire_notified 标记列让任务"到期且未提醒"才发消息，发完立刻置 1——
  *   与第 11 课种子脚本的"自愈式"是同一思想：任务无论跑多少次，结果都收敛。
  *
+ * 【第 47 课 M-04 修正】原实现"先发送、后标记"：多实例/并发执行时两方都能查到同一行，
+ *   各发一条（非幂等）；且 updateExpireNotified 没有 expire_notified=0 前置。
+ *   现在改为「先抢占标记成功才发送」：UPDATE ... WHERE expire_notified=0 是 CAS，
+ *   返回 0 说明已被本轮或别的实例处理，直接跳过——同一处分只提醒一次。
+ *
  * 【知识点③】逐条 try-catch：
  *   批量任务里一条数据失败不该拖垮整批（与第 10 课 EasyExcel 逐行容错同构）。
  */
@@ -53,13 +58,18 @@ public class DiscExpireReminderJob {
         }
         for (DiscDecision decision : expired) {
             try {
+                // ① 先抢占"已提醒"标记（CAS：expire_notified 0→1）。
+                //    返回 0 = 已被本轮或其它实例抢先处理，跳过，不重复发送（幂等的关键）。
+                if (discDecisionMapper.updateExpireNotified(decision.getId()) == 0) {
+                    continue;
+                }
+                // ② 抢到标记才发送；学生无档案/无登录账号则本次不发（标记已置，后续不再反复扫描）
                 StuStudent student = stuStudentService.findByIdAny(decision.getStudentId());
-                if (student == null) {
+                if (student == null || student.getUserId() == null) {
                     continue;
                 }
                 sysMessageService.sendMessage(student.getUserId(), "处分期满提醒",
                         "你的处分（文号：" + decision.getDecisionNo() + "）已满期限，可申请解除处分。");
-                discDecisionMapper.updateExpireNotified(decision.getId());   // 标记已提醒：不重复打扰
             } catch (Exception e) {
                 log.warn("处分期满提醒失败 decisionId={}: {}", decision.getId(), e.getMessage());
             }

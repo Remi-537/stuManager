@@ -7,6 +7,7 @@ import com.kk.stumanager.modules.keyed.dto.KeyedRecordCreate;
 import com.kk.stumanager.modules.keyed.dto.KeyedResolveCreate;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseDetailVO;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseVO;
+import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
 
 /**
  * 重点建档业务接口（第 37 课：长期关注类模块）。
@@ -35,4 +36,11 @@ public interface KeyedService {
 
     /** 追加跟踪帮扶记录（append-only；仅"在档"可追加），返回记录 ID */
     Long addRecord(KeyedRecordCreate dto);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的重点建档记录 */
+    PageResult<KeyedStudent> recycleKeyedStudentPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreKeyedStudent(Long id);
+
 }

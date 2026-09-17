@@ -61,4 +61,14 @@ public interface EduClassMapper {
 
     /** 彻底删除（物理 DELETE） */
     int hardDeleteById(Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<EduClass> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

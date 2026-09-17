@@ -33,6 +33,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * 文件业务实现（local / oss 双模式）。
@@ -68,6 +69,13 @@ public class FileServiceImpl implements FileService {
 
     /** 回显接口在 context-path 之后的路径段 */
     private static final String VIEW_PATH = "/file/view/";
+
+    /**
+     * 存储相对路径白名单（整改 M-15）：只允许字母/数字/点/下划线/斜杠/短横线，
+     * 服务端生成的路径（2026/09/uuid.jpg）全部符合。
+     * Windows 下 : &lt; &gt; " | * ? 等非法字符会让 Path.of(...) 抛 InvalidPathException → 500，必须在解析前 400 拦掉。
+     */
+    private static final Pattern SAFE_STORED_PATH = Pattern.compile("^[A-Za-z0-9._/-]+$");
 
     private final FileStorageProperties props;
     private final ObjectProvider<OSS> ossProvider;
@@ -115,6 +123,11 @@ public class FileServiceImpl implements FileService {
             throw new BusinessException("当前为 OSS 存储，请直接使用上传返回的文件地址");
         }
         String relative = normalizeStored(stored);
+        // 白名单正则（整改 M-15）：非法字符（Windows 保留字符、反斜杠、空字节等）先拦成 400，
+        // 绝不能让它走到 Path 解析抛 InvalidPathException 冒 500。
+        if (!SAFE_STORED_PATH.matcher(relative).matches()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "非法的文件路径");
+        }
         if (containsTraversal(relative)) {
             // 提前拒绝明显的 ../ \ 与空字节；但真正的防线是下面的 normalize + startsWith
             throw new BusinessException(ErrorCode.FORBIDDEN, "非法的文件路径");
@@ -129,8 +142,16 @@ public class FileServiceImpl implements FileService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
         }
         try {
-            byte[] content = Files.readAllBytes(target);
-            return new StoredFile(target.getFileName().toString(), contentTypeOf(target.getFileName().toString()), content);
+            // 符号链接复核（整改 M-27/L-07）：toRealPath 解析软链后的真实路径必须仍在 root 内，
+            // 否则 uploads 里一个指向外部目录的软链就能把任意文件读出去（startsWith 只看字面路径，看不穿软链）
+            Path realTarget = target.toRealPath();
+            Path realRoot = root.toRealPath();
+            if (!realTarget.startsWith(realRoot)) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "非法的文件路径");
+            }
+            byte[] content = Files.readAllBytes(realTarget);
+            return new StoredFile(realTarget.getFileName().toString(),
+                    contentTypeOf(realTarget.getFileName().toString()), content);
         } catch (IOException e) {
             log.error("读取本地文件失败: {}", target, e);
             throw new BusinessException(ErrorCode.ERROR, "读取文件失败");
@@ -298,12 +319,15 @@ public class FileServiceImpl implements FileService {
     /**
      * 粗筛可疑路径（真正防线在 load 里的 normalize + startsWith）。
      *
+     * 整改 M-15：不再调用 Path.of(relative).isAbsolute()——Windows 下遇到 : &lt; &gt; " | * ? 会抛
+     * InvalidPathException 冒 500；非法字符已由 load 的白名单正则提前 400 拦掉。
+     *
      * @param relative 相对路径
      * @return true 表示直接拒绝
      */
     private boolean containsTraversal(String relative) {
         return relative.contains("..") || relative.contains("\\") || relative.indexOf('\0') >= 0
-                || relative.startsWith("/") || Path.of(relative).isAbsolute();
+                || relative.startsWith("/");
     }
 
     /**

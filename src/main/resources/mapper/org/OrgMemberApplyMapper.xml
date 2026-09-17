@@ -64,6 +64,7 @@
         SELECT COUNT(*)
         FROM org_member_apply a
         JOIN org_unit t ON t.id = a.unit_id
+        JOIN stu_student s ON s.id = a.student_id
         <where>
             <include refid="applyWhere"/>
         </where>

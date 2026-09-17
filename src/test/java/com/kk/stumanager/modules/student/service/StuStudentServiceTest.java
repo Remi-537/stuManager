@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  *
  * 重点覆盖本课两个新知识点：
  * ① 建档 = 跨模块事务双写（登录账号 + 学生角色 + 档案）；
- * ② 数据权限第一版：dean/书记本院 / 辅导员本班 / 学生本人 + 越权 403。
+ * ② 数据权限第一版：dean/书记本院 / 辅导员本班 / 学生本人 + 越权与"不存在"同口径 404（整改 H-15）。
  */
 @SpringBootTest
 @Transactional
@@ -256,7 +256,7 @@ class StuStudentServiceTest {
     }
 
     @Test
-    @DisplayName("数据权限-学生只能看自己，查别人 403")
+    @DisplayName("数据权限-学生只能看自己，查别人 404（与不存在同口径）")
     void scope_student_shouldSeeOnlySelf() {
         String noA = uniqueNo(), noB = uniqueNo();
         stuStudentService.create(dto(noA));
@@ -268,7 +268,7 @@ class StuStudentServiceTest {
         PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
         assertThat(page.getTotal()).isEqualTo(1);
         assertThat(page.getRecords().get(0).getUserNo()).isEqualTo(noA);
-        // 越权查 B 的详情 → 403
+        // 越权查 B 的详情 → 404（与"学生不存在"同口径，整改 H-15）
         assertThrows(BusinessException.class, () -> stuStudentService.findById(sidB));
     }
 
@@ -301,7 +301,7 @@ class StuStudentServiceTest {
         PageResult<StuStudentVO> page = stuStudentService.page(new StuStudentQuery());
         assertThat(page.getTotal()).isEqualTo(1);
         assertThat(page.getRecords().get(0).getUserNo()).isEqualTo(noC);
-        // 越权查别班学生 → 403
+        // 越权查别班学生 → 404（与"学生不存在"同口径，整改 H-15）
         assertThrows(BusinessException.class, () -> stuStudentService.findById(sidD));
     }
 
@@ -331,7 +331,7 @@ class StuStudentServiceTest {
         assertThat(page.getRecords()).allMatch(vo -> vo.getCollegeId() != null && vo.getCollegeId() == 1L);
         List<String> nos = page.getRecords().stream().map(StuStudentVO::getUserNo).toList();
         assertThat(nos).contains(noE).doesNotContain(noF);
-        // 越权查外院学生 → 403
+        // 越权查外院学生 → 404（与"学生不存在"同口径，整改 H-15）
         assertThrows(BusinessException.class, () -> stuStudentService.findById(sidF));
     }
 

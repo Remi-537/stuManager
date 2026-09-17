@@ -45,6 +45,17 @@
         WHERE id = #{id} AND deleted = 0
     </select>
 
+    <!-- 追加处置记录前锁定主表行（FOR UPDATE）：防止"校验通过后被并发处置"仍能追加记录。
+         必须在事务内使用（actionAdd 带 @Transactional）。 -->
+    <select id="findByIdForUpdate" resultType="CrisisIncident">
+        SELECT id, incident_no, incident_type, incident_level, title, occur_time, location, description,
+               student_id, class_id, college_id, involve_student_ids, reporter_id, report_time,
+               status, conclusion, deleted, create_time
+        FROM crisis_incident
+        WHERE id = #{id} AND deleted = 0
+        FOR UPDATE
+    </select>
+
     <!-- 详情：JOIN 学生/班级/学院/上报人（时间线与总结由 Service 另查两张表） -->
     <select id="findDetailById" resultType="com.kk.stumanager.modules.crisis.vo.CrisisIncidentDetailVO">
         SELECT i.id, i.incident_no, i.incident_type, i.incident_level, i.title, i.occur_time, i.location,
@@ -86,8 +97,10 @@
         </where>
     </select>
 
-    <update id="updateStatus">
-        UPDATE crisis_incident SET status = #{status} WHERE id = #{id} AND deleted = 0
+    <!-- 状态流转 CAS（第 36 课口径）：带期望的前置状态，0 行 = 并发下状态已变（防互相覆盖） -->
+    <update id="updateStatusIf">
+        UPDATE crisis_incident SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
     <!-- 标记已处置：状态 1→2 与结论一次写入（避免"状态变了结论没写"的中间态）
@@ -98,7 +111,8 @@
     </update>
 
     <select id="countByNoPrefix" resultType="long">
-        SELECT COUNT(*) FROM crisis_incident WHERE incident_no LIKE CONCAT(#{prefix}, '%')
+        SELECT COUNT(*) FROM crisis_incident
+        WHERE incident_no LIKE CONCAT(#{prefix}, '%') AND deleted = 0
     </select>
 
     <!-- ===== 统计：三条 GROUP BY，共用 scope 片段 ===== -->

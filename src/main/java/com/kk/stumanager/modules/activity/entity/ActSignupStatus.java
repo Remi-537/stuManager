@@ -17,6 +17,7 @@ public enum ActSignupStatus {
     /** 已取消：不占名额（signup_count 已 -1） */
     CANCELED(2, "已取消"),
     /** 已签到：活动现场核销，仍然占名额 */
+    /** L-01：当前不可达（无签到端点）；cancel 的状态机允许从 3 取消，保留为扩展位 */
     CHECKED_IN(3, "已签到");
 
     /** 入库码 */

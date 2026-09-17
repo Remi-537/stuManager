@@ -18,6 +18,8 @@ import com.kk.stumanager.modules.org.vo.OrgUnitTreeVO;
 import com.kk.stumanager.modules.org.vo.OrgUnitVO;
 
 import java.util.List;
+import com.kk.stumanager.modules.org.entity.OrgUnit;
+import com.kk.stumanager.modules.org.entity.OrgMember;
 
 /**
  * 组织服务（社团 / 学生会及其部门 + 成员 + 成立/解散审批）。
@@ -90,4 +92,18 @@ public interface OrgService {
 
     /** 审批驳回（意见必填） */
     void rejectMemberApply(Long id, OrgApplyReject dto);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的社团与学生会记录 */
+    PageResult<OrgUnit> recycleOrgUnitPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreOrgUnit(Long id);
+
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的社团与学生会记录 */
+    PageResult<OrgMember> recycleOrgMemberPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreOrgMember(Long id);
+
 }

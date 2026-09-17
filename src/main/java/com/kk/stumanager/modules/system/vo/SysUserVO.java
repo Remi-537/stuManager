@@ -54,6 +54,9 @@ public class SysUserVO {
     private List<String> perms;
 
     public static SysUserVO from(SysUser user) {
+        if (user == null) {
+            return null;   // 整改 C-01 配套：翻译方法对 null 必须安全，不再让 BeanUtils 抛 IllegalArgumentException
+        }
         SysUserVO vo = new SysUserVO();
         BeanUtils.copyProperties(user, vo);
         // 手机号脱敏：出参一律打码，明文只留在数据库里。

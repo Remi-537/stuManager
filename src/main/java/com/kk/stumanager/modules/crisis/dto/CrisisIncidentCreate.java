@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.crisis.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,11 +20,13 @@ public class CrisisIncidentCreate {
     /** 事件类型（必填）：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
     @NotNull(message = "事件类型不能为空")
     @Min(value = 1, message = "事件类型不合法")
+    @Max(value = 6, message = "事件类型不合法")   // 整改 M-13：枚举域 1~6，越界直接 400 而不是 of() 抛异常落 500
     private Integer incidentType;
 
     /** 事件等级（必填）：1一般 2较大 3重大 4特别重大；等级 ≥3 时即时通知书记/管理员 */
     @NotNull(message = "事件等级不能为空")
     @Min(value = 1, message = "事件等级不合法")
+    @Max(value = 4, message = "事件等级不合法")   // 整改 M-13：1一般/2较大/3重大/4特别重大
     private Integer incidentLevel;
 
     /** 事件标题（必填，最长 100 个字符） */

@@ -22,6 +22,7 @@ import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;   // 你写 signup() 时会用到
@@ -63,17 +64,20 @@ public class ActivityServiceImpl implements ActivityService {
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
+    private final SysMessageService sysMessageService;
 
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
                                SysUserService sysUserService,
                                StuStudentService stuStudentService,
-                               EduClassService eduClassService) {
+                               EduClassService eduClassService,
+                               SysMessageService sysMessageService) {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
         this.sysUserService = sysUserService;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
+        this.sysMessageService = sysMessageService;
     }
 
     // =======================================================================
@@ -213,7 +217,11 @@ public class ActivityServiceImpl implements ActivityService {
         //  · 发布成功后，学生调 GET /activity/page 能看到它（status=1 在可见范围 1,2,3,4 内）；
         //  · 再调一次发布 → 应返回 400：转移表里"报名中"没有指向"报名中"的边。
         // ────────────────────────────────────────────────────────────────
-        actActivityMapper.updateStatus(id, ActActivityStatus.OPEN.getCode());
+        // M-16：状态推进带 fromStatus 前置（草稿→报名中），0 行 = 已被并发发布/取消
+        if (actActivityMapper.updateStatusIf(id, ActActivityStatus.DRAFT.getCode(),
+                ActActivityStatus.OPEN.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
     }
 
     /** 编辑活动：仅草稿 / 报名中可改；收窄名额时不能少于已报名人数 */
@@ -235,10 +243,10 @@ public class ActivityServiceImpl implements ActivityService {
         validateTimes(dto);
 
         int newCapacity = dto.getCapacity() == null ? 0 : dto.getCapacity();
-        // 收窄名额的护栏：把上限改到比已报名人数还小，会出现"已报 30 / 上限 20"的自相矛盾数据
-        if (newCapacity > 0 && newCapacity < old.getSignupCount()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "名额不能小于已报名人数（当前已报 " + old.getSignupCount() + " 人）");
+        // H-19：收窄名额必须用"带前置条件的原子 UPDATE"（capacity=0 不限 或 signup_count <= 新名额），
+        // "先读 signup_count 再独立改容量"存在 TOCTOU——并发报名会让 signup_count 反超 capacity
+        if (actActivityMapper.updateCapacityIf(id, newCapacity) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "名额不能小于已报名人数");
         }
 
         ActActivity upd = new ActActivity();
@@ -250,9 +258,9 @@ public class ActivityServiceImpl implements ActivityService {
         upd.setStartTime(dto.getStartTime());
         upd.setEndTime(dto.getEndTime());
         upd.setSignupDeadline(dto.getSignupDeadline());
-        upd.setCapacity(newCapacity);
         upd.setRemark(dto.getRemark());
-        // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准
+        // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准；
+        // capacity 已由上面的原子 UPDATE 写完，这里不再重复写（H-19）
         actActivityMapper.update(upd);
     }
 
@@ -272,7 +280,17 @@ public class ActivityServiceImpl implements ActivityService {
         if (!cur.canTransitTo(ActActivityStatus.CANCELED)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许取消");
         }
-        actActivityMapper.updateStatus(id, ActActivityStatus.CANCELED.getCode());
+        // M-16：带 fromStatus 前置，0 行 = 已被并发取消/推进
+        if (actActivityMapper.updateStatusIf(id, a.getStatus(), ActActivityStatus.CANCELED.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
+        // H-18：取消结果站内通知已报名学生（无登录账号的收件人跳过）
+        for (Long receiver : actSignupMapper.findActiveStudentUserIdsByActivity(id)) {
+            if (receiver != null) {
+                sysMessageService.sendMessage(receiver, "活动已取消",
+                        truncate500("你报名的活动「" + a.getTitle() + "」已取消，请知悉。"));
+            }
+        }
     }
 
     /** 删除活动：只有草稿能删（已发布的请用"取消"，否则学生的报名记录会指向不存在的活动） */
@@ -666,6 +684,14 @@ public class ActivityServiceImpl implements ActivityService {
         }
     }
 
+    /** sys_message.content 是 VARCHAR(500)：超长会 1406 报错并回滚业务，发送前统一截断（H-18） */
+    private static String truncate500(String content) {
+        if (content == null || content.length() <= 500) {
+            return content;
+        }
+        return content.substring(0, 500);
+    }
+
     /** 跨字段时间校验：报名截止 ≤ 开始时间 &lt; 结束时间（注解只能校验单字段，字段之间的关系要手写） */
     private void validateTimes(ActivityCreate dto) {
         if (!dto.getStartTime().isBefore(dto.getEndTime())) {
@@ -690,4 +716,32 @@ public class ActivityServiceImpl implements ActivityService {
         vo.setCategoryText(ActCategory.textOf(vo.getCategory()));
         vo.setStatusText(ActActivityStatus.textOf(vo.getStatus()));
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<ActActivity> recycleActActivityPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = actActivityMapper.countRecycle();
+        List<ActActivity> records = actActivityMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreActActivity(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (actActivityMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

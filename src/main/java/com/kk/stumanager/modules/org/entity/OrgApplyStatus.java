@@ -18,6 +18,7 @@ public enum OrgApplyStatus {
     REJECTED(2, "已驳回"),
 
     /** 已撤回：申请人主动撤回 */
+    /** L-01：当前不可达（无撤回端点）—— 保留为扩展位，勿静默删除（历史脏数据 of() 需要它） */
     WITHDRAWN(3, "已撤回");
 
     private final int code;

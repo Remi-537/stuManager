@@ -11,17 +11,20 @@ UPDATE sys_user SET user_no = 'GZ000002' WHERE username = 'counselor' AND user_n
 -- 学生管理员=学生（第 29 课口径），发学号不发工号
 UPDATE sys_user SET user_no = '20240000' WHERE username = 'stuadmin' AND user_no IS NULL;
 
--- ② 其余缺编号的账号按身份批量生成：教师=工号 GZ+6位ID；学生=学号 2024+ID 后 4 位
+-- ② 其余缺编号的账号按身份批量生成：教师=工号 GZ+6位全量ID；学生=学号 2024+6位全量ID（整改 M-31：不再取模，杜绝自撞号）
 --    （NOT EXISTS 防与既有编号撞 uk_user_no；撞号的行保持 NULL，下次再补）
 UPDATE sys_user u
-SET u.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
-                    ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+-- 【整改 M-31】原用 id % 1000000 / id % 10000 取模：同一 UPDATE 内可生成重复编号（如 id 相差 10000 的两行），
+-- 而 NOT EXISTS 只看语句执行前的存量、看不到本语句刚生成的值 → 撞唯一键 1062 → 整个脚本中断。
+-- 改用全量 id（自增主键天然唯一）拼接，从根上消除自撞号。
+SET u.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id, 6, '0'))
+                    ELSE CONCAT('2024', LPAD(u.id, 6, '0')) END
 WHERE u.user_no IS NULL
   AND u.deleted = 0
   AND NOT EXISTS (
       SELECT 1 FROM (SELECT user_no FROM sys_user WHERE user_no IS NOT NULL) t
-      WHERE t.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
-                             ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+      WHERE t.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id, 6, '0'))
+                             ELSE CONCAT('2024', LPAD(u.id, 6, '0')) END
   );
 
 -- ③ 菜单名对齐第 44 课④口径：管理端侧栏改叫"社团学生会管理"

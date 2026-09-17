@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * ① 身份从登录态推导：myPage/unreadCount 不接 userId 参数，只认 StpUtil 里的登录人；
  *    未登录直接抛 NotLoginException，前端伪造不了"查谁的消息"；
  * ② 归属校验：markRead 先查出消息比对 userId——不能只信前端传的 id（越权防护，同踩坑 #22）：
- *    标他人消息 403 且消息保持未读（拒绝并不生效）；
+ *    标他人消息 404（与"消息不存在"同口径，整改 M-20）且消息保持未读（拒绝并不生效）；
  * ③ read 三态过滤：null=全部 / 0=未读 / 1=已读，交给 XML &lt;if&gt; 动态拼接；
  * ④ 全部已读只清自己的未读，他人消息不受影响；
  * ⑤ 分页兜底与上限：非法页码按 1、pageSize 收敛到 1~100；列表按 id 倒序（最新在前）。
@@ -163,8 +163,8 @@ class SysMessageServiceTest {
     }
 
     @Test
-    @DisplayName("标记已读-他人消息 403 且保持未读（归属校验，绝不信任前端传的 id）")
-    void markRead_othersMessage_shouldThrow403AndStayUnread() {
+    @DisplayName("标记已读-他人消息 404 且保持未读（归属校验，绝不信任前端传的 id；整改 M-20 与不存在同口径）")
+    void markRead_othersMessage_shouldThrow404AndStayUnread() {
         Long alice = freshUser();
         Long bob = freshUser();
         sysMessageService.sendMessage(alice, uniqueTitle("Alice的成绩单"), "仅 Alice 可见");
@@ -173,9 +173,9 @@ class SysMessageServiceTest {
         StpUtil.login(alice);
         Long aliceMsgId = sysMessageService.myPage(1, 10, null).getRecords().get(0).getId();
 
-        // Bob 拿着 id 越权标记 → 403；且"拒绝"必须无副作用：消息仍未读
+        // Bob 拿着 id 越权标记 → 404（与"消息不存在"同口径，不给存在性探测信号）；且"拒绝"必须无副作用：消息仍未读
         StpUtil.login(bob);
-        assertBiz(() -> sysMessageService.markRead(aliceMsgId), ErrorCode.FORBIDDEN);
+        assertBiz(() -> sysMessageService.markRead(aliceMsgId), ErrorCode.NOT_FOUND);
         assertThat(sysMessageMapper.findById(aliceMsgId).getIsRead()).isZero();
     }
 

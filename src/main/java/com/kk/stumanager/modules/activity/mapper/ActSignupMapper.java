@@ -44,4 +44,10 @@ public interface ActSignupMapper {
 
     /** 某活动名单总数 */
     long findCountByActivity(SignupQuery query);
+
+    /**
+     * 某活动"有效报名（已报名/已签到）"学生的登录账号 ID 列表（H-18：活动取消通知收件人）。
+     * 只取有登录账号且未软删的档案——无账号的学生发不了站内信，直接不收进来。
+     */
+    List<Long> findActiveStudentUserIdsByActivity(@Param("activityId") Long activityId);
 }

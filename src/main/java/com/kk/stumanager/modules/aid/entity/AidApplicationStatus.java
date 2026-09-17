@@ -48,6 +48,22 @@ public enum AidApplicationStatus {
         throw new IllegalArgumentException("未知的资助申请状态码: " + code);
     }
 
+    /**
+     * 状态码 → 展示文案（列表翻译专用，M-25）。
+     * null 或未知脏码一律返回"未知"，绝不抛异常（避免脏状态整页 500）。
+     */
+    public static String textOf(Integer code) {
+        if (code == null) {
+            return "未知";
+        }
+        for (AidApplicationStatus s : values()) {
+            if (s.code == code) {
+                return s.text;
+            }
+        }
+        return "未知";
+    }
+
     /** 转移表：三个待审状态"通过→下一级、不通过→未通过"；已通过/未通过是终态 */
     private static final Map<AidApplicationStatus, Set<AidApplicationStatus>> ALLOWED = Map.of(
             PENDING_CLASS, Set.of(PENDING_FIRST, REJECTED),

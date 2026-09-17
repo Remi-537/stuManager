@@ -19,8 +19,12 @@ public interface AssessResultMapper {
     /** 批量插入（计算结果落库；foreach 一条 INSERT） */
     int insertBatch(@Param("list") List<AssessResult> list);
 
-    /** 按方案清结果（重算前清旧——计算是幂等的"全量重算"） */
-    int deleteBySchemeId(@Param("schemeId") Long schemeId);
+    /**
+     * 按方案清"草稿"结果（重算前清旧——计算是幂等的"全量重算"）。
+     * H-14：只删 status=draftStatus 的行，返回影响行数；调用方核对行数，
+     * 少了说明有行已被发布/公示（TOCTOU），必须拒绝重算而不是静默抹掉。
+     */
+    int deleteBySchemeId(@Param("schemeId") Long schemeId, @Param("draftStatus") Integer draftStatus);
 
     /** 分页查询：JOIN 学生/班级带出姓名班级（数据范围条件 Service 拼好再传） */
     List<AssessResultVO> findByQuery(AssessResultQuery query);

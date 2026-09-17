@@ -14,6 +14,8 @@ import com.kk.stumanager.modules.assess.vo.AssessResultVO;
 import com.kk.stumanager.modules.assess.vo.AssessSchemeVO;
 
 import java.util.List;
+import com.kk.stumanager.modules.assess.entity.AssessScheme;
+import com.kk.stumanager.modules.assess.entity.AssessIndicator;
 
 /**
  * 综合素质测评业务接口（第 23 课；第 43 课"方案院级化"）。
@@ -108,4 +110,18 @@ public interface AssessService {
      * @return 结果行列表（可能为空）
      */
     List<AssessResult> findResults(Long schemeId);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的测评方案记录 */
+    PageResult<AssessScheme> recycleAssessSchemePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreAssessScheme(Long id);
+
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的测评指标记录 */
+    PageResult<AssessIndicator> recycleAssessIndicatorPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreAssessIndicator(Long id);
+
 }

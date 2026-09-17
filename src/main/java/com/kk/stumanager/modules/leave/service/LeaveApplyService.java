@@ -23,6 +23,17 @@ public interface LeaveApplyService {
     /** 我的申请分页（登录学生本人，最新在前） */
     PageResult<LeaveApplyVO> myPage(int pageNum, int pageSize);
 
+    /**
+     * 学生撤回本人的请假申请（补齐 CANCELED 状态入口：撤回缺失时该状态不可达）。
+     *
+     * 仅【待辅导员审批 / 待书记审批】允许撤回；申请人身份从登录态推导，非本人与不存在同口径 404（防探测）；
+     * 状态 CAS（以读取时的状态为前置条件）防与审批并发，影响 0 行 → 400「该申请已被处理，请刷新后重试」；
+     * 成功后给本人发站内通知。
+     *
+     * @param applyId 请假申请 ID
+     */
+    void withdraw(Long applyId);
+
     // ===== 第 12 课：多级审批 =====
 
     /**

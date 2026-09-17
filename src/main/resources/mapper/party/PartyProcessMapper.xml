@@ -12,12 +12,14 @@
         VALUES (#{studentId}, #{stage}, #{stageStatus}, #{enterDate}, #{completeDate}, #{approverId}, #{opinion}, #{createTime})
     </insert>
 
-    <!-- 停留行：进行中(0)或已提交待审(1)都算"当前阶段"——待审期间学生端仍要看到本阶段（只读） -->
+    <!-- 停留行：进行中(0)或已提交待审(1)都算"当前阶段"——待审期间学生端仍要看到本阶段（只读）。
+         M-10：排序与 Service.latestActiveRow / 列表 curFlowJoin 统一为"stage 优先，同阶段取 id 大"，
+         防历史脏数据的重复活跃行让列表按 id 取、详情按 stage 取而自相矛盾。 -->
     <select id="findCurrentByStudent" resultType="PartyProcess">
         SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
         FROM party_process
         WHERE student_id = #{studentId} AND stage_status IN (0, 1)
-        ORDER BY id DESC
+        ORDER BY stage DESC, id DESC
         LIMIT 1
     </select>
 
@@ -54,11 +56,13 @@
         WHERE id = #{id} AND stage_status = 1
     </update>
 
-    <!-- 打回联动：材料被打回 → 该阶段回"进行中"让学生改。影响行数 0（阶段本就进行中/已推进）不算错 -->
+    <!-- 打回联动：停留行 1待审 → 0进行中，让学生改。M-08 改按停留行 id 做单行 CAS：
+         0 行 = 阶段已推进/本就不在待审态（如教师改历史阶段材料）→ Service 据此不发"已打回"通知，
+         杜绝"材料已打回但阶段已推进"的矛盾话术。 -->
     <update id="revertToInProgress">
         UPDATE party_process
         SET stage_status = 0
-        WHERE student_id = #{studentId} AND stage = #{stage} AND stage_status = 1
+        WHERE id = #{id} AND stage_status = 1
     </update>
 
     <!-- 存量归一（幂等）：旧语义"1=已完成"必带 complete_date；新语义 1=待审不会带完成日期，

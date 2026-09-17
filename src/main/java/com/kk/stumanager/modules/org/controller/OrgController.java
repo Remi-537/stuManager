@@ -38,6 +38,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import com.kk.stumanager.modules.org.entity.OrgUnit;
+import org.springframework.web.bind.annotation.RequestParam;
+import com.kk.stumanager.modules.org.entity.OrgMember;
 
 /** 社团与学生会 */
 @Slf4j
@@ -413,4 +417,80 @@ public class OrgController {
         orgService.rejectMemberApply(id, dto);
         return Result.success();
     }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 社团与学生会回收站分页
+     *
+     * 查询该业务已软删（deleted=1）的数据，供管理员在回收站中查看与恢复。仅 admin 角色可访问。
+     *
+     * @param pageNum  页码（查询参数，可空，默认 1；小于 1 按 1 处理）
+     * @param pageSize 每页条数（查询参数，可空，默认 10；上限 100）
+     * @return 统一返回体；成功时 code=200 且 data 为 {total, records}，records 为已软删记录列表
+     */
+    @SaCheckRole("admin")
+    @GetMapping("/unit/recycle/page")
+    public Result<PageResult<OrgUnit>> recycleOrgUnitPage(@RequestParam(required = false) Integer pageNum,
+                                                   @RequestParam(required = false) Integer pageSize,
+                                                   HttpServletRequest request) {
+        log.info("用户[{}] 请求[社团与学生会回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(orgService.recycleOrgUnitPage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
+    }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 社团与学生会回收站恢复
+     *
+     * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
+     *
+     * @param id 记录 ID（路径参数，必填，须为已软删记录）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "社团与学生会", action = "回收站恢复")
+    @PutMapping("/unit/recycle/{id}/restore")
+    public Result<Void> restoreOrgUnit(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[社团与学生会回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        orgService.restoreOrgUnit(id);
+        return Result.success();
+    }
+
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 社团与学生会回收站分页
+     *
+     * 查询该业务已软删（deleted=1）的数据，供管理员在回收站中查看与恢复。仅 admin 角色可访问。
+     *
+     * @param pageNum  页码（查询参数，可空，默认 1；小于 1 按 1 处理）
+     * @param pageSize 每页条数（查询参数，可空，默认 10；上限 100）
+     * @return 统一返回体；成功时 code=200 且 data 为 {total, records}，records 为已软删记录列表
+     */
+    @SaCheckRole("admin")
+    @GetMapping("/member/recycle/page")
+    public Result<PageResult<OrgMember>> recycleOrgMemberPage(@RequestParam(required = false) Integer pageNum,
+                                                   @RequestParam(required = false) Integer pageSize,
+                                                   HttpServletRequest request) {
+        log.info("用户[{}] 请求[社团与学生会回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(orgService.recycleOrgMemberPage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
+    }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 社团与学生会回收站恢复
+     *
+     * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
+     *
+     * @param id 记录 ID（路径参数，必填，须为已软删记录）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "社团与学生会", action = "回收站恢复")
+    @PutMapping("/member/recycle/{id}/restore")
+    public Result<Void> restoreOrgMember(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[社团与学生会回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        orgService.restoreOrgMember(id);
+        return Result.success();
+    }
+
 }

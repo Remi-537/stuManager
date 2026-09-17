@@ -58,6 +58,7 @@
     <select id="findCountByQuery" resultType="long">
         SELECT COUNT(*)
         FROM org_apply a
+        JOIN stu_student s ON s.id = a.applicant_student_id
         <where>
             <include refid="applyWhere"/>
         </where>

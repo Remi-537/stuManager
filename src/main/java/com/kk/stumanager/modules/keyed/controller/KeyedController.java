@@ -27,6 +27,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import cn.dev33.satoken.annotation.SaCheckRole;
+import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /** 重点建档 */
 @Slf4j
@@ -192,4 +195,42 @@ public class KeyedController {
                 StpUtil.getLoginIdAsString(), dto.getKeyedId(), IPUtils.getClientIp(request));
         return Result.success(keyedService.addRecord(dto));
     }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 重点建档回收站分页
+     *
+     * 查询该业务已软删（deleted=1）的数据，供管理员在回收站中查看与恢复。仅 admin 角色可访问。
+     *
+     * @param pageNum  页码（查询参数，可空，默认 1；小于 1 按 1 处理）
+     * @param pageSize 每页条数（查询参数，可空，默认 10；上限 100）
+     * @return 统一返回体；成功时 code=200 且 data 为 {total, records}，records 为已软删记录列表
+     */
+    @SaCheckRole("admin")
+    @GetMapping("/recycle/page")
+    public Result<PageResult<KeyedStudent>> recycleKeyedStudentPage(@RequestParam(required = false) Integer pageNum,
+                                                   @RequestParam(required = false) Integer pageSize,
+                                                   HttpServletRequest request) {
+        log.info("用户[{}] 请求[重点建档回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(keyedService.recycleKeyedStudentPage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
+    }
+
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 重点建档回收站恢复
+     *
+     * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
+     *
+     * @param id 记录 ID（路径参数，必填，须为已软删记录）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "重点建档", action = "回收站恢复")
+    @PutMapping("/recycle/{id}/restore")
+    public Result<Void> restoreKeyedStudent(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[重点建档回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        keyedService.restoreKeyedStudent(id);
+        return Result.success();
+    }
+
 }

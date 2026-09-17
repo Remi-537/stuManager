@@ -1225,11 +1225,24 @@ GROUP BY m.id, m.menu_name, m.perms;
 --   ③ 新增 user_id（教师/学生对应的登录账号），并对教师档案建唯一键（MySQL 唯一键允许多个 NULL）。
 -- ============================================================
 
-ALTER TABLE party_profile
-    MODIFY COLUMN student_id BIGINT NULL COMMENT '学生档案ID（→stu_student.id；教师档案为 NULL）',
-    ADD COLUMN person_type TINYINT NOT NULL DEFAULT 2 COMMENT '人员类型：1教师 2学生' AFTER student_id,
-    ADD COLUMN user_id BIGINT NULL COMMENT '登录账号ID（→sys_user.id；教师档案必填）' AFTER person_type,
-    ADD UNIQUE KEY uk_user (user_id);
+-- 【整改 M-29】原为裸 ALTER：重复执行报 1060（Duplicate column）会让 mysql CLI 中止，
+-- 其后 lesson44~49 的种子与迁移标记全部不再执行。改为 information_schema 守卫的动态 DDL。
+DROP PROCEDURE IF EXISTS party_profile_v2_alter;
+DELIMITER $$
+CREATE PROCEDURE party_profile_v2_alter()
+BEGIN
+    IF (SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = 'party_profile' AND column_name = 'person_type') = 0 THEN
+        ALTER TABLE party_profile
+            MODIFY COLUMN student_id BIGINT NULL COMMENT '学生档案ID（→stu_student.id；教师档案为 NULL）',
+            ADD COLUMN person_type TINYINT NOT NULL DEFAULT 2 COMMENT '人员类型：1教师 2学生' AFTER student_id,
+            ADD COLUMN user_id BIGINT NULL COMMENT '登录账号ID（→sys_user.id；教师档案必填）' AFTER person_type,
+            ADD UNIQUE KEY uk_user (user_id);
+    END IF;
+END$$
+DELIMITER ;
+CALL party_profile_v2_alter();
+DROP PROCEDURE IF EXISTS party_profile_v2_alter;
 
 -- 存量数据：均为学生档案
 UPDATE party_profile SET person_type = 2 WHERE person_type IS NULL;
@@ -3161,7 +3174,20 @@ DROP PROCEDURE IF EXISTS migrate49_stage;
 -- 存量 stage_status 归一为 0（进行中）：新语义 0进行/1已提交待审/2已过审推进，旧值仅 0/1 两种，1 视为进行中重走提交
 
 
-UPDATE party_process SET stage_status = 0 WHERE stage_status = 1 AND complete_date IS NULL;
+-- 【整改 H-08】必须带独立标记守卫：新语义下 stage_status=1 即「已提交待审」，其 complete_date 必为 NULL，
+-- 与谓词完全重合——无守卫重放会把在途待审悄悄打回「进行中」（待审队列清空、学生端解锁）。
+DROP PROCEDURE IF EXISTS migrate49_status_normalize;
+DELIMITER $$
+CREATE PROCEDURE migrate49_status_normalize()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM ddl_migration_done WHERE name = 'lesson49_status_normalize') THEN
+        UPDATE party_process SET stage_status = 0 WHERE stage_status = 1 AND complete_date IS NULL;
+        INSERT INTO ddl_migration_done (name) VALUES ('lesson49_status_normalize');
+    END IF;
+END$$
+DELIMITER ;
+CALL migrate49_status_normalize();
+DROP PROCEDURE IF EXISTS migrate49_status_normalize;
 
 
 
@@ -3215,7 +3241,12 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
 -- 授权矩阵：教师（管理+审核）、学生（本人材料+提交+申请入党）
 
 
-DELETE FROM sys_role_menu WHERE menu_id BETWEEN 118 AND 126;
+-- 【整改 M-30】原为无条件 DELETE：重放会清掉此后新建角色的授权且不恢复。
+-- 改为「只删本授权矩阵内角色的行」，其他角色的授权一律保留（对齐 lesson20 的自愈式写法）。
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+WHERE rm.menu_id BETWEEN 118 AND 126
+  AND r.role_code IN ('admin', 'dean', 'secretary', 'counselor', 'student', 'student_admin');
 
 
 INSERT INTO sys_role_menu (role_id, menu_id)
@@ -3310,35 +3341,39 @@ DELIMITER $$
 
 
 CREATE PROCEDURE fix49_profile_uk()
-
-
 BEGIN
-
-
+    -- 【整改 F2/M-09】旧复合唯一键不含 deleted：软删档案后查询过滤 deleted=0 查不到，
+    -- 但唯一键仍占位 → 重新申请必然撞键 400，列表里又看不到档案、无法定位 → 学生永久死锁。
+    -- 改为「活跃行唯一」：生成列仅在 deleted=0 时有值，deleted=1 的行生成 NULL（NULL 不参与唯一约束）。
     IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
-
-
                AND table_name = 'party_profile' AND index_name = 'uk_student') THEN
-
-
-ALTER TABLE party_profile DROP INDEX uk_student, ADD UNIQUE KEY uk_student_type (student_id, profile_type);
-
-
-END IF;
-
-
+        ALTER TABLE party_profile DROP INDEX uk_student;
+    END IF;
     IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
-
-
+               AND table_name = 'party_profile' AND index_name = 'uk_student_type') THEN
+        ALTER TABLE party_profile DROP INDEX uk_student_type;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
                AND table_name = 'party_profile' AND index_name = 'uk_user') THEN
-
-
-ALTER TABLE party_profile DROP INDEX uk_user, ADD UNIQUE KEY uk_user_type (user_id, profile_type);
-
-
-END IF;
-
-
+        ALTER TABLE party_profile DROP INDEX uk_user;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+               AND table_name = 'party_profile' AND index_name = 'uk_user_type') THEN
+        ALTER TABLE party_profile DROP INDEX uk_user_type;
+    END IF;
+    IF (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE()
+        AND table_name = 'party_profile' AND column_name = 'uk_student_active') = 0 THEN
+        ALTER TABLE party_profile
+            ADD COLUMN uk_student_active VARCHAR(64) GENERATED ALWAYS AS
+                (IF(deleted = 0 AND student_id IS NOT NULL, CONCAT(student_id, '-', profile_type), NULL)) VIRTUAL,
+            ADD UNIQUE KEY uk_student_active (uk_student_active);
+    END IF;
+    IF (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE()
+        AND table_name = 'party_profile' AND column_name = 'uk_user_active') = 0 THEN
+        ALTER TABLE party_profile
+            ADD COLUMN uk_user_active BIGINT GENERATED ALWAYS AS (IF(deleted = 0, user_id, NULL)) VIRTUAL,
+            ADD UNIQUE KEY uk_user_active (uk_user_active);
+    END IF;
 END$$
 
 

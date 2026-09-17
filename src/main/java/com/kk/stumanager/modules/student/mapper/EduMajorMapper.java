@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper;
 import com.kk.stumanager.modules.student.entity.EduMajor;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 专业数据访问层（手写 SQL）。SQL 在 resources/mapper/student/EduMajorMapper.xml。
@@ -45,4 +46,14 @@ public interface EduMajorMapper {
 
     /** 彻底删除（物理 DELETE） */
     int hardDeleteById(Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<EduMajor> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

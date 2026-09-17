@@ -39,6 +39,7 @@ import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -97,8 +98,8 @@ public class DiscServiceImpl implements DiscService {
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
         }
-        // ③ 写路径数据权限：只能登记自己范围内的学生（踩坑 #22）
-        assertStudentInScope(userId, student.getClassId());
+        // ③ 写路径数据权限：只能登记自己范围内的学生（踩坑 #22；归属失败按"不存在"404，H-15）
+        assertStudentInScope(userId, student.getClassId(), "学生档案不存在: id=" + dto.getStudentId());
         // ④ 业务规则：违纪发生时间不能晚于当前（"未来的违纪"不存在）
         if (dto.getOccurTime().isAfter(LocalDateTime.now())) {
             throw new BusinessException("违纪发生时间不能晚于当前时间");
@@ -130,12 +131,12 @@ public class DiscServiceImpl implements DiscService {
         if (discCase.getStatus() != null && discCase.getStatus() == 1) {
             throw new BusinessException("该事件已作出处分决定，不能重复处分");
         }
-        // ② 写路径数据权限
+        // ② 写路径数据权限（越权按"事件不存在"404，H-15）
         StuStudent student = stuStudentService.findByIdAny(discCase.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + discCase.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
+        assertStudentInScope(userId, student.getClassId(), "违纪事件不存在: id=" + caseId);
         // ③ 级别合法性（DTO 限 1~5，枚举再收编一次——多层防御）
         DiscLevel level = DiscLevel.of(dto.getDiscLevel());
         // ④ 同事务双写：插决定（初始=决定中）+ 事件置为已处分
@@ -179,17 +180,24 @@ public class DiscServiceImpl implements DiscService {
         if (!current.canTransitTo(DiscStatus.EFFECTIVE)) {
             throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + DiscStatus.EFFECTIVE.getText());
         }
-        // ③ 写路径数据权限
+        // ③ 写路径数据权限（越权按"决定不存在"404，H-15）
         StuStudent student = stuStudentService.findByIdAny(decision.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + decision.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
-        // ④ 状态流转 + 消息通知
-        discDecisionMapper.updateStatus(decisionId, DiscStatus.EFFECTIVE.getCode());
-        sysMessageService.sendMessage(student.getUserId(),
-                "处分已生效",
-                "你的处分决定（" + DiscLevel.of(decision.getDiscLevel()).getText() + "，文号：" + decision.getDecisionNo() + "）已生效。");
+        assertStudentInScope(userId, student.getClassId(), "处分决定不存在: id=" + decisionId);
+        // ④ 状态流转 CAS（第 47 课 M-03）：带读取时的 status 做前置条件，
+        //    并发"告知生效"只有一方成功；0 行 → 400 回滚，且**只在 CAS 成功后才发通知**（不重复通知）。
+        if (discDecisionMapper.updateStatusIf(decisionId, current.getCode(),
+                DiscStatus.EFFECTIVE.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
+        // ⑤ 消息通知（与业务同事务）；学生无登录账号则跳过，不让 NOT NULL 约束打回滚主事务
+        if (student.getUserId() != null) {
+            sysMessageService.sendMessage(student.getUserId(),
+                    "处分已生效",
+                    "你的处分决定（" + DiscLevel.of(decision.getDiscLevel()).getText() + "，文号：" + decision.getDecisionNo() + "）已生效。");
+        }
     }
 
     @Override
@@ -314,7 +322,13 @@ public class DiscServiceImpl implements DiscService {
         appeal.setReason(dto.getReason());
         appeal.setStatus(DiscAppealStatus.PENDING.getCode());
         appeal.setCreateTime(LocalDateTime.now());
-        discAppealMapper.insert(appeal);
+        // 【第 47 课 M-05】"检查-插入"两步非原子：并发下两个请求都可能通过上面的判重，
+        // 唯一键冲突兜底转 400；findByDecisionId 已加 ORDER BY/LIMIT 防多行 500。
+        try {
+            discAppealMapper.insert(appeal);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该处分已提交过申诉");
+        }
         sysMessageService.sendMessage(userId, "申诉已提交",
                 "你对处分决定（文号：" + decision.getDecisionNo() + "）的申诉已提交，等待处理。");
         return appeal.getId();
@@ -352,7 +366,12 @@ public class DiscServiceImpl implements DiscService {
         remove.setReason(dto.getReason());
         remove.setStatus(DiscRemoveStatus.PENDING.getCode());
         remove.setCreateTime(LocalDateTime.now());
-        discRemoveMapper.insert(remove);
+        // 【第 47 课 M-05】同 appeal：检查-插入非原子，唯一键冲突兜底转 400（驳回后可重提，走新行）
+        try {
+            discRemoveMapper.insert(remove);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该处分已提交过解除申请");
+        }
         sysMessageService.sendMessage(userId, "解除申请已提交",
                 "你对处分（文号：" + decision.getDecisionNo() + "）的解除申请已提交，等待审批。");
         return remove.getId();
@@ -375,12 +394,12 @@ public class DiscServiceImpl implements DiscService {
         if (!current.canTransitTo(next)) {
             throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
         }
-        // ③ 数据权限：书记只能审批本院学生（写路径复核）
+        // ③ 数据权限：书记只能审批本院学生（写路径复核；越权按"申请不存在"404，H-15）
         StuStudent student = stuStudentService.findByIdAny(remove.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + remove.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
+        assertStudentInScope(userId, student.getClassId(), "解除申请不存在: id=" + removeId);
         // ④ 状态机二（决定侧）：批准时联动处分状态 已生效→已解除——两层校验都过才动手
         DiscDecision decision = discDecisionMapper.findById(remove.getDecisionId());
         if (decision == null) {
@@ -425,12 +444,12 @@ public class DiscServiceImpl implements DiscService {
         if (current != DiscAppealStatus.PENDING) {
             throw new BusinessException("当前状态不允许处理: " + current.getText());
         }
-        // 数据权限：书记只能处理本院学生的申诉（写路径复核）
+        // 数据权限：书记只能处理本院学生的申诉（写路径复核；越权按"申诉不存在"404，H-15）
         StuStudent student = stuStudentService.findByIdAny(appeal.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + appeal.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
+        assertStudentInScope(userId, student.getClassId(), "申诉不存在: id=" + appealId);
 
         boolean maintain = Integer.valueOf(1).equals(dto.getResult());   // 1维持原决定 0撤销处分
         // 撤销处分：联动决定状态机 已生效→已解除（与 approveRemove 同款衔接）
@@ -448,6 +467,17 @@ public class DiscServiceImpl implements DiscService {
             }
             if (discDecisionMapper.updateStatusIf(decision.getId(), dCurrent.getCode(), DiscStatus.REMOVED.getCode()) == 0) {
                 throw new BusinessException("该处分决定已被处理，请刷新后重试");
+            }
+        } else {
+            // 【第 47 课 M-06】维持原决定分支必须校验决定状态：
+            //   决定若已被解除(2)（解除审批或另一次申诉撤销联动），再"维持"就是伪结论 → 400。
+            DiscDecision decision = discDecisionMapper.findById(appeal.getDecisionId());
+            if (decision == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "处分决定不存在: id=" + appeal.getDecisionId());
+            }
+            if (DiscStatus.of(decision.getStatus()) != DiscStatus.EFFECTIVE) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST,
+                        "该处分决定已变更，无法维持，请刷新后重试");
             }
         }
         // 申诉落处理结果（同表回填，带 status=0 前置条件做 CAS）+ 通知学生
@@ -550,9 +580,22 @@ public class DiscServiceImpl implements DiscService {
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
-    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界；与请假模块 assertApproverScope 同构） */
-    private void assertStudentInScope(Long userId, Long classId) {
+    /**
+     * 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界）。
+     *
+     * 【第 47 课 H-15 越权口径】功能权限（角色）不足仍 403；资源归属失败（本院/本班之外）
+     * 改为与"不存在"同文案的 404——不向越权者泄漏"资源存在但不属于你"。
+     *
+     * @param notFoundMessage 资源不存在时的文案，由调用方按业务对象传入（如"违纪事件不存在: id="）
+     */
+    private void assertStudentInScope(Long userId, Long classId, String notFoundMessage) {
         List<String> roles = sysUserService.findRoleCodes(userId);
+        boolean hasScopeRole = roles.contains("admin") || roles.contains("dean")
+                || roles.contains("secretary") || roles.contains("counselor");
+        if (!hasScopeRole) {
+            // 角色不符 = 缺少功能权限点 → 仍 403（资源归属失败才是 404）
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+        }
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
@@ -564,7 +607,7 @@ public class DiscServiceImpl implements DiscService {
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+        throw new BusinessException(ErrorCode.NOT_FOUND, notFoundMessage);
     }
 
     /** 查询数据范围：dean/书记本院 / 辅导员本班 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */

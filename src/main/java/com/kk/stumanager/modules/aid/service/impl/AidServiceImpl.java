@@ -36,6 +36,7 @@ import com.kk.stumanager.modules.system.service.SysDictDataService;
 import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -159,7 +160,7 @@ public class AidServiceImpl implements AidService {
 
         List<AidFundItemVO> records = list.stream().map(item -> {
             AidFundItemVO vo = AidFundItemVO.from(item);
-            vo.setStatusText(AidFundStatus.of(item.getStatus()).getText());
+            vo.setStatusText(AidFundStatus.textOf(item.getStatus()));   // M-25：脏码返回"未知"，不整页 500
             return vo;
         }).toList();
 
@@ -527,7 +528,7 @@ public class AidServiceImpl implements AidService {
             if (student == null) {
                 throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
             }
-            assertStudentInScope(userId, student.getClassId());
+            assertStudentInScope(userId, student.getId(), student.getClassId());
         } else {
             // 学生本人申请：档案由登录态推导，不信任前端 id——数据权限铁律
             student = stuStudentService.findByUserId(userId);
@@ -685,7 +686,14 @@ public class AidServiceImpl implements AidService {
 
         // ── ⑦ 落库并返回 ────────────────────────────────────────
         // aidApplicationMapper.insert(application)；return application.getId()
-        aidApplicationMapper.insert(application);
+        // 【H-05】⑤ 的预检是"先查后插"，并发下两个请求会同时通过预检 → 双插。
+        //   数据库唯一键（aid_application(student_id, fund_item_id)）是最终防线：
+        //   撞键抛 DuplicateKeyException，转成与预检同义的 400（而不是落成 500）。
+        try {
+            aidApplicationMapper.insert(application);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "你已申请过该项目，请勿重复提交");
+        }
         return application.getId();
     }
 
@@ -728,7 +736,7 @@ public class AidServiceImpl implements AidService {
         // 第 36 课：字典一次查全建 Map，循环内查 Map（原来逐行 dictText = 每行一次库往返）
         Map<String, String> levelLabels = dictLabels("difficulty_level");
         records.forEach(vo -> {
-            vo.setStatusText(AidDifficultyStatus.of(vo.getStatus()).getText());
+            vo.setStatusText(AidDifficultyStatus.textOf(vo.getStatus()));   // M-25：脏码返回"未知"
             if (vo.getLevel() != null) {
                 vo.setLevelText(levelLabels.getOrDefault(vo.getLevel(), vo.getLevel()));
             }
@@ -781,7 +789,7 @@ public class AidServiceImpl implements AidService {
         // 第 36 课：同上，字典一次查全建 Map（查不到兜底返回原编码）
         Map<String, String> diffLevelLabels = dictLabels("difficulty_level");
         records.forEach(vo -> {
-            vo.setStatusText(AidApplicationStatus.of(vo.getStatus()).getText());
+            vo.setStatusText(AidApplicationStatus.textOf(vo.getStatus()));   // M-25：脏码返回"未知"
             if (vo.getDifficultyLevel() != null) {
                 vo.setDifficultyLevelText(diffLevelLabels.getOrDefault(vo.getDifficultyLevel(), vo.getDifficultyLevel()));
             }
@@ -809,23 +817,30 @@ public class AidServiceImpl implements AidService {
 
         // ── ② 级别匹配 ──────────────────────────────────────────
         // reviewLevel==1 → requireRole(userId, "counselor", "一级评审由辅导员执行")
-        // reviewLevel==待 → requireRole(userId, "secretary", "二级评审由书记执行")
+        // reviewLevel==2 → requireRole(userId, "secretary", "二级评审由书记执行")
         // reviewLevel==3 → requireRole(userId, "dean", "三级评审由院长执行")
         // （dean 恒兜底——requireRole 内部处理）
         // if (dto.getReviewLevel() == 1) {
         //     requireRole(userId, "counselor", "一级评审由辅导员执行");
         // }
-        // if (dto.getReviewLevel() == 3) {
+        // if (dto.getReviewLevel() == 2) {
         //     requireRole(userId, "secretary", "二级评审由书记执行");
         // }
         // if (dto.getReviewLevel() == 3) {
         //     requireRole(userId, "dean", "三级评审由院长执行");
         // }
-        if (dto.getReviewLevel() == 1) {
+        // 【C-02 修正】原文第二、三个分支都写成 ==3，导致 2 级（学院审核）无角色闸、
+        //   3 级分支永远不可达——辅导员可越权执行学院审核。现按级别分别收敛：
+        //   1→辅导员、2→书记、3→院长；级别非法直接 400。
+        Integer reviewLevel = dto.getReviewLevel();
+        if (reviewLevel == null || reviewLevel < 1 || reviewLevel > 3) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "评审级别不合法: " + reviewLevel);
+        }
+        if (reviewLevel == 1) {
             requireRole(userId, "counselor", "一级评审由辅导员执行");
-        } else if (dto.getReviewLevel() == 3) {
+        } else if (reviewLevel == 2) {
             requireRole(userId, "secretary", "二级评审由书记执行");
-        } else if (dto.getReviewLevel() == 3) {
+        } else {
             requireRole(userId, "dean", "三级评审由院长执行");
         }
 
@@ -885,17 +900,17 @@ public class AidServiceImpl implements AidService {
         // ── ② 数据权限（写路径复核）────────────────────────────
         // StuStudent student = stuStudentService.findByIdAny(apply.getStudentId())
         // null → 404"学生档案不存在: id=" + apply.getStudentId()
-        // assertStudentInScope(userId, student.getClassId())
+        // assertStudentInScope(userId, student.getId(), student.getClassId())
         // StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         // if (student == null) {
         //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
         // }
-        // assertStudentInScope(userId, student.getClassId());
+        // assertStudentInScope(userId, student.getId(), student.getClassId());
         StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
+        assertStudentInScope(userId, student.getId(), student.getClassId());
 
         // ── ③ 计算下一状态 ──────────────────────────────────────
         // !pass → REJECTED
@@ -992,17 +1007,29 @@ public class AidServiceImpl implements AidService {
         // ── ② 数据权限 ──────────────────────────────────────────
         // StuStudent student = stuStudentService.findByIdAny(application.getStudentId())
         // null → 404"学生档案不存在: id=" + application.getStudentId()
-        // assertStudentInScope(userId, student.getClassId())
+        // assertStudentInScope(userId, student.getId(), student.getClassId())
         // StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
         // if (student == null) {
         //     throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + application.getStudentId());
         // }
-        // assertStudentInScope(userId, student.getClassId());
+        // assertStudentInScope(userId, student.getId(), student.getClassId());
         StuStudent student = stuStudentService.findByIdAny(application.getStudentId());
         if (student == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + application.getStudentId());
         }
-        assertStudentInScope(userId, student.getClassId());
+        assertStudentInScope(userId, student.getId(), student.getClassId());
+
+        // ── ②.5 项目必须已进入评审中（H-02）─────────────────────
+        // 此前从不校验 aid_fund_item.status：项目还在草稿/报名中（甚至已结束）也能审批占名额，
+        // 绕过了申请截止。审批前先读项目并断言"评审中（2）"，否则 400；项目不存在按 404 口径。
+        // 这里读一次供状态闸用；APPROVED 时仍走 findByIdForUpdate 加行锁做名额校验（第 ⑤ 步），不省。
+        AidFundItem item = aidFundItemMapper.findById(application.getFundItemId());
+        if (item == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + application.getFundItemId());
+        }
+        if (item.getStatus() == null || item.getStatus() != AidFundStatus.REVIEWING.getCode()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "项目未进入评审中，不能审批");
+        }
 
         // ── ③ 计算下一状态（三级逐级推进）───────────────────────
         // !pass → REJECTED
@@ -1074,8 +1101,13 @@ public class AidServiceImpl implements AidService {
             // 【第 36 课修正】先锁项目行再数名额：原来是"读-比较-写"，
             //   两个并发审定会各自读到 approved < quota 而双双通过 → 超发（注释里承诺的"不超发"落空）。
             //   SELECT ... FOR UPDATE 让同一项目的审定串行化：后到者在前者提交后重新计数，看到已满即拒。
-            AidFundItem item = aidFundItemMapper.findByIdForUpdate(application.getFundItemId());
-            if (item != null && item.getQuota() > 0) {
+            item = aidFundItemMapper.findByIdForUpdate(application.getFundItemId());
+            // 【H-06 修正】原来只有 item != null 才校验名额，null 直接放行（fail-open）——
+            // 项目被并发软删/删除时名额校验形同虚设。null 一律按"不存在"拒绝。
+            if (item == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + application.getFundItemId());
+            }
+            if (item.getQuota() > 0) {
                 long approved = aidApplicationMapper.countApprovedByFundItem(item.getId());
                 if (approved >= item.getQuota()) {
                     throw new BusinessException(ErrorCode.BAD_REQUEST, "该项目名额已满");
@@ -1171,8 +1203,12 @@ public class AidServiceImpl implements AidService {
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
-    /** 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 待） */
-    private void assertStudentInScope(Long userId, Long classId) {
+    /**
+     * 写路径数据范围复核：dean/书记本院 / 辅导员本班（dean 功能上兜底放行，数据同样以本院为界——需求 待）。
+     * 【H-15】跨院/非本人一律与"学生档案不存在"逐字一致地报 404（防存在性探测），不再返回 403；
+     * 学生档案 ID 一并传入，保证探测者无法从文案区分"不存在"与"越权"。
+     */
+    private void assertStudentInScope(Long userId, Long studentId, Long classId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
@@ -1185,7 +1221,7 @@ public class AidServiceImpl implements AidService {
         if (roles.contains("counselor")) {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
+        throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + studentId);
     }
 
     /** 读路径数据范围（认定查询）：dean/书记本院 / 辅导员本班 / 学生本人 */
@@ -1289,4 +1325,32 @@ public class AidServiceImpl implements AidService {
     private void notifyStudent(Long studentUserId, String title, String content) {
         sysMessageService.sendMessage(studentUserId, title, content);
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<AidFundItem> recycleAidFundItemPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = aidFundItemMapper.countRecycle();
+        List<AidFundItem> records = aidFundItemMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreAidFundItem(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (aidFundItemMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

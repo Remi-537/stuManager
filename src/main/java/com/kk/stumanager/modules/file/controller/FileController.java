@@ -58,19 +58,26 @@ public class FileController {
      *
      * 路径含斜杠（日期目录 2026/09/xxx.jpg），故用 {*stored} 通配变量捕获整段剩余路径。
      * 服务端只接受解析后仍落在 uploads 目录内的路径，越界一律 403。
+     * 响应统一加 X-Content-Type-Options: nosniff；图片 inline 预览，其余（pdf/doc/docx/xls/xlsx/zip）attachment 下载。
      *
      * @param stored 上传接口返回地址里 /file/view/ 之后的剩余路径（形如 2026/09/uuid.jpg，必填）
-     * @return 文件字节流（Content-Type 按扩展名推断，Content-Disposition inline 便于浏览器预览）；路径越界 code=403、文件不存在 code=404
+     * @return 文件字节流（Content-Type 按扩展名推断，图片 inline、非图片 attachment）；路径越界 code=403、文件不存在 code=404
      */
     @SaCheckLogin
     @GetMapping("/view/{*stored}")
     public ResponseEntity<byte[]> view(@PathVariable String stored, HttpServletRequest request) {
         log.info("用户[{}] 请求[查看文件 stored={}], IP地址为 {}", StpUtil.getLoginIdAsString(), stored, IPUtils.getClientIp(request));
         StoredFile file = fileService.load(stored);
+        String contentType = file.getContentType();
+        // 整改 M-27：图片保持 inline 预览；pdf/doc/docx/xls/xlsx/zip 等一律 attachment 强制下载，
+        // 避免浏览器把上传内容当页面/脚本执行；filename 用服务端生成的安全名（原始名不回显到响应头，防响应头注入）
+        boolean image = contentType != null && contentType.startsWith("image/");
+        String disposition = (image ? "inline" : "attachment") + "; filename=\"" + file.getName() + "\"";
         return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(file.getContentType()))
-                // inline：图片/pdf 浏览器直接预览；filename 用服务端生成的安全名（原始名不回显到响应头，防响应头注入）
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.getName() + "\"")
+                .contentType(MediaType.parseMediaType(contentType))
+                // nosniff：禁止浏览器按内容猜测 MIME 类型（整改 M-27）
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                 .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
                 .body(file.getContent());
     }

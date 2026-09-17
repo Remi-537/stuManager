@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 @Data
 public class Notice {
 
+    /** 主键 ID */
     private Long id;
 
     /** 标题（≤100 字） */
@@ -36,7 +37,9 @@ public class Notice {
     /** 最近一次发布时间（撤回不清空，留痕） */
     private LocalDateTime publishTime;
 
+    /** 逻辑删除：0正常 1已删除（回收站） */
     private Integer deleted;
 
+    /** 创建时间 */
     private LocalDateTime createTime;
 }

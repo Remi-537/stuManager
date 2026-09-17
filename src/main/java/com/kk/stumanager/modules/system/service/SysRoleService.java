@@ -4,6 +4,7 @@ import com.kk.stumanager.modules.system.dto.SysRoleCreate;
 import com.kk.stumanager.modules.system.entity.SysRole;
 
 import java.util.List;
+import com.kk.stumanager.common.result.PageResult;
 
 /**
  * 角色业务接口。
@@ -30,4 +31,11 @@ public interface SysRoleService {
 
     /** 某用户拥有的角色 */
     List<SysRole> findRolesByUserId(Long userId);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的记录 */
+    PageResult<SysRole> recyclePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restore(Long id);
+
 }

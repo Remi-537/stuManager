@@ -65,8 +65,9 @@ public class AuthController {
     public Result<SysUserVO> login(@RequestBody @Valid SysUserLogin dto, HttpServletRequest request) {
         String ip = IPUtils.getClientIp(request);
         log.info("{} 请求登录，IP地址为 {}", dto.getUsername(), ip);
-        sysUserService.login(dto);
-        SysUser user = sysUserService.findByUsername(dto.getUsername());
+        // 整改 C-01：login() 内部已按「用户名 或 学号/工号」双通道认证并返回实体；
+        // 旧实现此处又按 username 回查，用学号/工号登录时必然拿到 null → NPE → 500（且会话已建立）。
+        SysUser user = sysUserService.login(dto);
         SysUserVO userVO = SysUserVO.from(user);
         userVO.setRoles(sysUserService.findRoleCodes(user.getId()));
         userVO.setPerms(sysMenuService.findPermsByUserId(user.getId()));

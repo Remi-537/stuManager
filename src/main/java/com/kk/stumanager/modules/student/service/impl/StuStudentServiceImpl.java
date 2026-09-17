@@ -99,7 +99,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         // 越权防护：详情也必须过数据权限复核（不能只信前端传的 id）
-        assertVisible(vo.getUserId(), vo.getClassId());
+        assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
         // 详情同样脱敏（第 31 课整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
         vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
         vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
@@ -214,7 +214,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ① 先查（未删）+ 数据权限复核
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
-        assertVisible(vo.getUserId(), vo.getClassId());
+        assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
         // ② 班级存在性校验（若传了 classId，转班目标必须存在且未被软删）
         if (dto.getClassId() != null) {
             EduClass c = eduClassMapper.findByIdAny(dto.getClassId());
@@ -262,7 +262,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ① 404 兜底 + 数据权限复核（不能删别人范围的学生）
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
-        assertVisible(vo.getUserId(), vo.getClassId());
+        assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
         // ② 软删档案 + 停用账号（评审修复：档案软删后账号必须同步停用，防"已删学生"仍可登录）
         stuStudentMapper.softDeleteById(id);
         SysUserUpdate disable = new SysUserUpdate();
@@ -276,7 +276,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ① 用 findByIdAny（不过滤 deleted）+ 数据权限复核
         StuStudent s = stuStudentMapper.findByIdAny(id);
         if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
-        assertVisible(s.getUserId(), s.getClassId());
+        assertVisible(s.getId(), s.getUserId(), s.getClassId());
         // ② 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
         //    且学号被 uk_username/uk_user_no 唯一索引占用，必须一并删除才能复用）
         stuStudentMapper.hardDeleteById(id);
@@ -319,8 +319,13 @@ public class StuStudentServiceImpl implements StuStudentService {
         query.setUserId(uid);
     }
 
-    /** 越权防护：详情/编辑/删除前复核「这条记录是否在我的数据范围内」（不能只信前端传的 id） */
-    private void assertVisible(Long studentUserId, Long classId) {
+    /**
+     * 越权防护：详情/编辑/删除前复核「这条记录是否在我的数据范围内」（不能只信前端传的 id）。
+     *
+     * 整改 H-15：范围外与"学生不存在"逐字同口径 404——单资源跨院/非本人在调用方看来就是"不存在"，
+     * 403 会泄漏"这名学生存在但不属于你"的存在性信号（防探测）。角色/权限不足仍由权限注解或上层抛 403。
+     */
+    private void assertVisible(Long studentId, Long studentUserId, Long classId) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
@@ -331,16 +336,16 @@ public class StuStudentServiceImpl implements StuStudentService {
                 EduClass c = eduClassMapper.findByIdAny(classId);
                 if (c != null && myCollege != null && myCollege.equals(c.getCollegeId())) return;
             }
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + studentId);
         }
         if (roles.contains("counselor")) {
             // 辅导员：该生在我带的班级里才放行
             if (classId != null && eduClassMapper.findIdsByCounselorId(uid).contains(classId)) return;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + studentId);
         }
         // 学生本人：userId 相等才放行（Long 比较值用 equals，不能用 ==）
         if (studentUserId.equals(uid)) return;
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看或操作该学生");
+        throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + studentId);
     }
 
     // 身份证脱敏已抽到 common/utils/MaskUtils（第 31 课：脱敏规则统一一处，避免各模块各写一份）
@@ -476,4 +481,40 @@ public class StuStudentServiceImpl implements StuStudentService {
             default -> "在读";
         };
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<StuStudent> recycleStuStudentPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = stuStudentMapper.countRecycle();
+        List<StuStudent> records = stuStudentMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreStuStudent(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 档案侧 CAS 恢复：仅 deleted=1 可恢复
+        if (stuStudentMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+        // 【联动恢复】delete() 时是"软删档案 + 停用账号（status=1）"同事务；恢复档案必须把账号一并启用，
+        // 否则档案回到列表、学生却仍然登录不了（与 delete 口径严格对称）。
+        StuStudent s = stuStudentMapper.findByIdAny(id);
+        if (s != null && s.getUserId() != null) {
+            SysUserUpdate enable = new SysUserUpdate();
+            enable.setStatus(0);            // 0正常 / 1停用
+            sysUserService.update(s.getUserId(), enable);
+        }
+    }
+
 }

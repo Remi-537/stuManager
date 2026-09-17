@@ -6,6 +6,7 @@ import com.kk.stumanager.modules.activity.dto.ActivityQuery;
 import com.kk.stumanager.modules.activity.dto.SignupQuery;
 import com.kk.stumanager.modules.activity.vo.ActivityVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
+import com.kk.stumanager.modules.activity.entity.ActActivity;
 
 /**
  * 活动业务接口
@@ -99,4 +100,11 @@ public interface ActivityService {
      * @return 分页结果（每行带本人报名状态）
      */
     PageResult<ActivityVO> mySignups(ActivityQuery query);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的活动管理记录 */
+    PageResult<ActActivity> recycleActActivityPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreActActivity(Long id);
+
 }

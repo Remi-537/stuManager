@@ -27,4 +27,11 @@ public interface MediaPlatformService {
 
     /** 删除平台（软删；有作品引用时禁删，引导用"停用"） */
     void delete(Long id);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的媒体平台字典记录 */
+    PageResult<MediaPlatform> recycleMediaPlatformPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreMediaPlatform(Long id);
+
 }

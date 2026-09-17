@@ -45,6 +45,22 @@ public enum AidDifficultyStatus {
         throw new IllegalArgumentException("未知的困难认定状态码: " + code);
     }
 
+    /**
+     * 状态码 → 展示文案（列表翻译专用，M-25）。
+     * null 或未知脏码一律返回"未知"，绝不抛异常（避免脏状态整页 500）。
+     */
+    public static String textOf(Integer code) {
+        if (code == null) {
+            return "未知";
+        }
+        for (AidDifficultyStatus s : values()) {
+            if (s.code == code) {
+                return s.text;
+            }
+        }
+        return "未知";
+    }
+
     /** 转移表：待评议/待学院审核各两个出边（通过/不通过），已认定与未通过是终态 */
     private static final Map<AidDifficultyStatus, Set<AidDifficultyStatus>> ALLOWED = Map.of(
             PENDING_CLASS, Set.of(PENDING_COLLEGE, REJECTED),

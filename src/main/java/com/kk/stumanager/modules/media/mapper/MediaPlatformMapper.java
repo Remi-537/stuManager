@@ -5,6 +5,7 @@ import com.kk.stumanager.modules.media.entity.MediaPlatform;
 import org.apache.ibatis.annotations.Mapper;
 
 import java.util.List;
+import org.apache.ibatis.annotations.Param;
 
 /**
  * 媒体平台字典数据访问层（第 48 课）。手写 SQL，XML 在 resources/mapper/media/MediaPlatformMapper.xml。
@@ -32,4 +33,14 @@ public interface MediaPlatformMapper {
 
     /** 该平台上已登记的作品数（删除前引用校验：>0 不许删，只停不删） */
     long countArticlesByPlatformId(Long platformId);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<MediaPlatform> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

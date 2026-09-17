@@ -16,6 +16,7 @@ public interface DiscAppealMapper {
 
     DiscAppeal findById(Long id);
 
+    /** 该处分下最新一条申诉（单行映射；SQL 已 ORDER BY id DESC LIMIT 1，防 TooManyResults） */
     DiscAppeal findByDecisionId(Long decisionId);
 
     /** 处理申诉：状态 + 处理人/时间/意见回填 */

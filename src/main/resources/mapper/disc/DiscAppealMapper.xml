@@ -12,9 +12,14 @@
         FROM disc_appeal WHERE id = #{id}
     </select>
 
+    <!-- 该处分下的最新一条申诉（第 47 课 M-05）：
+         单行映射必须 ORDER BY id DESC LIMIT 1——否则并发/脏数据留下多行时
+         抛 TooManyResultsException（500），"重复提交"守卫直接失效。 -->
     <select id="findByDecisionId" resultType="DiscAppeal">
         SELECT id, decision_id, student_id, reason, status, handle_by, handle_time, remark, create_time
         FROM disc_appeal WHERE decision_id = #{decisionId}
+        ORDER BY id DESC
+        LIMIT 1
     </select>
 
     <!-- 处理申诉：状态 + 处理人/时间/意见回填（同表回填模式）

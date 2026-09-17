@@ -42,18 +42,37 @@ public interface PartyDevMaterialMapper {
     /**
      * 换图/改标题（动态 SET：只改传了的字段）。
      * 传了新图时审核字段整体重置回"待审核"——旧图的意见/痕迹不再对得上新图。
+     *
+     * @param guardPassed M-07 版本守卫：true（学生路径）时 SQL 附 AND audit_status&lt;&gt;1，
+     *                    堵住"读到未审→教师刚好审过→学生换图"的 TOCTOU；教师传 false 保留历史纠正能力。
      */
     int updateContent(@Param("id") Long id,
                       @Param("imageUrl") String imageUrl,
-                      @Param("title") String title);
+                      @Param("title") String title,
+                      @Param("guardPassed") boolean guardPassed);
 
-    /** 写审核结果：状态/意见/审核人/时间全量覆盖（重审=最近一次说了算） */
+    /**
+     * 写审核结果：状态/意见/审核人/时间全量覆盖（重审=最近一次说了算）。
+     * H-07 版本 CAS：expectedImageUrl 为教师审读时的 image_url，非 null 时 SQL 附
+     * AND image_url = expectedImageUrl；审读期间学生换图 → 影响 0 行 → Service 抛 400。
+     */
     int updateAudit(@Param("id") Long id,
                     @Param("auditStatus") Integer auditStatus,
                     @Param("auditOpinion") String auditOpinion,
                     @Param("auditBy") Long auditBy,
-                    @Param("auditTime") LocalDateTime auditTime);
+                    @Param("auditTime") LocalDateTime auditTime,
+                    @Param("expectedImageUrl") String expectedImageUrl);
 
     /** 软删除 */
     int softDelete(@Param("id") Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<PartyDevMaterial> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

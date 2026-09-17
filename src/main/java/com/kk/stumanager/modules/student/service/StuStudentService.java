@@ -64,4 +64,11 @@ public interface StuStudentService {
 
     /** 导出数据准备：按数据权限范围查询并转换成导出行模型（文件写出在 Controller 做——Service 不碰 HTTP） */
     List<StuStudentExport> buildExportRows(StuStudentQuery query);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的学生档案记录 */
+    PageResult<StuStudent> recycleStuStudentPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreStuStudent(Long id);
+
 }

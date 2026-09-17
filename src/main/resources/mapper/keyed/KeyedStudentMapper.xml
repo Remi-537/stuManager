@@ -39,6 +39,15 @@
         WHERE id = #{id} AND deleted = 0
     </select>
 
+    <!-- 追加跟踪记录前锁定主表行（FOR UPDATE，须在事务内调用）：防止"校验通过后被并发解除"仍能追加 -->
+    <select id="findByIdForUpdate" resultType="KeyedStudent">
+        SELECT id, student_id, class_id, college_id, category, level, reason,
+               status, resolve_reason, resolve_by, resolve_time, creator_id, deleted, create_time
+        FROM keyed_student
+        WHERE id = #{id} AND deleted = 0
+        FOR UPDATE
+    </select>
+
     <!-- 详情：JOIN 学生/账号/班级/学院/建档人/解除人 -->
     <select id="findDetailById" resultType="com.kk.stumanager.modules.keyed.vo.KeyedCaseDetailVO">
         SELECT k.id, k.student_id, s.name AS student_name, su.user_no AS student_no,
@@ -110,6 +119,20 @@
 
     <update id="updateDeleted">
         UPDATE keyed_student SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="KeyedStudent">
+        SELECT * FROM keyed_student WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM keyed_student WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE keyed_student SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
 </mapper>

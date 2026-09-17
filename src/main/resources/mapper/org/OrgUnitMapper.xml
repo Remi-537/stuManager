@@ -50,6 +50,12 @@
         UPDATE org_unit SET status = #{status} WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- M-16：状态流转（CAS），带 fromStatus 前置条件；0 行 = 已被并发处理 -->
+    <update id="updateStatusIf">
+        UPDATE org_unit SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
     <update id="softDeleteById">
         UPDATE org_unit SET deleted = 1 WHERE id = #{id}
     </update>
@@ -100,5 +106,19 @@
         WHERE deleted = 0 AND parent_id IN
         <foreach collection="parentIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
     </select>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="OrgUnit">
+        SELECT * FROM org_unit WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM org_unit WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE org_unit SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
 
 </mapper>

@@ -70,7 +70,7 @@ Get-ChildItem -Recurse -Path $javaRoot -Filter *Controller.java | Sort-Object Na
     $body = $text.Remove($dirMatch.Index, $dirMatch.Length)
     $base = [regex]::Match($text, '@RequestMapping\("(?<p>[^"]+)"\)').Groups['p'].Value
     $apis = @()
-    $rx = '(?s)(?<perm>(?m)^[ \t]*// 权限：(?<permtext>[^\r\n]*)\r?\n)?[ \t]*/\*\*(?<doc>.*?)\*/\s*(?<annos>(?:@[\w.]+(?:\([^)]*\))?\s*)*)public\s+[^;{=]*?\s+(?<mname>\w+)\s*\((?<params>.*?)\)\s*(?:throws\s+[^\{]*?)?\{'
+    $rx = '(?s)(?<perm>(?m)^[ \t]*// 权限：(?<permtext>[^\r\n]*)\r?\n(?:[ \t]*//[^\r\n]*\r?\n)*)?[ \t]*/\*\*(?<doc>(?:(?!/\*\*)[\s\S])*?)\*/\s*(?<annos>(?:@[\w.]+(?:\([^)]*\))?\s*)*)public\s+[^;{=]*?\s+(?<mname>\w+)\s*\((?<params>.*?)\)\s*(?:throws\s+[^\{]*?)?\{'
     foreach ($m in [regex]::Matches($body, $rx)) {
         if ($m.Groups['mname'].Value -eq $_.BaseName) { continue }          # 构造器
         $doc = $m.Groups['doc'].Value

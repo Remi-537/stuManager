@@ -12,6 +12,8 @@ import com.kk.stumanager.modules.party.vo.PartyProfileVO;
 import com.kk.stumanager.modules.party.vo.PartyStepDictVO;
 
 import java.util.List;
+import com.kk.stumanager.modules.party.entity.PartyProfile;
+import com.kk.stumanager.modules.party.entity.PartyDevMaterial;
 
 /**
  * 党团业务接口（第 49 课改造）。
@@ -72,4 +74,18 @@ public interface PartyService {
 
     /** 彻底删除档案（第 29 课整改 17） */
     void deleteProfileHard(Long id);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的党团档案记录 */
+    PageResult<PartyProfile> recyclePartyProfilePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restorePartyProfile(Long id);
+
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的党团档案记录 */
+    PageResult<PartyDevMaterial> recyclePartyDevMaterialPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restorePartyDevMaterial(Long id);
+
 }

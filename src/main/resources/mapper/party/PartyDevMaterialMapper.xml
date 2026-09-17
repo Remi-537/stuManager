@@ -55,7 +55,10 @@
         <if test="excludeId != null"> AND id &lt;&gt; #{excludeId}</if>
     </select>
 
-    <!-- 编辑：动态 SET 只改传了的字段；换图必然重置审核（旧图的意见/通过痕迹对新图无效） -->
+    <!-- 编辑：动态 SET 只改传了的字段；换图必然重置审核（旧图的意见/通过痕迹对新图无效）。
+         M-07：guardPassed=true（学生路径）时附 audit_status&lt;&gt;1 守卫，堵住"读到未审→教师刚好审过→
+         学生换图"的 TOCTOU——已通过审核的图片不能被静默撤销；教师（审核权限持有者）不传守卫，
+         历史纠正仍可改已过审材料。 -->
     <update id="updateContent">
         UPDATE party_dev_material
         <set>
@@ -68,18 +71,36 @@
             </if>
         </set>
         WHERE id = #{id} AND deleted = 0
+        <if test="guardPassed"> AND audit_status &lt;&gt; 1</if>
     </update>
 
-    <!-- 审核：全量覆盖（重审以最近一次为准）；opinion 可为 NULL（通过时清掉旧打回意见） -->
+    <!-- 审核：全量覆盖（重审以最近一次为准）；opinion 可为 NULL（通过时清掉旧打回意见）。
+         H-07 版本 CAS：expectedImageUrl=教师审读时那条材料的 image_url——审读期间学生换了图则 0 行，
+         Service 翻译成 400，绝不把意见写到学生刚换的新图上。 -->
     <update id="updateAudit">
         UPDATE party_dev_material
         SET audit_status = #{auditStatus}, audit_opinion = #{auditOpinion},
             audit_by = #{auditBy}, audit_time = #{auditTime}
         WHERE id = #{id} AND deleted = 0
+        <if test="expectedImageUrl != null"> AND image_url = #{expectedImageUrl}</if>
     </update>
 
     <update id="softDelete">
         UPDATE party_dev_material SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="PartyDevMaterial">
+        SELECT * FROM party_dev_material WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM party_dev_material WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE party_dev_material SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
 </mapper>

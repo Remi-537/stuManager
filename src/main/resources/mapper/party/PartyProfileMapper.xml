@@ -10,16 +10,19 @@
     </insert>
 
     <!-- 第 49 课流程筛选：cur = 按 currentStage/currentStageStatus 定位的那条流程行。
-         不传状态时默认停留行（进行中 0 / 已提交待审 1）；MAX(id) 子查询锁单行，
-         防旧版双击事故"幽灵 0 行"把档案 JOIN 翻倍。 -->
+         不传状态时默认停留行（进行中 0 / 已提交待审 1）；子查询锁单行，
+         防旧版双击事故"幽灵 0 行"把档案 JOIN 翻倍。
+         M-10：排序与 findCurrentByStudent / Service.latestActiveRow 统一为"stage 倒序、同阶段 id 倒序"，
+         不再用 MAX(id)——重复活跃行时列表与详情口径一致。 -->
     <sql id="curFlowJoin">
         LEFT JOIN party_process cur ON cur.id =
-            (SELECT MAX(p2.id) FROM party_process p2 WHERE p2.student_id = p.student_id
+            (SELECT p2.id FROM party_process p2 WHERE p2.student_id = p.student_id
             <if test="currentStage != null"> AND p2.stage = #{currentStage}</if>
             <choose>
                 <when test="currentStageStatus != null"> AND p2.stage_status = #{currentStageStatus}</when>
                 <otherwise> AND p2.stage_status IN (0, 1)</otherwise>
             </choose>
+            ORDER BY p2.stage DESC, p2.id DESC LIMIT 1
             )
     </sql>
 
@@ -98,6 +101,16 @@
         LIMIT 1
     </select>
 
+    <!-- F2/M-09 复活式重建入口：不限删除状态查 (student_id, profile_type)。
+         uk_student_type 不含 deleted，软删行仍占键——建档/递交前必须看到它，
+         命中 deleted=1 时走 restore 复用旧行 id，否则 insert 必撞唯一键 400（软删后永久死锁）。 -->
+    <select id="findByStudentAndTypeAny" resultType="PartyProfile">
+        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
+        FROM party_profile
+        WHERE student_id = #{studentId} AND profile_type = #{profileType}
+        LIMIT 1
+    </select>
+
     <!-- 一批学生某类型未删档案（分页"是否团员"批量判定，防 N+1） -->
     <select id="findByStudentIdsAndType" resultType="PartyProfile">
         SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
@@ -133,6 +146,14 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 软删档案复活（F2/M-09）：deleted=0 并覆盖身份/支部/备注；id/student_id/profile_type 不动，
+         旧档案名下的流程行与材料外键继续有效。复用旧行 id 是规避 uk_student_type 撞键的唯一办法。 -->
+    <update id="restore">
+        UPDATE party_profile
+        SET deleted = 0, person_type = #{personType}, branch_name = #{branchName}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
     <!-- 软删除 / 彻底删除（第 29 课整改 17） -->
     <update id="softDelete">
         UPDATE party_profile SET deleted = 1 WHERE id = #{id}
@@ -151,5 +172,19 @@
         WHERE deleted = 0 AND branch_name IS NOT NULL AND branch_name &lt;&gt; ''
         ORDER BY branch_name
     </select>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="PartyProfile">
+        SELECT * FROM party_profile WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM party_profile WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE party_profile SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
 
 </mapper>

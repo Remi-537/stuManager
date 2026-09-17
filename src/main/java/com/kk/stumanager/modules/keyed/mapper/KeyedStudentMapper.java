@@ -21,6 +21,9 @@ public interface KeyedStudentMapper {
     /** 按主键查询（未删除） */
     KeyedStudent findById(Long id);
 
+    /** 追加跟踪记录前锁定主表行（FOR UPDATE，须在事务内调用） */
+    KeyedStudent findByIdForUpdate(Long id);
+
     /** 详情（JOIN 学生/班级/学院/建档人/解除人） */
     KeyedCaseDetailVO findDetailById(Long id);
 
@@ -42,4 +45,14 @@ public interface KeyedStudentMapper {
 
     /** 软删除 */
     int updateDeleted(@Param("id") Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<KeyedStudent> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

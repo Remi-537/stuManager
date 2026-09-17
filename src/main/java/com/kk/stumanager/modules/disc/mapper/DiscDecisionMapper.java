@@ -42,9 +42,9 @@ public interface DiscDecisionMapper {
     /** 期满且未提醒的已生效决定（decision_date + valid_period 月 <= 截止日） */
     List<DiscDecision> findExpiredEffective(@Param("deadline") LocalDate deadline);
 
-    /** 标记已提醒（幂等去重：每天定时任务只提醒一次） */
+    /** 抢占"已提醒"标记（CAS：仅 expire_notified=0 时置 1）；返回 1 = 抢到，0 = 已被处理 */
     int updateExpireNotified(Long id);
 
-    /** 某学生"未解除"的处分数量（status 0决定中/1已生效；跨模块评奖资格校验用） */
+    /** 某学生"未解除且已生效"的处分数量（仅统计 status=1 已生效；跨模块评奖资格校验用） */
     long countActiveByStudent(@Param("studentId") Long studentId);
 }

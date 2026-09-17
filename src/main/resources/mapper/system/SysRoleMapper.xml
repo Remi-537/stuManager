@@ -65,4 +65,18 @@
         WHERE ur.user_id = #{userId} AND r.deleted = 0 ORDER BY r.sort ASC
     </select>
 
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="SysRole">
+        SELECT * FROM sys_role WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM sys_role WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE sys_role SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
+
 </mapper>

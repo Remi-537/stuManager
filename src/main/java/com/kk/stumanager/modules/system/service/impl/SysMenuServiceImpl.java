@@ -79,4 +79,14 @@ public class SysMenuServiceImpl implements SysMenuService {
     public List<SysMenu> findMenusByRoleId(Long roleId) {
         return sysMenuMapper.findMenusByRoleId(roleId);      // 转发（角色详情）
     }
+
+    @Override
+    public List<String> findPermsByUserIdAlive(Long userId) {
+        return sysMenuMapper.findPermsByUserIdAlive(userId);   // 整改 L-04：一次查询完成权限聚合 + 存活校验
+    }
+
+    @Override
+    public List<String> findRoleCodesByUserIdAlive(Long userId) {
+        return sysMenuMapper.findRoleCodesByUserIdAlive(userId); // 整改 L-04：一次查询完成角色聚合 + 存活校验
+    }
 }

@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.award.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -23,9 +24,10 @@ public class AwardReviewCreate {
     @Min(value = 1, message = "审核层级不合法")
     private Integer reviewLevel;
 
-    /** 审核结论（必填）：1通过 2驳回 */
+    /** 审核结论（必填）：1通过 2驳回（只有两档，补 @Max 防 3+ 脏码进 AwardReviewResult.of → 500） */
     @NotNull(message = "审核结论不能为空")
     @Min(value = 1, message = "审核结论不合法")
+    @Max(value = 2, message = "审核结论不合法")
     private Integer result;
 
     /** 审核意见（可空，最长 500 个字符；append-only 留痕） */

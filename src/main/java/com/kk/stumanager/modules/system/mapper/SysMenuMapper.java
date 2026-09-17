@@ -29,4 +29,13 @@ public interface SysMenuMapper {
 
     /** 查询某角色的菜单列表（角色详情用） */
     List<SysMenu> findMenusByRoleId(@Param("roleId") Long roleId);
+
+    /**
+     * 某用户的权限标识（整改 L-04）：把「用户是否存活」与「权限聚合」合成**一次查询**——
+     * JOIN sys_user 并过滤 deleted=0，已删/不存在用户天然返回空集，省掉原先的额外一次 findByIdAny。
+     */
+    List<String> findPermsByUserIdAlive(@Param("userId") Long userId);
+
+    /** 某用户的角色编码（整改 L-04）：同样合并「用户存活」校验，一次查询完成 */
+    List<String> findRoleCodesByUserIdAlive(@Param("userId") Long userId);
 }

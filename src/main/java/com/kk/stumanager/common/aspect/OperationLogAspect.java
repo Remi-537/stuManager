@@ -61,7 +61,7 @@ public class OperationLogAspect {
             result = pjp.proceed();                // ② 放行目标方法（真正的业务在这里执行）
             return result;
         } catch (Throwable e) {
-            errorMsg = e.getMessage();             // ③ 捕获异常：记原因，但必须继续抛给上层处理
+            errorMsg = sanitizeError(e);            // ③ 捕获异常：记「脱敏后」的原因，但必须继续抛给上层处理
             throw e;
         } finally {
             // ④ 无论成功失败都要落日志（finally 保证执行）
@@ -163,4 +163,16 @@ public class OperationLogAspect {
         if (text == null) return null;
         return text.length() > maxLen ? text.substring(0, maxLen) : text;
     }
+
+    /**
+     * 错误摘要脱敏（整改 M-32）：业务异常保留面向用户的文案；其余只记异常类名，
+     * 避免 SQL 片段 / 约束名 / 脏值落入 sys_oper_log.error_msg 后被 /system/operlog/page 读出。
+     */
+    private String sanitizeError(Throwable e) {
+        if (e instanceof com.kk.stumanager.common.exception.BusinessException) {
+            return e.getMessage();
+        }
+        return e.getClass().getSimpleName();
+    }
+
 }

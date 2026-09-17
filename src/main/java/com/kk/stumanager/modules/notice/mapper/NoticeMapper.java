@@ -38,5 +38,16 @@ public interface NoticeMapper {
                      @Param("toStatus") Integer toStatus,
                      @Param("publishTime") LocalDateTime publishTime);
 
-    int softDelete(@Param("id") Long id);
+    /** 删除草稿（CAS：status=0 前置；影响行数 0 = 已发布/已被并发处理） */
+    int softDeleteDraft(@Param("id") Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<Notice> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

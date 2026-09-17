@@ -7,6 +7,7 @@ import com.kk.stumanager.modules.media.dto.MediaArticleUpdate;
 import com.kk.stumanager.modules.media.vo.MediaArticleVO;
 
 import java.util.Map;
+import com.kk.stumanager.modules.media.entity.MediaArticle;
 
 /**
  * 宣传作品业务层（第 48 课）。
@@ -30,4 +31,11 @@ public interface MediaArticleService {
 
     /** 统计：按平台 + 按级别（数据范围同分页口径） */
     Map<String, Object> statistics();
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的学院宣传统计记录 */
+    PageResult<MediaArticle> recycleMediaArticlePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreMediaArticle(Long id);
+
 }

@@ -85,19 +85,34 @@
     </select>
 
     <!-- 编辑：只覆盖"可编辑字段"。
-         status / signup_count / publisher_id / college_id 都不在这里——
+         status / signup_count / publisher_id / college_id / capacity 都不在这里——
          状态走状态机、报名计数由报名接口维护、发布人一经确定不可改、
-         主办学院以创建时为准（第43课：跨院搬迁不是"编辑"该碰的事）。 -->
+         主办学院以创建时为准（第43课：跨院搬迁不是"编辑"该碰的事）、
+         名额只能由 updateCapacityIf 带前置条件原子收窄（H-19）。 -->
     <update id="update">
         UPDATE act_activity
         SET title = #{title}, category = #{category}, content = #{content}, location = #{location},
             start_time = #{startTime}, end_time = #{endTime}, signup_deadline = #{signupDeadline},
-            capacity = #{capacity}, remark = #{remark}
+            remark = #{remark}
         WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- ★ H-19：收窄名额的原子 UPDATE（判断 + 写入同一条 SQL，杜绝 TOCTOU）。
+         capacity = 0 = 不限名额直接放行；否则要求"已报人数 <= 新名额"。
+         返回 0 = 已报名人数已超过新名额（并发报名把 signup_count 顶了上去）。 -->
+    <update id="updateCapacityIf">
+        UPDATE act_activity SET capacity = #{capacity}
+        WHERE id = #{id} AND deleted = 0 AND (#{capacity} = 0 OR signup_count &lt;= #{capacity})
     </update>
 
     <update id="updateStatus">
         UPDATE act_activity SET status = #{status} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- M-16：状态推进（CAS），带 fromStatus 前置条件；0 行 = 已被并发处理 -->
+    <update id="updateStatusIf">
+        UPDATE act_activity SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
     <!-- ★ 本课重点 ①：原子占名额。
@@ -167,5 +182,19 @@
         SELECT status FROM act_signup
         WHERE activity_id = #{activityId} AND student_id = #{studentId} AND deleted = 0
     </select>
+
+
+    <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
+    <select id="findRecycle" resultType="ActActivity">
+        SELECT * FROM act_activity WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countRecycle" resultType="long">
+        SELECT COUNT(*) FROM act_activity WHERE deleted = 1
+    </select>
+
+    <update id="restoreById">
+        UPDATE act_activity SET deleted = 0 WHERE id = #{id} AND deleted = 1
+    </update>
 
 </mapper>

@@ -32,6 +32,7 @@ import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -176,10 +177,8 @@ public class CrisisServiceImpl implements CrisisService {
             incident.setCollegeId(me != null ? me.getCollegeId() : null);
         }
 
-        // ── ③ 事件编号：CJ + 日期 + 3 位流水（业务编号与主键分离）──────
+        // ── ③ 事件编号前缀：CJ + 日期 + 3 位流水（业务编号与主键分离）──
         String prefix = "CJ" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
-        long todayCount = crisisIncidentMapper.countByNoPrefix(prefix);
-        incident.setIncidentNo(prefix + String.format("%03d", todayCount + 1));
 
         // ── ④ 组装落库（状态由 SQL 写死 0 待处置；上报即存，无草稿）───
         incident.setIncidentType(dto.getIncidentType());
@@ -192,7 +191,22 @@ public class CrisisServiceImpl implements CrisisService {
         incident.setReporterId(userId);
         incident.setReportTime(LocalDateTime.now());
         incident.setCreateTime(LocalDateTime.now());
-        crisisIncidentMapper.insert(incident);
+
+        // 编号 count+1 非原子：并发上报可能撞 uk_incident_no，重新 count 后重试（最多 3 次），
+        // 仍冲突则 400 让用户重试，避免把唯一键冲突当 500 抛给前端。
+        for (int attempt = 1; ; attempt++) {
+            long todayCount = crisisIncidentMapper.countByNoPrefix(prefix);
+            incident.setIncidentNo(prefix + String.format("%03d", todayCount + 1));
+            try {
+                crisisIncidentMapper.insert(incident);
+                break;
+            } catch (DuplicateKeyException e) {
+                if (attempt > 3) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "编号生成冲突，请重试");
+                }
+                log.warn("事件编号[{}]冲突，第 {} 次重试", incident.getIncidentNo(), attempt);
+            }
+        }
         log.info("用户[{}] 上报危机事件[{}] 编号={} 等级={}", userId, incident.getId(),
                 incident.getIncidentNo(), levelText(dto.getIncidentLevel()));
 
@@ -227,8 +241,8 @@ public class CrisisServiceImpl implements CrisisService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor", "secretary"), "处置记录由辅导员/书记录入");
 
-        // ── ② 事件存在 + 数据范围复核 ──────────────────────────────
-        CrisisIncident incident = crisisIncidentMapper.findById(dto.getIncidentId());
+        // ── ② 事件存在 + 数据范围复核（FOR UPDATE 锁行，防校验后被并发处置）──
+        CrisisIncident incident = crisisIncidentMapper.findByIdForUpdate(dto.getIncidentId());
         if (incident == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在: id=" + dto.getIncidentId());
         }
@@ -255,7 +269,11 @@ public class CrisisServiceImpl implements CrisisService {
         // ── ⑤ 首次处置：状态自动推进 待处置 → 处置中 ────────────────
         // 【知识点】状态跟着事实走：有人开始处置了，状态就该变，别让用户再点一次"开始处置"。
         if (current == CrisisStatus.PENDING) {
-            crisisIncidentMapper.updateStatus(dto.getIncidentId(), CrisisStatus.HANDLING.getCode());
+            // 已持行锁仍走 CAS：0 行说明状态被并发改走，拒绝静默覆盖
+            if (crisisIncidentMapper.updateStatusIf(dto.getIncidentId(),
+                    CrisisStatus.PENDING.getCode(), CrisisStatus.HANDLING.getCode()) == 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "该事件已被处理，请刷新后重试");
+            }
         }
         return action.getId();
     }
@@ -336,7 +354,10 @@ public class CrisisServiceImpl implements CrisisService {
 
         // ── ④ 事件推进到终态：已复盘（已是终态则只改总结，不再重复流转）──
         if (current == CrisisStatus.HANDLED) {
-            crisisIncidentMapper.updateStatus(dto.getIncidentId(), CrisisStatus.REVIEWED.getCode());
+            if (crisisIncidentMapper.updateStatusIf(dto.getIncidentId(),
+                    CrisisStatus.HANDLED.getCode(), CrisisStatus.REVIEWED.getCode()) == 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "该事件已被处理，请刷新后重试");
+            }
         }
         log.info("用户[{}] 事件[{}] 复盘完成 summaryId={}", userId, dto.getIncidentId(), summary.getId());
         return summary.getId();
@@ -427,14 +448,16 @@ public class CrisisServiceImpl implements CrisisService {
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
             if (me.getCollegeId() != null && me.getCollegeId().equals(incident.getCollegeId())) return;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看/操作其他学院的危机事件");
+            // 跨院与"不存在"同口径 404（防探测）；角色不足才是 403（requireAnyRole 层）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在: id=" + incident.getId());
         }
         if (roles.contains("counselor")) {
             if (incident.getClassId() != null && classScopeOrNone(userId).contains(incident.getClassId())) return;
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看/操作其他班级的危机事件");
+            // 跨班与"不存在"同口径 404
+            throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在: id=" + incident.getId());
         }
-        // 学生及其他角色：危机模块完全不可见
-        throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看危机事件");
+        // 学生及其他无权限角色：与"不存在"同口径 404（角色闸在 requireAnyRole，那里才 403）
+        throw new BusinessException(ErrorCode.NOT_FOUND, "事件不存在: id=" + incident.getId());
     }
 
     /** 读路径数据范围：dean/书记本院、辅导员本班、其他角色空范围（恒查不到） */

@@ -27,6 +27,10 @@ public interface OrgUnitMapper {
     /** 状态流转（正常→已解散） */
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
+    /** 状态流转（CAS：仅当前状态 = fromStatus 时生效；返回 0 = 已被并发处理，M-16） */
+    int updateStatusIf(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,
+                       @Param("toStatus") Integer toStatus);
+
     /** 逻辑删除 */
     int softDeleteById(@Param("id") Long id);
 
@@ -51,4 +55,14 @@ public interface OrgUnitMapper {
 
     /** 批量取子组织 ID（学生会负责人管到下属部门） */
     List<Long> findChildUnitIds(@Param("parentIds") List<Long> parentIds);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<OrgUnit> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

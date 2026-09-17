@@ -10,9 +10,12 @@
         </foreach>
     </insert>
 
-    <!-- 重算前清旧（物理删除：计算是幂等"全量重算"，旧行无保留价值） -->
+    <!-- 重算前清旧（物理删除：计算是幂等"全量重算"，旧行无保留价值）。
+         H-14：带 status=draftStatus 前置——只清草稿行，已发布/已公示的终态行删不到；
+         并带 deleted=0（与读侧 findByScheme 同口径），调用方核对影响行数，
+         避免"读后删"的 TOCTOU 抹掉已发布成绩。 -->
     <delete id="deleteBySchemeId">
-        DELETE FROM assess_result WHERE scheme_id = #{schemeId}
+        DELETE FROM assess_result WHERE scheme_id = #{schemeId} AND status = #{draftStatus} AND deleted = 0
     </delete>
 
     <!-- 三表 JOIN 带出姓名/班级；数据范围条件 Service 拼好传入

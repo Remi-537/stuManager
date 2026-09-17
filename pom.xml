@@ -27,6 +27,7 @@
         <url/>
     </scm>
     <properties>
+        <spring.profiles.active>test</spring.profiles.active>
         <java.version>17</java.version>
     </properties>
     <dependencies>
@@ -156,6 +157,18 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!-- 测试隔离（整改 M-28）：默认激活 test profile，避免「不设 SPRING_PROFILES_ACTIVE 就直连开发库」。
+                 隔离库连接见 src/test/resources/application-test.yml；首次使用先跑 tools/init-test-db.ps1。
+                 临时连开发库：mvn test -Dspring.profiles.active=dev -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <spring.profiles.active>${spring.profiles.active}</spring.profiles.active>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

@@ -36,6 +36,7 @@ import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -47,8 +48,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 评奖评优业务实现（第 25 课 · 业务规则类模块）。
@@ -80,6 +83,7 @@ public class AwardServiceImpl implements AwardService {
     private final AssessService assessService;           // 跨模块：综测结果
     private final DiscService discService;               // 跨模块：未解除处分
     private final AidService aidService;                 // 跨模块：困难认定等级
+    private final SysMessageService sysMessageService;   // 第 47 课 H-18：评奖通知链（审核/获奖站内信）
 
     public AwardServiceImpl(AwardItemMapper awardItemMapper,
                             AwardApplicationMapper awardApplicationMapper,
@@ -90,7 +94,8 @@ public class AwardServiceImpl implements AwardService {
                             SysUserService sysUserService,
                             AssessService assessService,
                             DiscService discService,
-                            AidService aidService) {
+                            AidService aidService,
+                            SysMessageService sysMessageService) {
         this.awardItemMapper = awardItemMapper;
         this.awardApplicationMapper = awardApplicationMapper;
         this.awardReviewMapper = awardReviewMapper;
@@ -101,6 +106,7 @@ public class AwardServiceImpl implements AwardService {
         this.assessService = assessService;
         this.discService = discService;
         this.aidService = aidService;
+        this.sysMessageService = sysMessageService;
     }
 
     // ============================================================
@@ -308,7 +314,9 @@ public class AwardServiceImpl implements AwardService {
         requireAnyRole(userId, List.of("dean", "secretary"), "定名单由院长/书记操作");
 
         // ── ② 存在性 + 状态机校验（必须处于学院复审中(3)）──────────
-        AwardItem item = awardItemMapper.findById(id);
+        // 【第 47 课 H-03】用 SELECT ... FOR UPDATE 锁住奖项行：并发"定名单"在此串行化，
+        // 后到者拿到的是已推进后的状态，会被下面的状态机/CAS 拦下，不会重复落 award_result。
+        AwardItem item = awardItemMapper.findByIdForUpdate(id);
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + id);
         }
@@ -363,15 +371,63 @@ public class AwardServiceImpl implements AwardService {
         }
 
         // ── ⑦ 状态推进：先获奖者、再落选者（顺序铁律，反了全成未获奖）─
+        // 【第 47 课 H-04】获奖者批量置状态必须带 fromStatus=FINAL_PASS：
+        // 并发下已被别人改走状态的申请不会被二次覆盖；影响行数与获奖人数不符 → 400 回滚整单。
         List<Long> winnerIds = winners.stream().map(AwardApplication::getId).toList();
-        awardApplicationMapper.updateStatusByIds(winnerIds, AwardApplicationStatus.AWARDED.getCode());
+        if (!winnerIds.isEmpty()) {
+            int winnersUpdated = awardApplicationMapper.updateStatusByIds(winnerIds,
+                    AwardApplicationStatus.FINAL_PASS.getCode(),
+                    AwardApplicationStatus.AWARDED.getCode());
+            if (winnersUpdated != winnerIds.size()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "获奖名单已变更，请刷新后重试");
+            }
+        }
+        // 落选者：按"仍是候选态"批量改（获奖者已不在 fromStatus，不会误伤）
         awardApplicationMapper.updateStatusByItemAndStatus(id,
                 AwardApplicationStatus.FINAL_PASS.getCode(),
                 AwardApplicationStatus.NOT_AWARDED.getCode());
 
-        // ── ⑧ 奖项进公示（3 → 4）──────────────────────────────────
-        awardItemMapper.updateStatus(id, AwardItemStatus.PUBLICITY.getCode());
+        // ── ⑧ 奖项进公示（3 → 4；CAS，0 行说明已被并发处理）─────────
+        // 【第 47 课 H-03】用读取时的 status 作前置条件，并发定名单只有一个能推进奖项状态。
+        if (awardItemMapper.updateStatusIf(id, item.getStatus(),
+                AwardItemStatus.PUBLICITY.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
+
+        // ── ⑨ 通知链（第 47 课 H-18）：获奖者发"获奖公示"、落选者发"未获奖" ──
+        // 与业务同事务；学生没有登录账号（userId 为空）则跳过——绝不因 NOT NULL 打回滚主事务。
+        notifyPublicityResult(item.getItemName(), candidates, winnerIds);
         log.info("奖项[{}]定名单完成：候选 {} 人，获奖 {} 人", id, candidates.size(), winners.size());
+    }
+
+    /**
+     * 定名单通知链（第 47 课 H-18）：获奖者"获奖公示"、落选者"未获奖"。
+     *
+     * 批量查档案建 studentId → userId 索引（避免循环查库的 N+1）；
+     * userId 为空（档案未绑登录账号）直接跳过，不让站内信的 NOT NULL 约束把主事务打回滚。
+     */
+    private void notifyPublicityResult(String itemName, List<AwardApplication> candidates, List<Long> winnerIds) {
+        List<Long> studentIds = candidates.stream().map(AwardApplication::getStudentId).distinct().toList();
+        Map<Long, Long> userIdByStudent = new HashMap<>();
+        for (StuStudent s : stuStudentService.findByIds(studentIds)) {
+            if (s.getUserId() != null) {
+                userIdByStudent.put(s.getId(), s.getUserId());
+            }
+        }
+        Set<Long> winnerApplicationIds = new HashSet<>(winnerIds);
+        for (AwardApplication app : candidates) {
+            Long studentUserId = userIdByStudent.get(app.getStudentId());
+            if (studentUserId == null) {
+                continue;   // 无登录账号：跳过通知，不阻断业务
+            }
+            if (winnerApplicationIds.contains(app.getId())) {
+                sysMessageService.sendMessage(studentUserId, "获奖公示",
+                        "你申报的奖项「" + itemName + "」已进入公示，恭喜获奖。");
+            } else {
+                sysMessageService.sendMessage(studentUserId, "未获奖",
+                        "你申报的奖项「" + itemName + "」未获得名额，感谢参与。");
+            }
+        }
     }
 
     // ============================================================
@@ -401,8 +457,12 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "没有公示中的名单，请先开始公示");
         }
 
-        // ── ④ 奖项 4 → 5 已结束 ────────────────────────────────────
-        awardItemMapper.updateStatus(id, AwardItemStatus.FINISHED.getCode());
+        // ── ④ 奖项 4 → 5 已结束（CAS：带读取时的状态）───────────────
+        // 【第 47 课 H-03】并发"发文结束"只有一个能推进，0 行 → 400 回滚。
+        if (awardItemMapper.updateStatusIf(id, item.getStatus(),
+                AwardItemStatus.FINISHED.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
         log.info("用户[{}] 奖项[{}]发文结束 docNo={}", userId, id, docNo);
     }
 
@@ -662,6 +722,16 @@ public class AwardServiceImpl implements AwardService {
                 application.getStatus(), target.getCode()) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被审核，请刷新后重试");
         }
+
+        // ── ⑦ 通知链（第 47 课 H-18）：审核结论站内信通知学生 ─────────
+        // 与业务同事务；发送前判 userId 非空（档案未绑账号则跳过，不让 NOT NULL 打回滚主事务）。
+        if (student.getUserId() != null) {
+            boolean pass = result == AwardReviewResult.PASS;
+            sysMessageService.sendMessage(student.getUserId(),
+                    pass ? "评奖审核通过" : "评奖审核未通过",
+                    pass ? "你申报的奖项「" + item.getItemName() + "」已通过审核，进入候选名单。"
+                         : "你申报的奖项「" + item.getItemName() + "」未通过审核。");
+        }
         log.info("用户[{}] 审核申请[{}] 结论={} → {}",
                 userId, dto.getApplicationId(), result.getText(), target.getText());
     }
@@ -715,7 +785,10 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
                     "当前状态[" + current.getText() + "]不能流转为[" + target.getText() + "]");
         }
-        awardItemMapper.updateStatus(id, target.getCode());
+        // 【第 47 课 H-03】CAS：带读取时的状态做前置条件，并发流转只有一方生效（0 行 → 400）
+        if (awardItemMapper.updateStatusIf(id, current.getCode(), target.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
         log.info("用户[{}] {} id={}：{} → {}", userId, action, id, current.getText(), target.getText());
     }
 
@@ -897,4 +970,32 @@ public class AwardServiceImpl implements AwardService {
             return "未知";
         }
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<AwardItem> recycleAwardItemPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = awardItemMapper.countRecycle();
+        List<AwardItem> records = awardItemMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreAwardItem(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (awardItemMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

@@ -27,6 +27,7 @@ import com.kk.stumanager.modules.award.mapper.AwardResultMapper;
 import com.kk.stumanager.modules.award.vo.AwardItemVO;
 import com.kk.stumanager.modules.award.vo.AwardResultVO;
 import com.kk.stumanager.modules.disc.entity.DiscDecision;
+import com.kk.stumanager.modules.disc.entity.DiscStatus;
 import com.kk.stumanager.modules.disc.mapper.DiscDecisionMapper;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -239,7 +240,7 @@ class AwardServiceTest {
                 FAKE_SCHEME_ID, studentId, new BigDecimal(total), classRank, collegeRank, status);
     }
 
-    /** 造一条"未解除"的处分（status=0 决定中，同样算处分在身） */
+    /** 造一条"未解除且已生效"的处分（status=1；H-01 修正后只有已生效才拦评奖，"决定中"不拦） */
     private void insertActiveDiscipline(Long studentId) {
         DiscDecision d = new DiscDecision();
         d.setCaseId(0L);
@@ -251,6 +252,8 @@ class AwardServiceTest {
         d.setRemark("测试处分");
         d.setCreateTime(LocalDateTime.now());
         discDecisionMapper.insert(d);
+        // insert 把初始状态写死 0（决定中）；H-01 口径是"未解除且已生效"，这里显式推进到已生效(1)
+        discDecisionMapper.updateStatus(d.getId(), DiscStatus.EFFECTIVE.getCode());
     }
 
     /** 造一条"已认定"的困难认定（status=2） */

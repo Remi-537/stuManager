@@ -34,4 +34,22 @@
         WHERE rm.role_id = #{roleId} ORDER BY m.sort ASC
     </select>
 
+    <!-- 整改 L-04：权限聚合 + 用户存活校验合并为一次查询（JOIN sys_user 过滤 deleted=0）。
+         口径与原 findPermsByUserId 完全一致（角色软删/停用即失效），只是省掉了一次独立的存在性查询。 -->
+    <select id="findPermsByUserIdAlive" resultType="string">
+        SELECT DISTINCT m.perms FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 0
+        JOIN sys_role_menu rm ON rm.role_id = r.id
+        JOIN sys_menu m ON m.id = rm.menu_id
+        WHERE u.id = #{userId} AND u.deleted = 0 AND m.perms IS NOT NULL AND m.perms != ''
+    </select>
+
+    <!-- 整改 L-04：角色编码聚合 + 用户存活校验合并为一次查询（口径同 SysUserMapper.findRoleCodesByUserId） -->
+    <select id="findRoleCodesByUserIdAlive" resultType="string">
+        SELECT DISTINCT r.role_code FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0 AND r.status = 0
+        WHERE u.id = #{userId} AND u.deleted = 0
+    </select>
 </mapper>

@@ -42,15 +42,16 @@ import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.system.entity.SysRole;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -94,11 +95,13 @@ public class OrgServiceImpl implements OrgService {
     private final SysRoleService sysRoleService;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
+    private final SysMessageService sysMessageService;
 
     public OrgServiceImpl(OrgUnitMapper orgUnitMapper, OrgMemberMapper orgMemberMapper,
                           OrgMemberApplyMapper orgMemberApplyMapper, OrgApplyMapper orgApplyMapper,
                           SysUserService sysUserService, SysRoleService sysRoleService,
-                          StuStudentService stuStudentService, EduClassService eduClassService) {
+                          StuStudentService stuStudentService, EduClassService eduClassService,
+                          SysMessageService sysMessageService) {
         this.orgUnitMapper = orgUnitMapper;
         this.orgMemberMapper = orgMemberMapper;
         this.orgMemberApplyMapper = orgMemberApplyMapper;
@@ -107,6 +110,7 @@ public class OrgServiceImpl implements OrgService {
         this.sysRoleService = sysRoleService;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
+        this.sysMessageService = sysMessageService;
     }
 
     // =======================================================================
@@ -217,7 +221,15 @@ public class OrgServiceImpl implements OrgService {
         if (unit.getStatus() == OrgUnitStatus.DISSOLVED.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "组织已是解散状态");
         }
-        orgUnitMapper.updateStatus(id, OrgUnitStatus.DISSOLVED.getCode());
+        // M-19：有下级组织不允许直接解散（复用 deleteUnit 的同口径校验）
+        if (orgUnitMapper.countChildUnits(id) > 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "存在下级组织，请先处理下级组织");
+        }
+        // M-16：状态流转带 fromStatus 前置条件，0 行 = 已被并发解散
+        if (orgUnitMapper.updateStatusIf(id, OrgUnitStatus.NORMAL.getCode(),
+                OrgUnitStatus.DISSOLVED.getCode()) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+        }
         orgMemberMapper.dissolveMembers(id);
         log.info("组织[{}]已解散（管理端直接解散）", unit.getUnitCode());
     }
@@ -234,8 +246,9 @@ public class OrgServiceImpl implements OrgService {
         List<String> roles = currentRoles();
         if (!roles.contains("admin")) {
             if (COLLEGE_READ_ROLES.stream().anyMatch(roles::contains)) {
+                // H-15：跨院与"组织不存在"同口径 404（防 ID 探测），不再用 403 泄漏存在性
                 if (!myCollegeIdOrNone().equals(unit.getCollegeId())) {
-                    throw new BusinessException(ErrorCode.FORBIDDEN, "无权查看其他学院的组织成员");
+                    throw new BusinessException(ErrorCode.NOT_FOUND, "组织不存在: id=" + unitId);
                 }
             } else if (!managedUnitIdsByRoles(uid, MANAGE_ROLE_CODES).contains(unit.getId())) {
                 throw new BusinessException(ErrorCode.FORBIDDEN, "仅本组织管理身份可查看成员名单");
@@ -276,13 +289,19 @@ public class OrgServiceImpl implements OrgService {
         member.setStatus(OrgMemberStatus.ACTIVE.getCode());
         member.setRemark(dto.getRemark());
         member.setCreateTime(LocalDateTime.now());
-        if (existing != null) {
-            // 复籍：uk_unit_student 是无条件唯一键，已退出/已软删的历史行仍占着它——
-            // 直接 insert 会 DuplicateKeyException → 500（第 35 课审查发现的真 bug）
-            member.setId(existing.getId());
-            orgMemberMapper.revive(member);
-        } else {
-            orgMemberMapper.insert(member);
+        // H-17：并发重复入册会撞唯一键 uk_unit_student（"先查后插"不是并发保证）——
+        // 捕获唯一键冲突翻译成业务 400，别把 DuplicateKeyException 冒成 500
+        try {
+            if (existing != null) {
+                // 复籍：uk_unit_student 是无条件唯一键，已退出/已软删的历史行仍占着它——
+                // 直接 insert 会 DuplicateKeyException → 500（第 35 课审查发现的真 bug）
+                member.setId(existing.getId());
+                orgMemberMapper.revive(member);
+            } else {
+                orgMemberMapper.insert(member);
+            }
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已在本组织在册");
         }
         grantLeaderRoleIfNeeded(dto.getMemberRole(), student.getUserId());
         return member.getId();
@@ -460,6 +479,10 @@ public class OrgServiceImpl implements OrgService {
                     || target.getStatus() == OrgUnitStatus.DISSOLVED.getCode()) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "组织不存在或已解散，请驳回该申请");
             }
+            // M-19：有下级组织不允许解散（校验放审批 UPDATE 之前：失败整体回滚，申请单保持待审批）
+            if (orgUnitMapper.countChildUnits(target.getId()) > 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "存在下级组织，请先处理下级组织");
+            }
         }
         int updated = orgApplyMapper.updateApprove(id, StpUtil.getLoginIdAsLong(), null);
         if (updated == 0) {
@@ -467,9 +490,21 @@ public class OrgServiceImpl implements OrgService {
         }
         if (apply.getApplyType() == OrgApplyType.CREATE.getCode()) {
             createUnitFromApply(apply);
+            // H-18：审批结果站内通知申请人（无登录账号则跳过）
+            notifyStudent(apply.getApplicantStudentId(), "组织成立申请已通过",
+                    "你的组织成立申请（ID=" + apply.getId() + "，" + apply.getUnitName()
+                            + "）已通过，你已被设为该组织负责人。");
         } else {
-            orgUnitMapper.updateStatus(apply.getTargetUnitId(), OrgUnitStatus.DISSOLVED.getCode());
+            OrgUnit target = requireUnitExists(apply.getTargetUnitId());
+            // M-16：状态流转带 fromStatus 前置条件，0 行 = 已被并发解散
+            if (orgUnitMapper.updateStatusIf(target.getId(), OrgUnitStatus.NORMAL.getCode(),
+                    OrgUnitStatus.DISSOLVED.getCode()) == 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "该记录已被处理，请刷新后重试");
+            }
             orgMemberMapper.dissolveMembers(apply.getTargetUnitId());
+            // H-18：审批结果站内通知申请人（无登录账号则跳过）
+            notifyStudent(apply.getApplicantStudentId(), "组织解散申请已通过",
+                    "你的组织解散申请（ID=" + apply.getId() + "，" + apply.getUnitName() + "）已通过，组织已解散。");
         }
         log.info("组织申请[{}]已通过：type={} unitName={}", id, apply.getApplyType(), apply.getUnitName());
     }
@@ -490,6 +525,10 @@ public class OrgServiceImpl implements OrgService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被处理");
         }
+        // H-18：驳回结果也站内通知申请人（驳回意见随消息带回）
+        notifyStudent(apply.getApplicantStudentId(), "组织申请被驳回",
+                "你的组织" + OrgApplyType.textOf(apply.getApplyType()) + "申请（ID=" + apply.getId()
+                        + "）被驳回，意见：" + dto.getOpinion());
     }
 
     // =======================================================================
@@ -644,6 +683,15 @@ public class OrgServiceImpl implements OrgService {
                 grantLeaderRoleIfNeeded(apply.getTargetRole(), student.getUserId());
             }
         }
+        // H-18：审批结果站内通知申请人（无登录账号则跳过）
+        if (apply.getApplyType() == OrgMemberApplyType.JOIN.getCode()) {
+            notifyStudent(apply.getStudentId(), "入社申请已通过",
+                    "你的入社申请（ID=" + apply.getId() + "，" + unit.getUnitName() + "）已通过，你已成为该组织成员。");
+        } else {
+            notifyStudent(apply.getStudentId(), "任职申请已通过",
+                    "你的任职申请（ID=" + apply.getId() + "，" + unit.getUnitName() + "）已通过，身份："
+                            + OrgMemberRole.textOf(apply.getTargetRole()) + "。");
+        }
         log.info("入社/任职申请[{}]已通过 type={} unit={}", id, apply.getApplyType(), unit.getUnitName());
     }
 
@@ -664,6 +712,10 @@ public class OrgServiceImpl implements OrgService {
         if (updated == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请已被处理");
         }
+        // H-18：驳回结果站内通知申请人
+        notifyStudent(apply.getStudentId(), "入社/任职申请被驳回",
+                "你的" + OrgMemberApplyType.textOf(apply.getApplyType()) + "申请（ID=" + apply.getId()
+                        + "）被驳回，意见：" + dto.getOpinion());
     }
 
     // =======================================================================
@@ -750,7 +802,8 @@ public class OrgServiceImpl implements OrgService {
             if (myCollegeIdOrNone().equals(unit.getCollegeId())) {
                 return unit;
             }
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权管理其他学院的组织");
+            // H-15：跨院与"组织不存在"同口径 404（防 ID 探测）；角色不足才 403（见下方兜底）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "组织不存在: id=" + id);
         }
         if (managedUnitIdsByRoles(StpUtil.getLoginIdAsLong(), ADMIN_ROLE_CODES).contains(unit.getId())) {
             return unit;
@@ -765,10 +818,14 @@ public class OrgServiceImpl implements OrgService {
         if (roles.contains("admin")) {
             return unit;
         }
-        if (COLLEGE_WRITE_ROLES.stream().anyMatch(roles::contains)
-                && myCollegeIdOrNone().equals(unit.getCollegeId())) {
-            return unit;
+        if (COLLEGE_WRITE_ROLES.stream().anyMatch(roles::contains)) {
+            if (myCollegeIdOrNone().equals(unit.getCollegeId())) {
+                return unit;
+            }
+            // H-15：跨院与"组织不存在"同口径 404（防 ID 探测）
+            throw new BusinessException(ErrorCode.NOT_FOUND, "组织不存在: id=" + id);
         }
+        // 角色不足才是 403（与"是不是自己学院"无关）
         throw new BusinessException(ErrorCode.FORBIDDEN, "仅院级管理员可删除/解散组织");
     }
 
@@ -883,15 +940,30 @@ public class OrgServiceImpl implements OrgService {
             log.warn("角色[{}]不存在（lesson35 种子未执行），跳过授权", LEADER_ROLE_CODE);
             return;
         }
-        List<Long> targetIds = new ArrayList<>();
-        for (String c : codes) {
-            Long rid = byCode.get(c);
-            if (rid != null) {
-                targetIds.add(rid);
-            }
+        // M-18：只补插缺失的 club_leader（INSERT IGNORE），不再"全删再插"——
+        // 旧写法 assignRoles 先清空再插入，并发授权会把用户已有角色删掉
+        sysUserService.addRoleIfAbsent(userId, LEADER_ROLE_CODE);
+    }
+
+    /** H-18：站内通知学生（无登录账号则跳过，不阻断业务） */
+    private void notifyStudent(Long studentId, String title, String content) {
+        if (studentId == null) {
+            return;
         }
-        targetIds.add(clubLeaderRoleId);
-        sysUserService.assignRoles(userId, targetIds);
+        StuStudent student = stuStudentService.findByIdAny(studentId);
+        if (student == null || student.getUserId() == null) {
+            log.info("站内信跳过：学生[{}]无有效登录账号", studentId);
+            return;
+        }
+        sysMessageService.sendMessage(student.getUserId(), title, truncate500(content));
+    }
+
+    /** sys_message.content 是 VARCHAR(500)：超长会 1406 报错并回滚业务，发送前统一截断（H-18） */
+    private static String truncate500(String content) {
+        if (content == null || content.length() <= 500) {
+            return content;
+        }
+        return content.substring(0, 500);
     }
 
     /** 申请存在性（入社/任职申请） */
@@ -983,4 +1055,60 @@ public class OrgServiceImpl implements OrgService {
         vo.setTargetRoleText(vo.getTargetRole() == null ? null : OrgMemberRole.textOf(vo.getTargetRole()));
         vo.setStatusText(OrgApplyStatus.textOf(vo.getStatus()));
     }
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<OrgUnit> recycleOrgUnitPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = orgUnitMapper.countRecycle();
+        List<OrgUnit> records = orgUnitMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreOrgUnit(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (orgUnitMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
+
+    // ============================================================
+    // 管理员回收站：已软删数据查看与恢复
+    // ============================================================
+
+    @Override
+    public PageResult<OrgMember> recycleOrgMemberPage(int pageNum, int pageSize) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 10;
+        if (pageSize > 100) pageSize = 100;
+        long offset = (long) (pageNum - 1) * pageSize;
+        long total = orgMemberMapper.countRecycle();
+        List<OrgMember> records = orgMemberMapper.findRecycle(offset, pageSize);
+        return new PageResult<>(total, records);
+    }
+
+    @Override
+    @Transactional
+    public void restoreOrgMember(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
+        if (orgMemberMapper.restoreById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+    }
+
 }

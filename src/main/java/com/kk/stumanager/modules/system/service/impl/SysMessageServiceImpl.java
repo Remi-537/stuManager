@@ -68,9 +68,11 @@ public class SysMessageServiceImpl implements SysMessageService {
         if (message == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "消息不存在: id=" + id);
         }
-        // 归属校验：只能标自己的消息（越权防护）
+        // 归属校验：只能标自己的消息（越权防护）。
+        // 整改 M-20：他人消息与"消息不存在"逐字同口径返回 404——403 等于告诉调用方
+        // "这条消息存在但不属于你"，给出存在性探测信号；越权对调用方而言就是"不存在"。
         if (!userId.equals(message.getUserId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该消息");
+            throw new BusinessException(ErrorCode.NOT_FOUND, "消息不存在: id=" + id);
         }
         sysMessageMapper.markReadById(id);
     }

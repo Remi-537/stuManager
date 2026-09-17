@@ -76,7 +76,11 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
 (115, 104, '平台删除', 'F', NULL, 'media:platform:delete', 7);
 
 -- ⑤ 授权重排：先清 104~108 旧授权，再按新矩阵绑定（admin 全量兜底）
-DELETE FROM sys_role_menu WHERE menu_id IN (104, 106, 107, 108, 112, 115, 116, 117);
+-- 【整改 M-30】只删本授权矩阵内角色的行，保留其他（含管理员新建角色）的授权
+DELETE rm FROM sys_role_menu rm
+JOIN sys_role r ON r.id = rm.role_id
+WHERE rm.menu_id IN (104, 106, 107, 108, 112, 115, 116, 117)
+  AND r.role_code IN ('admin', 'dean', 'secretary', 'counselor', 'student', 'student_admin');
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r
 JOIN sys_menu m ON m.id IN (104, 106, 107, 108, 112, 115, 116, 117)

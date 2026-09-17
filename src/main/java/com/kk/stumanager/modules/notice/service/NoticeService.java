@@ -4,6 +4,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.notice.dto.NoticeCreate;
 import com.kk.stumanager.modules.notice.dto.NoticeQuery;
 import com.kk.stumanager.modules.notice.vo.NoticeVO;
+import com.kk.stumanager.modules.notice.entity.Notice;
 
 /**
  * 公告通知业务层（第 44 课⑥）。
@@ -30,4 +31,11 @@ public interface NoticeService {
 
     /** 删除公告：仅草稿/已撤回可删（CAS 前置：先撤回再删） */
     void delete(Long id);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的公告通知记录 */
+    PageResult<Notice> recycleNoticePage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreNotice(Long id);
+
 }

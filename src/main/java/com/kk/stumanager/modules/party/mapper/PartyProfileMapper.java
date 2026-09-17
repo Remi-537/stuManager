@@ -36,6 +36,21 @@ public interface PartyProfileMapper {
      */
     PartyProfile findByStudentAndType(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
 
+    /**
+     * F2/M-09 复活式重建入口：不限删除状态查 (studentId, profileType)。
+     * uk_student_type 不含 deleted，软删行仍占键——insert 前必须先看它，命中 deleted=1 时用 restore 复用旧 id。
+     */
+    PartyProfile findByStudentAndTypeAny(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
+
+    /**
+     * 软删档案复活（F2/M-09）：deleted=0 并覆盖身份/支部/备注，id/student_id/profile_type 不变。
+     * 与回收站 restoreById 的区别：这是业务侧"软删后重新申请"的复用重建，不是管理员恢复操作。
+     */
+    int restore(@Param("id") Long id,
+                @Param("personType") Integer personType,
+                @Param("branchName") String branchName,
+                @Param("remark") String remark);
+
     /** 一批学生的某类型未删档案（分页列表"是否团员"批量判定，防 N+1） */
     List<PartyProfile> findByStudentIdsAndType(@Param("studentIds") List<Long> studentIds,
                                                 @Param("profileType") Integer profileType);
@@ -51,4 +66,14 @@ public interface PartyProfileMapper {
 
     /** 彻底删除（第 29 课整改 17） */
     int hardDelete(Long id);
+
+    /** 回收站分页：只查已软删（deleted=1）记录 */
+    List<PartyProfile> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+
+    /** 回收站总数 */
+    long countRecycle();
+
+    /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
+    int restoreById(@Param("id") Long id);
+
 }

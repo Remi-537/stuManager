@@ -10,6 +10,7 @@ import com.kk.stumanager.modules.award.dto.AwardReviewCreate;
 import com.kk.stumanager.modules.award.vo.AwardApplicationVO;
 import com.kk.stumanager.modules.award.vo.AwardItemVO;
 import com.kk.stumanager.modules.award.vo.AwardResultVO;
+import com.kk.stumanager.modules.award.entity.AwardItem;
 
 /**
  * 评奖评优业务接口（第 25 课 · 业务规则类模块）。
@@ -76,4 +77,11 @@ public interface AwardService {
 
     /** 开始公示（结果 0→1，奖项级批量；同时写公示起止日期） */
     void resultPublicize(Long itemId);
+
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的奖项管理记录 */
+    PageResult<AwardItem> recycleAwardItemPage(int pageNum, int pageSize);
+
+    /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
+    void restoreAwardItem(Long id);
+
 }

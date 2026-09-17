@@ -185,4 +185,25 @@ public class GlobalExceptionHandler {
         log.error("系统异常", e);
         return Result.error(ErrorCode.ERROR);
     }
+
+    /**
+     * 数据完整性冲突（唯一键 / 非空 / 外键等）：一律翻译成 400，绝不落 500。
+     * 覆盖「并发重复申请撞唯一键」「枚举脏值写库」「必填列为空」等调用方可避免的冲突（整改 M-14 / H-16）。
+     */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public Result<Void> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
+        String detail = e.getMostSpecificCause() == null ? e.getMessage() : e.getMostSpecificCause().getMessage();
+        log.warn("数据完整性冲突: {}", detail);
+        return Result.error(ErrorCode.BAD_REQUEST.getCode(), "数据冲突或取值非法，请检查后重试");
+    }
+
+    /**
+     * 参数取值非法（如枚举 of() 收到脏值）：400 而不是 500（整改 M-14）。
+     */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Result<Void> handleIllegalArgument(IllegalArgumentException e) {
+        log.warn("参数取值非法: {}", e.getMessage());
+        return Result.error(ErrorCode.BAD_REQUEST.getCode(), "参数取值非法");
+    }
+
 }
