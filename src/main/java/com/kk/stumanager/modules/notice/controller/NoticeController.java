@@ -25,9 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 公告通知（教师发布院内公告，admin 可发全校公告；全员可读）。
- */
+/** 公告通知 */
+// 书记/院长发布本院公告，admin 可发全校公告；全员可读（学生只见已发布）。
 @Slf4j
 @Validated
 @RestController

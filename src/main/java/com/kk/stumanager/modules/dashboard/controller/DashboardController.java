@@ -13,9 +13,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 仪表盘（登录后首页：统计卡 + 待办 + 最新公告）。
- */
+/** 仪表盘 */
+// 登录后首页：统计卡 + 按角色口径的待办 + 最新公告。
 @Slf4j
 @Validated
 @RestController

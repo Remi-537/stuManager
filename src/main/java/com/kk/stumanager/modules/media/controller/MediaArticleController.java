@@ -29,9 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/**
- * 学院宣传统计（对外发布文章与视频的登记、计数和按平台、级别统计）。
- */
+/** 学院宣传统计 */
+// 对外发布的文章/视频登记、阅读点赞等计数，按平台与级别统计。
 @Slf4j
 @Validated
 @RestController

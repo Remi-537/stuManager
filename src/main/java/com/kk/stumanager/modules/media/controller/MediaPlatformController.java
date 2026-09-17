@@ -30,9 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * 媒体平台字典（宣传统计的平台维护：外媒、学校网站、微信原创等可随时增删）。
- */
+/** 媒体平台字典 */
+// 宣传统计的平台维护：外媒、学校网站、微信原创等渠道可随时增删（字典表非枚举）。
 @Slf4j
 @Validated
 @RestController
