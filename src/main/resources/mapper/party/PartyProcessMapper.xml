@@ -2,23 +2,26 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.party.mapper.PartyProcessMapper">
 
-    <!-- 第 17 课：流程 Mapper（SQL 已代建） -->
+    <!-- 第 49 课：流程 Mapper。状态机 0进行中 →1已提交待审 →2已通过已推进；打回 1→0。
+         全部状态迁移带期望值做 CAS（WHERE stage_status=期望），影响行数 0 = 并发已改 → Service 抛 400。 -->
 
+    <!-- 全列 INSERT（第 49 课修复）：complete_date/approver_id/opinion 必须入库——
+         旧列清单是 17 课手写的，缺列导致"存量归一 migrate"在测试里永远打不中（教训：insert 列集要跟实体字段核对） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO party_process (student_id, stage, stage_status, enter_date, create_time)
-        VALUES (#{studentId}, #{stage}, 0, #{enterDate}, #{createTime})
+        INSERT INTO party_process (student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time)
+        VALUES (#{studentId}, #{stage}, #{stageStatus}, #{enterDate}, #{completeDate}, #{approverId}, #{opinion}, #{createTime})
     </insert>
 
-    <!-- 某学生"进行中"的一行（理论上最多一行） -->
+    <!-- 停留行：进行中(0)或已提交待审(1)都算"当前阶段"——待审期间学生端仍要看到本阶段（只读） -->
     <select id="findCurrentByStudent" resultType="PartyProcess">
         SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
         FROM party_process
-        WHERE student_id = #{studentId} AND stage_status = 0
+        WHERE student_id = #{studentId} AND stage_status IN (0, 1)
         ORDER BY id DESC
         LIMIT 1
     </select>
 
-    <!-- 某学生全部流程行（id 正序 = 阶段时间线，留痕审计） -->
+    <!-- 某学生全部流程行（id 正序 = 阶段时间线，留痕审计 + 详情矩阵状态回填） -->
     <select id="findByStudent" resultType="PartyProcess">
         SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
         FROM party_process
@@ -26,15 +29,44 @@
         ORDER BY id ASC
     </select>
 
-    <!-- 完成当前行：回填完成字段 + 置已完成(1)
-         第 36 课：加 stage_status=0 前置条件做 CAS —— 否则双击"推进"会连着完成两个阶段
-         （第一次插入的下一阶段行立刻成为"进行中"，第二个请求又把它完成掉），末段可直达"正式党员"，
-         还会留下两行 stage_status=0 的幽灵阶段污染时间线。影响行数 0 = 已被推进过。 -->
-    <update id="updateComplete">
+    <!-- 一批学生全部流程行（分页批量推导） -->
+    <select id="findByStudentIds" resultType="PartyProcess">
+        SELECT id, student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time
+        FROM party_process
+        WHERE student_id IN
+        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+        ORDER BY id ASC
+    </select>
+
+    <!-- 提交审核 CAS：0→1。双击提交时第二次影响行数 0 →"已提交待审"400 -->
+    <update id="updateSubmit">
         UPDATE party_process
-        SET stage_status = 1, complete_date = #{completeDate},
-            approver_id = #{approverId}, opinion = #{opinion}
+        SET stage_status = 1
         WHERE id = #{id} AND stage_status = 0
+    </update>
+
+    <!-- 推进 CAS：1→2 + 回填完成三件套。前置要求"已提交待审"——未经学生提交不允许教师直接推进，
+         也杜绝了旧版双击连推两个阶段的事故（第一次插入的下一阶段行立刻成为进行中，又被第二击完成掉） -->
+    <update id="updateAdvance">
+        UPDATE party_process
+        SET stage_status = 2, complete_date = #{completeDate},
+            approver_id = #{approverId}, opinion = #{opinion}
+        WHERE id = #{id} AND stage_status = 1
+    </update>
+
+    <!-- 打回联动：材料被打回 → 该阶段回"进行中"让学生改。影响行数 0（阶段本就进行中/已推进）不算错 -->
+    <update id="revertToInProgress">
+        UPDATE party_process
+        SET stage_status = 0
+        WHERE student_id = #{studentId} AND stage = #{stage} AND stage_status = 1
+    </update>
+
+    <!-- 存量归一（幂等）：旧语义"1=已完成"必带 complete_date；新语义 1=待审不会带完成日期，
+         所以 WHERE 双条件能精确圈出旧行 → 2。重跑时旧行已是 2 不再命中。 -->
+    <update id="migrateLegacyCompleted">
+        UPDATE party_process
+        SET stage_status = 2
+        WHERE stage_status = 1 AND complete_date IS NOT NULL
     </update>
 
 </mapper>

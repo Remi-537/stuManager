@@ -19,7 +19,9 @@ const PAGES = [
   { path: '/#/approve', name: '请假审批', expect: '查询' },
   { path: '/#/disc', name: '违纪管理', expect: '查询' },
   { path: '/#/aid', name: '资助管理', expect: '资助项目' },
-  { path: '/#/party', name: '党团管理', expect: '查询' },
+  // 第 49 课：党团管理拆页——/party 只剩"党员管理"（入党流程档案），/league 是新的"团员管理"
+  { path: '/#/party', name: '党员管理', expect: '建党团档案' },
+  { path: '/#/league', name: '团员管理', expect: '团员档案与入党流程相互独立' },
   { path: '/#/assess', name: '综合素质测评', expect: '测评方案' },
   { path: '/#/award', name: '评奖评优', expect: '奖项管理' },
   { path: '/#/crisis', name: '危机处理', expect: '事件列表' },
@@ -50,7 +52,8 @@ test.describe('07 全模块页面巡检', () => {
 
   test('dean 访问业务模块全部可达', async ({ browser }) => {
     const { context, page } = await loginAs(browser, 'dean')
-    for (const path of ['/#/student', '/#/approve', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/crisis', '/#/org']) {
+    // 第 49 课：党团拆页 → 党员管理(/party) + 团员管理(/league)
+    for (const path of ['/#/student', '/#/approve', '/#/disc', '/#/aid', '/#/party', '/#/league', '/#/assess', '/#/award', '/#/crisis', '/#/org']) {
       await page.goto(path)
       await expect(page.locator('.main')).toBeVisible()
       await expect(page.locator('.el-message--error')).toHaveCount(0)
@@ -60,7 +63,8 @@ test.describe('07 全模块页面巡检', () => {
 
   test('student 访问学生端模块全部可达', async ({ browser }) => {
     const { context, page } = await loginAs(browser, 'student')
-    for (const path of ['/#/leave', '/#/disc', '/#/aid', '/#/party', '/#/assess', '/#/award', '/#/org', '/#/my-org', '/#/message']) {
+    // 第 49 课：旧 /#/party 学生视角下线 → 我的入党(/my-party) + 我的团员(/my-league)
+    for (const path of ['/#/leave', '/#/disc', '/#/aid', '/#/my-party', '/#/my-league', '/#/assess', '/#/award', '/#/org', '/#/my-org', '/#/message']) {
       await page.goto(path)
       await expect(page.locator('.main')).toBeVisible()
       await expect(page.locator('.el-message--error')).toHaveCount(0)

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.party.mapper.PartyDevStepMapper">
+
+    <!-- 第 49 课：入党发展步骤字典（39 步五大阶段，全局共享模板，只读） -->
+
+    <select id="findAllNotDeleted" resultType="PartyDevStep">
+        SELECT id, stage, step_name, sort_order, required, only_league, time_hint, deleted, create_time
+        FROM party_dev_step
+        WHERE deleted = 0
+        ORDER BY stage ASC, sort_order ASC
+    </select>
+
+    <!-- 材料登记的存在性闸：软删步骤查不到（404） -->
+    <select id="findById" resultType="PartyDevStep">
+        SELECT id, stage, step_name, sort_order, required, only_league, time_hint, deleted, create_time
+        FROM party_dev_step
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 打回联动反查阶段用：已软删的步骤字典行也要能查到（历史材料仍归属该步） -->
+    <select id="findByIdAny" resultType="PartyDevStep">
+        SELECT id, stage, step_name, sort_order, required, only_league, time_hint, deleted, create_time
+        FROM party_dev_step
+        WHERE id = #{id}
+    </select>
+
+</mapper>

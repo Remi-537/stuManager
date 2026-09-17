@@ -10,7 +10,11 @@
         <el-menu-item v-if="store.hasPerm('leave:approve') && !isStudent" index="/approve">✅ 请假审批</el-menu-item>
         <el-menu-item v-if="store.hasPerm('disc:case:list')" index="/disc">⚠️ {{ isStudent ? '我的违纪' : '违纪管理' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('aid:fund:list')" index="/aid">💰 资助管理</el-menu-item>
-        <el-menu-item v-if="store.hasPerm('party:profile:list')" index="/party">🚩 {{ isStudent ? '我的党团' : '党团管理' }}</el-menu-item>
+        <!-- 第 49 课：党团拆分——教师🚩党员管理/🟢团员管理，学生🚩我的入党/🟢我的团员 -->
+        <el-menu-item v-if="store.hasPerm('party:profile:list') && !isStudent" index="/party">🚩 党员管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('party:league:list') && !isStudent" index="/league">🟢 团员管理</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('party:my:develop') && isStudent" index="/my-party">🚩 我的入党</el-menu-item>
+        <el-menu-item v-if="store.hasPerm('party:my:league') && isStudent" index="/my-league">🟢 我的团员</el-menu-item>
         <el-menu-item v-if="store.hasPerm('assess:scheme:list')" :index="isStudent ? '/my-assess' : '/assess'">📊 {{ isStudent ? '我的综测' : '综合素质测评' }}</el-menu-item>
         <el-menu-item v-if="store.hasPerm('award:item:list')" index="/award">🏆 评奖评优</el-menu-item>
         <el-menu-item v-if="store.hasPerm('crisis:incident:list')" index="/crisis">🚨 危机处理</el-menu-item>
@@ -75,7 +79,7 @@ import { useUserStore } from '../stores/user'
 const router = useRouter()
 const store = useUserStore()
 
-// 学生视角（含学生管理员，第 29 课口径：学生管理员 = 学生）：菜单文案切换为"我的信息/我的违纪/我的党团/我的综测"
+// 学生视角（含学生管理员，第 29 课口径：学生管理员 = 学生）：菜单文案切换为"我的信息/我的违纪/我的入党/我的团员/我的综测"
 const isStudent = computed(() => store.roles.includes('student') || store.roles.includes('student_admin'))
 
 // 系统管理折叠组的显隐：只要持有任意一个子项权限就显示（一个都没有时不留空壳）

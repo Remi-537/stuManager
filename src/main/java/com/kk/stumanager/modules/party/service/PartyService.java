@@ -1,32 +1,70 @@
 package com.kk.stumanager.modules.party.service;
 
 import com.kk.stumanager.common.result.PageResult;
-import com.kk.stumanager.modules.party.dto.PartyAdvanceCreate;
+import com.kk.stumanager.modules.party.dto.PartyApplyCreate;
+import com.kk.stumanager.modules.party.dto.PartyMaterialAuditCreate;
+import com.kk.stumanager.modules.party.dto.PartyMaterialCreate;
+import com.kk.stumanager.modules.party.dto.PartyMaterialUpdate;
 import com.kk.stumanager.modules.party.dto.PartyProfileCreate;
 import com.kk.stumanager.modules.party.dto.PartyProfileQuery;
+import com.kk.stumanager.modules.party.vo.PartyDevelopDetailVO;
 import com.kk.stumanager.modules.party.vo.PartyProfileVO;
+import com.kk.stumanager.modules.party.vo.PartyStepDictVO;
 
 import java.util.List;
 
 /**
- * 党团业务接口（第 17 课）。
+ * 党团业务接口（第 49 课改造）。
  * 接口 = 能力契约：Controller 只认这里；Impl 负责兑现。
+ *
+ * 入党发展主线：递交申请（apply）→ 逐阶段传材料（material）→ 学生提交审核（submitStage）
+ * → 教师逐条审材料（auditMaterial，打回联动回"进行中"）→ 书记推进（advance）→ 阶段5推完即毕业。
  */
 public interface PartyService {
 
-    /** 建档（党团员档案 + 起始阶段行，同事务双写），返回档案 ID */
+    /** 建档（profileType=1 学生档案同事务初始化阶段1流程行；=2 禁止），返回档案 ID */
     Long createProfile(PartyProfileCreate dto);
 
-    /** 推进入党流程：完成当前阶段行 → 进入下一阶段（第 5 阶段完成联动档案为正式党员） */
-    void advance(Long profileId, PartyAdvanceCreate dto);
+    /** 推进入党流程：必答材料全审过才放行，当前阶段 CAS 1→2 并开下一阶段行（阶段5完成即毕业，不再开行）；无请求体 */
+    void advance(Long profileId);
 
-    /** 档案分页（dean/书记本院 / 辅导员本班 / 学生本人） */
+    /** 提交阶段审核：当前阶段必答步骤各有 ≥1 张材料才放行，CAS 0→1（学生本人或教师代提交） */
+    void submitStage(Long profileId);
+
+    /** 档案分页（dean/书记本院 / 辅导员本班 / 学生本人；VO 带推导身份与材料进度） */
     PageResult<PartyProfileVO> profilePage(PartyProfileQuery query);
 
-    /** 支部下拉选项（已存在的支部名称去重；第 29 课建档时选择支部用） */
+    /** 支部下拉选项（已存在的支部名称去重） */
     List<String> branchOptions();
 
-    /** 编辑档案（身份/支部/日期/备注；第 29 课整改 17） */
+    /** 发展步骤字典全量（stage+sort 升序） */
+    List<PartyStepDictVO> stepList();
+
+    /** 入党发展流程详情（院级范围闸：跨院/无权一律 404 防探测） */
+    PartyDevelopDetailVO developDetail(Long profileId);
+
+    /** 我的入党流程详情：无入党流程档案返回 null（前端据此显示"递交入党申请书"入口） */
+    PartyDevelopDetailVO myDevelop();
+
+    /** 我的团员档案：无团员档案返回 null */
+    PartyProfileVO myLeague();
+
+    /** 递交入党申请书：建档+阶段1流程行+申请书材料三步一体，返回档案 ID */
+    Long apply(PartyApplyCreate dto);
+
+    /** 上传发展材料（白名单/查重/限9/阶段权限闸），返回材料 ID */
+    Long addMaterial(PartyMaterialCreate dto);
+
+    /** 编辑发展材料（换图自动重置待审；学生限当前阶段未过审材料） */
+    void updateMaterial(Long id, PartyMaterialUpdate dto);
+
+    /** 软删除发展材料（学生限当前阶段未过审材料） */
+    void deleteMaterial(Long id);
+
+    /** 审核发展材料：打回必填意见；任一材料被打回 → 所属阶段 1→0 联动回"进行中" */
+    void auditMaterial(Long id, PartyMaterialAuditCreate dto);
+
+    /** 编辑档案（类型/支部/日期/备注；2 预备党员禁止；第 29 课整改 17） */
     void updateProfile(Long id, PartyProfileCreate dto);
 
     /** 软删除档案（第 29 课整改 17） */

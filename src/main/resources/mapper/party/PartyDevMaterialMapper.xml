@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.party.mapper.PartyDevMaterialMapper">
+
+    <!-- 第 49 课：入党发展材料（图片登记，一步多图 ≤9） -->
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO party_dev_material (profile_id, step_id, step_name, title, image_url,
+                                        audit_status, uploader_id, deleted, create_time)
+        VALUES (#{profileId}, #{stepId}, #{stepName}, #{title}, #{imageUrl},
+                0, #{uploaderId}, 0, #{createTime})
+    </insert>
+
+    <select id="findByIdAny" resultType="PartyDevMaterial">
+        SELECT id, profile_id, step_id, step_name, title, image_url,
+               audit_status, audit_by, audit_time, audit_opinion, uploader_id, deleted, create_time
+        FROM party_dev_material
+        WHERE id = #{id}
+    </select>
+
+    <!-- 批量取材料：详情矩阵/分页进度推导共用，软删材料天然出局 -->
+    <select id="findActiveByProfileIds" resultType="PartyDevMaterial">
+        SELECT id, profile_id, step_id, step_name, title, image_url,
+               audit_status, audit_by, audit_time, audit_opinion, uploader_id, deleted, create_time
+        FROM party_dev_material
+        WHERE deleted = 0
+          AND profile_id IN
+        <foreach collection="profileIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+        ORDER BY step_id ASC, id ASC
+    </select>
+
+    <!-- 响应模型查询：上传人/审核人姓名联表翻译（软删用户查不到姓名 → null，不影响材料本身出参） -->
+    <select id="findVOsByProfile" resultType="com.kk.stumanager.modules.party.vo.PartyMaterialVO">
+        SELECT m.id, m.step_id, m.step_name, m.title, m.image_url,
+               m.audit_status, m.audit_opinion,
+               up.real_name AS uploader_name, ua.real_name AS audit_by_name,
+               m.create_time AS upload_time
+        FROM party_dev_material m
+        LEFT JOIN sys_user up ON up.id = m.uploader_id
+        LEFT JOIN sys_user ua ON ua.id = m.audit_by
+        WHERE m.deleted = 0 AND m.profile_id = #{profileId}
+        ORDER BY m.step_id ASC, m.id ASC
+    </select>
+
+    <!-- 每步 ≤9 张上限闸 -->
+    <select id="countActiveByProfileStep" resultType="int">
+        SELECT COUNT(*) FROM party_dev_material
+        WHERE deleted = 0 AND profile_id = #{profileId} AND step_id = #{stepId}
+    </select>
+
+    <!-- 同档案同步骤图片查重：excludeId 供编辑场景把自己排除（换图时旧记录不算重复） -->
+    <select id="existsActiveByStepUrl" resultType="int">
+        SELECT COUNT(*) FROM party_dev_material
+        WHERE deleted = 0 AND profile_id = #{profileId} AND step_id = #{stepId} AND image_url = #{imageUrl}
+        <if test="excludeId != null"> AND id &lt;&gt; #{excludeId}</if>
+    </select>
+
+    <!-- 编辑：动态 SET 只改传了的字段；换图必然重置审核（旧图的意见/通过痕迹对新图无效） -->
+    <update id="updateContent">
+        UPDATE party_dev_material
+        <set>
+            <if test="imageUrl != null and imageUrl != ''">
+                image_url = #{imageUrl},
+                audit_status = 0, audit_by = NULL, audit_time = NULL, audit_opinion = NULL,
+            </if>
+            <if test="title != null and title != ''">
+                title = #{title},
+            </if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 审核：全量覆盖（重审以最近一次为准）；opinion 可为 NULL（通过时清掉旧打回意见） -->
+    <update id="updateAudit">
+        UPDATE party_dev_material
+        SET audit_status = #{auditStatus}, audit_opinion = #{auditOpinion},
+            audit_by = #{auditBy}, audit_time = #{auditTime}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE party_dev_material SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+</mapper>

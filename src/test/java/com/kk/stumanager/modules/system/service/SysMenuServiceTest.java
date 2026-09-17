@@ -38,7 +38,7 @@ class SysMenuServiceTest {
 
         // Assert：六大根目录齐全（系统管理 + 五个业务根）
         assertThat(roots).extracting(SysMenu::getMenuName)
-                .contains("系统管理", "请假管理", "违纪管理", "资助管理", "党团管理", "综合素质测评");
+                .contains("系统管理", "请假管理", "违纪管理", "资助管理", "党员管理", "综合素质测评");
         // 系统管理根下面挂着 C 级菜单（用户/角色/字典/参数/日志）
         SysMenu sysRoot = roots.stream()
                 .filter(r -> "系统管理".equals(r.getMenuName())).findFirst().orElseThrow();

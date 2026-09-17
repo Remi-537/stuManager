@@ -8,10 +8,11 @@ import java.time.LocalDateTime;
 /**
  * 党团档案响应模型
  *
- * 用于 GET /party/profile/page 分页列表项。
+ * 用于 GET /party/profile/page 分页列表项与 GET /party/my/league。
  *
  * 联表字段：studentName / className 联表带出；personName 取学生学籍姓名或教师账号姓名；
- * currentStage 取进行中流程的阶段。文案字段 personTypeText / profileTypeText / currentStageText 由 Service 用枚举翻译。
+ * currentStage 取进行中/待审的流程阶段。personTypeText / profileTypeText / currentStageText 由 Service 用枚举翻译。
+ * 第 49 课：列表"身份"列改用 derivedIdentityText（流程推导，单一事实源），stageProgressText 给材料进度小尾巴。
  */
 @Data
 public class PartyProfileVO {
@@ -34,13 +35,16 @@ public class PartyProfileVO {
     /** 学生姓名（保留兼容字段）；教师档案时为 null */
     private String studentName;
 
+    /** 学号（sys_user.user_no 主权，经 stu_student.user_id 联出）；教师档案或未绑账号时为 null */
+    private String studentNo;
+
     /** 班级名称；联表带出，教师档案或学生未分班时为 null */
     private String className;
 
-    /** 档案身份：1党员 2预备党员 3团员 */
+    /** 档案类型：1入党流程 3团员（2预备党员已废弃，仅存量数据出现） */
     private Integer profileType;
 
-    /** 档案身份文案（党员/预备党员/团员）；未回填时为 null */
+    /** 档案类型文案（入党流程/团员）；未回填时为 null */
     private String profileTypeText;
 
     /** 所在支部名称，如「计算机学院学生第一党支部」（可空） */
@@ -52,11 +56,26 @@ public class PartyProfileVO {
     /** 备注（可空） */
     private String remark;
 
-    /** 当前阶段：1入党申请人 2积极分子 3发展对象 4预备党员 5正式党员；无进行中流程行时为 null */
+    /** 当前阶段：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备教育考察转正 6正式党员；无进行中/待审阶段时为 null */
     private Integer currentStage;
 
-    /** 当前阶段文案（取值同 currentStage）；无进行中流程行时为 null */
+    /** 当前阶段文案（取值同 currentStage）；无进行中/待审阶段时为 null */
     private String currentStageText;
+
+    /** 当前进行中/待审阶段的状态：0进行中 1已提交待审；无进行中阶段时为 null */
+    private Integer currentStageStatus;
+
+    /** 入党流程档案是否已推到终态（正式党员）；团员/教师档案与未完成流程为 false */
+    private boolean finished;
+
+    /** 推导身份码：1入党申请人 2入党积极分子 3发展对象 4发展对象（接收审批中） 5预备党员 6正式党员 7团员 */
+    private Integer derivedIdentity;
+
+    /** 推导身份文案（列表"身份"列显示用；未推导时为 null） */
+    private String derivedIdentityText;
+
+    /** 当前阶段材料进度，如「已传3/应传9·待审2」；团员/教师档案或已毕业为 null */
+    private String stageProgressText;
 
     /** 创建时间 */
     private LocalDateTime createTime;

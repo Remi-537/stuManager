@@ -11,12 +11,12 @@ public class JasyptEncryptorTest {
     /**
      * 加密密钥（务必和 application.yml 中的 jasypt.encryptor.password 保持一致）
      */
-    private static final String PASSWORD = "your-secret-key";
+    private static final String PASSWORD = "mXfnJJWUJGEUYBq50cwt2SX46q73C36MNMXBU3YGV6s=";
 
     /**
      * 要加密的明文（比如数据库密码）
      */
-    private static final String PLAIN_TEXT = "your-database-password";
+    private static final String PLAIN_TEXT = "123456";
 
     /**
      * 🔥 使用 JDK 17 兼容的算法（无需额外安装 JCE 策略文件）

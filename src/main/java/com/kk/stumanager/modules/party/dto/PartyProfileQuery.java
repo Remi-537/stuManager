@@ -18,7 +18,7 @@ public class PartyProfileQuery {
     /** 关键字（可空，空 = 不限）：模糊匹配学生或教师姓名 */
     private String keyword;
 
-    /** 档案身份：1党员 2预备党员 3团员（可空，空 = 全部） */
+    /** 档案类型：1入党流程 3团员（可空，空 = 全部；党员管理页传 1、团员管理页传 3） */
     private Integer profileType;
 
     /** 人员类型：1教师 2学生（可空，空 = 全部） */
@@ -67,4 +67,12 @@ public class PartyProfileQuery {
 
     /** 班级筛选（可空，空 = 全部） */
     private Long filterClassId;
+
+    // ===== 前端流程筛选（第 49 课，前端写死参数名） =====
+
+    /** 当前阶段筛选：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备教育考察转正 6正式党员（可空，空 = 全部） */
+    private Integer currentStage;
+
+    /** 阶段状态筛选：0进行中 1已提交待审 2已通过已推进（可空，空 = 停留中(0/1)全部；与 currentStage 组合定位流程行） */
+    private Integer currentStageStatus;
 }

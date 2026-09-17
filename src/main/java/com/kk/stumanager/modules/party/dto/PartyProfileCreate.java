@@ -12,6 +12,7 @@ import lombok.Data;
  * 建档对象由 personType 区分：2 学生（必填 studentId，忽略 userId）、1 教师（必填 userId，忽略 studentId）。
  *
  * profileType 可空（null 时 Service 默认 3 团员）——建档场景多为新入学的团员，默认值替用户少填一项。
+ * 第 49 课：profileType 只允许 1入党流程 / 3团员；2预备党员已废弃（身份由流程阶段推导，传 2 → 400）。
  */
 @Data
 public class PartyProfileCreate {
@@ -27,9 +28,9 @@ public class PartyProfileCreate {
     /** 教师登录账号ID（personType=1 时必填，=2 时忽略） */
     private Long userId;
 
-    /** 档案身份：1党员 2预备党员 3团员（可空，默认 3 团员） */
-    @Min(value = 1, message = "档案身份只能为 1~3")
-    @Max(value = 3, message = "档案身份只能为 1~3")
+    /** 档案类型：1入党流程 3团员（可空，默认 3 团员；2预备党员已废弃禁止传入） */
+    @Min(value = 1, message = "档案类型只能为 1 或 3")
+    @Max(value = 3, message = "档案类型只能为 1 或 3")
     private Integer profileType;
 
     /** 所在支部名称（可空；最长 100 个字符） */
@@ -44,9 +45,10 @@ public class PartyProfileCreate {
     private String remark;
 
     /**
-     * 当前阶段：1入党申请人 2积极分子 3发展对象 4预备党员 5正式党员（可空，默认 1，补录可指定）
+     * 当前阶段：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备教育考察转正
+     * 6正式党员（可空，默认 1，补录可指定；仅学生入党流程档案生效）
      */
-    @Min(value = 1, message = "阶段只能为 1~5")
-    @Max(value = 5, message = "阶段只能为 1~5")
+    @Min(value = 1, message = "阶段只能为 1~6")
+    @Max(value = 6, message = "阶段只能为 1~6")
     private Integer currentStage;
 }

@@ -11,13 +11,6 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
-jasypt:
-  encryptor:
-    # 这是用于加密解密的密钥，务必妥善保管，切勿提交到代码仓库！
-    password: ${JASYPT_ENCRYPTOR_PASSWORD:your-secret-key}
-    # 如果你用的是较新版本的 Jasypt，可能需要指定算法
-    algorithm: PBEWITHHMACSHA512ANDAES_256
-    # iv-generator-classname: org.jasypt.iv.NoIvGenerator
 
 ############## Sa-Token 配置 (文档: https://sa-token.com) ##############
 sa-token:

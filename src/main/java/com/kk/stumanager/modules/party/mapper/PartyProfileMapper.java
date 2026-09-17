@@ -27,8 +27,18 @@ public interface PartyProfileMapper {
     /** 不限删除状态查询（建档去重/推进前校验用） */
     PartyProfile findByIdAny(Long id);
 
-    /** 转正联动：改档案身份为党员（@Param 双参数，XML 用 #{id}/#{profileType}） */
-    int updateType(@Param("id") Long id, @Param("profileType") Integer profileType);
+    /** 单档案详情（与分页同构的联表查询；"我的团员"卡片等单条回显用，软删查不到） */
+    PartyProfileVO findVOById(@Param("id") Long id);
+
+    /**
+     * 某学生某类型的未删档案（第 49 课双档案并存后，所有"有没有入党流程/团员身份"判断的唯一入口）。
+     * uk_student_type(student_id, profile_type) 保证最多一行。
+     */
+    PartyProfile findByStudentAndType(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
+
+    /** 一批学生的某类型未删档案（分页列表"是否团员"批量判定，防 N+1） */
+    List<PartyProfile> findByStudentIdsAndType(@Param("studentIds") List<Long> studentIds,
+                                                @Param("profileType") Integer profileType);
 
     /** 已存在的支部名称去重列表（第 29 课：建档时下拉选择支部） */
     List<String> findDistinctBranches();

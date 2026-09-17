@@ -9,22 +9,39 @@
         VALUES (#{studentId}, #{personType}, #{userId}, #{profileType}, #{branchName}, #{joinDate}, #{remark}, 0, #{createTime})
     </insert>
 
+    <!-- 第 49 课流程筛选：cur = 按 currentStage/currentStageStatus 定位的那条流程行。
+         不传状态时默认停留行（进行中 0 / 已提交待审 1）；MAX(id) 子查询锁单行，
+         防旧版双击事故"幽灵 0 行"把档案 JOIN 翻倍。 -->
+    <sql id="curFlowJoin">
+        LEFT JOIN party_process cur ON cur.id =
+            (SELECT MAX(p2.id) FROM party_process p2 WHERE p2.student_id = p.student_id
+            <if test="currentStage != null"> AND p2.stage = #{currentStage}</if>
+            <choose>
+                <when test="currentStageStatus != null"> AND p2.stage_status = #{currentStageStatus}</when>
+                <otherwise> AND p2.stage_status IN (0, 1)</otherwise>
+            </choose>
+            )
+    </sql>
+
     <!-- 分页：学生 JOIN stu_student，教师 JOIN sys_user；姓名/学院取两者之一（第 29 课整改 18） -->
     <select id="findByQuery" resultType="com.kk.stumanager.modules.party.vo.PartyProfileVO">
         SELECT p.id, p.student_id, p.person_type, p.user_id,
                COALESCE(s.name, u.real_name) AS person_name,
-               s.name AS student_name, cl.class_name,
+               s.name AS student_name, su.user_no AS student_no, cl.class_name,
                p.profile_type, p.branch_name, p.join_date, p.remark, p.create_time,
-               cur.stage AS current_stage
+               cur.stage AS current_stage, cur.stage_status AS current_stage_status
         FROM party_profile p
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
         LEFT JOIN sys_user u ON u.id = p.user_id
-        LEFT JOIN party_process cur ON cur.student_id = p.student_id AND cur.stage_status = 0
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        <include refid="curFlowJoin"/>
         <where>
             p.deleted = 0
             <if test="profileType != null"> AND p.profile_type = #{profileType}</if>
             <if test="personType != null"> AND p.person_type = #{personType}</if>
+            <!-- 流程筛选要求"确实有命中的流程行"；不传筛选时不加此约束（无流程档案照常列出） -->
+            <if test="currentStage != null or currentStageStatus != null"> AND cur.id IS NOT NULL</if>
             <if test="keyword != null and keyword != ''">
                 AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
             </if>
@@ -47,10 +64,13 @@
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
         LEFT JOIN sys_user u ON u.id = p.user_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        <include refid="curFlowJoin"/>
         <where>
             p.deleted = 0
             <if test="profileType != null"> AND p.profile_type = #{profileType}</if>
             <if test="personType != null"> AND p.person_type = #{personType}</if>
+            <if test="currentStage != null or currentStageStatus != null"> AND cur.id IS NOT NULL</if>
             <if test="keyword != null and keyword != ''">
                 AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.real_name LIKE CONCAT('%', #{keyword}, '%'))
             </if>
@@ -69,6 +89,39 @@
         SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
         FROM party_profile WHERE id = #{id}
     </select>
+
+    <!-- 第 49 课双档案并存：uk_student_type(student_id, profile_type) 下"有没有入党流程"的判重唯一入口 -->
+    <select id="findByStudentAndType" resultType="PartyProfile">
+        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
+        FROM party_profile
+        WHERE student_id = #{studentId} AND profile_type = #{profileType} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 一批学生某类型未删档案（分页"是否团员"批量判定，防 N+1） -->
+    <select id="findByStudentIdsAndType" resultType="PartyProfile">
+        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
+        FROM party_profile
+        WHERE deleted = 0 AND profile_type = #{profileType}
+          AND student_id IN
+        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </select>
+
+    <!-- 单档案回显（与分页 SELECT 同构；WHERE 限定未删；参数是裸 id，不能复用带筛选条件的 curFlowJoin 片段） -->
+    <select id="findVOById" resultType="com.kk.stumanager.modules.party.vo.PartyProfileVO">
+        SELECT p.id, p.student_id, p.person_type, p.user_id,
+               COALESCE(s.name, u.real_name) AS person_name,
+               s.name AS student_name, su.user_no AS student_no, cl.class_name,
+               p.profile_type, p.branch_name, p.join_date, p.remark, p.create_time,
+               cur.stage AS current_stage, cur.stage_status AS current_stage_status
+        FROM party_profile p
+        LEFT JOIN stu_student s ON s.id = p.student_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        LEFT JOIN sys_user u ON u.id = p.user_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        LEFT JOIN party_process cur ON cur.id =
+            (SELECT MAX(p2.id) FROM party_process p2 WHERE p2.student_id = p.student_id AND p2.stage_status IN (0, 1))
+        WHERE p.id = #{id} AND p.deleted = 0    </select>
 
     <!-- 编辑档案（第 29 课整改 17）：身份/支部/日期/备注可改 -->
     <update id="update">
@@ -89,10 +142,8 @@
         DELETE FROM party_profile WHERE id = #{id}
     </delete>
 
-    <!-- 转正联动：正式党员身份（code=1） -->
-    <update id="updateType">
-        UPDATE party_profile SET profile_type = #{profileType} WHERE id = #{id}
-    </update>
+    <!-- 第 49 课：删除 updateType 语句——身份不再落库翻转（转正=流程推到 5 完成，推导即得），
+         profile_type 只在建档/编辑时由用户显式设定 -->
 
     <!-- 支部下拉选项：已存在支部名称去重（第 29 课建档时选择支部用） -->
     <select id="findDistinctBranches" resultType="string">

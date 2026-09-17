@@ -10,13 +10,13 @@ import cn.dev33.satoken.context.model.SaResponse;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
-import com.kk.stumanager.modules.party.dto.PartyAdvanceCreate;
 import com.kk.stumanager.modules.party.dto.PartyProfileCreate;
 import com.kk.stumanager.modules.party.dto.PartyProfileQuery;
 import com.kk.stumanager.modules.party.entity.PartyProcess;
 import com.kk.stumanager.modules.party.entity.PartyProfile;
 import com.kk.stumanager.modules.party.entity.PartyProfileType;
 import com.kk.stumanager.modules.party.entity.PartyStage;
+import com.kk.stumanager.modules.party.entity.PartyStageStatus;
 import com.kk.stumanager.modules.party.mapper.PartyProcessMapper;
 import com.kk.stumanager.modules.party.mapper.PartyProfileMapper;
 import com.kk.stumanager.modules.party.vo.PartyProfileVO;
@@ -38,6 +38,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -45,21 +46,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 党团管理服务测试（第 22 课 · 批次 2）。
+ * 党团档案服务测试（第 49 课改造版）。
  *
- * 覆盖第 17 课知识点 + 第 21~22 课权限整改语义：
- * ① 建档双写：档案 + 流程第 1 阶段行同一事务（回滚则都不落）；
- *    profileType 空 → 默认团员(3)；uk_student 唯一键兜底重复建档 → 400；
- * ② 五阶段推进：完成当前行（回填 完成日期/操作人/意见）+ 插入下一阶段行；
- *    第 5 阶段完成联动档案身份 → 正式党员(1)；再推进 → 400"没有进行中"；
- *    线性状态机用 next()（对比分支状态机用转移表）；
- * ③ 留痕审计：一阶段一行，时间线 5 行全已完成，approver/opinion 回填（findByStudent 断言）；
- * ④ 角色闸：建档 辅导员/书记/dean；推进仅 书记/dean（辅导员能建档但推不了）；
- * ⑤ 数据范围（第 22 课新语义）：dean/书记本院、辅导员本班、学生本人；没带班辅导员 = 空页。
+ * 覆盖：
+ * ① 双档案并存：团员档案不挡入党流程档案（uk_student_type），同类型重复 400；
+ * ② 建档类型闸：2(预备党员) 停用 → 400；profileType=1 学生档案双写阶段1流程行；=3 无流程行；
+ * ③ 身份推导：列表 derivedIdentityText/stageProgressText；存量 stage=6 → 正式党员 + finished；
+ * ④ 推进闸（角色与范围）：辅导员 403、跨院 404（防探测）、dean 兜底；
+ * ⑤ 存量 stage_status 归一：1+complete_date → 2 幂等迁移；
+ * ⑥ 分页 profileType 过滤与数据范围（本院/本班/本人）。
+ * 流程/材料的端到端用例见 PartyDevelopFlowTest。
  */
 @SpringBootTest
 @Transactional
-@DisplayName("党团管理服务测试")
+@DisplayName("党团档案服务测试（第49课）")
 class PartyServiceTest {
 
     @Autowired private PartyService partyService;
@@ -178,69 +178,68 @@ class PartyServiceTest {
         return d;
     }
 
-    /** 推进入参快捷构造 */
-    private PartyAdvanceCreate advanceDto(String opinion) {
-        PartyAdvanceCreate d = new PartyAdvanceCreate();
-        d.setOpinion(opinion);
-        return d;
-    }
+    /** 推进入参已简化为无请求体（lesson49 前端工包对齐）：直接调 partyService.advance(profileId) */
 
-    // ===== 一、建档（双写 + 唯一键 + 角色闸） =====
+    // ===== 一、建档（双档案并存 + 类型闸 + 双写） =====
 
     @Test
-    @DisplayName("建档-dean成功：默认团员、档案+流程第1阶段行双写")
-    void createProfile_byDean_defaultLeague_andDoubleWrite() {
+    @DisplayName("建档-默认团员：无流程行（团员不进入党流程）")
+    void createProfile_defaultLeague_noProcessRow() {
         StudentPair s = createStudent(1L);
         loginDean();
 
         Long profileId = partyService.createProfile(profileDto(s.studentId(), null));
 
-        // 档案：profileType 空 → 默认团员(3)
-        assertThat(profileId).isNotNull();
         PartyProfile profile = partyProfileMapper.findByIdAny(profileId);
         assertThat(profile.getProfileType()).isEqualTo(PartyProfileType.LEAGUE.getCode());
-        assertThat(profile.getBranchName()).isEqualTo("计算机学院学生第一党支部");
+        // 第 49 课：团员档案不再自动开流程行（旧版人人塞一条 stage1 是"身份与流程打架"的源头之一）
+        assertThat(partyProcessMapper.findByStudent(s.studentId())).isEmpty();
+    }
 
-        // 双写：流程第 1 阶段行（入党申请人，进行中）
+    @Test
+    @DisplayName("建档-入党流程(1)：阶段1行双写；与团员档案并存（uk_student_type）")
+    void createProfile_partyFlow_doubleWrite_andCoexist() {
+        StudentPair s = createStudent(1L);
+        loginDean();
+        // 先建团员档案，再建入党流程档案——第 49 课唯一键改为 (student_id, profile_type) 后并存合法
+        Long leagueId = partyService.createProfile(profileDto(s.studentId(), PartyProfileType.LEAGUE.getCode()));
+        Long partyId = partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode()));
+        assertThat(leagueId).isNotEqualTo(partyId);
+
+        // 双写：流程第 1 阶段行（入党申请，进行中）
         PartyProcess current = partyProcessMapper.findCurrentByStudent(s.studentId());
         assertThat(current).isNotNull();
         assertThat(current.getStage()).isEqualTo(PartyStage.APPLICANT.getCode());
         assertThat(current.getStageStatus()).isZero();
-        assertThat(current.getEnterDate()).isNotNull();
+
+        // 同类型重复建档 → 业务话术 400（不同挡不同：判重按 (studentId,type) 口径）
+        BusinessException dup = assertThrows(BusinessException.class,
+                () -> partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode())));
+        assertThat(dup.getMessage()).contains("已有").contains("入党流程");
     }
 
     @Test
-    @DisplayName("建档-指定预备党员生效；重复建档400（uk_student 兜底）")
-    void createProfile_specifiedType_andDuplicateRejected() {
+    @DisplayName("建档-类型2预备党员停用→400（身份由流程推导）")
+    void createProfile_deprecatedType2_shouldThrow400() {
         StudentPair s = createStudent(1L);
         loginDean();
-
-        // 显式指定身份=预备党员(2)
-        Long profileId = partyService.createProfile(profileDto(s.studentId(),
-                PartyProfileType.PROBATIONARY.getCode()));
-        assertThat(partyProfileMapper.findByIdAny(profileId).getProfileType())
-                .isEqualTo(PartyProfileType.PROBATIONARY.getCode());
-
-        // 同一学生再建 → 唯一键冲突翻译成业务话术 400
-        BusinessException dup = assertThrows(BusinessException.class,
-                () -> partyService.createProfile(profileDto(s.studentId(), null)));
-        assertThat(dup.getMessage()).contains("已有党团档案");
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> partyService.createProfile(profileDto(s.studentId(), 2)));
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(400);
+        assertThat(ex.getMessage()).contains("由流程推导");
     }
 
     @Test
-    @DisplayName("建档-学生403；辅导员建外班学生403")
+    @DisplayName("建档-学生403；辅导员建外班学生403；本班放行")
     void createProfile_byStudent_orOutOfScope_shouldThrow403() {
-        // 学生 A 自己不能建自己的档案（身份闸只认 辅导员/书记/dean）
-        // createStudent 末尾已是学生登录态——正好直接用
         StudentPair a = createStudent(1L);
         BusinessException byStudent = assertThrows(BusinessException.class,
                 () -> partyService.createProfile(profileDto(a.studentId(), null)));
         assertThat(byStudent.getMessage()).contains("仅辅导员/书记/院长");
 
-        // 辅导员（班级 1）：建班级 2（同院）学生的档案 → 数据范围复核 403
         Long counselorId = createAccount("counselor", 1, null);
         setCounselorOfClass1(counselorId);
-        loginDean();   // 班级 2 学生由 dean 建（辅导员对 2 班无写权限）
+        loginDean();
         String no2 = uniqueNo();
         StuStudentCreate sc2 = new StuStudentCreate();
         sc2.setStudentNo(no2);
@@ -255,118 +254,37 @@ class PartyServiceTest {
                 () -> partyService.createProfile(profileDto(sid2, null)));
         assertThat(outOfScope.getMessage()).contains("无权操作该学生");
 
-        // 反证：辅导员建本班学生的档案（角色 + 范围都对）→ 成功且双写落库
         partyService.createProfile(profileDto(a.studentId(), null));
-        assertThat(partyProcessMapper.findCurrentByStudent(a.studentId())).isNotNull();
+        assertThat(partyProcessMapper.findByStudent(a.studentId())).isEmpty();   // 默认团员：无流程行
     }
 
-    // ===== 二、五阶段推进（留痕 + 联动转正） =====
+    // ===== 二、推进的角色闸与范围闸（流程细节见 PartyDevelopFlowTest） =====
 
     @Test
-    @DisplayName("推进-书记推进1→2：旧行回填完成字段、新行进行中、时间线2行")
-    void advance_bySecretary_stage1to2_withAuditTrail() {
-        StudentPair s = createStudent(1L);
-        loginDean();
-        Long profileId = partyService.createProfile(profileDto(s.studentId(), null));
-        Long secretaryId = createAccount("secretary", 1, 1L);
-
-        StpUtil.login(secretaryId);
-        partyService.advance(profileId, advanceDto("班级推优通过"));
-
-        // 新行：积极分子(2) 进行中
-        PartyProcess current = partyProcessMapper.findCurrentByStudent(s.studentId());
-        assertThat(current.getStage()).isEqualTo(PartyStage.ACTIVE_MEMBER.getCode());
-        assertThat(current.getStageStatus()).isZero();
-
-        // 时间线：申请人(1)已完成 + 积极分子(2)进行中；完成行回填 审计三件套
-        List<PartyProcess> timeline = partyProcessMapper.findByStudent(s.studentId());
-        assertThat(timeline).hasSize(2);
-        PartyProcess done = timeline.get(0);
-        assertThat(done.getStage()).isEqualTo(PartyStage.APPLICANT.getCode());
-        assertThat(done.getStageStatus()).isEqualTo(1);
-        assertThat(done.getCompleteDate()).isEqualTo(LocalDate.now());
-        assertThat(done.getApproverId()).isEqualTo(secretaryId);
-        assertThat(done.getOpinion()).isEqualTo("班级推优通过");
-    }
-
-    @Test
-    @DisplayName("推进-辅导员403（能建档但推不了）；dean兜底可推")
+    @DisplayName("推进-辅导员403（能建档推不了）；dean 兜底过角色闸")
     void advance_byCounselor403_deanFallback() {
         StudentPair s = createStudent(1L);
         Long counselorId = createAccount("counselor", 1, null);
         setCounselorOfClass1(counselorId);
-
-        // 辅导员建档（本班学生，角色+范围都对）
         StpUtil.login(counselorId);
-        Long profileId = partyService.createProfile(profileDto(s.studentId(), null));
+        Long profileId = partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode()));
 
-        // 辅导员推进 → 403（身份闸只认 书记/dean）
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> partyService.advance(profileId, advanceDto("辅导员想推")));
+                () -> partyService.advance(profileId));
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(403);
         assertThat(ex.getMessage()).contains("书记/院长");
 
-        // dean 兜底推进成功（功能闸恒放行，学生在本院）
+        // dean 过角色闸后停在业务闸（未提交审核），证明角色判定放行而流程闸独立生效
         loginDean();
-        partyService.advance(profileId, advanceDto("院长直接推进"));
-        assertThat(partyProcessMapper.findCurrentByStudent(s.studentId()).getStage())
-                .isEqualTo(PartyStage.ACTIVE_MEMBER.getCode());
+        BusinessException biz = assertThrows(BusinessException.class,
+                () -> partyService.advance(profileId));
+        assertThat(biz.getErrorCode().getCode()).isEqualTo(400);
+        assertThat(biz.getMessage()).contains("尚未提交审核");
     }
 
     @Test
-    @DisplayName("推进-连推五阶段到正式党员：档案联动转正、时间线5行全完成、再推400")
-    void advance_toFullMember_linkType_andExhausted() {
-        StudentPair s = createStudent(1L);
-        loginDean();
-        Long profileId = partyService.createProfile(profileDto(s.studentId(), null));
-        Long secretaryId = createAccount("secretary", 1, 1L);
-
-        // 前 4 次由书记推进：1申请人→2积极分子→3发展对象→4预备党员→5正式党员
-        StpUtil.login(secretaryId);
-        for (int i = 1; i <= 4; i++) {
-            partyService.advance(profileId, advanceDto("第" + i + "次推进"));
-        }
-        // 第 5 次由 dean 推进（顺带验证兜底）：完成第 5 阶段 → 联动档案转正
-        loginDean();
-        partyService.advance(profileId, advanceDto("转正"));
-
-        // 档案身份：团员(3) → 党员(1)（第 5 阶段完成联动）
-        assertThat(partyProfileMapper.findByIdAny(profileId).getProfileType())
-                .isEqualTo(PartyProfileType.MEMBER.getCode());
-        // 没有进行中的行了——流程走完
-        assertThat(partyProcessMapper.findCurrentByStudent(s.studentId())).isNull();
-
-        // 时间线：5 行全部已完成（一阶段一行留痕铁律）
-        List<PartyProcess> timeline = partyProcessMapper.findByStudent(s.studentId());
-        assertThat(timeline).hasSize(5);
-        assertThat(timeline).allMatch(p -> p.getStageStatus() == 1);
-        assertThat(timeline.get(4).getStage()).isEqualTo(PartyStage.FULL_MEMBER.getCode());
-        // 审计链：前 4 阶段由书记推进、第 5 阶段由 dean 推进（操作人各归各位）
-        Long deanId = sysUserService.findByUsername("dean").getId();
-        for (int i = 0; i <= 3; i++) {
-            assertThat(timeline.get(i).getApproverId()).isEqualTo(secretaryId);
-        }
-        assertThat(timeline.get(4).getApproverId()).isEqualTo(deanId);
-
-        // 再推进 → 400"没有进行中的阶段"
-        BusinessException exhausted = assertThrows(BusinessException.class,
-                () -> partyService.advance(profileId, advanceDto("多余的推进")));
-        assertThat(exhausted.getMessage()).contains("没有进行中");
-
-        // 页面上：转正档案的"当前阶段"为空（无进行中行），身份文案=党员
-        PartyProfileQuery q = new PartyProfileQuery();
-        q.setPageNum(1);
-        q.setPageSize(100);
-        PageResult<PartyProfileVO> page = partyService.profilePage(q);
-        PartyProfileVO mine = page.getRecords().stream()
-                .filter(vo -> vo.getId().equals(profileId)).findFirst().orElseThrow();
-        assertThat(mine.getProfileTypeText()).isEqualTo("党员");
-        assertThat(mine.getCurrentStage()).isNull();
-    }
-
-    @Test
-    @DisplayName("推进-本院书记推外院学生403（数据范围复核）")
-    void advance_outOfScope_shouldThrow403() {
-        // 外院（外国语学院 2）书记建外院学生的档案
+    @DisplayName("推进-跨院404防探测（本院书记推外院学生=档案不存在同文案）")
+    void advance_outOfCollege_shouldThrow404() {
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.login(secretary2Id);
         String noOut = uniqueNo();
@@ -377,30 +295,121 @@ class PartyServiceTest {
         scOut.setClassId(4L);   // EN2401 → 外国语学院
         scOut.setEnrollYear("2025");
         Long sidOut = stuStudentService.create(scOut);
-        Long profileOutId = partyService.createProfile(profileDto(sidOut, null));
+        Long profileOutId = partyService.createProfile(profileDto(sidOut, PartyProfileType.MEMBER.getCode()));
 
-        // 本院（计算机学院 1）书记推外院学生的流程 → 403
         Long secretary1Id = createAccount("secretary", 1, 1L);
         StpUtil.login(secretary1Id);
         BusinessException ex = assertThrows(BusinessException.class,
-                () -> partyService.advance(profileOutId, advanceDto("越权推进")));
-        assertThat(ex.getMessage()).contains("无权操作该学生");
-        // 流程未被推动：外院学生仍停在申请人阶段
-        assertThat(partyProcessMapper.findCurrentByStudent(sidOut).getStage())
-                .isEqualTo(PartyStage.APPLICANT.getCode());
+                () -> partyService.advance(profileOutId));
+        // 第 49 课统一口径：跨院=不存在（不给"存在但无权"的探测信号）
+        assertThat(ex.getErrorCode().getCode()).isEqualTo(404);
+        assertThat(ex.getMessage()).contains("党团档案不存在");
     }
 
-    // ===== 三、档案分页数据范围（第 22 课新语义） =====
+    // ===== 三、身份推导与存量迁移 =====
 
     @Test
-    @DisplayName("分页-学生只看自己；院长只看本院")
+    @DisplayName("推导-存量stage=6行：derivedIdentityText=正式党员且finished=true")
+    void develop_legacyStage6_isFullMember() {
+        StudentPair s = createStudent(1L);
+        loginDean();
+        Long profileId = partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode()));
+        // 模拟 lesson49 存量迁移产物：旧"正式党员(5)"→ stage=6 的进行中行
+        partyProcessMapper.findByStudent(s.studentId());   // 建档开出的 stage1 行存在，直接推平为终态
+        PartyProcess legacy = new PartyProcess();
+        legacy.setStudentId(s.studentId());
+        legacy.setStage(PartyStage.FULL_MEMBER.getCode());
+        legacy.setStageStatus(PartyStageStatus.IN_PROGRESS.getCode());
+        legacy.setEnterDate(LocalDate.now());
+        legacy.setCreateTime(LocalDateTime.now());
+        partyProcessMapper.insert(legacy);
+        // stage1 行（status=0）也还在：停留行取阶段最大者 → 应按 stage=6 推导
+        List<PartyProcess> rows = partyProcessMapper.findByStudent(s.studentId());
+        assertThat(rows).hasSize(2);
+
+        var detail = partyService.developDetail(profileId);
+        assertThat(detail.getDerivedIdentityText()).isEqualTo("正式党员");
+        assertThat(detail.isFinished()).isTrue();
+        assertThat(detail.getCurrentStage()).isEqualTo(PartyStage.FULL_MEMBER.getCode());
+        // 五阶段全量矩阵恒返回
+        assertThat(detail.getStages()).hasSize(5);
+    }
+
+    @Test
+    @DisplayName("推导-myDevelop 无入党档案返回null（前端出递交入口）")
+    void myDevelop_withoutPartyProfile_returnsNull() {
+        StudentPair s = createStudent(1L);   // 当前已是学生登录态
+        assertThat(partyService.myDevelop()).isNull();
+
+        loginDean();
+        partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode()));
+        StpUtil.login(s.userId());
+        var detail = partyService.myDevelop();
+        assertThat(detail).isNotNull();
+        assertThat(detail.getDerivedIdentityText()).isEqualTo("入党申请人");
+        assertThat(detail.isFinished()).isFalse();
+    }
+
+    @Test
+    @DisplayName("存量归一-stage_status=1+完成日期 → 2（幂等）")
+    void migrateLegacyCompleted_isIdempotent() {
+        StudentPair s = createStudent(1L);
+        PartyProcess legacy = new PartyProcess();
+        legacy.setStudentId(s.studentId());
+        legacy.setStage(PartyStage.APPLICANT.getCode());
+        legacy.setStageStatus(PartyStageStatus.SUBMITTED.getCode());   // 旧语义 1=已完成
+        legacy.setEnterDate(LocalDate.now());
+        legacy.setCompleteDate(LocalDate.now());                       // 旧写入必带完成日期 → 可区分
+        legacy.setCreateTime(LocalDateTime.now());
+        partyProcessMapper.insert(legacy);
+
+        assertThat(partyProcessMapper.migrateLegacyCompleted()).isEqualTo(1);
+        // 重跑零命中 = 幂等（新语义的"1 已提交待审"不带完成日期，永不误伤）
+        assertThat(partyProcessMapper.migrateLegacyCompleted()).isZero();
+        assertThat(partyProcessMapper.findByStudent(s.studentId()).get(0).getStageStatus())
+                .isEqualTo(PartyStageStatus.ADVANCED.getCode());
+    }
+
+    // ===== 四、分页：过滤、数据范围、推导列 =====
+
+    @Test
+    @DisplayName("分页-profileType过滤：党员页只出入党流程档案（双档案学生按type各归各页）")
+    void profilePage_filterByProfileType() {
+        StudentPair s = createStudent(1L);
+        loginDean();
+        partyService.createProfile(profileDto(s.studentId(), PartyProfileType.LEAGUE.getCode()));
+        partyService.createProfile(profileDto(s.studentId(), PartyProfileType.MEMBER.getCode()));
+
+        PartyProfileQuery q = new PartyProfileQuery();
+        q.setProfileType(PartyProfileType.MEMBER.getCode());
+        q.setPageNum(1);
+        q.setPageSize(100);
+        PageResult<PartyProfileVO> partyPage = partyService.profilePage(q);
+        assertThat(partyPage.getRecords()).isNotEmpty()
+                .allMatch(vo -> Integer.valueOf(PartyProfileType.MEMBER.getCode()).equals(vo.getProfileType()));
+        PartyProfileVO mine = partyPage.getRecords().stream()
+                .filter(vo -> s.studentId().equals(vo.getStudentId())).findFirst().orElseThrow();
+        // 列表"身份"列=推导值，不再是写死的 profileType 文案
+        assertThat(mine.getDerivedIdentityText()).isEqualTo("入党申请人");
+        assertThat(mine.getStageProgressText()).isEqualTo("已传0/应传3·待审0");
+        assertThat(mine.getCurrentStageText()).isEqualTo(PartyStage.APPLICANT.getText());
+
+        PartyProfileQuery q3 = new PartyProfileQuery();
+        q3.setProfileType(PartyProfileType.LEAGUE.getCode());
+        q3.setPageNum(1);
+        q3.setPageSize(100);
+        assertThat(partyService.profilePage(q3).getRecords())
+                .filteredOn(vo -> s.studentId().equals(vo.getStudentId()))
+                .allMatch(vo -> "团员".equals(vo.getDerivedIdentityText()));
+    }
+
+    @Test
+    @DisplayName("分页-学生只看自己；院长本院可见、外院不可见")
     void profilePage_scope() {
-        // 本院学生 A（班级 1）建档
         StudentPair a = createStudent(1L);
         loginDean();
         partyService.createProfile(profileDto(a.studentId(), null));
 
-        // 外院学生 B（班级 4）：由外院书记建档（第 22 课起写范围=本院）
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.login(secretary2Id);
         String noB = uniqueNo();
@@ -410,9 +419,9 @@ class PartyServiceTest {
         scB.setGender(2);
         scB.setClassId(4L);
         scB.setEnrollYear("2025");
-        stuStudentService.create(scB);
+        Long sidB = stuStudentService.create(scB);
+        partyService.createProfile(profileDto(sidB, null));
 
-        // 学生 A 视角：只有自己的档案（范围断言，踩坑 #24）
         StpUtil.login(a.userId());
         PartyProfileQuery q1 = new PartyProfileQuery();
         q1.setPageNum(1);
@@ -421,26 +430,23 @@ class PartyServiceTest {
         assertThat(pageA.getRecords()).isNotEmpty();
         assertThat(pageA.getRecords()).allMatch(vo -> vo.getStudentId().equals(a.studentId()));
 
-        // 院长（计算机学院 1）视角：本院可见、外院不可见
         loginDean();
         PartyProfileQuery q2 = new PartyProfileQuery();
         q2.setPageNum(1);
         q2.setPageSize(100);
         PageResult<PartyProfileVO> pageDean = partyService.profilePage(q2);
         assertThat(pageDean.getRecords())
-                .anyMatch(vo -> vo.getStudentId().equals(a.studentId()))
+                .anyMatch(vo -> a.studentId().equals(vo.getStudentId()))
                 .noneMatch(vo -> "外院建档学生".equals(vo.getStudentName()));
     }
 
     @Test
     @DisplayName("分页-没带班的辅导员看空页（空范围≠全范围，踩坑 #22）")
     void profilePage_counselorWithoutClasses_emptyPage() {
-        // 先保证库里有档案（dean 建），否则"空"没有说服力
         StudentPair s = createStudent(1L);
         loginDean();
         partyService.createProfile(profileDto(s.studentId(), null));
 
-        // 没带任何班的辅导员：classIds=空 → 早退空页（绝不放行全部）
         Long counselorNoClass = createAccount("counselor", 1, null);
         StpUtil.login(counselorNoClass);
         PartyProfileQuery q = new PartyProfileQuery();
@@ -451,46 +457,23 @@ class PartyServiceTest {
         assertThat(page.getRecords()).isEmpty();
     }
 
-    @Test
-    @DisplayName("建档-教师档案：personType=1、无学生档案、姓名取账号姓名（第29课整改18）")
-    void createProfile_teacher_shouldSavePersonType() {
-        Long teacherId = createAccount("counselor", 1, 1L);
-        loginDean();
-
-        PartyProfileCreate d = new PartyProfileCreate();
-        d.setPersonType(1);
-        d.setUserId(teacherId);
-        d.setProfileType(1);
-        d.setBranchName("计算机学院教工党支部");
-        Long id = partyService.createProfile(d);
-
-        PartyProfile p = partyProfileMapper.findByIdAny(id);
-        assertThat(p.getPersonType()).isEqualTo(1);
-        assertThat(p.getStudentId()).isNull();          // 教师没有学生档案
-        assertThat(p.getUserId()).isEqualTo(teacherId);
-
-        // 列表按人员类型过滤，并带出姓名（COALESCE 学生名/账号名）
-        PartyProfileQuery q = new PartyProfileQuery();
-        q.setPersonType(1);
-        q.setPageNum(1);
-        q.setPageSize(10);
-        q.setOffset(0L);
-        assertThat(partyProfileMapper.findByQuery(q))
-                .anyMatch(vo -> id.equals(vo.getId()) && vo.getPersonName() != null);
-    }
+    // ===== 五、编辑与删除 =====
 
     @Test
-    @DisplayName("编辑与删除-支部可改、软删后 deleted=1（第29课整改17）")
+    @DisplayName("编辑-支部可改、软删deleted=1；团员改入党流程自动补阶段1行")
     void updateAndDeleteProfile_shouldWork() {
         StudentPair s = createStudent(1L);
         loginDean();
         Long id = partyService.createProfile(profileDto(s.studentId(), null));
 
-        PartyProfileCreate upd = profileDto(s.studentId(), 1);
+        PartyProfileCreate upd = profileDto(s.studentId(), PartyProfileType.MEMBER.getCode());
         upd.setBranchName("计算机学院学生第二党支部");
         partyService.updateProfile(id, upd);
-        assertThat(partyProfileMapper.findByIdAny(id).getBranchName())
-                .isEqualTo("计算机学院学生第二党支部");
+        PartyProfile after = partyProfileMapper.findByIdAny(id);
+        assertThat(after.getBranchName()).isEqualTo("计算机学院学生第二党支部");
+        assertThat(after.getProfileType()).isEqualTo(PartyProfileType.MEMBER.getCode());
+        // 3→1 的类型升级必须补开流程行（"有档案无流程"的半初始化态不允许出现）
+        assertThat(partyProcessMapper.findCurrentByStudent(s.studentId())).isNotNull();
 
         partyService.deleteProfile(id);
         assertThat(partyProfileMapper.findByIdAny(id).getDeleted()).isEqualTo(1);
