@@ -58,8 +58,8 @@ USE stuwork_manager;
 
 -- 1. 用户表（登录账号；学号/工号主权在 user_no，密码存 BCrypt 哈希）
 CREATE TABLE IF NOT EXISTS sys_user (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
-    username    VARCHAR(50)  NOT NULL                COMMENT '登录账号',
+                                        id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+                                        username    VARCHAR(50)  NOT NULL                COMMENT '登录账号',
     password    VARCHAR(100) NOT NULL                COMMENT '登录密码（BCrypt 密文）',
     real_name   VARCHAR(50)  DEFAULT NULL            COMMENT '真实姓名',
     user_type   TINYINT      NOT NULL DEFAULT 2      COMMENT '用户身份：1教师/管理岗 2学生',
@@ -73,12 +73,12 @@ CREATE TABLE IF NOT EXISTS sys_user (
     PRIMARY KEY (id),
     UNIQUE KEY uk_username (username),
     UNIQUE KEY uk_user_no (user_no)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
 -- 2. 角色表（RBAC 六角色，软删一致）
 CREATE TABLE IF NOT EXISTS sys_role (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    role_code   VARCHAR(50)  NOT NULL                COMMENT '角色编码：admin/dean/secretary/counselor/student_admin/student',
+                                        id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                        role_code   VARCHAR(50)  NOT NULL                COMMENT '角色编码：admin/dean/secretary/counselor/student_admin/student',
     role_name   VARCHAR(50)  NOT NULL                COMMENT '角色名称',
     sort        INT          NOT NULL DEFAULT 0      COMMENT '显示排序',
     status      TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0正常 1停用',
@@ -87,22 +87,22 @@ CREATE TABLE IF NOT EXISTS sys_role (
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_role_code (role_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色表';
 
 -- 3. 用户-角色关联表
 CREATE TABLE IF NOT EXISTS sys_user_role (
-    id      BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id BIGINT NOT NULL COMMENT '用户ID（→sys_user.id）',
-    role_id BIGINT NOT NULL COMMENT '角色ID（→sys_role.id）',
-    PRIMARY KEY (id),
+                                             id      BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             user_id BIGINT NOT NULL COMMENT '用户ID（→sys_user.id）',
+                                             role_id BIGINT NOT NULL COMMENT '角色ID（→sys_role.id）',
+                                             PRIMARY KEY (id),
     UNIQUE KEY uk_user_role (user_id, role_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户-角色关联表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户-角色关联表';
 
 -- 4. 菜单权限表（树形结构：D目录 / C菜单 / F按钮 三级粒度）
 CREATE TABLE IF NOT EXISTS sys_menu (
-    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    parent_id   BIGINT      NOT NULL DEFAULT 0      COMMENT '父菜单ID，0=根',
-    menu_name   VARCHAR(50) NOT NULL                COMMENT '菜单名称',
+                                        id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                        parent_id   BIGINT      NOT NULL DEFAULT 0      COMMENT '父菜单ID，0=根',
+                                        menu_name   VARCHAR(50) NOT NULL                COMMENT '菜单名称',
     menu_type   CHAR(1)     NOT NULL DEFAULT 'M'    COMMENT '类型：D目录 C菜单 F按钮',
     path        VARCHAR(200) DEFAULT NULL           COMMENT '前端路由路径',
     perms       VARCHAR(100) DEFAULT NULL           COMMENT '权限标识，如 system:user:list',
@@ -111,33 +111,33 @@ CREATE TABLE IF NOT EXISTS sys_menu (
     create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_parent (parent_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单权限表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='菜单权限表';
 
 -- 5. 角色-菜单关联表
 CREATE TABLE IF NOT EXISTS sys_role_menu (
-    id      BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-    role_id BIGINT NOT NULL COMMENT '角色ID（→sys_role.id）',
-    menu_id BIGINT NOT NULL COMMENT '菜单ID（→sys_menu.id）',
-    PRIMARY KEY (id),
+                                             id      BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             role_id BIGINT NOT NULL COMMENT '角色ID（→sys_role.id）',
+                                             menu_id BIGINT NOT NULL COMMENT '菜单ID（→sys_menu.id）',
+                                             PRIMARY KEY (id),
     UNIQUE KEY uk_role_menu (role_id, menu_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色-菜单关联表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色-菜单关联表';
 
 -- 6. 字典类型表（类型编码 dict_code 关联，删除前须确认无数据）
 CREATE TABLE IF NOT EXISTS sys_dict_type (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    dict_code   VARCHAR(50)  NOT NULL                COMMENT '字典类型编码（如 gender、leave_type）',
+                                             id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             dict_code   VARCHAR(50)  NOT NULL                COMMENT '字典类型编码（如 gender、leave_type）',
     dict_name   VARCHAR(100) NOT NULL                COMMENT '类型名称（如 性别）',
     status      TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0正常 1停用',
     remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_dict_code (dict_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='字典类型表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='字典类型表';
 
 -- 7. 字典数据表（dict_code 字符串关联类型表，前端下拉直读编码）
 CREATE TABLE IF NOT EXISTS sys_dict_data (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    dict_code   VARCHAR(50)  NOT NULL                COMMENT '所属类型编码（关联 sys_dict_type.dict_code）',
+                                             id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             dict_code   VARCHAR(50)  NOT NULL                COMMENT '所属类型编码（关联 sys_dict_type.dict_code）',
     dict_label  VARCHAR(100) NOT NULL                COMMENT '展示标签（如 男）',
     dict_value  VARCHAR(100) NOT NULL                COMMENT '存储值（如 0、1）',
     sort        INT          NOT NULL DEFAULT 0      COMMENT '显示排序',
@@ -146,24 +146,24 @@ CREATE TABLE IF NOT EXISTS sys_dict_data (
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_dict_code_value (dict_code, dict_value)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='字典数据表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='字典数据表';
 
 -- 8. 系统参数表（KV 静态配置，改参数即生效无需发版）
 CREATE TABLE IF NOT EXISTS sys_config (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    config_key   VARCHAR(50)  NOT NULL                COMMENT '参数键（唯一），如 system.name',
+                                          id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          config_key   VARCHAR(50)  NOT NULL                COMMENT '参数键（唯一），如 system.name',
     config_value VARCHAR(500) DEFAULT NULL            COMMENT '参数值',
     remark       VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_config_key (config_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统参数表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统参数表';
 
 -- 9. 操作日志表（AOP 切面自动落库，只增不改不删）
 CREATE TABLE IF NOT EXISTS sys_oper_log (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id     BIGINT       DEFAULT NULL            COMMENT '操作人ID（未登录如登录动作可为空）',
-    username    VARCHAR(50)  DEFAULT NULL            COMMENT '操作人账号（冗余存，便于检索）',
+                                            id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                            user_id     BIGINT       DEFAULT NULL            COMMENT '操作人ID（未登录如登录动作可为空）',
+                                            username    VARCHAR(50)  DEFAULT NULL            COMMENT '操作人账号（冗余存，便于检索）',
     module      VARCHAR(50)  NOT NULL                COMMENT '模块名，如 用户管理',
     action      VARCHAR(100) NOT NULL                COMMENT '动作，如 新增用户',
     method      VARCHAR(200) DEFAULT NULL            COMMENT '被调用的类.方法',
@@ -176,19 +176,19 @@ CREATE TABLE IF NOT EXISTS sys_oper_log (
     PRIMARY KEY (id),
     KEY idx_user (user_id),
     KEY idx_create_time (create_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
 
 -- 10. 站内消息表（审批结果/预警通知载体，只 insert + 改已读，不删）
 CREATE TABLE IF NOT EXISTS sys_message (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id     BIGINT       NOT NULL                COMMENT '接收人ID（→sys_user.id）',
-    title       VARCHAR(100) NOT NULL                COMMENT '标题',
+                                           id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           user_id     BIGINT       NOT NULL                COMMENT '接收人ID（→sys_user.id）',
+                                           title       VARCHAR(100) NOT NULL                COMMENT '标题',
     content     VARCHAR(500) DEFAULT NULL            COMMENT '内容',
     is_read     TINYINT      NOT NULL DEFAULT 0      COMMENT '是否已读：0未读 1已读',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_user_read (user_id, is_read)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内消息表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内消息表';
 
 -- ----------------------------------------------------------------------------
 -- 模块二：组织架构（学院 → 专业 → 班级 三级结构）
@@ -197,8 +197,8 @@ CREATE TABLE IF NOT EXISTS sys_message (
 
 -- 11. 学院表
 CREATE TABLE IF NOT EXISTS edu_college (
-    id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    college_code  VARCHAR(20) NOT NULL                COMMENT '学院编码（唯一），如 CS',
+                                           id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           college_code  VARCHAR(20) NOT NULL                COMMENT '学院编码（唯一），如 CS',
     college_name  VARCHAR(50) NOT NULL                COMMENT '学院名称，如 计算机学院',
     sort          INT         NOT NULL DEFAULT 0      COMMENT '显示排序',
     status        TINYINT     NOT NULL DEFAULT 0      COMMENT '状态：0正常 1停用',
@@ -206,12 +206,12 @@ CREATE TABLE IF NOT EXISTS edu_college (
     create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_college_code (college_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学院表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学院表';
 
 -- 12. 专业表（挂学院）
 CREATE TABLE IF NOT EXISTS edu_major (
-    id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    major_code   VARCHAR(20) NOT NULL                COMMENT '专业编码（唯一），如 SE',
+                                         id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                         major_code   VARCHAR(20) NOT NULL                COMMENT '专业编码（唯一），如 SE',
     major_name   VARCHAR(50) NOT NULL                COMMENT '专业名称，如 软件工程',
     college_id   BIGINT      NOT NULL                COMMENT '所属学院ID（逻辑外键 → edu_college.id）',
     sort         INT         NOT NULL DEFAULT 0      COMMENT '显示排序',
@@ -221,12 +221,12 @@ CREATE TABLE IF NOT EXISTS edu_major (
     PRIMARY KEY (id),
     UNIQUE KEY uk_major_code (major_code),
     KEY idx_college (college_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='专业表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='专业表';
 
 -- 13. 班级表（同时挂学院+专业，业务上要求"专业必须属于该学院"，应用层一致性校验）
 CREATE TABLE IF NOT EXISTS edu_class (
-    id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    class_code   VARCHAR(20) NOT NULL                COMMENT '班级编码（唯一），如 SE2401',
+                                         id           BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                         class_code   VARCHAR(20) NOT NULL                COMMENT '班级编码（唯一），如 SE2401',
     college_id   BIGINT      NOT NULL                COMMENT '所属学院ID（逻辑外键 → edu_college.id）',
     major_id     BIGINT      NOT NULL                COMMENT '所属专业ID（逻辑外键 → edu_major.id）',
     counselor_id BIGINT      DEFAULT NULL            COMMENT '辅导员ID（→sys_user.id，数据权限"本班"的来源）',
@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS edu_class (
     UNIQUE KEY uk_class_code (class_code),
     KEY idx_college (college_id),
     KEY idx_major (major_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='班级表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='班级表';
 
 -- ----------------------------------------------------------------------------
 -- 模块三：学生档案（阶段 2 核心，业务数据权限的锚点）
@@ -248,9 +248,9 @@ CREATE TABLE IF NOT EXISTS edu_class (
 
 -- 14. 学生档案表（一学生一账号，学号主权在 sys_user.user_no）
 CREATE TABLE IF NOT EXISTS stu_student (
-    id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    user_id       BIGINT      NOT NULL                COMMENT '登录账号ID（→sys_user.id，一学生一账号）',
-    name          VARCHAR(50) NOT NULL                COMMENT '姓名',
+                                           id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           user_id       BIGINT      NOT NULL                COMMENT '登录账号ID（→sys_user.id，一学生一账号）',
+                                           name          VARCHAR(50) NOT NULL                COMMENT '姓名',
     gender        TINYINT     NOT NULL DEFAULT 0      COMMENT '性别：0未知 1男 2女',
     birth_date    DATE        DEFAULT NULL            COMMENT '出生日期',
     id_card       VARCHAR(18) DEFAULT NULL            COMMENT '身份证号（接口输出脱敏）',
@@ -267,7 +267,7 @@ CREATE TABLE IF NOT EXISTS stu_student (
     UNIQUE KEY uk_user_id (user_id),
     KEY idx_class (class_id),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生档案表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生档案表';
 
 -- ----------------------------------------------------------------------------
 -- 模块四：请假管理（状态机 + 审批留痕）
@@ -275,9 +275,9 @@ CREATE TABLE IF NOT EXISTS stu_student (
 
 -- 15. 请假申请表（status 一个列承载 8 个状态，合法流转由 Java 枚举转移表保证）
 CREATE TABLE IF NOT EXISTS leave_apply (
-    id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    leave_type   VARCHAR(50)   NOT NULL                COMMENT '请假类型（字典 leave_type：sick病假/personal事假/official公假）',
+                                           id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                           leave_type   VARCHAR(50)   NOT NULL                COMMENT '请假类型（字典 leave_type：sick病假/personal事假/official公假）',
     start_time   DATETIME      NOT NULL                COMMENT '请假开始时间',
     end_time     DATETIME      NOT NULL                COMMENT '请假结束时间',
     days         DECIMAL(4,1)  NOT NULL                COMMENT '请假天数（提交时计算，0.5 天步进）',
@@ -288,20 +288,20 @@ CREATE TABLE IF NOT EXISTS leave_apply (
     PRIMARY KEY (id),
     KEY idx_student (student_id),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假申请表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假申请表';
 
 -- 16. 请假审批记录表（一条记录=一次审批动作，只增不改不删）
 CREATE TABLE IF NOT EXISTS leave_approve (
-    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    apply_id      BIGINT       NOT NULL                COMMENT '请假申请ID（→leave_apply.id）',
-    approve_level TINYINT      NOT NULL                COMMENT '审批级别：1辅导员 2书记',
-    approver_id   BIGINT       NOT NULL                COMMENT '审批人ID（→sys_user.id）',
-    result        TINYINT      NOT NULL                COMMENT '审批结果：1同意 0驳回',
-    opinion       VARCHAR(500) DEFAULT NULL            COMMENT '审批意见',
+                                             id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             apply_id      BIGINT       NOT NULL                COMMENT '请假申请ID（→leave_apply.id）',
+                                             approve_level TINYINT      NOT NULL                COMMENT '审批级别：1辅导员 2书记',
+                                             approver_id   BIGINT       NOT NULL                COMMENT '审批人ID（→sys_user.id）',
+                                             result        TINYINT      NOT NULL                COMMENT '审批结果：1同意 0驳回',
+                                             opinion       VARCHAR(500) DEFAULT NULL            COMMENT '审批意见',
     approve_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '审批时间',
     PRIMARY KEY (id),
     KEY idx_apply (apply_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假审批记录表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假审批记录表';
 
 -- ----------------------------------------------------------------------------
 -- 模块五：违纪处分（审计类：事实表与流程表分离，只流转状态不删改）
@@ -309,10 +309,10 @@ CREATE TABLE IF NOT EXISTS leave_approve (
 
 -- 17. 违纪事件表（"发生了什么"）
 CREATE TABLE IF NOT EXISTS disc_case (
-    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id  BIGINT        NOT NULL                COMMENT '违纪学生档案ID（→stu_student.id）',
-    occur_time  DATETIME      NOT NULL                COMMENT '违纪发生时间',
-    location    VARCHAR(100)  DEFAULT NULL            COMMENT '违纪地点',
+                                         id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                         student_id  BIGINT        NOT NULL                COMMENT '违纪学生档案ID（→stu_student.id）',
+                                         occur_time  DATETIME      NOT NULL                COMMENT '违纪发生时间',
+                                         location    VARCHAR(100)  DEFAULT NULL            COMMENT '违纪地点',
     description VARCHAR(1000) NOT NULL                COMMENT '违纪事实描述',
     reporter_id BIGINT        NOT NULL                COMMENT '登记人ID（→sys_user.id，谁登记的谁负责）',
     status      TINYINT       NOT NULL DEFAULT 0      COMMENT '事件状态：0待处理 1已处分',
@@ -321,15 +321,15 @@ CREATE TABLE IF NOT EXISTS disc_case (
     PRIMARY KEY (id),
     KEY idx_student (student_id),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='违纪事件表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='违纪事件表';
 
 -- 18. 处分决定表（"怎么处分"：决定只有解除没有删除；student_id 冗余存储便于直查）
 CREATE TABLE IF NOT EXISTS disc_decision (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    case_id         BIGINT       NOT NULL                COMMENT '违纪事件ID（→disc_case.id）',
-    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（冗余存储：查决定时不必回表事件表）',
-    disc_level      TINYINT      NOT NULL                COMMENT '处分级别：1警告 2严重警告 3记过 4留校察看 5开除学籍',
-    decision_no     VARCHAR(50)  DEFAULT NULL            COMMENT '处分决定文号，如 校学字〔2026〕12号',
+                                             id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             case_id         BIGINT       NOT NULL                COMMENT '违纪事件ID（→disc_case.id）',
+                                             student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（冗余存储：查决定时不必回表事件表）',
+                                             disc_level      TINYINT      NOT NULL                COMMENT '处分级别：1警告 2严重警告 3记过 4留校察看 5开除学籍',
+                                             decision_no     VARCHAR(50)  DEFAULT NULL            COMMENT '处分决定文号，如 校学字〔2026〕12号',
     decision_date   DATE         DEFAULT NULL            COMMENT '决定日期',
     valid_period    INT          DEFAULT NULL            COMMENT '处分期限（月）；开除学籍无期限=NULL',
     status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态机：0决定中 1已生效 2已解除',
@@ -339,14 +339,14 @@ CREATE TABLE IF NOT EXISTS disc_decision (
     PRIMARY KEY (id),
     KEY idx_case (case_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处分决定表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处分决定表';
 
 -- 19. 处分申诉表（针对决定发起的流程，独立建表；一个决定可能被多次申诉）
 CREATE TABLE IF NOT EXISTS disc_appeal (
-    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    decision_id BIGINT        NOT NULL                COMMENT '被申诉的处分决定ID（→disc_decision.id）',
-    student_id  BIGINT        NOT NULL                COMMENT '申诉学生档案ID（→stu_student.id）',
-    reason      VARCHAR(1000) NOT NULL                COMMENT '申诉理由',
+                                           id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           decision_id BIGINT        NOT NULL                COMMENT '被申诉的处分决定ID（→disc_decision.id）',
+                                           student_id  BIGINT        NOT NULL                COMMENT '申诉学生档案ID（→stu_student.id）',
+                                           reason      VARCHAR(1000) NOT NULL                COMMENT '申诉理由',
     status      TINYINT       NOT NULL DEFAULT 0      COMMENT '状态：0待处理 1已处理',
     handle_by   BIGINT        DEFAULT NULL            COMMENT '处理人ID（→sys_user.id）',
     handle_time DATETIME      DEFAULT NULL            COMMENT '处理时间',
@@ -355,14 +355,14 @@ CREATE TABLE IF NOT EXISTS disc_appeal (
     PRIMARY KEY (id),
     KEY idx_decision (decision_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处分申诉表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='处分申诉表';
 
 -- 20. 解除处分申请表（表现总结 → 审批 → 解除）
 CREATE TABLE IF NOT EXISTS disc_remove (
-    id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    decision_id  BIGINT        NOT NULL                COMMENT '处分决定ID（→disc_decision.id）',
-    student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    reason       VARCHAR(1000) NOT NULL                COMMENT '表现总结/解除理由',
+                                           id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                           decision_id  BIGINT        NOT NULL                COMMENT '处分决定ID（→disc_decision.id）',
+                                           student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                           reason       VARCHAR(1000) NOT NULL                COMMENT '表现总结/解除理由',
     status       TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0待审批 1已批准 2已驳回',
     approve_by   BIGINT        DEFAULT NULL            COMMENT '审批人ID（→sys_user.id）',
     approve_time DATETIME      DEFAULT NULL            COMMENT '审批时间',
@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS disc_remove (
     PRIMARY KEY (id),
     KEY idx_decision (decision_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='解除处分申请表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='解除处分申请表';
 
 -- ----------------------------------------------------------------------------
 -- 模块六：资助工作（困难认定 + 项目申请 两条主线，共用评审表）
@@ -379,8 +379,8 @@ CREATE TABLE IF NOT EXISTS disc_remove (
 
 -- 21. 资助项目表（"字典+规则"表：名额/金额/等级要求/申请窗口/状态机全在数据上）
 CREATE TABLE IF NOT EXISTS aid_fund_item (
-    id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    item_name        VARCHAR(100)  NOT NULL                COMMENT '项目名称',
+                                             id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             item_name        VARCHAR(100)  NOT NULL                COMMENT '项目名称',
     fund_type        VARCHAR(50)   NOT NULL                COMMENT '项目类型（字典 fund_type：grant/inspire/subsidy/reduction/loan）',
     academic_year    VARCHAR(20)   NOT NULL                COMMENT '学年，如 2025-2026',
     quota            INT           NOT NULL DEFAULT 0      COMMENT '名额（人），0=不限',
@@ -395,13 +395,13 @@ CREATE TABLE IF NOT EXISTS aid_fund_item (
     PRIMARY KEY (id),
     KEY idx_year_type (academic_year, fund_type),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助项目表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助项目表';
 
 -- 22. 困难认定申请表（资助的前置资格，按学年可多次认定）
 CREATE TABLE IF NOT EXISTS aid_difficulty_apply (
-    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id  BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    reason      VARCHAR(1000) NOT NULL                COMMENT '申请理由（家庭情况说明）',
+                                                    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                                    student_id  BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                                    reason      VARCHAR(1000) NOT NULL                COMMENT '申请理由（家庭情况说明）',
     level       VARCHAR(50)   DEFAULT NULL            COMMENT '认定结果等级（字典 difficulty_level；通过后回填）',
     status      TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0待评议 1待学院审核 2已认定 3未通过',
     remark      VARCHAR(500)  DEFAULT NULL            COMMENT '审核意见',
@@ -410,14 +410,14 @@ CREATE TABLE IF NOT EXISTS aid_difficulty_apply (
     PRIMARY KEY (id),
     KEY idx_student (student_id),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='困难认定申请表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='困难认定申请表';
 
 -- 23. 资助申请表（两个"快照"列是精髓：amount 与 difficulty_level 提交时定格，不随源数据漂移）
 CREATE TABLE IF NOT EXISTS aid_application (
-    id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id       BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    fund_item_id     BIGINT        NOT NULL                COMMENT '资助项目ID（→aid_fund_item.id）',
-    difficulty_level VARCHAR(50)   DEFAULT NULL            COMMENT '困难等级快照（提交时的认定结果）',
+                                               id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                               student_id       BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                               fund_item_id     BIGINT        NOT NULL                COMMENT '资助项目ID（→aid_fund_item.id）',
+                                               difficulty_level VARCHAR(50)   DEFAULT NULL            COMMENT '困难等级快照（提交时的认定结果）',
     amount           DECIMAL(10,2) NOT NULL                COMMENT '申请金额（元，提交时快照）',
     reason           VARCHAR(1000) NOT NULL                COMMENT '申请理由',
     status           TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0待评议 1待学院审核 2待学校审定 3已通过 4未通过',
@@ -428,12 +428,12 @@ CREATE TABLE IF NOT EXISTS aid_application (
     KEY idx_fund_item (fund_item_id),
     KEY idx_student (student_id),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助申请表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助申请表';
 
 -- 24. 资助评审记录表（通用审批记录：biz_type 区分业务，只 insert 不改不删）
 CREATE TABLE IF NOT EXISTS aid_review (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    biz_type    VARCHAR(20)  NOT NULL                COMMENT '业务类型：difficulty=困难认定评审 / aid=资助申请评审',
+                                          id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          biz_type    VARCHAR(20)  NOT NULL                COMMENT '业务类型：difficulty=困难认定评审 / aid=资助申请评审',
     biz_id      BIGINT       NOT NULL                COMMENT '业务对象ID（对应两张申请表的 id）',
     review_level TINYINT     NOT NULL                COMMENT '评审级别：1班级评议 2学院审核 3学校审定',
     reviewer_id BIGINT       NOT NULL                COMMENT '评审人ID（→sys_user.id）',
@@ -442,7 +442,7 @@ CREATE TABLE IF NOT EXISTS aid_review (
     review_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '评审时间',
     PRIMARY KEY (id),
     KEY idx_biz (biz_type, biz_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助评审记录表（通用审批记录）';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资助评审记录表（通用审批记录）';
 
 -- ----------------------------------------------------------------------------
 -- 模块七：党团管理（档案 + 入党流程，流程表"一阶段一行"完整留痕）
@@ -450,32 +450,32 @@ CREATE TABLE IF NOT EXISTS aid_review (
 
 -- 25. 党团员档案表（一学生一档案，唯一键兜底重复建档）
 CREATE TABLE IF NOT EXISTS party_profile (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，唯一）',
-    profile_type TINYINT      NOT NULL DEFAULT 3      COMMENT '档案身份：1党员 2预备党员 3团员',
-    branch_name  VARCHAR(100) DEFAULT NULL            COMMENT '所在支部，如 计算机学院学生第一党支部',
+                                             id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，唯一）',
+                                             profile_type TINYINT      NOT NULL DEFAULT 3      COMMENT '档案身份：1党员 2预备党员 3团员',
+                                             branch_name  VARCHAR(100) DEFAULT NULL            COMMENT '所在支部，如 计算机学院学生第一党支部',
     join_date    DATE         DEFAULT NULL            COMMENT '入团/入党日期',
     remark       VARCHAR(500) DEFAULT NULL            COMMENT '备注',
     deleted      TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='党团员档案表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='党团员档案表';
 
 -- 26. 入党流程推进记录表（一阶段一行：推进=完成当前行+插入下一行，同事务）
 CREATE TABLE IF NOT EXISTS party_process (
-    id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id    BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    stage         TINYINT      NOT NULL                COMMENT '阶段：1入党申请人 2积极分子 3发展对象 4预备党员 5正式党员',
-    stage_status  TINYINT      NOT NULL DEFAULT 0      COMMENT '阶段状态：0进行中 1已完成',
-    enter_date    DATE         DEFAULT NULL            COMMENT '进入本阶段的日期',
-    complete_date DATE         DEFAULT NULL            COMMENT '完成日期（完成时回填）',
-    approver_id   BIGINT       DEFAULT NULL            COMMENT '操作人ID（→sys_user.id）',
-    opinion       VARCHAR(500) DEFAULT NULL            COMMENT '阶段意见',
+                                             id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             student_id    BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                             stage         TINYINT      NOT NULL                COMMENT '阶段：1入党申请人 2积极分子 3发展对象 4预备党员 5正式党员',
+                                             stage_status  TINYINT      NOT NULL DEFAULT 0      COMMENT '阶段状态：0进行中 1已完成',
+                                             enter_date    DATE         DEFAULT NULL            COMMENT '进入本阶段的日期',
+                                             complete_date DATE         DEFAULT NULL            COMMENT '完成日期（完成时回填）',
+                                             approver_id   BIGINT       DEFAULT NULL            COMMENT '操作人ID（→sys_user.id）',
+                                             opinion       VARCHAR(500) DEFAULT NULL            COMMENT '阶段意见',
     create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_student_status (student_id, stage_status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入党流程推进记录表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入党流程推进记录表';
 
 
 -- ============================================================================
@@ -718,9 +718,9 @@ WHERE r.role_code = 'student'
 -- 一级=维度（parent_id=0，仅分组展示）；二级=叶子（打分对象，max_score 生效）。
 -- 多学年复用同一指标库；方案通过中间表"选指标+配权重"，与指标本身解耦。
 CREATE TABLE IF NOT EXISTS assess_indicator (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    parent_id   BIGINT       NOT NULL DEFAULT 0      COMMENT '父指标ID（0=一级维度）',
-    name        VARCHAR(100) NOT NULL                COMMENT '指标名称',
+                                                id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                                parent_id   BIGINT       NOT NULL DEFAULT 0      COMMENT '父指标ID（0=一级维度）',
+                                                name        VARCHAR(100) NOT NULL                COMMENT '指标名称',
     code        VARCHAR(50)  NOT NULL                COMMENT '指标编码（唯一，如 IDEO-11）',
     level       TINYINT      NOT NULL                COMMENT '层级：1一级维度 2二级叶子（打分对象）',
     max_score   DECIMAL(5,2) NOT NULL DEFAULT 100.00 COMMENT '满分（仅叶子生效；统一 100 便于加权）',
@@ -731,14 +731,14 @@ CREATE TABLE IF NOT EXISTS assess_indicator (
     PRIMARY KEY (id),
     UNIQUE KEY uk_code (code),
     KEY idx_parent (parent_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评指标表（树形）';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评指标表（树形）';
 
 -- ── 表 2：assess_scheme 测评方案 ──────────────────────────────
 -- 一个方案 = 某学年某学期的一次综测；状态机 草稿(0)→启用(1)→锁定(2) 单向。
 -- 草稿：配权重/日期；启用：窗口期内打分；锁定：结果冻结（计算完成后操作）。
 CREATE TABLE IF NOT EXISTS assess_scheme (
-    id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
-    name          VARCHAR(100) NOT NULL                COMMENT '方案名称，如 2025-2026学年第一学期综测',
+                                             id            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             name          VARCHAR(100) NOT NULL                COMMENT '方案名称，如 2025-2026学年第一学期综测',
     academic_year VARCHAR(20) NOT NULL                 COMMENT '学年，如 2025-2026',
     term          TINYINT     NOT NULL DEFAULT 1       COMMENT '学期：1上 2下',
     status        TINYINT     NOT NULL DEFAULT 0       COMMENT '状态机：0草稿 1启用 2锁定',
@@ -748,49 +748,49 @@ CREATE TABLE IF NOT EXISTS assess_scheme (
     create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_year_term (academic_year, term)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评方案表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评方案表';
 
 -- ── 表 3：assess_scheme_indicator 方案-指标-权重（中间表）─────
 -- 多方案复用同一指标库互不影响——"选指标+配权重"是中间表带属性的标准建模。
 -- weight 为百分数（如 12.50 = 12.5%）；启用方案时校验全部叶子权重之和=100。
 CREATE TABLE IF NOT EXISTS assess_scheme_indicator (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    scheme_id    BIGINT       NOT NULL                COMMENT '方案ID（→assess_scheme.id）',
-    indicator_id BIGINT       NOT NULL                COMMENT '叶子指标ID（→assess_indicator.id）',
-    weight       DECIMAL(5,2) NOT NULL                COMMENT '权重（百分数，全部叶子之和须=100）',
+                                                       id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                                       scheme_id    BIGINT       NOT NULL                COMMENT '方案ID（→assess_scheme.id）',
+                                                       indicator_id BIGINT       NOT NULL                COMMENT '叶子指标ID（→assess_indicator.id）',
+                                                       weight       DECIMAL(5,2) NOT NULL                COMMENT '权重（百分数，全部叶子之和须=100）',
     PRIMARY KEY (id),
     UNIQUE KEY uk_scheme_indicator (scheme_id, indicator_id),
     KEY idx_scheme (scheme_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='方案-指标-权重表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='方案-指标-权重表';
 
 -- ── 表 4：assess_record 测评打分记录 ─────────────────────────
 -- 打分与"评审留痕"不同：窗口期内允许改（upsert），锁定后冻结。
 -- 唯一键 (scheme, student, indicator, scorer_type) 是 upsert 的判重依据；
 -- 指标得分 = 该指标下三类评分的算术平均（缺的角色不计入平均）。
 CREATE TABLE IF NOT EXISTS assess_record (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    scheme_id   BIGINT       NOT NULL                COMMENT '方案ID',
-    student_id  BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    indicator_id BIGINT      NOT NULL                COMMENT '叶子指标ID（→assess_indicator.id）',
-    scorer_type TINYINT      NOT NULL                COMMENT '评分人类型：1自评 2班评 3辅导员评',
-    scorer_id   BIGINT       NOT NULL                COMMENT '评分人用户ID（→sys_user.id，审计）',
-    score       DECIMAL(5,2) NOT NULL                COMMENT '分值（0~指标满分）',
+                                             id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             scheme_id   BIGINT       NOT NULL                COMMENT '方案ID',
+                                             student_id  BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                             indicator_id BIGINT      NOT NULL                COMMENT '叶子指标ID（→assess_indicator.id）',
+                                             scorer_type TINYINT      NOT NULL                COMMENT '评分人类型：1自评 2班评 3辅导员评',
+                                             scorer_id   BIGINT       NOT NULL                COMMENT '评分人用户ID（→sys_user.id，审计）',
+                                             score       DECIMAL(5,2) NOT NULL                COMMENT '分值（0~指标满分）',
     remark      VARCHAR(500) DEFAULT NULL            COMMENT '评分备注',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间（upsert 时间戳）',
     PRIMARY KEY (id),
     UNIQUE KEY uk_score (scheme_id, student_id, indicator_id, scorer_type),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评打分记录表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评打分记录表';
 
 -- ── 表 5：assess_result 测评结果（含排名）─────────────────────
 -- 一个方案一个学生一行；total_score 由计算任务生成（BigDecimal 定格）；
 -- class_rank/college_rank 同分并列（1,1,3 式）；status 由发布动作推进。
 CREATE TABLE IF NOT EXISTS assess_result (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    scheme_id    BIGINT       NOT NULL                COMMENT '方案ID',
-    student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    total_score  DECIMAL(10,2) NOT NULL               COMMENT '总分（加权求和结果，计算时快照）',
+                                             id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             scheme_id    BIGINT       NOT NULL                COMMENT '方案ID',
+                                             student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                             total_score  DECIMAL(10,2) NOT NULL               COMMENT '总分（加权求和结果，计算时快照）',
     class_rank   INT          DEFAULT NULL            COMMENT '班级排名（同分并列）',
     college_rank INT          DEFAULT NULL            COMMENT '学院排名（同分并列）',
     status       TINYINT      NOT NULL DEFAULT 0      COMMENT '状态机：0草稿 1已发布 2已公示',
@@ -799,7 +799,7 @@ CREATE TABLE IF NOT EXISTS assess_result (
     PRIMARY KEY (id),
     UNIQUE KEY uk_scheme_student (scheme_id, student_id),
     KEY idx_scheme (scheme_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评结果表（含排名）';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='测评结果表（含排名）';
 
 -- ============================================================
 -- 指标种子：4 个一级维度 + 10 个二级叶子指标（打分对象）
@@ -855,12 +855,12 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 59 AND 64
   AND (
-       (r.role_code = 'dean'         AND m.id BETWEEN 59 AND 64)
-    OR (r.role_code = 'secretary'    AND m.id IN (59, 63, 64))
-    OR (r.role_code = 'counselor'    AND m.id IN (59, 62, 63))
-    OR (r.role_code = 'student_admin' AND m.id IN (59, 62))
-    OR (r.role_code = 'student'      AND m.id IN (59, 62, 63))
-  );
+    (r.role_code = 'dean'         AND m.id BETWEEN 59 AND 64)
+        OR (r.role_code = 'secretary'    AND m.id IN (59, 63, 64))
+        OR (r.role_code = 'counselor'    AND m.id IN (59, 62, 63))
+        OR (r.role_code = 'student_admin' AND m.id IN (59, 62))
+        OR (r.role_code = 'student'      AND m.id IN (59, 62, 63))
+    );
 
 
 -- =============================================================================
@@ -901,8 +901,8 @@ WHERE r.role_code = 'admin';
 -- 评选条件直接落在奖项行上（而不是另开"条件表"）：条件数量固定且与奖项一对一，
 -- 单独建表只会多一次 JOIN——"一对一不必拆表"是建模常识（对比：指标库多对多才拆）。
 CREATE TABLE IF NOT EXISTS award_item (
-    id                    BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    item_name             VARCHAR(100)  NOT NULL                COMMENT '奖项名称，如 2025-2026学年国家奖学金',
+                                          id                    BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          item_name             VARCHAR(100)  NOT NULL                COMMENT '奖项名称，如 2025-2026学年国家奖学金',
     item_type             TINYINT       NOT NULL                COMMENT '奖项类型：1奖学金 2荣誉称号 3单项奖',
     award_level           TINYINT       NOT NULL                COMMENT '奖项级别：1国家级 2省级 3校级 4院级',
     amount                DECIMAL(10,2) NOT NULL DEFAULT 0.00   COMMENT '奖金金额（荣誉称号=0.00）',
@@ -922,17 +922,17 @@ CREATE TABLE IF NOT EXISTS award_item (
     PRIMARY KEY (id),
     KEY idx_year (academic_year),
     KEY idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优奖项表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优奖项表';
 
 -- ── 表 2：award_application 申请/推荐 ─────────────────────────
 -- 唯一键 (item_id, student_id)：同一奖项一人只能申请一次（重复申请靠数据库兜底，
 -- Service 先查一次给出友好提示，唯一键是最后防线——"先查后插 + 唯一键"双保险）。
 CREATE TABLE IF NOT EXISTS award_application (
-    id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    item_id      BIGINT        NOT NULL                COMMENT '奖项ID（→award_item.id）',
-    student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    apply_type   TINYINT       NOT NULL DEFAULT 1      COMMENT '申请方式：1自荐 2辅导员推荐',
-    reason       VARCHAR(1000) NOT NULL                COMMENT '申请理由 / 推荐意见',
+                                                 id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                                 item_id      BIGINT        NOT NULL                COMMENT '奖项ID（→award_item.id）',
+                                                 student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                                 apply_type   TINYINT       NOT NULL DEFAULT 1      COMMENT '申请方式：1自荐 2辅导员推荐',
+                                                 reason       VARCHAR(1000) NOT NULL                COMMENT '申请理由 / 推荐意见',
     materials    VARCHAR(500)  DEFAULT NULL            COMMENT '证明材料说明（附件清单/路径）',
     status       TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0待审核 1学院通过 2学院驳回 3学校通过 4学校驳回 5已获奖 6未获奖',
     recommend_by BIGINT        DEFAULT NULL            COMMENT '推荐人用户ID（apply_type=2 时必填）',
@@ -941,41 +941,41 @@ CREATE TABLE IF NOT EXISTS award_application (
     PRIMARY KEY (id),
     UNIQUE KEY uk_item_student (item_id, student_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优申请表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优申请表';
 
 -- ── 表 3：award_review 审核记录（insert-only）─────────────────
 -- 通用评审表模式（与 aid_review 同源）：只插入、不更新、不删除——审核意见是审计证据。
 -- review_level 区分学院/学校两级；同一申请最多两条（每级一条，由 Service 状态机保证）。
 CREATE TABLE IF NOT EXISTS award_review (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    application_id BIGINT       NOT NULL                COMMENT '申请ID（→award_application.id）',
-    review_level   TINYINT      NOT NULL                COMMENT '审核层级：1学院 2学校',
-    reviewer_id    BIGINT       NOT NULL                COMMENT '审核人用户ID（→sys_user.id，审计）',
-    result         TINYINT      NOT NULL                COMMENT '审核结论：1通过 2驳回',
-    opinion        VARCHAR(500) DEFAULT NULL            COMMENT '审核意见',
+                                            id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                            application_id BIGINT       NOT NULL                COMMENT '申请ID（→award_application.id）',
+                                            review_level   TINYINT      NOT NULL                COMMENT '审核层级：1学院 2学校',
+                                            reviewer_id    BIGINT       NOT NULL                COMMENT '审核人用户ID（→sys_user.id，审计）',
+                                            result         TINYINT      NOT NULL                COMMENT '审核结论：1通过 2驳回',
+                                            opinion        VARCHAR(500) DEFAULT NULL            COMMENT '审核意见',
     create_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_application (application_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优审核记录表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优审核记录表';
 
 -- ── 表 4：award_result 获奖结果（含公示/发文）─────────────────
 -- rank_no = 项目内名次（名额竞争的产物，1~quota）；status 由公示/发文动作推进。
 -- 落选者不写本表——结果表只记"获奖者"，落选在申请状态里体现（5已获奖/6未获奖）。
 CREATE TABLE IF NOT EXISTS award_result (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    item_id         BIGINT       NOT NULL                COMMENT '奖项ID（→award_item.id）',
-    application_id  BIGINT       NOT NULL                COMMENT '申请ID（→award_application.id）',
-    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，冗余便于查询）',
-    rank_no         INT          NOT NULL                COMMENT '项目内获奖名次（1~名额，名额竞争的排序键）',
-    status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态机：0待公示 1公示中 2已生效',
-    publicize_start DATE         DEFAULT NULL            COMMENT '公示开始日期',
-    publicize_end   DATE         DEFAULT NULL            COMMENT '公示结束日期',
-    doc_no          VARCHAR(100) DEFAULT NULL            COMMENT '发文号（生效时回填，如 校学字〔2026〕8号）',
+                                            id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                            item_id         BIGINT       NOT NULL                COMMENT '奖项ID（→award_item.id）',
+                                            application_id  BIGINT       NOT NULL                COMMENT '申请ID（→award_application.id）',
+                                            student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，冗余便于查询）',
+                                            rank_no         INT          NOT NULL                COMMENT '项目内获奖名次（1~名额，名额竞争的排序键）',
+                                            status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态机：0待公示 1公示中 2已生效',
+                                            publicize_start DATE         DEFAULT NULL            COMMENT '公示开始日期',
+                                            publicize_end   DATE         DEFAULT NULL            COMMENT '公示结束日期',
+                                            doc_no          VARCHAR(100) DEFAULT NULL            COMMENT '发文号（生效时回填，如 校学字〔2026〕8号）',
     create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_item_student (item_id, student_id),
     KEY idx_item (item_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优结果表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优结果表';
 
 -- ============================================================
 -- 奖项种子：3 个典型奖项，覆盖三条资格校验线
@@ -1029,11 +1029,11 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 65 AND 70
   AND (
-       (r.role_code = 'dean'      AND m.id BETWEEN 65 AND 70)
-    OR (r.role_code = 'secretary' AND m.id IN (65, 68, 69, 70))
-    OR (r.role_code = 'counselor' AND m.id IN (65, 67, 69))
-    OR (r.role_code = 'student'   AND m.id IN (65, 67, 69))
-  );
+    (r.role_code = 'dean'      AND m.id BETWEEN 65 AND 70)
+        OR (r.role_code = 'secretary' AND m.id IN (65, 68, 69, 70))
+        OR (r.role_code = 'counselor' AND m.id IN (65, 67, 69))
+        OR (r.role_code = 'student'   AND m.id IN (65, 67, 69))
+    );
 
 -- admin 系统最高权限（第 24 课口径的增量补齐：新模块菜单发布后必须同步给 admin）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
@@ -1062,8 +1062,8 @@ WHERE r.role_code = 'admin' AND m.id BETWEEN 65 AND 70;
 -- student_id/class_id/college_id 三列冗余：student_id 是"主责学生"（可空，如公共卫生事件），
 -- class_id/college_id 用于数据范围过滤（避免每次 JOIN 学生表算范围）。
 CREATE TABLE IF NOT EXISTS crisis_incident (
-    id                  BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    incident_no         VARCHAR(32)   NOT NULL                COMMENT '事件编号（CJ+日期+流水，唯一）',
+                                               id                  BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                               incident_no         VARCHAR(32)   NOT NULL                COMMENT '事件编号（CJ+日期+流水，唯一）',
     incident_type       TINYINT       NOT NULL                COMMENT '类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他',
     incident_level      TINYINT       NOT NULL                COMMENT '等级：1一般 2较大 3重大 4特别重大（≥3 触发通知）',
     title               VARCHAR(100)  NOT NULL                COMMENT '事件标题',
@@ -1086,29 +1086,29 @@ CREATE TABLE IF NOT EXISTS crisis_incident (
     KEY idx_level (incident_level),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='突发事件表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='突发事件表';
 
 -- ── 表 2：crisis_action 处置过程记录（时间线，append-only）─────
 -- 与 award_review 同源：只有 insert + 查询，没有 update/delete——
 -- 处置过程是事后复盘的证据，改了就失去追溯价值。
 CREATE TABLE IF NOT EXISTS crisis_action (
-    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    incident_id BIGINT        NOT NULL                COMMENT '事件ID（→crisis_incident.id）',
-    action_time DATETIME      NOT NULL                COMMENT '处置时间',
-    measure     VARCHAR(1000) NOT NULL                COMMENT '处置措施',
+                                             id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             incident_id BIGINT        NOT NULL                COMMENT '事件ID（→crisis_incident.id）',
+                                             action_time DATETIME      NOT NULL                COMMENT '处置时间',
+                                             measure     VARCHAR(1000) NOT NULL                COMMENT '处置措施',
     executor_id BIGINT        NOT NULL                COMMENT '执行人用户ID（→sys_user.id）',
     effect      VARCHAR(500)  DEFAULT NULL            COMMENT '处置效果',
     create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_incident (incident_id, action_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='危机处置过程表（时间线）';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='危机处置过程表（时间线）';
 
 -- ── 表 3：crisis_summary 处置总结与复盘（与事件一对一）────────
 -- 一对一关系用唯一键 uk_incident 表达：一个事件只能写一份总结（要改就覆盖，见 Service）。
 CREATE TABLE IF NOT EXISTS crisis_summary (
-    id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    incident_id      BIGINT        NOT NULL                COMMENT '事件ID（→crisis_incident.id）',
-    cause_analysis   VARCHAR(2000) DEFAULT NULL            COMMENT '原因分析',
+                                              id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                              incident_id      BIGINT        NOT NULL                COMMENT '事件ID（→crisis_incident.id）',
+                                              cause_analysis   VARCHAR(2000) DEFAULT NULL            COMMENT '原因分析',
     handling_process VARCHAR(2000) DEFAULT NULL            COMMENT '处置经过与结果',
     lesson           VARCHAR(2000) DEFAULT NULL            COMMENT '经验教训',
     improvement      VARCHAR(2000) DEFAULT NULL            COMMENT '改进措施',
@@ -1117,7 +1117,7 @@ CREATE TABLE IF NOT EXISTS crisis_summary (
     create_time      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_incident (incident_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='危机处置总结表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='危机处置总结表';
 
 -- ============================================================
 -- 事件种子：2 起典型事件（一起心理危机-较大、一起舆情-一般）
@@ -1169,10 +1169,10 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 71 AND 76
   AND (
-       (r.role_code = 'dean'      AND m.id BETWEEN 71 AND 76)
-    OR (r.role_code = 'secretary' AND m.id IN (71, 73, 74, 75, 76))
-    OR (r.role_code = 'counselor' AND m.id IN (71, 72, 73, 74))
-  );
+    (r.role_code = 'dean'      AND m.id BETWEEN 71 AND 76)
+        OR (r.role_code = 'secretary' AND m.id IN (71, 73, 74, 75, 76))
+        OR (r.role_code = 'counselor' AND m.id IN (71, 72, 73, 74))
+    );
 
 -- admin 系统最高权限（第 24 课口径：新模块菜单发布后同步给 admin）
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
@@ -1208,7 +1208,7 @@ WHERE r.role_code = 'admin' AND m.id IN (77, 78, 79);
 -- 校验：这三个权限点现在应能查到且 admin 已授权
 SELECT m.id, m.menu_name, m.perms, COUNT(rm.role_id) AS granted_roles
 FROM sys_menu m
-LEFT JOIN sys_role_menu rm ON rm.menu_id = m.id
+         LEFT JOIN sys_role_menu rm ON rm.menu_id = m.id
 WHERE m.id IN (77, 78, 79)
 GROUP BY m.id, m.menu_name, m.perms;
 
@@ -1278,15 +1278,15 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0
   AND (
-       (r.role_code = 'secretary' AND m.id IN (40, 47, 48, 49, 50))
-    OR (r.role_code = 'counselor' AND m.id IN (47, 48))
-  );
+    (r.role_code = 'secretary' AND m.id IN (40, 47, 48, 49, 50))
+        OR (r.role_code = 'counselor' AND m.id IN (47, 48))
+    );
 
 -- 校验：各角色的违纪/资助权限点
 SELECT r.role_code, GROUP_CONCAT(m.perms ORDER BY m.id) perms
 FROM sys_role r
-JOIN sys_role_menu rm ON rm.role_id = r.id
-JOIN sys_menu m ON m.id = rm.menu_id
+         JOIN sys_role_menu rm ON rm.role_id = r.id
+         JOIN sys_menu m ON m.id = rm.menu_id
 WHERE m.perms LIKE 'disc:%' OR m.perms LIKE 'aid:fund%'
 GROUP BY r.role_code;
 
@@ -1304,8 +1304,8 @@ GROUP BY r.role_code;
 INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT sa.id, rm.menu_id
 FROM sys_role sa
-JOIN sys_role st ON st.role_code = 'student'
-JOIN sys_role_menu rm ON rm.role_id = st.id
+         JOIN sys_role st ON st.role_code = 'student'
+         JOIN sys_role_menu rm ON rm.role_id = st.id
 WHERE sa.role_code = 'student_admin' AND sa.deleted = 0;
 
 -- 校验：两角色菜单应完全一致
@@ -1328,9 +1328,9 @@ GROUP BY r.role_code;
 -- ============================================================
 
 UPDATE sys_user u
-JOIN stu_student s ON s.user_id = u.id
-JOIN edu_class c ON c.id = s.class_id
-SET u.college_id = c.college_id
+    JOIN stu_student s ON s.user_id = u.id
+    JOIN edu_class c ON c.id = s.class_id
+    SET u.college_id = c.college_id
 WHERE u.college_id IS NULL
   AND s.deleted = 0
   AND c.deleted = 0;
@@ -1338,7 +1338,7 @@ WHERE u.college_id IS NULL
 -- 校验：学生账号中归属学院仍为空的条数（应为 0）
 SELECT COUNT(*) AS student_users_without_college
 FROM sys_user u
-JOIN stu_student s ON s.user_id = u.id
+         JOIN stu_student s ON s.user_id = u.id
 WHERE u.college_id IS NULL AND s.deleted = 0;
 
 
@@ -1358,9 +1358,9 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0
   AND (
-       (r.role_code = 'secretary' AND m.id IN (34, 35, 36))
-    OR (r.role_code = 'counselor' AND m.id IN (36))
-  );
+    (r.role_code = 'secretary' AND m.id IN (34, 35, 36))
+        OR (r.role_code = 'counselor' AND m.id IN (36))
+    );
 
 -- 校验
 SELECT r.role_code, GROUP_CONCAT(m.id ORDER BY m.id) student_menus
@@ -1439,8 +1439,8 @@ ORDER BY sort;
 --     冗余计数的代价是必须保证一致性（本课的重点之一）；
 --   · capacity = 0 表示不限名额（与 AidFundItem.quota 同口径）。
 CREATE TABLE IF NOT EXISTS act_activity (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    title           VARCHAR(100) NOT NULL                COMMENT '活动标题',
+                                            id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                            title           VARCHAR(100) NOT NULL                COMMENT '活动标题',
     category        TINYINT      NOT NULL DEFAULT 1      COMMENT '活动类别：1文体 2学术 3志愿 4社团 5其他（ActCategory 枚举）',
     content         TEXT         DEFAULT NULL            COMMENT '活动详情',
     location        VARCHAR(100) DEFAULT NULL            COMMENT '活动地点',
@@ -1458,7 +1458,7 @@ CREATE TABLE IF NOT EXISTS act_activity (
     PRIMARY KEY (id),
     KEY idx_status_start (status, start_time),
     KEY idx_publisher (publisher_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生活动';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生活动';
 
 -- ---------------------------------------------------------------------------
 -- ② 报名表
@@ -1470,18 +1470,18 @@ CREATE TABLE IF NOT EXISTS act_activity (
 --   · status：1已报名 2已取消 3已签到（取消不删行，保留痕迹，方便统计与恢复）；
 --   · student_id 指向 stu_student.id（学生档案），不是 sys_user.id —— 与全项目口径一致。
 CREATE TABLE IF NOT EXISTS act_signup (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    activity_id  BIGINT       NOT NULL                COMMENT '活动 ID',
-    student_id   BIGINT       NOT NULL                COMMENT '学生档案 ID（stu_student.id）',
-    status       TINYINT      NOT NULL DEFAULT 1      COMMENT '状态：1已报名 2已取消 3已签到（ActSignupStatus 枚举）',
-    remark       VARCHAR(255) DEFAULT NULL            COMMENT '备注',
+                                          id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          activity_id  BIGINT       NOT NULL                COMMENT '活动 ID',
+                                          student_id   BIGINT       NOT NULL                COMMENT '学生档案 ID（stu_student.id）',
+                                          status       TINYINT      NOT NULL DEFAULT 1      COMMENT '状态：1已报名 2已取消 3已签到（ActSignupStatus 枚举）',
+                                          remark       VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     signup_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
     cancel_time  DATETIME     DEFAULT NULL            COMMENT '取消时间',
     deleted      TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     PRIMARY KEY (id),
     UNIQUE KEY uk_activity_student (activity_id, student_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动报名';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动报名';
 
 -- ---------------------------------------------------------------------------
 -- ③ 菜单权限点（82~85）
@@ -1526,8 +1526,8 @@ WHERE r.role_code = 'admin' AND m.id IN (82, 83, 84, 85);
 -- ---------------------------------------------------------------------------
 SELECT r.role_code, GROUP_CONCAT(m.perms ORDER BY m.id) activity_perms
 FROM sys_role r
-JOIN sys_role_menu rm ON rm.role_id = r.id
-JOIN sys_menu m ON m.id = rm.menu_id
+         JOIN sys_role_menu rm ON rm.role_id = r.id
+         JOIN sys_menu m ON m.id = rm.menu_id
 WHERE m.perms LIKE 'activity:%'
 GROUP BY r.role_code;
 
@@ -1556,8 +1556,8 @@ GROUP BY r.role_code;
 -- ① 建表
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS org_unit (
-    id                BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    unit_code         VARCHAR(50)  NOT NULL                COMMENT '组织编号（唯一，如 CLUB_CS/SU_ORG/SU_ORG_PROP）',
+                                        id                BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                        unit_code         VARCHAR(50)  NOT NULL                COMMENT '组织编号（唯一，如 CLUB_CS/SU_ORG/SU_ORG_PROP）',
     unit_name         VARCHAR(100) NOT NULL                COMMENT '组织名称',
     unit_type         TINYINT      NOT NULL                COMMENT '类型：1社团 2学生会（含其部门）（OrgUnitType 枚举）',
     parent_id         BIGINT       NOT NULL DEFAULT 0      COMMENT '上级组织 ID，0=顶层；学生会部门指向所属学生会',
@@ -1574,36 +1574,36 @@ CREATE TABLE IF NOT EXISTS org_unit (
     UNIQUE KEY uk_unit_code (unit_code),
     KEY idx_parent (parent_id),
     KEY idx_college (college_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生组织（社团/学生会）';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生组织（社团/学生会）';
 -- 注：负责人不设单列——学生会主席团 3 人（正职可多人），
 --     负责人/团委副书记从 org_member（member_role IN (1,3)）推导，避免维护第二份事实。
 
 -- 设计要点：uk_unit_student 是"防重复入社"的最后一道闸门——并发下 Service 的"先查后插"
 -- 会双双通过，只有数据库唯一键能兜住（与 act_signup 的 uk_activity_student 同款套路）。
 CREATE TABLE IF NOT EXISTS org_member (
-    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    unit_id     BIGINT       NOT NULL                COMMENT '组织 ID（org_unit.id）',
-    student_id  BIGINT       NOT NULL                COMMENT '学生档案 ID（stu_student.id，与全项目口径一致，不是 sys_user.id）',
-    member_role TINYINT      NOT NULL DEFAULT 5      COMMENT '身份：1正职(主席/部长/负责人/社长,可多人) 2副职 3团委副书记 4干事 5成员（OrgMemberRole 枚举）',
-    join_date   DATE         DEFAULT NULL            COMMENT '加入日期',
-    quit_date   DATE         DEFAULT NULL            COMMENT '退出日期（在册时为空）',
-    status      TINYINT      NOT NULL DEFAULT 1      COMMENT '状态：1在册 2已退出（OrgMemberStatus 枚举）',
-    remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注（可记具体称谓，如"宣传部部长"）',
+                                          id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          unit_id     BIGINT       NOT NULL                COMMENT '组织 ID（org_unit.id）',
+                                          student_id  BIGINT       NOT NULL                COMMENT '学生档案 ID（stu_student.id，与全项目口径一致，不是 sys_user.id）',
+                                          member_role TINYINT      NOT NULL DEFAULT 5      COMMENT '身份：1正职(主席/部长/负责人/社长,可多人) 2副职 3团委副书记 4干事 5成员（OrgMemberRole 枚举）',
+                                          join_date   DATE         DEFAULT NULL            COMMENT '加入日期',
+                                          quit_date   DATE         DEFAULT NULL            COMMENT '退出日期（在册时为空）',
+                                          status      TINYINT      NOT NULL DEFAULT 1      COMMENT '状态：1在册 2已退出（OrgMemberStatus 枚举）',
+                                          remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注（可记具体称谓，如"宣传部部长"）',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     deleted     TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     PRIMARY KEY (id),
     UNIQUE KEY uk_unit_student (unit_id, student_id),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成员';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成员';
 
 -- 单级审批一张表：status + 审批人 + 意见直接放主表（对照 leave_apply+leave_approve 体会差异）
 CREATE TABLE IF NOT EXISTS org_apply (
-    id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    apply_type           TINYINT      NOT NULL                COMMENT '申请类型：1成立 2解散（OrgApplyType 枚举）',
-    target_unit_id       BIGINT       DEFAULT NULL            COMMENT '解散时必填：要解散的组织 ID',
-    applicant_student_id BIGINT       NOT NULL                COMMENT '申请人学生档案 ID（stu_student.id）',
-    unit_type            TINYINT      DEFAULT NULL            COMMENT '成立时必填：1社团 2学生会',
-    unit_name            VARCHAR(100) DEFAULT NULL            COMMENT '成立时的组织名称',
+                                         id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                         apply_type           TINYINT      NOT NULL                COMMENT '申请类型：1成立 2解散（OrgApplyType 枚举）',
+                                         target_unit_id       BIGINT       DEFAULT NULL            COMMENT '解散时必填：要解散的组织 ID',
+                                         applicant_student_id BIGINT       NOT NULL                COMMENT '申请人学生档案 ID（stu_student.id）',
+                                         unit_type            TINYINT      DEFAULT NULL            COMMENT '成立时必填：1社团 2学生会',
+                                         unit_name            VARCHAR(100) DEFAULT NULL            COMMENT '成立时的组织名称',
     parent_id            BIGINT       DEFAULT NULL            COMMENT '成立"部门"时指向所属学生会 ID',
     college_id           BIGINT       NOT NULL                COMMENT '归属学院 ID（由申请人档案推导，服务端落库，前端不传）',
     advisor              VARCHAR(50)  DEFAULT NULL            COMMENT '指导老师',
@@ -1618,19 +1618,19 @@ CREATE TABLE IF NOT EXISTS org_apply (
     PRIMARY KEY (id),
     KEY idx_status_college (status, college_id),
     KEY idx_applicant (applicant_student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成立/解散申请';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成立/解散申请';
 
 -- 入社/任职申请（第 35 课补充口径）：
 --   · 普通学生可报名加入组织（可选部门）→ 该组织管理身份（正职/副职/团委副书记）或院级审批；
 --   · 在册成员可申请任职（正职/副职/团委副书记）→ 该组织正职/团委副书记或院级审批（人事是建制）。
 --   两类申请共用一张表，apply_type 区分；审批 UPDATE 带 status=0 前置条件防并发双击。
 CREATE TABLE IF NOT EXISTS org_member_apply (
-    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    apply_type     TINYINT      NOT NULL                COMMENT '申请类型：1入社 2任职（OrgMemberApplyType 枚举）',
-    unit_id        BIGINT       NOT NULL                COMMENT '目标组织 ID（org_unit.id）',
-    student_id     BIGINT       NOT NULL                COMMENT '申请人学生档案 ID（stu_student.id）',
-    target_role    TINYINT      DEFAULT NULL            COMMENT '任职申请必填：1正职 2副职 3团委副书记',
-    reason         VARCHAR(500) DEFAULT NULL            COMMENT '申请理由',
+                                                id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                                apply_type     TINYINT      NOT NULL                COMMENT '申请类型：1入社 2任职（OrgMemberApplyType 枚举）',
+                                                unit_id        BIGINT       NOT NULL                COMMENT '目标组织 ID（org_unit.id）',
+                                                student_id     BIGINT       NOT NULL                COMMENT '申请人学生档案 ID（stu_student.id）',
+                                                target_role    TINYINT      DEFAULT NULL            COMMENT '任职申请必填：1正职 2副职 3团委副书记',
+                                                reason         VARCHAR(500) DEFAULT NULL            COMMENT '申请理由',
     status         TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0待审批 1通过 2驳回（OrgApplyStatus 枚举）',
     reviewer_id    BIGINT       DEFAULT NULL            COMMENT '审批人（sys_user.id）',
     review_opinion VARCHAR(255) DEFAULT NULL            COMMENT '审批意见（驳回时必填）',
@@ -1641,7 +1641,7 @@ CREATE TABLE IF NOT EXISTS org_member_apply (
     PRIMARY KEY (id),
     KEY idx_unit_status (unit_id, status),
     KEY idx_student (student_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入社/任职申请';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入社/任职申请';
 
 -- ---------------------------------------------------------------------------
 -- ② 菜单 86~92（接现有 max=85；93 活动审批留给第 37 课）
@@ -1695,14 +1695,14 @@ FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 86 AND 92
   AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id)
   AND (
-       (r.role_code = 'admin'         AND m.id IN (86, 87, 88, 89, 90, 91, 92))
-    OR (r.role_code = 'dean'          AND m.id IN (86, 87, 88, 89, 92))
-    OR (r.role_code = 'secretary'     AND m.id IN (86, 87, 88, 89, 92))
-    OR (r.role_code = 'counselor'     AND m.id IN (86, 88))
-    OR (r.role_code = 'student_admin' AND m.id IN (86, 87, 88, 89, 90, 91))
-    OR (r.role_code = 'student'       AND m.id IN (86, 90, 91))
-    OR (r.role_code = 'club_leader'   AND m.id IN (86, 87, 88, 89, 90, 91))
-  );
+    (r.role_code = 'admin'         AND m.id IN (86, 87, 88, 89, 90, 91, 92))
+        OR (r.role_code = 'dean'          AND m.id IN (86, 87, 88, 89, 92))
+        OR (r.role_code = 'secretary'     AND m.id IN (86, 87, 88, 89, 92))
+        OR (r.role_code = 'counselor'     AND m.id IN (86, 88))
+        OR (r.role_code = 'student_admin' AND m.id IN (86, 87, 88, 89, 90, 91))
+        OR (r.role_code = 'student'       AND m.id IN (86, 90, 91))
+        OR (r.role_code = 'club_leader'   AND m.id IN (86, 87, 88, 89, 90, 91))
+    );
 
 -- ---------------------------------------------------------------------------
 -- ⑤ 业务种子：1 个学生会（主席团 3 人 + 团委副书记）+ 2 个部门（部长+副部长 / 负责人）+ 2 个社团
@@ -1806,7 +1806,7 @@ WHERE t.unit_code = 'CLUB_CS' AND m.member_role = 1;
 INSERT INTO org_member (unit_id, student_id, member_role, join_date, status)
 SELECT t.id, s.id, 1, '2026-09-01', 1
 FROM org_unit t
-JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'clubleader')
+         JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'clubleader')
 WHERE t.unit_code = 'CLUB_CS';
 
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
@@ -1821,9 +1821,9 @@ WHERE t.unit_code = 'CLUB_CS';
 INSERT INTO sys_user_role (user_id, role_id)
 SELECT DISTINCT u.id, r.id
 FROM sys_user u
-JOIN stu_student s ON s.user_id = u.id
-JOIN org_member m ON m.student_id = s.id AND m.status = 1 AND m.deleted = 0 AND m.member_role IN (1, 2, 3)
-JOIN sys_role r ON r.role_code = 'club_leader'
+         JOIN stu_student s ON s.user_id = u.id
+         JOIN org_member m ON m.student_id = s.id AND m.status = 1 AND m.deleted = 0 AND m.member_role IN (1, 2, 3)
+         JOIN sys_role r ON r.role_code = 'club_leader'
 WHERE NOT EXISTS (SELECT 1 FROM sys_user_role ur WHERE ur.user_id = u.id AND ur.role_id = r.id);
 
 -- ---------------------------------------------------------------------------
@@ -1832,8 +1832,8 @@ WHERE NOT EXISTS (SELECT 1 FROM sys_user_role ur WHERE ur.user_id = u.id AND ur.
 -- 6.1 各角色的组织权限点
 SELECT r.role_code, GROUP_CONCAT(m.perms ORDER BY m.id) org_perms
 FROM sys_role r
-JOIN sys_role_menu rm ON rm.role_id = r.id
-JOIN sys_menu m ON m.id = rm.menu_id
+         JOIN sys_role_menu rm ON rm.role_id = r.id
+         JOIN sys_menu m ON m.id = rm.menu_id
 WHERE m.perms LIKE 'org:%'
 GROUP BY r.role_code;
 
@@ -1845,11 +1845,11 @@ SELECT t.id, t.unit_code, t.unit_name, t.unit_type, p.unit_name AS parent_name,
        GROUP_CONCAT(DISTINCT CASE WHEN m.member_role IN (1, 3) THEN s.name END ORDER BY s.id) AS leaders,
        COUNT(m.id) AS active_members
 FROM org_unit t
-LEFT JOIN org_member m ON m.unit_id = t.id AND m.status = 1 AND m.deleted = 0
-LEFT JOIN stu_student s ON s.id = m.student_id
-LEFT JOIN org_unit p ON p.id = t.parent_id
+         LEFT JOIN org_member m ON m.unit_id = t.id AND m.status = 1 AND m.deleted = 0
+         LEFT JOIN stu_student s ON s.id = m.student_id
+         LEFT JOIN org_unit p ON p.id = t.parent_id
 WHERE t.deleted = 0
-GROUP BY t.id, t.unit_code, t.unit_name, t.unit_type, p.unit_name
+GROUP BY t.id, t.unit_code, t.unit_name, t.unit_type, p.unit_name, t.sort
 ORDER BY t.sort, t.id;
 
 -- 6.4 在册成员明细（role_text 人工核对身份分布）
@@ -1857,26 +1857,26 @@ SELECT t.unit_code, t.unit_name, s.name AS student_name, m.member_role,
        CASE m.member_role WHEN 1 THEN '正职' WHEN 2 THEN '副职' WHEN 3 THEN '团委副书记'
                           WHEN 4 THEN '干事' WHEN 5 THEN '成员' END AS role_text
 FROM org_member m
-JOIN org_unit t ON t.id = m.unit_id
-JOIN stu_student s ON s.id = m.student_id
+         JOIN org_unit t ON t.id = m.unit_id
+         JOIN stu_student s ON s.id = m.student_id
 WHERE m.deleted = 0 AND m.status = 1
 ORDER BY t.sort, t.id, m.member_role;
 
 -- 6.5 clubleader 的登录链路（档案必须存在，否则数据范围解析断链）
 SELECT u.username, u.user_type, s.id AS student_id, s.class_id, GROUP_CONCAT(r.role_code) roles
 FROM sys_user u
-LEFT JOIN stu_student s ON s.user_id = u.id
-LEFT JOIN sys_user_role ur ON ur.user_id = u.id
-LEFT JOIN sys_role r ON r.id = ur.role_id
+         LEFT JOIN stu_student s ON s.user_id = u.id
+         LEFT JOIN sys_user_role ur ON ur.user_id = u.id
+         LEFT JOIN sys_role r ON r.id = ur.role_id
 WHERE u.username = 'clubleader'
 GROUP BY u.id, u.username, u.user_type, s.id, s.class_id;
 
 -- 6.6 各学生账号的系统角色（担任正职/副职/团委副书记的都应有 club_leader）
 SELECT u.username, s.name, GROUP_CONCAT(r.role_code) roles
 FROM sys_user u
-JOIN stu_student s ON s.user_id = u.id
-LEFT JOIN sys_user_role ur ON ur.user_id = u.id
-LEFT JOIN sys_role r ON r.id = ur.role_id
+         JOIN stu_student s ON s.user_id = u.id
+         LEFT JOIN sys_user_role ur ON ur.user_id = u.id
+         LEFT JOIN sys_role r ON r.id = ur.role_id
 WHERE u.username IN ('zhangsan', 'lisi', 'clubleader', 'stux1', 'stux2', 'stux3', 'stux4')
 GROUP BY u.id, u.username, s.name;
 
@@ -1905,19 +1905,19 @@ DELIMITER $$
 CREATE PROCEDURE add_key_if_absent(IN tbl VARCHAR(64), IN idx VARCHAR(64), IN cols VARCHAR(255))
 BEGIN
     IF (SELECT COUNT(*) FROM information_schema.statistics
-         WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) = 0 THEN
+        WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) = 0 THEN
         SET @ddl := CONCAT('ALTER TABLE `', tbl, '` ADD KEY `', idx, '` (', cols, ')');
-        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
-    END IF;
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+END IF;
 END$$
 
 CREATE PROCEDURE drop_key_if_exists(IN tbl VARCHAR(64), IN idx VARCHAR(64))
 BEGIN
     IF (SELECT COUNT(*) FROM information_schema.statistics
-         WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) > 0 THEN
+        WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) > 0 THEN
         SET @ddl := CONCAT('ALTER TABLE `', tbl, '` DROP KEY `', idx, '`');
-        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
-    END IF;
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+END IF;
 END$$
 
 DELIMITER ;
@@ -1975,16 +1975,16 @@ SELECT table_name, index_name, GROUP_CONCAT(column_name ORDER BY seq_in_index) A
 FROM information_schema.statistics
 WHERE table_schema = DATABASE()
   AND (
-        (table_name = 'edu_class'        AND index_name = 'idx_counselor')
-     OR (table_name = 'assess_result'    AND index_name IN ('idx_scheme_score', 'idx_scheme'))
-     OR (table_name = 'act_activity'     AND index_name = 'idx_start_time')
-     OR (table_name = 'sys_user'         AND index_name IN ('idx_user_type', 'idx_status'))
-     OR (table_name = 'crisis_incident'  AND index_name IN ('idx_incident_type', 'idx_occur_time'))
-     OR (table_name = 'aid_fund_item'    AND index_name IN ('idx_fund_type', 'idx_year_type'))
-     OR (table_name = 'assess_scheme_indicator' AND index_name = 'idx_scheme')
-     OR (table_name = 'award_result'     AND index_name = 'idx_item')
-     OR (table_name = 'sys_oper_log'     AND index_name IN ('idx_create_time', 'idx_user'))
-  )
+    (table_name = 'edu_class'        AND index_name = 'idx_counselor')
+        OR (table_name = 'assess_result'    AND index_name IN ('idx_scheme_score', 'idx_scheme'))
+        OR (table_name = 'act_activity'     AND index_name = 'idx_start_time')
+        OR (table_name = 'sys_user'         AND index_name IN ('idx_user_type', 'idx_status'))
+        OR (table_name = 'crisis_incident'  AND index_name IN ('idx_incident_type', 'idx_occur_time'))
+        OR (table_name = 'aid_fund_item'    AND index_name IN ('idx_fund_type', 'idx_year_type'))
+        OR (table_name = 'assess_scheme_indicator' AND index_name = 'idx_scheme')
+        OR (table_name = 'award_result'     AND index_name = 'idx_item')
+        OR (table_name = 'sys_oper_log'     AND index_name IN ('idx_create_time', 'idx_user'))
+    )
 GROUP BY table_name, index_name
 ORDER BY table_name, index_name;
 
@@ -2011,13 +2011,13 @@ ORDER BY table_name, index_name;
 -- student_id/class_id/college_id 三列冗余（与危机事件同款）：
 -- class_id/college_id 用于数据范围过滤，建档时从学生档案同源带出。
 CREATE TABLE IF NOT EXISTS keyed_student (
-    id             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id     BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    class_id       BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
-    college_id     BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
-    category       TINYINT       NOT NULL                COMMENT '关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他',
-    level          TINYINT       NOT NULL                COMMENT '关注等级：1一般 2重点 3紧急',
-    reason         VARCHAR(1000) NOT NULL                COMMENT '建档原因',
+                                             id             BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             student_id     BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                             class_id       BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+                                             college_id     BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+                                             category       TINYINT       NOT NULL                COMMENT '关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他',
+                                             level          TINYINT       NOT NULL                COMMENT '关注等级：1一般 2重点 3紧急',
+                                             reason         VARCHAR(1000) NOT NULL                COMMENT '建档原因',
     status         TINYINT       NOT NULL DEFAULT 0      COMMENT '状态：0在档 1已解除',
     resolve_reason VARCHAR(500)  DEFAULT NULL            COMMENT '解除原因（解除时必填）',
     resolve_by     BIGINT        DEFAULT NULL            COMMENT '解除人用户ID（→sys_user.id）',
@@ -2031,21 +2031,21 @@ CREATE TABLE IF NOT EXISTS keyed_student (
     KEY idx_category (category),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点建档学生表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点建档学生表';
 
 -- ── 表 2：keyed_record 跟踪帮扶记录（时间线，append-only）─────
 -- 与 crisis_action 同源：只有 insert + 查询，没有 update/delete。
 CREATE TABLE IF NOT EXISTS keyed_record (
-    id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    keyed_id    BIGINT        NOT NULL                COMMENT '重点档案ID（→keyed_student.id）',
-    record_time DATETIME      NOT NULL                COMMENT '帮扶时间',
-    content     VARCHAR(1000) NOT NULL                COMMENT '帮扶内容',
+                                            id          BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                            keyed_id    BIGINT        NOT NULL                COMMENT '重点档案ID（→keyed_student.id）',
+                                            record_time DATETIME      NOT NULL                COMMENT '帮扶时间',
+                                            content     VARCHAR(1000) NOT NULL                COMMENT '帮扶内容',
     helper_id   BIGINT        NOT NULL                COMMENT '帮扶人用户ID（→sys_user.id）',
     effect      VARCHAR(500)  DEFAULT NULL            COMMENT '帮扶效果',
     create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_keyed (keyed_id, record_time)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点学生跟踪帮扶记录表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点学生跟踪帮扶记录表';
 
 -- ============================================================
 -- 档案种子：2 份典型档案（心理关注-重点在档、学业困难-一般已解除）
@@ -2096,11 +2096,11 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 93 AND 98
   AND (
-       (r.role_code = 'dean'       AND m.id BETWEEN 93 AND 98)
-    OR (r.role_code = 'secretary'  AND m.id IN (93, 95, 96, 97))
-    OR (r.role_code = 'counselor'  AND m.id IN (93, 94, 95, 96, 97))
-    OR (r.role_code = 'admin'      AND m.id BETWEEN 93 AND 98)
-  );
+    (r.role_code = 'dean'       AND m.id BETWEEN 93 AND 98)
+        OR (r.role_code = 'secretary'  AND m.id IN (93, 95, 96, 97))
+        OR (r.role_code = 'counselor'  AND m.id IN (93, 94, 95, 96, 97))
+        OR (r.role_code = 'admin'      AND m.id BETWEEN 93 AND 98)
+    );
 
 -- ============================================================
 -- 末尾自检（空库回放后人工核对）
@@ -2129,11 +2129,11 @@ UNION ALL SELECT 'menu_93_98', COUNT(*) FROM sys_menu WHERE id BETWEEN 93 AND 98
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS enlist_record (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
-    college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
-    apply_year      VARCHAR(4)   NOT NULL                COMMENT '应征年份（yyyy，一人一年一条在途）',
+                                             id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                             class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+                                             college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+                                             apply_year      VARCHAR(4)   NOT NULL                COMMENT '应征年份（yyyy，一人一年一条在途）',
     branch          TINYINT      NOT NULL                COMMENT '军种意向：1陆军 2海军 3空军 4火箭军 5武警 6其他',
     contact_phone   VARCHAR(20)  DEFAULT NULL            COMMENT '联系电话',
     remark          VARCHAR(500) DEFAULT NULL            COMMENT '备注',
@@ -2155,7 +2155,7 @@ CREATE TABLE IF NOT EXISTS enlist_record (
     KEY idx_status (status),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='应征登记表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='应征登记表';
 
 -- ============================================================
 -- 登记种子：2 条（student_id=1 一条已入伍走完全程、一条驳回历史）
@@ -2208,13 +2208,13 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 99 AND 103
   AND (
-       (r.role_code = 'dean'       AND m.id IN (100, 101, 102, 103))
-    OR (r.role_code = 'secretary'  AND m.id IN (100, 102, 103))
-    OR (r.role_code = 'counselor'  AND m.id IN (100, 101, 102))
-    OR (r.role_code = 'student'    AND m.id = 99)
-    OR (r.role_code = 'student_admin' AND m.id = 99)
-    OR (r.role_code = 'admin'      AND m.id BETWEEN 99 AND 103)
-  );
+    (r.role_code = 'dean'       AND m.id IN (100, 101, 102, 103))
+        OR (r.role_code = 'secretary'  AND m.id IN (100, 102, 103))
+        OR (r.role_code = 'counselor'  AND m.id IN (100, 101, 102))
+        OR (r.role_code = 'student'    AND m.id = 99)
+        OR (r.role_code = 'student_admin' AND m.id = 99)
+        OR (r.role_code = 'admin'      AND m.id BETWEEN 99 AND 103)
+    );
 
 -- ============================================================
 -- 末尾自检
@@ -2238,12 +2238,12 @@ UNION ALL SELECT 'menu_99_103', COUNT(*) FROM sys_menu WHERE id BETWEEN 99 AND 1
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS media_info (
-    id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
-    college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
-    platform        TINYINT      NOT NULL                COMMENT '平台：1微信公众号 2抖音 3B站 4微博 5小红书 6其他',
-    account_name    VARCHAR(100) NOT NULL                COMMENT '账号名称',
+                                          id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          student_id      BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                          class_id        BIGINT       DEFAULT NULL            COMMENT '班级ID（冗余：辅导员本班范围）',
+                                          college_id      BIGINT       DEFAULT NULL            COMMENT '学院ID（冗余：书记/院长本院范围）',
+                                          platform        TINYINT      NOT NULL                COMMENT '平台：1微信公众号 2抖音 3B站 4微博 5小红书 6其他',
+                                          account_name    VARCHAR(100) NOT NULL                COMMENT '账号名称',
     account_url     VARCHAR(500) DEFAULT NULL            COMMENT '账号链接',
     content_type    TINYINT      DEFAULT NULL            COMMENT '内容类型：1知识分享 2生活记录 3校园宣传 4其他',
     follower_count  INT          DEFAULT NULL            COMMENT '粉丝数',
@@ -2258,7 +2258,7 @@ CREATE TABLE IF NOT EXISTS media_info (
     KEY idx_status (status),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='媒体信息表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='媒体信息表';
 
 -- ============================================================
 -- 种子：2 条（student_id=1 的微信公众号 + 抖音）
@@ -2302,13 +2302,13 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 104 AND 108
   AND (
-       (r.role_code = 'dean'       AND m.id IN (104, 106, 107, 108))
-    OR (r.role_code = 'secretary'  AND m.id IN (104, 106, 107, 108))
-    OR (r.role_code = 'counselor'  AND m.id IN (104, 106, 107))
-    OR (r.role_code = 'student'    AND m.id = 105)
-    OR (r.role_code = 'student_admin' AND m.id = 105)
-    OR (r.role_code = 'admin'      AND m.id BETWEEN 104 AND 108)
-  );
+    (r.role_code = 'dean'       AND m.id IN (104, 106, 107, 108))
+        OR (r.role_code = 'secretary'  AND m.id IN (104, 106, 107, 108))
+        OR (r.role_code = 'counselor'  AND m.id IN (104, 106, 107))
+        OR (r.role_code = 'student'    AND m.id = 105)
+        OR (r.role_code = 'student_admin' AND m.id = 105)
+        OR (r.role_code = 'admin'      AND m.id BETWEEN 104 AND 108)
+    );
 
 -- ============================================================
 -- 末尾自检
@@ -2334,11 +2334,11 @@ UNION ALL SELECT 'menu_104_108', COUNT(*) FROM sys_menu WHERE id BETWEEN 104 AND
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS employment_info (
-    id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    student_id       BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
-    class_id         BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余）',
-    college_id       BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余）',
-    graduate_year    VARCHAR(4)    NOT NULL                COMMENT '毕业年份（yyyy，一人一年一条）',
+                                               id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                               student_id       BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+                                               class_id         BIGINT        DEFAULT NULL            COMMENT '班级ID（冗余）',
+                                               college_id       BIGINT        DEFAULT NULL            COMMENT '学院ID（冗余）',
+                                               graduate_year    VARCHAR(4)    NOT NULL                COMMENT '毕业年份（yyyy，一人一年一条）',
     destination_type TINYINT       NOT NULL                COMMENT '去向类型：1就业 2升学 3考公 4创业 5待就业 6其他',
     company_name     VARCHAR(200)  DEFAULT NULL            COMMENT '单位名称',
     position         VARCHAR(100)  DEFAULT NULL            COMMENT '职位',
@@ -2358,7 +2358,7 @@ CREATE TABLE IF NOT EXISTS employment_info (
     KEY idx_status (status),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='就业升学信息表';
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='就业升学信息表';
 
 -- ============================================================
 -- 种子：3 条（student_id=1 就业已确认、student_id=2 升学待确认、student_id=3 考公已确认）
@@ -2405,13 +2405,13 @@ INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0 AND m.id BETWEEN 109 AND 111
   AND (
-       (r.role_code = 'dean'       AND m.id = 110)
-    OR (r.role_code = 'secretary'  AND m.id = 110)
-    OR (r.role_code = 'counselor'  AND m.id IN (110, 111))
-    OR (r.role_code = 'student'    AND m.id = 109)
-    OR (r.role_code = 'student_admin' AND m.id = 109)
-    OR (r.role_code = 'admin'      AND m.id BETWEEN 109 AND 111)
-  );
+    (r.role_code = 'dean'       AND m.id = 110)
+        OR (r.role_code = 'secretary'  AND m.id = 110)
+        OR (r.role_code = 'counselor'  AND m.id IN (110, 111))
+        OR (r.role_code = 'student'    AND m.id = 109)
+        OR (r.role_code = 'student_admin' AND m.id = 109)
+        OR (r.role_code = 'admin'      AND m.id BETWEEN 109 AND 111)
+    );
 
 -- ============================================================
 -- 末尾自检
@@ -2438,10 +2438,10 @@ DELIMITER $$
 CREATE PROCEDURE add_col_if_absent(IN tbl VARCHAR(64), IN col VARCHAR(64), IN def TEXT)
 BEGIN
     IF (SELECT COUNT(*) FROM information_schema.columns
-         WHERE table_schema = DATABASE() AND table_name = tbl AND column_name = col) = 0 THEN
+        WHERE table_schema = DATABASE() AND table_name = tbl AND column_name = col) = 0 THEN
         SET @ddl := CONCAT('ALTER TABLE `', tbl, '` ADD COLUMN `', col, '` ', def);
-        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
-    END IF;
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+END IF;
 END$$
 DELIMITER ;
 
@@ -2467,10 +2467,10 @@ DELIMITER $$
 CREATE PROCEDURE add_key_if_absent43(IN tbl VARCHAR(64), IN idx VARCHAR(64), IN cols VARCHAR(255))
 BEGIN
     IF (SELECT COUNT(*) FROM information_schema.statistics
-         WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) = 0 THEN
+        WHERE table_schema = DATABASE() AND table_name = tbl AND index_name = idx) = 0 THEN
         SET @ddl := CONCAT('ALTER TABLE `', tbl, '` ADD KEY `', idx, '` (', cols, ')');
-        PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
-    END IF;
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+END IF;
 END$$
 DELIMITER ;
 CALL add_key_if_absent43('award_item',     'idx_college', 'college_id');
@@ -2481,8 +2481,8 @@ DROP PROCEDURE add_key_if_absent43;
 
 -- 回填（幂等）：活动按发布者学院；发布者没有学院的（admin）保持默认 1
 UPDATE act_activity a
-JOIN sys_user u ON u.id = a.publisher_id AND u.college_id IS NOT NULL
-SET a.college_id = u.college_id
+    JOIN sys_user u ON u.id = a.publisher_id AND u.college_id IS NOT NULL
+    SET a.college_id = u.college_id
 WHERE a.college_id = 1;
 
 DROP PROCEDURE IF EXISTS add_col_if_absent;
@@ -2492,10 +2492,10 @@ DROP PROCEDURE IF EXISTS add_col_if_absent;
 --    学生"取消报名 404 退不掉"、"结果页看不到自己打分"等怪象——按新口径清掉。
 --    活动报名：学生学院 ≠ 活动主办学院 → 置已取消(2)并补取消时间（保留行做痕迹）
 UPDATE act_signup s
-JOIN stu_student st ON st.id = s.student_id
-JOIN edu_class ec ON ec.id = st.class_id
-JOIN act_activity a ON a.id = s.activity_id
-SET s.status = 2, s.cancel_time = NOW()
+    JOIN stu_student st ON st.id = s.student_id
+    JOIN edu_class ec ON ec.id = st.class_id
+    JOIN act_activity a ON a.id = s.activity_id
+    SET s.status = 2, s.cancel_time = NOW()
 WHERE s.deleted = 0 AND s.status <> 2 AND ec.college_id <> a.college_id;
 
 --    综测打分：学生学院 ≠ 方案归属学院 → 软删（打分行为在新口径下不合法）
@@ -2532,14 +2532,14 @@ UPDATE sys_user SET user_no = '20240000' WHERE username = 'stuadmin' AND user_no
 --    （NOT EXISTS 防与既有编号撞 uk_user_no；撞号的行保持 NULL，下次再补）
 UPDATE sys_user u
 SET u.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
-                    ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+                     ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
 WHERE u.user_no IS NULL
   AND u.deleted = 0
   AND NOT EXISTS (
-      SELECT 1 FROM (SELECT user_no FROM sys_user WHERE user_no IS NOT NULL) t
-      WHERE t.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
-                             ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
-  );
+    SELECT 1 FROM (SELECT user_no FROM sys_user WHERE user_no IS NOT NULL) t
+    WHERE t.user_no = CASE WHEN u.user_type = 1 THEN CONCAT('GZ', LPAD(u.id % 1000000, 6, '0'))
+                           ELSE CONCAT('2024', LPAD(u.id % 10000, 4, '0')) END
+);
 
 -- ③ 菜单名对齐第 44 课④口径：管理端侧栏改叫"社团学生会管理"
 UPDATE sys_menu SET menu_name = '社团学生会管理' WHERE id = 86 AND menu_name = '社团与学生会';
@@ -2565,8 +2565,8 @@ UNION ALL SELECT '菜单86名', IFNULL(MAX(menu_name), '-') FROM sys_menu WHERE 
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS sys_notice (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    title        VARCHAR(100) NOT NULL COMMENT '标题',
+                                          id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                          title        VARCHAR(100) NOT NULL COMMENT '标题',
     content      VARCHAR(5000) NOT NULL COMMENT '正文（纯文本/简单换行）',
     notice_type  TINYINT      NOT NULL DEFAULT 1 COMMENT '类型：1公告 2通知 3紧急',
     status       TINYINT      NOT NULL DEFAULT 0 COMMENT '状态：0草稿/已撤回 1已发布',
@@ -2578,7 +2578,7 @@ CREATE TABLE IF NOT EXISTS sys_notice (
     PRIMARY KEY (id),
     KEY idx_college (college_id),
     KEY idx_status (status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告通知';
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告通知';
 
 -- 菜单：113 公告通知（全员可见的浏览页）+ 114 公告管理（发布/编辑/撤回/删除按钮权限）
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
@@ -2596,9 +2596,9 @@ INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m
 WHERE r.deleted = 0
   AND (
-        (m.id = 113 AND r.role_code IN ('admin','dean','secretary','counselor','student','student_admin','club_leader'))
-     OR (m.id = 114 AND r.role_code IN ('admin','dean','secretary'))
-  )
+    (m.id = 113 AND r.role_code IN ('admin','dean','secretary','counselor','student','student_admin','club_leader'))
+        OR (m.id = 114 AND r.role_code IN ('admin','dean','secretary'))
+    )
   AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
 
 -- 种子：一条全校公告 + 一条计算机学院公告（admin/书记可见效果）
@@ -2691,8 +2691,8 @@ FROM org_unit WHERE unit_code LIKE 'LEAGUE_CS%';
 
 -- ① 平台字典表
 CREATE TABLE IF NOT EXISTS media_platform (
-    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    name         VARCHAR(50)  NOT NULL COMMENT '平台名称，如：外媒、学校网站、微信原创、抖音、视频号、云尚信息原创推文',
+                                              id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                              name         VARCHAR(50)  NOT NULL COMMENT '平台名称，如：外媒、学校网站、微信原创、抖音、视频号、云尚信息原创推文',
     sort_order   INT          NOT NULL DEFAULT 0 COMMENT '排序号，越小越靠前',
     status       TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1启用 0停用（停用不出现在登记下拉，历史作品不受影响）',
     deleted      TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1删除',
@@ -2700,16 +2700,16 @@ CREATE TABLE IF NOT EXISTS media_platform (
     update_time  DATETIME     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_name (name)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '媒体平台字典表（第 48 课，替代旧 MediaPlatform 枚举）';
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '媒体平台字典表（第 48 课，替代旧 MediaPlatform 枚举）';
 
 INSERT IGNORE INTO media_platform (name, sort_order) VALUES
 ('外媒', 1), ('学校网站', 2), ('微信原创', 3), ('抖音、视频号', 4), ('云尚信息原创推文', 5);
 
 -- ② 宣传作品表（college_id=登记人所属学院：宣传作品是院级资产，书记/院长/辅导员按本院过滤）
 CREATE TABLE IF NOT EXISTS media_article (
-    id            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
-    platform_id   BIGINT        NOT NULL COMMENT '平台 ID → media_platform.id',
-    platform_name VARCHAR(50)   NOT NULL COMMENT '平台名称快照（冗余：平台改名不篡改历史统计口径）',
+                                             id            BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                             platform_id   BIGINT        NOT NULL COMMENT '平台 ID → media_platform.id',
+                                             platform_name VARCHAR(50)   NOT NULL COMMENT '平台名称快照（冗余：平台改名不篡改历史统计口径）',
     college_id    BIGINT        NOT NULL COMMENT '归属学院（登记时取登记人学院；数据范围过滤列）',
     title         VARCHAR(200)  NOT NULL COMMENT '标题',
     level         VARCHAR(20)   DEFAULT NULL COMMENT '级别：国家级/省级/市级/校级等（字符串存储，暂不枚举）',
@@ -2733,7 +2733,7 @@ CREATE TABLE IF NOT EXISTS media_article (
     KEY idx_college (college_id),
     KEY idx_level (level),
     KEY idx_publish_time (publish_time)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学院宣传作品登记表（第 48 课）';
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '学院宣传作品登记表（第 48 课）';
 
 -- ③ 旧表下线
 DROP TABLE IF EXISTS media_info;
@@ -2758,15 +2758,15 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
 DELETE FROM sys_role_menu WHERE menu_id IN (104, 106, 107, 108, 112, 115, 116, 117);
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r
-JOIN sys_menu m ON m.id IN (104, 106, 107, 108, 112, 115, 116, 117)
+                           JOIN sys_menu m ON m.id IN (104, 106, 107, 108, 112, 115, 116, 117)
 WHERE r.deleted = 0 AND (
-      r.role_code = 'admin'
-   -- 书记/院长：作品全权限 + 平台管理
-   OR (r.role_code IN ('secretary', 'dean') AND m.perms LIKE 'media:%')
-   -- 辅导员：看/登记作品 + 平台下拉（只读平台字典入口用 article:list 页内 tab，platform:list 单独授）
-   OR (r.role_code = 'counselor' AND m.perms IN ('media:article:list', 'media:article:add', 'media:platform:list'))
-)
-AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+    r.role_code = 'admin'
+        -- 书记/院长：作品全权限 + 平台管理
+        OR (r.role_code IN ('secretary', 'dean') AND m.perms LIKE 'media:%')
+        -- 辅导员：看/登记作品 + 平台下拉（只读平台字典入口用 article:list 页内 tab，platform:list 单独授）
+        OR (r.role_code = 'counselor' AND m.perms IN ('media:article:list', 'media:article:add', 'media:platform:list'))
+    )
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
 
 -- ⑥ 自检
 SELECT '平台种子数' AS 指标, COUNT(*) AS 值 FROM media_platform WHERE deleted = 0
@@ -2780,207 +2780,597 @@ UNION ALL SELECT '新权限点授权行', COUNT(*) FROM sys_role_menu WHERE menu
 -- =============================================================================
 -- 增量：lesson49-party-steps.sql
 -- =============================================================================
--- ============================================================
--- 第 49 课：党团发展流程改造——五大阶段拆为 39 个材料步骤，材料图片审核制
--- 业务规则（与用户确认版）：
---   ① 阶段=PartyStage 1~5 五组流程，6=正式党员终态（存量 stage 4→5、5→6 迁移）；
---   ② 步骤字典 party_dev_step：required=0 可选（预备期/延长预备期/继续教育考察）；
---      only_league=1 仅团员必答（团组织推荐——群众自动跳过该步）；time_hint 只提醒不拦截；
---   ③ 材料 party_dev_material：一步多图（≤9），audit_status 0待审 1通过 2打回；
---      图片文件本身走第 44 课 /file/upload（local/OSS 双模式），这里只存 url；
---   ④ 推进闸：当前阶段"全部必答步骤各有 ≥1 张已审核通过(audit=1)材料"才允许进入下一阶段
---      （学生点"提交审核"置 stage_status=1，教师逐条审核，通过后由书记/院长推进）。
--- 幂等：CREATE IF NOT EXISTS + 显式 id INSERT IGNORE + 授权 NOT EXISTS + 迁移 UPDATE 条件天然幂等。
--- ⚠️ 必须带 --default-character-set=utf8mb4。
--- ============================================================
-
--- ---------- ① 步骤字典 ----------
-CREATE TABLE IF NOT EXISTS party_dev_step (
-    id          INT          NOT NULL COMMENT '显式 id：101 起按阶段分段',
-    stage       TINYINT      NOT NULL COMMENT '所属大阶段：1~5（PartyStage 码）',
-    step_name   VARCHAR(50)  NOT NULL COMMENT '步骤名称',
-    sort_order  INT          NOT NULL DEFAULT 0 COMMENT '阶段内排序',
-    required    TINYINT      NOT NULL DEFAULT 1 COMMENT '1 必答（进门闸计入） 0 可选（记录性）',
-    only_league TINYINT      NOT NULL DEFAULT 0 COMMENT '1=仅团员身份必答（群众自动跳过，如团组织推荐）',
-    time_hint   VARCHAR(100) DEFAULT NULL COMMENT '时限提示文案（仅提醒，不做硬校验）',
-    deleted     TINYINT      NOT NULL DEFAULT 0,
-    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    KEY idx_stage (stage, sort_order)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '入党发展步骤字典（第 49 课）';
-
--- 阶段1 入党申请（101~103）
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
-(101, 1, '入党申请书',           1, 1, 0, NULL),
-(102, 1, '谈话',                 2, 1, 0, '递交入党申请书后一个月内完成谈话'),
-(103, 1, '入党申请人公示',       3, 1, 0, NULL);
-
--- 阶段2 入党积极分子的确定和培养教育（110~118）
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
-(110, 2, '团组织推荐表',                 1, 1, 1, '仅团员必答；递交入党申请书满6个月后方可确定积极分子'),
-(111, 2, '双推会（党员推荐+群众推优）',   2, 1, 0, NULL),
-(112, 2, '群众推优报告单',               3, 1, 0, NULL),
-(113, 2, '拟吸收入党积极分子公示',       4, 1, 0, NULL),
-(114, 2, '支委会研究确定入党积极分子',   5, 1, 0, '支委会召开时间即确定积极分子时间'),
-(115, 2, '积极分子备案报告',             6, 1, 0, NULL),
-(116, 2, '积极分子备案批复',             7, 1, 0, NULL),
-(117, 2, '指定培养联系人',               8, 1, 0, NULL),
-(118, 2, '入党积极分子的培养考察',       9, 1, 0, '含参加基层党校培训等；培养考察满1年后方可确定发展对象');
-
--- 阶段3 发展对象的确定和考察（120~129）
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
-(120, 3, '发展对象座谈会',         1, 1, 0, NULL),
-(121, 3, '支委会讨论确定发展对象', 2, 1, 0, NULL),
-(122, 3, '发展对象备案',           3, 1, 0, NULL),
-(123, 3, '发展对象党委批复',       4, 1, 0, '批复时间即确定发展对象时间'),
-(124, 3, '确定入党介绍人',         5, 1, 0, NULL),
-(125, 3, '写自传',                 6, 1, 0, '确定发展对象之后、政审之前'),
-(126, 3, '函调政审',               7, 1, 0, NULL),
-(127, 3, '发展对象公示',           8, 1, 0, NULL),
-(128, 3, '政审综合报告',           9, 1, 0, NULL),
-(129, 3, '集中培训',              10, 1, 0, NULL);
-
--- 阶段4 预备党员的接收（130~137）
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
-(130, 4, '支委会审查',             1, 1, 0, NULL),
-(131, 4, '拟吸收预备党员的公示',   2, 1, 0, NULL),
-(132, 4, '公示结果报告单',         3, 1, 0, NULL),
-(133, 4, '预备预审请示',           4, 1, 0, NULL),
-(134, 4, '预备预审意见',           5, 1, 0, NULL),
-(135, 4, '写入党志愿书',           6, 1, 0, NULL),
-(136, 4, '吸收预备党员支部党员大会', 7, 1, 0, NULL),
-(137, 4, '宣誓',                   8, 1, 0, NULL);
-
--- 阶段5 预备党员的教育考察和转正（140~148）
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
-(140, 5, '预备期',                       1, 0, 0, '预备期一年，期满方可申请转正'),
-(141, 5, '延长预备期',                   2, 0, 0, '可选：发生延长情况时上传决议材料'),
-(142, 5, '继续教育考察',                 3, 0, 0, '可选：有继续考察安排时上传'),
-(143, 5, '转正申请书',                   4, 1, 0, NULL),
-(144, 5, '政审考察期内预备党员的情况',   5, 1, 0, NULL),
-(145, 5, '支委会提前讨论党员转正情况',   6, 1, 0, NULL),
-(146, 5, '转正公示',                     7, 1, 0, NULL),
-(147, 5, '预备党员转正支部党员大会',     8, 1, 0, NULL),
-(148, 5, '党委审批',                     9, 1, 0, '批复日期即转正为正式党员日期');
-
--- ---------- ② 材料表 ----------
-CREATE TABLE IF NOT EXISTS party_dev_material (
-    id           BIGINT       NOT NULL AUTO_INCREMENT,
-    profile_id   BIGINT       NOT NULL COMMENT '党团档案 ID（party_profile.id，入党类档案）',
-    step_id      INT          NOT NULL COMMENT '步骤 ID → party_dev_step.id',
-    step_name    VARCHAR(50)  NOT NULL COMMENT '步骤名快照（字典改名不篡改历史材料）',
-    title        VARCHAR(100) DEFAULT NULL COMMENT '材料标题（可空默认取步骤名）',
-    image_url    VARCHAR(500) NOT NULL COMMENT '图片地址（/file/upload 返回的 url，支持一步多图）',
-    audit_status TINYINT      NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已打回（打回后学生可改）',
-    audit_by     BIGINT       DEFAULT NULL COMMENT '审核人',
-    audit_time   DATETIME     DEFAULT NULL COMMENT '最近审核时间',
-    audit_opinion VARCHAR(200) DEFAULT NULL COMMENT '审核意见/打回原因',
-    uploader_id  BIGINT       NOT NULL COMMENT '上传人（学生本人或教师代传）',
-    deleted      TINYINT      NOT NULL DEFAULT 0,
-    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    KEY idx_profile_step (profile_id, step_id),
-    KEY idx_audit (audit_status)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '入党发展材料（图片登记，第 49 课）';
-
--- ---------- ③ 阶段语义迁移（一次性，用标记表守卫——重跑绝不二次搬运） ----------
--- 旧 4=预备党员 → 新 5=预备教育考察转正；旧 5=正式党员 → 新 6=终态。
--- 【为什么用标记表】"UPDATE stage=6 WHERE stage=5" 第一次跑对，迁移完成后库里合法的"新5(转正考察)"
--- 行会在第二次重跑时被同一条语句误搬——条件迁移并非天然幂等的场景，必须显式记账（第 49 课 G 工包教训）。
-CREATE TABLE IF NOT EXISTS ddl_migration_done (
-    name      VARCHAR(64) NOT NULL COMMENT '迁移标识',
-    done_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '执行时间',
-    PRIMARY KEY (name)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '一次性迁移执行标记（第 49 课引入）';
-
-DROP PROCEDURE IF EXISTS migrate49_stage;
-DELIMITER $$
-CREATE PROCEDURE migrate49_stage()
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM ddl_migration_done WHERE name = 'lesson49_stage_migrate') THEN
-        UPDATE party_process SET stage = 6 WHERE stage = 5;   -- 先 5→6 再 4→5，顺序反了会二次搬家
-        UPDATE party_process SET stage = 5 WHERE stage = 4;
-        INSERT INTO ddl_migration_done (name) VALUES ('lesson49_stage_migrate');
-    END IF;
-END$$
-DELIMITER ;
-CALL migrate49_stage();
-DROP PROCEDURE IF EXISTS migrate49_stage;
--- 存量 stage_status 归一为 0（进行中）：新语义 0进行/1已提交待审/2已过审推进，旧值仅 0/1 两种，1 视为进行中重走提交
-UPDATE party_process SET stage_status = 0 WHERE stage_status = 1 AND complete_date IS NULL;
-
--- ---------- ④ 菜单与权限点 ----------
--- 56 党团管理 → 党员管理（教师页只出入党流程档案）
-UPDATE sys_menu SET menu_name = '党员管理' WHERE id = 56;
--- 新菜单：118 团员管理（教师）、119 我的入党、120 我的团员（学生）
-INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
-(118, 0, '团员管理',   'C', '/league',    'party:league:list',   6),
-(119, 0, '我的入党',   'C', '/my-party',  'party:my:develop',    6),
-(120, 0, '我的团员',   'C', '/my-league', 'party:my:league',     6),
-(121, 56, '材料上传', 'F', NULL, 'party:material:add',    10),
-(122, 56, '材料编辑', 'F', NULL, 'party:material:edit',   11),
-(123, 56, '材料删除', 'F', NULL, 'party:material:delete', 12),
-(124, 56, '材料审核', 'F', NULL, 'party:material:audit',  13),
-(125, 119, '提交阶段审核', 'F', NULL, 'party:process:apply', 1),
-(126, 119, '递交入党申请书', 'F', NULL, 'party:apply:submit', 2);
-
--- 授权矩阵：教师（管理+审核）、学生（本人材料+提交+申请入党）
-DELETE FROM sys_role_menu WHERE menu_id BETWEEN 118 AND 126;
-INSERT INTO sys_role_menu (role_id, menu_id)
-SELECT r.id, m.id FROM sys_role r
-JOIN sys_menu m ON m.id BETWEEN 118 AND 126
-WHERE r.deleted = 0 AND (
-      r.role_code = 'admin'
-   OR (r.role_code IN ('dean', 'secretary', 'counselor')
-       AND m.id IN (118, 121, 122, 123, 124))                       -- 团员管理页 + 材料增删改审
-   OR (r.role_code IN ('student', 'student_admin')
-       AND m.id IN (119, 120, 121, 122, 123, 125, 126))             -- 我的入党/团员 + 本人材料 + 提交审核 + 申请入党
-)
-AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
-
--- ---------- ⑥ E2E 种子（第 49 课）：张三=入党申请人·阶段1·无材料（两库幂等补齐） ----------
-INSERT INTO party_profile (student_id, person_type, profile_type, branch_name, remark, deleted)
-SELECT s.id, 2, 1, '计算机学生第一党支部', '第49课E2E种子：入党流程档案', 0
-FROM stu_student s
-WHERE s.name = '张三' AND s.deleted = 0
-  AND NOT EXISTS (SELECT 1 FROM party_profile pp WHERE pp.student_id = s.id AND pp.deleted = 0);
-
-INSERT INTO party_process (student_id, stage, stage_status, enter_date)
-SELECT pp.student_id, 1, 0, CURDATE() - INTERVAL 20 DAY
-FROM party_profile pp JOIN stu_student s ON s.id = pp.student_id
-WHERE s.name = '张三' AND pp.profile_type = 1 AND pp.deleted = 0
-  AND NOT EXISTS (SELECT 1 FROM party_process pr2 WHERE pr2.student_id = pp.student_id AND pr2.stage = 1);
-
-	-- ---------- ⑥b 唯一键改造（G 工包前置阻塞修复）：团员档案与入党流程档案并存 ----------
--- 旧 uk_student(student_id) 一学生一行，与"type=1 流程档案 + type=3 团员档案"双档案语义冲突；
--- 升级为按身份类型的复合唯一键（服务层查重随之按类型分口径）。
-DROP PROCEDURE IF EXISTS fix49_profile_uk;
-DELIMITER $$
-CREATE PROCEDURE fix49_profile_uk()
-BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
-               AND table_name = 'party_profile' AND index_name = 'uk_student') THEN
-        ALTER TABLE party_profile DROP INDEX uk_student, ADD UNIQUE KEY uk_student_type (student_id, profile_type);
-    END IF;
-    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
-               AND table_name = 'party_profile' AND index_name = 'uk_user') THEN
-        ALTER TABLE party_profile DROP INDEX uk_user, ADD UNIQUE KEY uk_user_type (user_id, profile_type);
-    END IF;
-END$$
-DELIMITER ;
-CALL fix49_profile_uk();
-DROP PROCEDURE IF EXISTS fix49_profile_uk;
-
+-- ============================================================
+
+
+-- 第 49 课：党团发展流程改造——五大阶段拆为 39 个材料步骤，材料图片审核制
+
+
+-- 业务规则（与用户确认版）：
+
+
+--   ① 阶段=PartyStage 1~5 五组流程，6=正式党员终态（存量 stage 4→5、5→6 迁移）；
+
+
+--   ② 步骤字典 party_dev_step：required=0 可选（预备期/延长预备期/继续教育考察）；
+
+
+--      only_league=1 仅团员必答（团组织推荐——群众自动跳过该步）；time_hint 只提醒不拦截；
+
+
+--   ③ 材料 party_dev_material：一步多图（≤9），audit_status 0待审 1通过 2打回；
+
+
+--      图片文件本身走第 44 课 /file/upload（local/OSS 双模式），这里只存 url；
+
+
+--   ④ 推进闸：当前阶段"全部必答步骤各有 ≥1 张已审核通过(audit=1)材料"才允许进入下一阶段
+
+
+--      （学生点"提交审核"置 stage_status=1，教师逐条审核，通过后由书记/院长推进）。
+
+
+-- 幂等：CREATE IF NOT EXISTS + 显式 id INSERT IGNORE + 授权 NOT EXISTS + 迁移 UPDATE 条件天然幂等。
+
+
+-- ⚠️ 必须带 --default-character-set=utf8mb4。
+
+
+-- ============================================================
+
+
+
+
+
+-- ---------- ① 步骤字典 ----------
+
+
+CREATE TABLE IF NOT EXISTS party_dev_step (
+
+
+                                              id          INT          NOT NULL COMMENT '显式 id：101 起按阶段分段',
+
+
+                                              stage       TINYINT      NOT NULL COMMENT '所属大阶段：1~5（PartyStage 码）',
+
+
+                                              step_name   VARCHAR(50)  NOT NULL COMMENT '步骤名称',
+
+
+    sort_order  INT          NOT NULL DEFAULT 0 COMMENT '阶段内排序',
+
+
+    required    TINYINT      NOT NULL DEFAULT 1 COMMENT '1 必答（进门闸计入） 0 可选（记录性）',
+
+
+    only_league TINYINT      NOT NULL DEFAULT 0 COMMENT '1=仅团员身份必答（群众自动跳过，如团组织推荐）',
+
+
+    time_hint   VARCHAR(100) DEFAULT NULL COMMENT '时限提示文案（仅提醒，不做硬校验）',
+
+
+    deleted     TINYINT      NOT NULL DEFAULT 0,
+
+
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+
+    PRIMARY KEY (id),
+
+
+    KEY idx_stage (stage, sort_order)
+
+
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '入党发展步骤字典（第 49 课）';
+
+
+
+
+
+-- 阶段1 入党申请（101~103）
+
+
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+
+
+(101, 1, '入党申请书',           1, 1, 0, NULL),
+
+
+(102, 1, '谈话',                 2, 1, 0, '递交入党申请书后一个月内完成谈话'),
+
+
+(103, 1, '入党申请人公示',       3, 1, 0, NULL);
+
+
+
+
+
+-- 阶段2 入党积极分子的确定和培养教育（110~118）
+
+
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+
+
+(110, 2, '团组织推荐表',                 1, 1, 1, '仅团员必答；递交入党申请书满6个月后方可确定积极分子'),
+
+
+(111, 2, '双推会（党员推荐+群众推优）',   2, 1, 0, NULL),
+
+
+(112, 2, '群众推优报告单',               3, 1, 0, NULL),
+
+
+(113, 2, '拟吸收入党积极分子公示',       4, 1, 0, NULL),
+
+
+(114, 2, '支委会研究确定入党积极分子',   5, 1, 0, '支委会召开时间即确定积极分子时间'),
+
+
+(115, 2, '积极分子备案报告',             6, 1, 0, NULL),
+
+
+(116, 2, '积极分子备案批复',             7, 1, 0, NULL),
+
+
+(117, 2, '指定培养联系人',               8, 1, 0, NULL),
+
+
+(118, 2, '入党积极分子的培养考察',       9, 1, 0, '含参加基层党校培训等；培养考察满1年后方可确定发展对象');
+
+
+
+
+
+-- 阶段3 发展对象的确定和考察（120~129）
+
+
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+
+
+(120, 3, '发展对象座谈会',         1, 1, 0, NULL),
+
+
+(121, 3, '支委会讨论确定发展对象', 2, 1, 0, NULL),
+
+
+(122, 3, '发展对象备案',           3, 1, 0, NULL),
+
+
+(123, 3, '发展对象党委批复',       4, 1, 0, '批复时间即确定发展对象时间'),
+
+
+(124, 3, '确定入党介绍人',         5, 1, 0, NULL),
+
+
+(125, 3, '写自传',                 6, 1, 0, '确定发展对象之后、政审之前'),
+
+
+(126, 3, '函调政审',               7, 1, 0, NULL),
+
+
+(127, 3, '发展对象公示',           8, 1, 0, NULL),
+
+
+(128, 3, '政审综合报告',           9, 1, 0, NULL),
+
+
+(129, 3, '集中培训',              10, 1, 0, NULL);
+
+
+
+
+
+-- 阶段4 预备党员的接收（130~137）
+
+
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+
+
+(130, 4, '支委会审查',             1, 1, 0, NULL),
+
+
+(131, 4, '拟吸收预备党员的公示',   2, 1, 0, NULL),
+
+
+(132, 4, '公示结果报告单',         3, 1, 0, NULL),
+
+
+(133, 4, '预备预审请示',           4, 1, 0, NULL),
+
+
+(134, 4, '预备预审意见',           5, 1, 0, NULL),
+
+
+(135, 4, '写入党志愿书',           6, 1, 0, NULL),
+
+
+(136, 4, '吸收预备党员支部党员大会', 7, 1, 0, NULL),
+
+
+(137, 4, '宣誓',                   8, 1, 0, NULL);
+
+
+
+
+
+-- 阶段5 预备党员的教育考察和转正（140~148）
+
+
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+
+
+(140, 5, '预备期',                       1, 0, 0, '预备期一年，期满方可申请转正'),
+
+
+(141, 5, '延长预备期',                   2, 0, 0, '可选：发生延长情况时上传决议材料'),
+
+
+(142, 5, '继续教育考察',                 3, 0, 0, '可选：有继续考察安排时上传'),
+
+
+(143, 5, '转正申请书',                   4, 1, 0, NULL),
+
+
+(144, 5, '政审考察期内预备党员的情况',   5, 1, 0, NULL),
+
+
+(145, 5, '支委会提前讨论党员转正情况',   6, 1, 0, NULL),
+
+
+(146, 5, '转正公示',                     7, 1, 0, NULL),
+
+
+(147, 5, '预备党员转正支部党员大会',     8, 1, 0, NULL),
+
+
+(148, 5, '党委审批',                     9, 1, 0, '批复日期即转正为正式党员日期');
+
+
+
+
+
+-- ---------- ② 材料表 ----------
+
+
+CREATE TABLE IF NOT EXISTS party_dev_material (
+
+
+                                                  id           BIGINT       NOT NULL AUTO_INCREMENT,
+
+
+                                                  profile_id   BIGINT       NOT NULL COMMENT '党团档案 ID（party_profile.id，入党类档案）',
+
+
+                                                  step_id      INT          NOT NULL COMMENT '步骤 ID → party_dev_step.id',
+
+
+                                                  step_name    VARCHAR(50)  NOT NULL COMMENT '步骤名快照（字典改名不篡改历史材料）',
+
+
+    title        VARCHAR(100) DEFAULT NULL COMMENT '材料标题（可空默认取步骤名）',
+
+
+    image_url    VARCHAR(500) NOT NULL COMMENT '图片地址（/file/upload 返回的 url，支持一步多图）',
+
+
+    audit_status TINYINT      NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已打回（打回后学生可改）',
+
+
+    audit_by     BIGINT       DEFAULT NULL COMMENT '审核人',
+
+
+    audit_time   DATETIME     DEFAULT NULL COMMENT '最近审核时间',
+
+
+    audit_opinion VARCHAR(200) DEFAULT NULL COMMENT '审核意见/打回原因',
+
+
+    uploader_id  BIGINT       NOT NULL COMMENT '上传人（学生本人或教师代传）',
+
+
+    deleted      TINYINT      NOT NULL DEFAULT 0,
+
+
+    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+
+    PRIMARY KEY (id),
+
+
+    KEY idx_profile_step (profile_id, step_id),
+
+
+    KEY idx_audit (audit_status)
+
+
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '入党发展材料（图片登记，第 49 课）';
+
+
+
+
+
+-- ---------- ③ 阶段语义迁移（一次性，用标记表守卫——重跑绝不二次搬运） ----------
+
+
+-- 旧 4=预备党员 → 新 5=预备教育考察转正；旧 5=正式党员 → 新 6=终态。
+
+
+-- 【为什么用标记表】"UPDATE stage=6 WHERE stage=5" 第一次跑对，迁移完成后库里合法的"新5(转正考察)"
+
+
+-- 行会在第二次重跑时被同一条语句误搬——条件迁移并非天然幂等的场景，必须显式记账（第 49 课 G 工包教训）。
+
+
+CREATE TABLE IF NOT EXISTS ddl_migration_done (
+
+
+                                                  name      VARCHAR(64) NOT NULL COMMENT '迁移标识',
+
+
+    done_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '执行时间',
+
+
+    PRIMARY KEY (name)
+
+
+    ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '一次性迁移执行标记（第 49 课引入）';
+
+
+
+
+
+DROP PROCEDURE IF EXISTS migrate49_stage;
+
+
+DELIMITER $$
+
+
+CREATE PROCEDURE migrate49_stage()
+
+
+BEGIN
+
+
+    IF NOT EXISTS (SELECT 1 FROM ddl_migration_done WHERE name = 'lesson49_stage_migrate') THEN
+
+
+UPDATE party_process SET stage = 6 WHERE stage = 5;   -- 先 5→6 再 4→5，顺序反了会二次搬家
+
+
+UPDATE party_process SET stage = 5 WHERE stage = 4;
+
+
+INSERT INTO ddl_migration_done (name) VALUES ('lesson49_stage_migrate');
+
+
+END IF;
+
+
+END$$
+
+
+DELIMITER ;
+
+
+CALL migrate49_stage();
+
+
+DROP PROCEDURE IF EXISTS migrate49_stage;
+
+
+-- 存量 stage_status 归一为 0（进行中）：新语义 0进行/1已提交待审/2已过审推进，旧值仅 0/1 两种，1 视为进行中重走提交
+
+
+UPDATE party_process SET stage_status = 0 WHERE stage_status = 1 AND complete_date IS NULL;
+
+
+
+
+
+-- ---------- ④ 菜单与权限点 ----------
+
+
+-- 56 党团管理 → 党员管理（教师页只出入党流程档案）
+
+
+UPDATE sys_menu SET menu_name = '党员管理' WHERE id = 56;
+
+
+-- 新菜单：118 团员管理（教师）、119 我的入党、120 我的团员（学生）
+
+
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+
+
+(118, 0, '团员管理',   'C', '/league',    'party:league:list',   6),
+
+
+(119, 0, '我的入党',   'C', '/my-party',  'party:my:develop',    6),
+
+
+(120, 0, '我的团员',   'C', '/my-league', 'party:my:league',     6),
+
+
+(121, 56, '材料上传', 'F', NULL, 'party:material:add',    10),
+
+
+(122, 56, '材料编辑', 'F', NULL, 'party:material:edit',   11),
+
+
+(123, 56, '材料删除', 'F', NULL, 'party:material:delete', 12),
+
+
+(124, 56, '材料审核', 'F', NULL, 'party:material:audit',  13),
+
+
+(125, 119, '提交阶段审核', 'F', NULL, 'party:process:apply', 1),
+
+
+(126, 119, '递交入党申请书', 'F', NULL, 'party:apply:submit', 2);
+
+
+
+
+
+-- 授权矩阵：教师（管理+审核）、学生（本人材料+提交+申请入党）
+
+
+DELETE FROM sys_role_menu WHERE menu_id BETWEEN 118 AND 126;
+
+
+INSERT INTO sys_role_menu (role_id, menu_id)
+
+
+SELECT r.id, m.id FROM sys_role r
+
+
+                           JOIN sys_menu m ON m.id BETWEEN 118 AND 126
+
+
+WHERE r.deleted = 0 AND (
+
+
+    r.role_code = 'admin'
+
+
+        OR (r.role_code IN ('dean', 'secretary', 'counselor')
+
+
+        AND m.id IN (118, 121, 122, 123, 124))                       -- 团员管理页 + 材料增删改审
+
+
+        OR (r.role_code IN ('student', 'student_admin')
+
+
+        AND m.id IN (119, 120, 121, 122, 123, 125, 126))             -- 我的入党/团员 + 本人材料 + 提交审核 + 申请入党
+
+
+    )
+
+
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+
+
+
+
+
+-- ---------- ⑥ E2E 种子（第 49 课）：张三=入党申请人·阶段1·无材料（两库幂等补齐） ----------
+
+
+INSERT INTO party_profile (student_id, person_type, profile_type, branch_name, remark, deleted)
+
+
+SELECT s.id, 2, 1, '计算机学生第一党支部', '第49课E2E种子：入党流程档案', 0
+
+
+FROM stu_student s
+
+
+WHERE s.name = '张三' AND s.deleted = 0
+
+
+  AND NOT EXISTS (SELECT 1 FROM party_profile pp WHERE pp.student_id = s.id AND pp.deleted = 0);
+
+
+
+
+
+INSERT INTO party_process (student_id, stage, stage_status, enter_date)
+
+
+SELECT pp.student_id, 1, 0, CURDATE() - INTERVAL 20 DAY
+
+
+FROM party_profile pp JOIN stu_student s ON s.id = pp.student_id
+
+
+WHERE s.name = '张三' AND pp.profile_type = 1 AND pp.deleted = 0
+
+
+  AND NOT EXISTS (SELECT 1 FROM party_process pr2 WHERE pr2.student_id = pp.student_id AND pr2.stage = 1);
+
+
+
+
+
+
+-- ---------- ⑥b 唯一键改造（G 工包前置阻塞修复）：团员档案与入党流程档案并存 ----------
+
+
+-- 旧 uk_student(student_id) 一学生一行，与"type=1 流程档案 + type=3 团员档案"双档案语义冲突；
+
+
+-- 升级为按身份类型的复合唯一键（服务层查重随之按类型分口径）。
+
+
+DROP PROCEDURE IF EXISTS fix49_profile_uk;
+
+
+DELIMITER $$
+
+
+CREATE PROCEDURE fix49_profile_uk()
+
+
+BEGIN
+
+
+    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+
+
+               AND table_name = 'party_profile' AND index_name = 'uk_student') THEN
+
+
+ALTER TABLE party_profile DROP INDEX uk_student, ADD UNIQUE KEY uk_student_type (student_id, profile_type);
+
+
+END IF;
+
+
+    IF EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE()
+
+
+               AND table_name = 'party_profile' AND index_name = 'uk_user') THEN
+
+
+ALTER TABLE party_profile DROP INDEX uk_user, ADD UNIQUE KEY uk_user_type (user_id, profile_type);
+
+
+END IF;
+
+
+END$$
+
+
+DELIMITER ;
+
+
+CALL fix49_profile_uk();
+
+
+DROP PROCEDURE IF EXISTS fix49_profile_uk;
+
+
+
+
+
 -- 订正第 49 课初版种子的笔误：person_type 字典是 1教师/2学生（见 lesson34 DDL 注释），
 -- 初版把张三写成 1（教师）→ 教师列表身份列显示错乱。凡挂 student_id 的档案一律学生(2)。
 UPDATE party_profile SET person_type = 2 WHERE student_id IS NOT NULL AND person_type = 1;
--- 学生档案的 user_id 回填：历史种子/person 改造前数据只挂 student_id，
--- 学生端 my/develop 按登录用户推导必须双挂（先经 stu_student.user_id 桥接）
-UPDATE party_profile pp
-JOIN stu_student s ON s.id = pp.student_id AND s.deleted = 0 AND s.user_id IS NOT NULL
-SET pp.user_id = s.user_id
-WHERE pp.user_id IS NULL;
-
+-- 学生档案的 user_id 回填：历史种子/person 改造前数据只挂 student_id，
+
+-- 学生端 my/develop 按登录用户推导必须双挂（先经 stu_student.user_id 桥接）
+
+UPDATE party_profile pp
+
+    JOIN stu_student s ON s.id = pp.student_id AND s.deleted = 0 AND s.user_id IS NOT NULL
+
+    SET pp.user_id = s.user_id
+
+WHERE pp.user_id IS NULL;
+
+
+
 -- ---------- ⑥c 学生侧权限收紧（第 49 课）----------
 -- 旧版学生借 menu56(party:profile:list) 复用教师列表接口显示"我的党团"；新语义学生一律走
 -- /party/my/develop、/party/my/league（party:my:* 两点已授），列表口只留教师——堵住学生直访 /#/party。
@@ -2988,13 +3378,27 @@ DELETE rm FROM sys_role_menu rm
 JOIN sys_role r ON r.id = rm.role_id
 WHERE rm.menu_id = 56 AND r.role_code IN ('student', 'student_admin');
 
--- ---------- ⑦ 自检 ----------
-SELECT '步骤总数(期望39)' AS 指标, COUNT(*) AS 值 FROM party_dev_step WHERE deleted = 0
-UNION ALL SELECT '阶段分布', GROUP_CONCAT(CONCAT(stage, ':', cnt) ORDER BY stage)
-  FROM (SELECT stage, COUNT(*) cnt FROM party_dev_step WHERE deleted = 0 GROUP BY stage) x
-UNION ALL SELECT '存量stage=6(正式党员迁移)', COUNT(*) FROM party_process WHERE stage = 6
-UNION ALL SELECT '新菜单(118~126)', COUNT(*) FROM sys_menu WHERE id BETWEEN 118 AND 126
-UNION ALL SELECT '新授权行(期望38=9+5*3+7*2)', COUNT(*) FROM sys_role_menu WHERE menu_id BETWEEN 118 AND 126;
+-- ---------- ⑦ 自检 ----------
+
+
+SELECT '步骤总数(期望39)' AS 指标, COUNT(*) AS 值 FROM party_dev_step WHERE deleted = 0
+
+
+UNION ALL SELECT '阶段分布', GROUP_CONCAT(CONCAT(stage, ':', cnt) ORDER BY stage)
+
+
+FROM (SELECT stage, COUNT(*) cnt FROM party_dev_step WHERE deleted = 0 GROUP BY stage) x
+
+
+UNION ALL SELECT '存量stage=6(正式党员迁移)', COUNT(*) FROM party_process WHERE stage = 6
+
+
+UNION ALL SELECT '新菜单(118~126)', COUNT(*) FROM sys_menu WHERE id BETWEEN 118 AND 126
+
+
+UNION ALL SELECT '新授权行(期望38=9+5*3+7*2)', COUNT(*) FROM sys_role_menu WHERE menu_id BETWEEN 118 AND 126;
+
+
 
 -- ===== 收尾：admin 全量授权 + 完整性自检 =====
 INSERT INTO sys_role_menu (role_id, menu_id)
