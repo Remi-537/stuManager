@@ -6,31 +6,27 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * 仪表盘汇总返回（第 44 课⑦）。一次请求给齐首页所有数字，避免前端发 N 个请求。
+ * 仪表盘汇总返回
+ *
+ * 一次请求给齐首页所有数字，避免前端发 N 个请求。
+ * 第 51 课改版：统计卡改为「党员 / 团员 / 学生 / 教师」四项数字化看板，
+ * 社团与学生会不再出现在首页（组织数据在社团学生会模块里看）；
+ * 待办数字移出本对象——它现在属于顶栏常驻角标，见 TodoCountVO。
  */
 @Data
 public class DashboardVO {
 
-    /** 在职教师数（院长/书记/辅导员，去重、不含停用） */
-    private Long teacherCount;
+    /** 党员数（含预备党员，师生合计） */
+    private Long partyMemberCount;
+
+    /** 团员数（师生合计） */
+    private Long leagueMemberCount;
 
     /** 在读学生数 */
     private Long studentCount;
 
-    /** 社团数（正常状态） */
-    private Long clubCount;
-
-    /** 学生会数（顶层组织） */
-    private Long studentUnionCount;
-
-    /** 待办：请假审批数（按登录人角色口径） */
-    private Long leaveTodo;
-
-    /** 待办：组织申请数（成立/解散 + 入社/任职；无审批职责者为 0） */
-    private Long orgTodo;
-
-    /** 待办：我的未读消息数 */
-    private Long unreadMessages;
+    /** 在职教师数 */
+    private Long teacherCount;
 
     /** 最新公告（最多 5 条，已发布，按登录人可见范围） */
     private List<NoticeVO> latestNotices;

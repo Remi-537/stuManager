@@ -59,6 +59,12 @@ public class EduCollegeServiceImpl implements EduCollegeService {
     }
 
     @Override
+    public EduCollege findByCode(String collegeCode) {
+        // 导入解析用：不过滤 deleted（软删学院仍占编码），是否放行由调用方判定
+        return eduCollegeMapper.findByCode(collegeCode);
+    }
+
+    @Override
     public Long create(EduCollegeCreate dto) {
         // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建）
         if (eduCollegeMapper.findByCode(dto.getCollegeCode()) != null) {

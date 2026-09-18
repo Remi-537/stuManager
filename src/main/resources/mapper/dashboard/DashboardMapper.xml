@@ -17,13 +17,28 @@
         SELECT COUNT(*) FROM stu_student WHERE deleted = 0 AND status = 0
     </select>
 
-    <select id="countClubs" resultType="long">
-        SELECT COUNT(*) FROM org_unit WHERE deleted = 0 AND status = 0 AND unit_type = 2
+    <!-- 党员数（第 51 课）：口径 = PartyServiceImpl.deriveIdentity 的 SQL 化，两者必须同结论：
+           档案 profile_type=1（入党流程）或 2（存量预备党员，已废止不再新增）；
+           有"停留行"（stage_status 0进行中/1已提交待审）时按该行阶段推身份，阶段>=5 才是预备党员/正式党员；
+           没有停留行时该模块判定为终态正式党员（含教师本人档案：无流程行）。
+         ★ 注意 party_process 以 student_id 关联，教师档案 student_id 为 NULL ⇒ 必然"无停留行"⇒ 计入正式党员，
+           与 Java 侧行为一致，不是 SQL 写错。 -->
+    <select id="countPartyMembers" resultType="long">
+        SELECT COUNT(*) FROM party_profile p
+        WHERE p.deleted = 0
+          AND p.profile_type IN (1, 2)
+          AND (
+                NOT EXISTS (SELECT 1 FROM party_process pp
+                             WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1))
+             OR EXISTS (SELECT 1 FROM party_process pp
+                             WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1)
+                               AND pp.stage &gt;= 5)
+              )
     </select>
 
-    <select id="countUnions" resultType="long">
-        SELECT COUNT(*) FROM org_unit
-        WHERE deleted = 0 AND status = 0 AND unit_type = 1 AND (parent_id IS NULL OR parent_id = 0)
+    <!-- 团员数：profile_type=3 的未删档案（与「团员管理」列表同源同口径） -->
+    <select id="countLeagueMembers" resultType="long">
+        SELECT COUNT(*) FROM party_profile WHERE deleted = 0 AND profile_type = 3
     </select>
 
     <select id="countLeaveTodo" resultType="long">

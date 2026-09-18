@@ -16,6 +16,9 @@ public interface EduCollegeService {
     /** 按 ID 查询（不存在抛 404） */
     EduCollege findById(Long id);
 
+    /** 按学院编码查询（导入解析用；不存在返回 null，由调用方决定报错话术） */
+    EduCollege findByCode(String collegeCode);
+
     /** 新增（编码查重），返回新学院 ID */
     Long create(EduCollegeCreate dto);
 

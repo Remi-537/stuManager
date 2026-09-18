@@ -1,0 +1,251 @@
+/* =============================================================================
+ * 设计 Token —— 唯一来源（single source of truth）
+ * =============================================================================
+ * 规则：
+ *   1. 组件样式只能引用本文件的变量，禁止硬编码色值 / 时长 / 圆角 / 阴影；
+ *   2. src/styles/tokens.ts 与本文件同名一一对应，JS 侧取值必须来自那里；
+ *   3. 禁止 `transition: all`，禁止散落的贝塞尔字面量。
+ *
+ * 来源等级（详见 docs/模块1-设计基线.md §7）：
+ *   H1 = 原规范主体（W3C / WCAG 2.2）           → 对比度与可访问性门槛
+ *   H2 = 生态官方（Vue / OpenHarmony 文档）
+ *   H3 = 官方样例与公开设计参考（设计层数值档案，非 Web 平台规范）
+ *   H4 = 项目建议 / House Style（本项目自定，不得表述为任何官方规定）
+ *
+ * 核验日期：2026-09-17
+ * ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------------------
+   * 1. 颜色 —— 全部为语义变量。
+   *    每个文本色对目标底色的对比度已用脚本实测（scripts/verify/contrast.mjs）：
+   *    H1 / WCAG 2.2 SC 1.4.3（文本 4.5:1）与 SC 1.4.11（控件边界 3:1）
+   * ------------------------------------------------------------------------ */
+
+  /* 底色与表面 */
+  --color-bg-canvas: #f5f6f8; /* 页面底色 */
+  --color-bg-surface: #ffffff; /* 卡片 / 侧栏 / 顶栏 / 弹窗 */
+  --color-bg-sunken: #eef0f4; /* 输入内嵌底、表头 */
+  --color-bg-hover: rgba(10, 89, 247, 0.06);
+  --color-bg-pressed: rgba(10, 89, 247, 0.12);
+  --color-bg-selected: #e8f0fe; /* 当前导航项底 */
+  --color-bg-overlay: rgba(16, 24, 40, 0.45); /* 抽屉遮罩 */
+
+  /* 边界 */
+  --color-border-subtle: #e4e6eb; /* 分隔线（装饰，豁免 SC 1.4.11） */
+  --color-border-control: #838a96; /* 输入/按钮边界：白 3.48 / 画布 3.21（≥3:1 ✓） */
+  --color-border-focus: #0a59f7;
+
+  /* 文本 */
+  --color-text-primary: #1a1d24; /* 16.87:1 ✓ */
+  --color-text-secondary: #5a6070; /* 6.28:1 ✓ */
+  --color-text-tertiary: #686e76; /* 白 5.15 / 画布 4.76 / 内嵌 4.51 ✓ */
+  --color-text-disabled: #8a9099; /* 3.22:1 —— WCAG 对禁用元素豁免 */
+  --color-text-inverse: #ffffff; /* 主色底上 5.55:1 ✓ */
+
+  /* 品牌 / 主色 */
+  --color-brand: #0a59f7; /* 5.55:1 ✓ */
+  --color-brand-hover: #0847c4;
+  --color-brand-pressed: #063a9e;
+  --color-brand-weak: #e8f0fe;
+
+  /* 语义：危险 */
+  --color-danger: #d92d20; /* 实底，反白文字 4.83:1 ✓ */
+  --color-danger-text: #c0281c; /* 文字/角标：白 5.90 / 弱底 5.16 ✓ */
+  --color-danger-weak: #fdecea;
+  --color-danger-border: #f3b7b1;
+
+  /* 语义：警告 */
+  --color-warning: #b25e09;
+  --color-warning-text: #9a4e08; /* 白 6.06 / 弱底 5.57 ✓ */
+  --color-warning-weak: #fff4e5;
+  --color-warning-border: #f0cfa4;
+
+  /* 语义：成功 */
+  --color-success: #1d7a46;
+  --color-success-text: #1d7a46; /* 白 5.35 / 弱底 4.79 ✓ */
+  --color-success-weak: #e7f6ec;
+  --color-success-border: #a9d8ba;
+
+  /* 语义：信息 */
+  --color-info-text: #5a6070;
+  --color-info-weak: #eef0f4;
+
+  /* ---------------------------------------------------------------------------
+   * 2. 间距 —— 8px 栅格（H3：8vp 网格思路；具体数值为 H4）
+   *    单位用 rem：用户在浏览器里调大"默认字号"时，rem 会随之放大，
+   *    因此 200% 文本缩放下间距同步放大，文字不会被挤在固定尺寸的盒子里。
+   *    （1rem = 16px 浏览器默认根字号）
+   * ------------------------------------------------------------------------ */
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.5rem; /* 24px */
+  --space-6: 2rem; /* 32px */
+  --space-7: 2.5rem; /* 40px */
+  --space-8: 3rem; /* 48px */
+
+  /* ---------------------------------------------------------------------------
+   * 3. 圆角 —— H4（1px 级描边不参与缩放，故保留 px；圆角随文本缩放）
+   * ------------------------------------------------------------------------ */
+  --radius-xs: 0.25rem; /* 4px */
+  --radius-s: 0.5rem; /* 8px */
+  --radius-m: 0.75rem; /* 12px */
+  --radius-l: 1rem; /* 16px */
+  --radius-pill: 999px;
+
+  /* ---------------------------------------------------------------------------
+   * 4. 海拔（阴影）—— H4。层级同时靠底色差 + 1px 边界表达，不只靠阴影。
+   * ------------------------------------------------------------------------ */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.1);
+  --elevation-2: 0 4px 8px -2px rgba(16, 24, 40, 0.1), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --elevation-3: 0 12px 24px -6px rgba(16, 24, 40, 0.14), 0 4px 8px -4px rgba(16, 24, 40, 0.08);
+
+  /* ---------------------------------------------------------------------------
+   * 5. 排版 —— 正文 14px（H4）；中文优先回退
+   *
+   * 【为什么用 rem 而不是 px】WCAG 2.2 SC 1.4.4（Resize text）要求文字可放大到 200%。
+   * px 字号只随"整页缩放"放大，用户在浏览器里单独调大默认字号时不会变化；
+   * rem 相对根字号，两种放大方式都能生效。故所有字号一律 rem。
+   * ------------------------------------------------------------------------ */
+  --font-family-base: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC',
+    'Hiragino Sans GB', 'Source Han Sans SC', 'Noto Sans CJK SC', sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --font-size-xs: 0.75rem; /* 12px */
+  --font-size-s: 0.8125rem; /* 13px */
+  --font-size-m: 0.875rem; /* 14px —— 正文 */
+  --font-size-l: 1rem; /* 16px */
+  --font-size-xl: 1.125rem; /* 18px */
+  --font-size-2xl: 1.375rem; /* 22px */
+  --font-size-3xl: 1.75rem; /* 28px */
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.7;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* ---------------------------------------------------------------------------
+   * 6. Motion —— 时长参考 OpenHarmony 公开设计参考（H3，设计层数值档案，
+   *    不是 W3C/华为对 Web 的强制规定）。曲线形状为 H4 项目建议。
+   *    低运动替代一律在 prefers-reduced-motion 块内声明。
+   * ------------------------------------------------------------------------ */
+  --duration-instant: 100ms; /* 简单颜色变化 */
+  --duration-short: 150ms; /* 很短动作 */
+  --duration-local: 200ms; /* 局部列表变化 */
+  --duration-move: 250ms; /* 短距离运动 */
+  --duration-complex: 300ms; /* 复杂旋转 */
+  --duration-full: 350ms; /* 长距离 / 全屏 */
+  /* "关闭动画"惯用值：仅用于 prefers-reduced-motion 兜底，不是设计时长档位 */
+  --duration-none: 0.01ms;
+
+  --curve-standard: cubic-bezier(0.2, 0, 0, 1); /* 前后都在视线内 */
+  --curve-decelerate: cubic-bezier(0, 0, 0, 1); /* 进入视线并稳定 */
+  --curve-accelerate: cubic-bezier(0.3, 0, 1, 1); /* 离开视线 */
+
+  /* 弹性曲线（跟手 / 拖拽释放 / 速度继承 / 物理回稳）当前**未实现**：
+     模块 1 无手势驱动动效，按 Skill 要求不引入 motion-v。
+     这里保留语义位，等真正需要时由 motion-v 的 spring 参数组填充，不得假装可用。 */
+  /* --curve-follow: 未实现 */
+  /* --curve-settle: 未实现 */
+
+  --distance-s: 0.25rem; /* 4px */
+  --distance-m: 0.5rem; /* 8px */
+  --distance-l: 1rem; /* 16px */
+
+  --scale-press: 0.97; /* H4：参考项目风格，非任何官方值 */
+  --stagger-step: 40ms; /* H4 */
+
+  /* ---------------------------------------------------------------------------
+   * 7. 层级与结构尺寸
+   *    结构尺寸用 rem：文本放大时侧栏/顶栏同步变宽变高，避免菜单文案被截断。
+   * ------------------------------------------------------------------------ */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 1000;
+  --z-drawer: 1100;
+  --z-toast: 1200;
+
+  --sidebar-width-expanded: 15rem; /* 240px */
+  --sidebar-width-collapsed: 4rem; /* 64px */
+  --topbar-height: 3.5rem; /* 56px */
+  --bottom-nav-height: 3.5rem; /* 56px */
+
+  /* 焦点环（描边，不参与缩放） */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+/* =============================================================================
+ * 深色主题 —— **预留覆盖位，模块 1 不启用**
+ * 不监听 prefers-color-scheme，也不提供切换开关；仅在 Token 层留好结构，
+ * 避免将来加主题时改动组件样式。验收时不得声明"深色已交付"。
+ * ========================================================================== */
+[data-theme='dark'] {
+  --color-bg-canvas: #16181d;
+  --color-bg-surface: #1e2126;
+  --color-bg-sunken: #262a31;
+  --color-bg-hover: rgba(120, 170, 255, 0.1);
+  --color-bg-pressed: rgba(120, 170, 255, 0.18);
+  --color-bg-selected: #1d2c47;
+  --color-bg-overlay: rgba(0, 0, 0, 0.6);
+
+  --color-border-subtle: #33383f;
+  --color-border-control: #6b7280;
+  --color-border-focus: #6aa2ff;
+
+  --color-text-primary: #e8eaed;
+  --color-text-secondary: #b3b8c0;
+  --color-text-tertiary: #9aa0a8;
+  --color-text-disabled: #6b7280;
+  --color-text-inverse: #10131a;
+
+  --color-brand: #6aa2ff;
+  --color-brand-hover: #8bb7ff;
+  --color-brand-pressed: #4a86e8;
+  --color-brand-weak: #1d2c47;
+
+  --color-danger: #f0655a;
+  --color-danger-text: #ff8b81;
+  --color-danger-weak: #3a1f1c;
+  --color-danger-border: #5c2f2a;
+
+  --color-warning: #d99a4e;
+  --color-warning-text: #e8b169;
+  --color-warning-weak: #3a2c17;
+  --color-warning-border: #5c4526;
+
+  --color-success: #56b37c;
+  --color-success-text: #7fce9c;
+  --color-success-weak: #1c2f24;
+  --color-success-border: #2f4a39;
+
+  --color-info-text: #b3b8c0;
+  --color-info-weak: #262a31;
+
+  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --elevation-2: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+  --elevation-3: 0 12px 24px -6px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.5);
+}
+
+/* =============================================================================
+ * 低运动偏好 —— 去掉位移与缩放，保留必要的不透明度/颜色反馈
+ * （H1：WCAG 2.2 SC 2.3.3 动画交互；本项目的温和替代策略为 H4）
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --distance-s: 0px;
+    --distance-m: 0px;
+    --distance-l: 0px;
+    --scale-press: 1;
+    --stagger-step: 0ms;
+    --duration-local: 1ms;
+    --duration-move: 1ms;
+    --duration-full: 1ms;
+  }
+}

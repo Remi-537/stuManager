@@ -138,6 +138,74 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </delete>
 
+    <select id="countByUserNo" resultType="int">
+        SELECT COUNT(*) FROM sys_user WHERE user_no = #{userNo}
+    </select>
+
+    <!-- ===== 教师管理（第 51 课）=====
+         教师 = user_type=1 且 持有 dean/secretary/counselor 任一角色的未删账号（与仪表盘 countTeachers 同口径）。
+         admin 刻意排除在教师名册之外：它是系统账号，归"用户管理"维护。
+         角色用相关子查询 GROUP_CONCAT 一次带出（编码串 + 中文名），既不会因多角色产生重复行，也不逐行回查。 -->
+    <sql id="teacherSelect">
+        SELECT u.id, u.username, u.user_no, u.real_name, u.college_id, u.phone, u.email,
+               u.status, u.create_time, c.college_name,
+               (SELECT GROUP_CONCAT(r.role_code ORDER BY FIELD(r.role_code, 'dean', 'secretary', 'counselor'))
+                  FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
+                 WHERE ur.user_id = u.id AND r.deleted = 0 AND r.status = 0
+                   AND r.role_code IN ('dean', 'secretary', 'counselor')) AS role_codes,
+               (SELECT GROUP_CONCAT(r.role_name ORDER BY FIELD(r.role_code, 'dean', 'secretary', 'counselor') SEPARATOR '、')
+                  FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
+                 WHERE ur.user_id = u.id AND r.deleted = 0 AND r.status = 0
+                   AND r.role_code IN ('dean', 'secretary', 'counselor')) AS role_text
+        FROM sys_user u
+        LEFT JOIN edu_college c ON c.id = u.college_id AND c.deleted = 0
+    </sql>
+
+    <sql id="teacherWhere">
+        <where>
+            u.deleted = 0
+            AND u.user_type = 1
+            AND EXISTS (SELECT 1 FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
+                         WHERE ur.user_id = u.id AND r.deleted = 0 AND r.status = 0
+                           AND r.role_code IN ('dean', 'secretary', 'counselor'))
+            <if test="keyword != null and keyword != ''">
+                AND (u.username LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="roleCode != null and roleCode != ''">
+                AND EXISTS (SELECT 1 FROM sys_user_role ur2 JOIN sys_role r2 ON r2.id = ur2.role_id
+                             WHERE ur2.user_id = u.id AND r2.deleted = 0 AND r2.status = 0
+                               AND r2.role_code = #{roleCode})
+            </if>
+            <if test="filterCollegeId != null"> AND u.college_id = #{filterCollegeId}</if>
+            <if test="status != null"> AND u.status = #{status}</if>
+            <!-- 数据范围（Service applyScope 填充，前端传了也无效）：本院 / 仅本人；两者都为空 = admin 全量 -->
+            <if test="scopeCollegeId != null"> AND u.college_id = #{scopeCollegeId}</if>
+            <if test="scopeSelfId != null"> AND u.id = #{scopeSelfId}</if>
+        </where>
+    </sql>
+
+    <select id="findTeacherByQuery" resultType="com.kk.stumanager.modules.system.vo.TeacherVO">
+        <include refid="teacherSelect"/>
+        <include refid="teacherWhere"/>
+        ORDER BY u.id ASC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="countTeacherByQuery" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_user u
+        <include refid="teacherWhere"/>
+    </select>
+
+    <select id="findTeacherById" resultType="com.kk.stumanager.modules.system.vo.TeacherVO">
+        <include refid="teacherSelect"/>
+        WHERE u.deleted = 0 AND u.user_type = 1 AND u.id = #{id}
+          AND EXISTS (SELECT 1 FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
+                       WHERE ur.user_id = u.id AND r.deleted = 0 AND r.status = 0
+                         AND r.role_code IN ('dean', 'secretary', 'counselor'))
+    </select>
     <!-- ===== 用户-角色关联 ===== -->
 
     <!-- 用户角色编码：过滤软删与停用角色（角色软删/停用后立即失效，整改 #3） -->

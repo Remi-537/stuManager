@@ -16,6 +16,8 @@ frontend/node_modules
 # 端到端测试产物（Playwright 报告/截图/录像）
 frontend/playwright-report
 frontend/test-results
+.vscode/
+scripts/
 
 # 本地文件上传目录（file.storage=local 模式）
 uploads/

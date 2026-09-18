@@ -8,8 +8,10 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.system.dto.SysUserLogin;
 import com.kk.stumanager.modules.system.dto.SysUserRegister;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.service.LoginSecurityService;
 import com.kk.stumanager.modules.system.service.SysMenuService;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.system.vo.LoginCredentialVO;
 import com.kk.stumanager.modules.system.vo.SysUserVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -28,10 +30,13 @@ public class AuthController {
 
     private final SysUserService sysUserService;
     private final SysMenuService sysMenuService;
+    private final LoginSecurityService loginSecurityService;
 
-    public AuthController(SysUserService sysUserService, SysMenuService sysMenuService) {
+    public AuthController(SysUserService sysUserService, SysMenuService sysMenuService,
+                          LoginSecurityService loginSecurityService) {
         this.sysUserService = sysUserService;
         this.sysMenuService = sysMenuService;
+        this.loginSecurityService = loginSecurityService;
     }
 
     // 权限：公开接口，无需登录。注册成功即创建学生身份账号（userType=2）。
@@ -52,19 +57,42 @@ public class AuthController {
         return Result.success(sysUserService.register(dto));
     }
 
+    // 权限：公开接口（不含任何用户数据，只有公钥与随机串）。每次登录前先调它取加密材料。
+    /**
+     * 获取登录加密凭证
+     *
+     * 返回 RSA 公钥与一次性 nonce：前端用公钥加密密码、随 nonce 一起提交登录，
+     * 使明文密码不出现在网络请求、访问日志与网关日志中。nonce 一次一用、默认 60 秒过期。
+     *
+     * 无请求参数（无路径参数、无 query 参数、无请求体）。
+     *
+     * @return 统一返回体，data 为 `LoginCredentialVO`（keyId/algorithm/publicKey/nonce/expireSeconds）；
+     *         加密开关关闭时 algorithm 为 PLAINTEXT 且 publicKey 与 nonce 均为 null
+     */
+    @GetMapping("/login/credential")
+    public Result<LoginCredentialVO> loginCredential() {
+        return Result.success(loginSecurityService.issueCredential());
+    }
+
     // 权限：公开接口。登录态写入 Cookie（apptoken），响应体不返回 token。
     /**
      * 用户登录
      *
-     * @param dto 登录入参 `SysUserLogin`（JSON 请求体，必填）：username 登录账号（必填）、password 登录密码（必填）
+     * @param dto 登录入参 `SysUserLogin`（JSON 请求体，必填）：username 登录账号（必填，支持用户名或学号/工号）、
+     *            password 登录密码（必填，须为 RSA-OAEP 密文即 Base64 串）、
+     *            keyId 密钥标识（必填，取自「获取登录加密凭证」）、nonce 一次性登录凭证（必填，同上）
      * @return 统一返回体；成功时 code=200 且 data 为当前用户信息（id/username/realName/userType/userNo/phone/email/status/roles/perms，不含密码）；
-     *         用户名或密码错误时 code=401，账号已停用时 code=403
+     *         账号或密码错误时 code=401，账号已停用时 code=403，
+     *         凭证缺失/过期/已使用或密文解不开时 code=1001（前端会重新取凭证自动重试一次）
      */
     @OperationLog(module = "认证", action = "用户登录")
     @PostMapping("/login")
     public Result<SysUserVO> login(@RequestBody @Valid SysUserLogin dto, HttpServletRequest request) {
         String ip = IPUtils.getClientIp(request);
         log.info("{} 请求登录，IP地址为 {}", dto.getUsername(), ip);
+        // 传输层解密：把「密文密码」就地换成明文（就地替换是为了让操作日志切面
+        // 仍按 password 字段名命中它的脱敏规则，绝不会把明文写进 sys_oper_log）
+        dto.setPassword(loginSecurityService.resolvePlainPassword(dto));
         // 整改 C-01：login() 内部已按「用户名 或 学号/工号」双通道认证并返回实体；
         // 旧实现此处又按 username 回查，用学号/工号登录时必然拿到 null → NPE → 500（且会话已建立）。
         SysUser user = sysUserService.login(dto);

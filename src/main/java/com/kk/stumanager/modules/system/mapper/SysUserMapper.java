@@ -1,7 +1,9 @@
 package com.kk.stumanager.modules.system.mapper;
 
 import com.kk.stumanager.modules.system.dto.SysUserQuery;
+import com.kk.stumanager.modules.system.dto.TeacherQuery;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.vo.TeacherVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -64,6 +66,24 @@ public interface SysUserMapper {
 
     /** 统计账号占用（含已删） */
     int countByUsername(String username);
+
+    /** 统计工号占用（含已删：user_no 唯一键不含 deleted，软删行仍占键，教师建档前必须查） */
+    int countByUserNo(@Param("userNo") String userNo);
+
+    // ===== 教师管理（第 51 课）：同表不同视角，SQL 里固定"教师角色池 + user_type=1" =====
+
+    /**
+     * 教师分页/导出查询（一次 SQL 带出角色编码串、角色中文名与学院名，避免逐行查角色的 N+1）。
+     *
+     * @param query 查询条件；scopeCollegeId/scopeSelfId 由 Service 按登录人角色填充，pageNum/pageSize 为空时不分页（导出）
+     */
+    List<TeacherVO> findTeacherByQuery(TeacherQuery query);
+
+    /** 教师总数（与 findTeacherByQuery 同一套 WHERE，分页 total 用） */
+    long countTeacherByQuery(TeacherQuery query);
+
+    /** 按 ID 查单个教师（不带数据范围，范围由 Service 在内存里判定，口径与编辑/删除一致） */
+    TeacherVO findTeacherById(@Param("id") Long id);
 
     // ===== 写 =====
 

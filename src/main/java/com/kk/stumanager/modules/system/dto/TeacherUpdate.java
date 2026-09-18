@@ -1,0 +1,37 @@
+package com.kk.stumanager.modules.system.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
+import lombok.Data;
+
+/**
+ * 教师编辑入参
+ *
+ * 全字段可选：只覆盖提交上来的非 null 字段（工号与登录账号不可改，故不在本 DTO 内）。
+ * 教师本人改自己的资料时，服务端只放行手机号与邮箱两个字段，其余一律忽略。
+ */
+@Data
+public class TeacherUpdate {
+
+    /** 真实姓名（可空，最长 50 字符） */
+    @Size(max = 50, message = "姓名长度不能超过 50 个字符")
+    private String realName;
+
+    /** 角色编码（可空）：dean / secretary / counselor；不传表示不改角色 */
+    private String roleCode;
+
+    /** 归属学院 ID（可空） */
+    private Long collegeId;
+
+    /** 联系电话（可空，最长 20 字符；回显的脱敏值会被服务端识别并跳过） */
+    @Size(max = 20, message = "联系电话长度不能超过 20 个字符")
+    private String phone;
+
+    /** 邮箱（可空，最长 100 字符） */
+    @Email(message = "邮箱格式不正确")
+    @Size(max = 100, message = "邮箱长度不能超过 100 个字符")
+    private String email;
+
+    /** 账号状态（可空）：0正常 1停用 */
+    private Integer status;
+}

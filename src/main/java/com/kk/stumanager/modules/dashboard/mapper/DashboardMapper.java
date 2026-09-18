@@ -9,6 +9,10 @@ import org.apache.ibatis.annotations.Param;
  * 【为什么允许跨模块表】仪表盘是"只读聚合视图"：它把各模块的表当作数据源做 count，
  * 不承载任何业务规则（规则仍在各模块 Service）。写操作一律不在此处——
  * 教学上把它理解成"报表 SQL"，与"业务跨模块走 Service"的规矩不冲突。
+ *
+ * 【第 51 课】下线社团/学生会两项统计（首页改版为党团 + 师生四张数字卡）；
+ * 新增党员/团员两项，口径与党团模块"身份推导"完全一致（见 XML 内注释），
+ * 不在这里再实现一套身份判断——单一事实源仍在 PartyServiceImpl。
  */
 @Mapper
 public interface DashboardMapper {
@@ -19,11 +23,11 @@ public interface DashboardMapper {
     /** 在读学生数：stu_student 未删除且 status=0（在读） */
     long countStudents();
 
-    /** 社团数：org_unit unit_type=2 且 正常(0) */
-    long countClubs();
+    /** 党员数：身份推导为预备党员/正式党员的党团档案数（口径见 XML） */
+    long countPartyMembers();
 
-    /** 学生会数：org_unit unit_type=1 的顶层组织（学生会本体，不含部门） */
-    long countUnions();
+    /** 团员数：profile_type=3 且未删除的党团档案数 */
+    long countLeagueMembers();
 
     /**
      * 待审批请假数（按角色口径）：

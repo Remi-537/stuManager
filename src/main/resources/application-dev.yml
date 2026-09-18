@@ -44,4 +44,4 @@ mybatis-plus:
     # 数据库下划线列名(real_name) 自动映射到 Java 驼峰字段(realName)
     map-underscore-to-camel-case: true
     # 学习期：控制台打印 MyBatis 实际执行的 SQL 与参数（上线前删掉）
-    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl   // 整改 M-32/L-05：走 slf4j（debug 级），不再把 SQL 与参数（含手机号/身份证）打到 stdout
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl   # 整改 M-32/L-05：走 slf4j（debug 级），不再把 SQL 与参数（含手机号/身份证）打到 stdout

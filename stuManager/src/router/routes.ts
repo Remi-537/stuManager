@@ -1,0 +1,144 @@
+/**
+ * 路由表。
+ *
+ * 【模块化闸门】模块 1 只交付：登录页 / 应用外壳 / 仪表盘 / 403 / 404。
+ * 其余业务模块**只注册一个共享占位组件**（PlaceholderView），
+ * 不生成、不开发任何业务页面 —— 目的是让侧边栏每个入口可点、可测、可回归，
+ * 同时把"该模块属第几期交付"如实告诉用户，而不是给一个空白页或 404。
+ */
+import type { RouteRecordRaw } from 'vue-router'
+
+import { allNavItems, type NavContext, type NavItem } from './nav'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** 页面标题（顶栏 + document.title） */
+    title?: string
+    /** true = 无需登录（仅登录页） */
+    public?: boolean
+    /** 需要的权限点；不满足则进入 403（前端只是体验，后端仍二次校验） */
+    perm?: string
+    /** 需要的角色之一 */
+    roles?: string[]
+    /** 计划交付模块（占位页展示用） */
+    module?: string
+    /** 对应的导航条目 key（用于侧栏高亮与底部导航） */
+    navKey?: string
+    /** 面包屑：层级与返回关系一致；一级页面只有单节点 */
+    breadcrumb?: Array<{ label: string; to?: string }>
+  }
+}
+
+/** 系统管理分组的条目（面包屑多一层"系统管理"）。 */
+const SYSTEM_GROUP_KEYS = new Set([
+  'sys-user',
+  'sys-role',
+  'sys-menu',
+  'sys-college',
+  'sys-major',
+  'sys-class',
+])
+
+/**
+ * 生成占位路由。
+ *
+ * 一个条目可能随角色解析出不同路由（目前只有综测：教师 /assess、学生 /my-assess），
+ * 因此用"两种极端上下文"各解析一次再合并，保证两条路由都注册。
+ */
+function buildPlaceholderRoutes(): RouteRecordRaw[] {
+  const studentCtx: NavContext = { isStudent: true, isOrgManager: true, hasPerm: () => true }
+  const teacherCtx: NavContext = { isStudent: false, isOrgManager: true, hasPerm: () => true }
+
+  const seen = new Map<string, { item: NavItem; label: string }>()
+  for (const item of allNavItems()) {
+    if (item.key === 'dashboard') continue // 已由真实页面承接
+    for (const ctx of [teacherCtx, studentCtx]) {
+      const path = item.to(ctx)
+      if (!seen.has(path)) seen.set(path, { item, label: item.label(ctx) })
+    }
+  }
+
+  return [...seen.entries()].map(([path, { item, label }]) => {
+    const breadcrumb: Array<{ label: string; to?: string }> = [
+      { label: '仪表盘', to: '/dashboard' },
+    ]
+    if (SYSTEM_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '系统管理' })
+    breadcrumb.push({ label })
+
+    return {
+      path,
+      name: item.key,
+      component: () => import('@/views/PlaceholderView.vue'),
+      meta: {
+        title: label,
+        perm: item.perm,
+        module: item.module,
+        navKey: item.key,
+        breadcrumb,
+      },
+    } satisfies RouteRecordRaw
+  })
+}
+
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { title: '登录', public: true, breadcrumb: [] },
+  },
+  {
+    path: '/',
+    component: () => import('@/layouts/AppLayout.vue'),
+    children: [
+      { path: '', redirect: '/dashboard' },
+      {
+        path: 'dashboard',
+        name: 'dashboard',
+        component: () => import('@/views/DashboardView.vue'),
+        meta: {
+          title: '仪表盘',
+          module: 'M1',
+          navKey: 'dashboard',
+          // 一级页面：单节点，不伪造层级
+          breadcrumb: [{ label: '仪表盘' }],
+        },
+      },
+      ...buildPlaceholderRoutes(),
+      // 仅开发环境注册：组件与 http 层自测台（生产构建不含此入口，也没有该 chunk）
+      ...(import.meta.env.DEV
+        ? [
+            {
+              path: 'dev/api-probe',
+              name: 'dev-api-probe',
+              component: () => import('@/views/dev/ApiProbeView.vue'),
+              meta: {
+                title: '自测台（仅开发）',
+                breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '自测台（仅开发）' }],
+              },
+            } satisfies RouteRecordRaw,
+          ]
+        : []),
+      {
+        path: '403',
+        name: 'forbidden',
+        component: () => import('@/views/ForbiddenView.vue'),
+        meta: {
+          title: '无访问权限',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '无访问权限' }],
+        },
+      },
+      {
+        path: '404',
+        name: 'not-found',
+        component: () => import('@/views/NotFoundView.vue'),
+        meta: {
+          title: '页面不存在',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '页面不存在' }],
+        },
+      },
+    ],
+  },
+  // 未匹配路径：进外壳内的 404（而不是留在空白页）
+  { path: '/:pathMatch(.*)*', redirect: '/404' },
+]
