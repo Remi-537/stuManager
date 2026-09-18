@@ -62,17 +62,22 @@ function isActive(item: NavItem): boolean {
         <template v-if="section.title">
           <button
             v-if="!collapsed"
-            class="sidebar__group-toggle"
+            class="sidebar__group-toggle nav-link"
+            :class="{ 'nav-link--active': section.items.some(isActive) }"
             type="button"
             :aria-expanded="uiStore.isGroupExpanded(section.key) ? 'true' : 'false'"
             :aria-controls="`nav-group-${section.key}`"
             @click="uiStore.toggleGroup(section.key)"
           >
+            <span class="nav-link__icon" aria-hidden="true">
+              <AppIcon :name="section.icon ?? 'menu'" :size="20" />
+            </span>
+            <span class="sidebar__group-label">{{ section.title }}</span>
             <AppIcon
+              class="sidebar__group-chevron"
               :name="uiStore.isGroupExpanded(section.key) ? 'chevronDown' : 'chevronRight'"
               :size="16"
             />
-            <span>{{ section.title }}</span>
           </button>
           <ul
             v-show="collapsed || uiStore.isGroupExpanded(section.key)"
@@ -126,7 +131,10 @@ function isActive(item: NavItem): boolean {
   display: flex;
   flex-direction: column;
   width: var(--sidebar-width-expanded);
+  height: 100%;
+  min-height: 0;
   flex: none;
+  overflow: hidden;
   background: var(--color-bg-surface);
   border-right: 1px solid var(--color-border-subtle);
   transition: width var(--duration-move) var(--curve-standard);
@@ -143,6 +151,7 @@ function isActive(item: NavItem): boolean {
   /* 与顶栏等高且同样只靠 min-height + 1px 下边框定位，
      两条分隔线才能连成一条直线（不要在这里加竖向 padding）。 */
   min-height: var(--topbar-height);
+  flex: none;
   padding: 0 var(--space-3);
   border-bottom: 1px solid var(--color-border-subtle);
   color: var(--color-brand);
@@ -162,10 +171,33 @@ function isActive(item: NavItem): boolean {
 
 .sidebar__nav {
   flex: 1 1 auto;
+  min-height: 0;
   /* 独立滚动：侧栏滚动不带动内容区 */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 展开分组时滚动条始终占用侧栏内部槽位，避免菜单宽度来回跳动。 */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-control) transparent;
   padding: var(--space-3) var(--space-2) var(--space-6);
+}
+
+.sidebar__nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar__nav::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar__nav::-webkit-scrollbar-thumb {
+  background: var(--color-border-control);
+  border-radius: var(--radius-pill);
+}
+
+.sidebar__nav::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-tertiary);
 }
 
 .sidebar__section + .sidebar__section {
@@ -175,29 +207,22 @@ function isActive(item: NavItem): boolean {
 }
 
 .sidebar__group-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   width: 100%;
-  /* ≥40px 触摸目标 */
-  min-height: 2.5rem;
-  padding: var(--space-2) var(--space-3);
   margin-bottom: var(--space-1);
-  font-size: var(--font-size-s);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-s);
-  transition: background-color var(--duration-instant) var(--curve-standard);
+  text-align: left;
 }
 
-@media (hover: hover) {
-  .sidebar__group-toggle:hover {
-    background: var(--color-bg-hover);
-  }
+.sidebar__group-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.sidebar__group-toggle:active {
-  background: var(--color-bg-pressed);
+.sidebar__group-chevron {
+  flex: none;
+  color: var(--color-text-tertiary);
 }
 
 .sidebar__list {

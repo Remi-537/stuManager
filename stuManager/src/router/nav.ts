@@ -66,14 +66,6 @@ const MAIN_ITEMS: NavItem[] = [
     module: 'M1',
   },
   {
-    key: 'student',
-    label: (ctx) => (ctx.isStudent ? '我的信息' : '学生管理'),
-    to: () => '/student',
-    icon: 'student',
-    perm: 'system:student:list',
-    module: 'M3',
-  },
-  {
     key: 'leave-mine',
     label: () => '我的请假',
     to: () => '/leave',
@@ -272,6 +264,36 @@ const MAIN_ITEMS: NavItem[] = [
   },
 ]
 
+/** 人员管理分组：公寓、学生、教师统一收纳，按当前账号权限过滤子项。 */
+const PEOPLE_ITEMS: NavItem[] = [
+  {
+    key: 'apartment',
+    label: () => '公寓管理',
+    to: () => '/apartment',
+    icon: 'apartment',
+    perm: 'apartment:list',
+    when: (ctx) => !ctx.isStudent,
+    module: 'M14',
+  },
+  {
+    key: 'student',
+    label: (ctx) => (ctx.isStudent ? '我的信息' : '学生管理'),
+    to: () => '/student',
+    icon: 'student',
+    perm: 'system:student:list',
+    module: 'M3',
+  },
+  {
+    key: 'teacher',
+    label: () => '教师管理',
+    to: () => '/teacher',
+    icon: 'teacher',
+    perm: 'system:teacher:list',
+    when: (ctx) => !ctx.isStudent,
+    module: 'M3',
+  },
+]
+
 /** 系统管理分组（钉在主导航最下方）。 */
 const SYSTEM_ITEMS: NavItem[] = [
   {
@@ -337,6 +359,11 @@ export function resolveNavSections(ctx: NavContext): NavSection[] {
   const sections: NavSection[] = []
   if (main.length) sections.push({ key: 'main', items: main })
 
+  const people = PEOPLE_ITEMS.filter((item) => isItemVisible(item, ctx))
+  if (people.length) {
+    sections.push({ key: 'people', title: '人员管理', icon: 'user', items: people })
+  }
+
   const system = SYSTEM_ITEMS.filter((item) => isItemVisible(item, ctx))
   if (system.length) {
     sections.push({ key: 'system', title: '系统管理', icon: 'sidebarToggle', items: system })
@@ -356,7 +383,7 @@ export function flattenNavItems(ctx: NavContext): NavItem[] {
 
 /** 不受权限过滤的全部条目（供路由表生成：路由必须对所有角色都存在，只是侧栏不显示）。 */
 export function allNavItems(): NavItem[] {
-  return [...MAIN_ITEMS, ...SYSTEM_ITEMS]
+  return [...MAIN_ITEMS, ...PEOPLE_ITEMS, ...SYSTEM_ITEMS]
 }
 
 /** 底部导航（窄屏高频入口）：全员可见的三条。 */

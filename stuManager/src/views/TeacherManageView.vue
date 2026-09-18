@@ -1,0 +1,355 @@
+<script setup lang="ts">
+/** 教师管理：管理岗维护范围内教师；普通教师只查看和编辑自己的联系方式。 */
+import { computed, onMounted, reactive, ref } from 'vue'
+
+import AppButton from '@/components/AppButton.vue'
+import AppCard from '@/components/AppCard.vue'
+import AppEmptyState from '@/components/AppEmptyState.vue'
+import AppErrorState from '@/components/AppErrorState.vue'
+import AppInput from '@/components/AppInput.vue'
+import AppPageHeader from '@/components/AppPageHeader.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import AppSkeleton from '@/components/AppSkeleton.vue'
+import {
+  createTeacher,
+  deleteTeacher,
+  downloadTeacherTemplate,
+  exportTeachers,
+  fetchCollegeOptions,
+  fetchTeacher,
+  fetchTeachers,
+  importTeachers,
+  updateTeacher,
+  type CollegeOption,
+  type TeacherForm,
+  type TeacherImportResult,
+  type TeacherVO,
+} from '@/api/endpoints/teacher'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
+import { useUserStore } from '@/stores/user'
+import { formatDateTime } from '@/utils/format'
+
+const userStore = useUserStore()
+const toast = useToast()
+const confirm = useConfirm()
+const isManager = computed(() => ['admin', 'dean', 'secretary'].some((role) => userStore.hasRole(role)))
+
+const loading = ref(false)
+const error = ref<Error | null>(null)
+const rows = ref<TeacherVO[]>([])
+const total = ref(0)
+const pageNum = ref(1)
+const pageSize = ref(10)
+const keyword = ref('')
+const roleCode = ref('')
+const collegeId = ref('')
+const status = ref('')
+const colleges = ref<CollegeOption[]>([])
+const importReport = ref<TeacherImportResult | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+const dialog = ref<HTMLDialogElement | null>(null)
+const editingId = ref<number | null>(null)
+const saving = ref(false)
+const formError = ref('')
+const form = reactive({
+  userNo: '',
+  realName: '',
+  roleCode: 'counselor',
+  collegeId: '',
+  phone: '',
+  email: '',
+  status: '0',
+})
+
+function queryParams() {
+  return {
+    pageNum: pageNum.value,
+    pageSize: pageSize.value,
+    keyword: keyword.value.trim() || undefined,
+    roleCode: roleCode.value || undefined,
+    filterCollegeId: collegeId.value ? Number(collegeId.value) : undefined,
+    status: status.value === '' ? undefined : Number(status.value),
+  }
+}
+
+async function load(): Promise<void> {
+  loading.value = true
+  error.value = null
+  try {
+    const result = await fetchTeachers(queryParams())
+    rows.value = result.records ?? []
+    total.value = result.total ?? 0
+  } catch (caught) {
+    error.value = caught instanceof Error ? caught : new Error('教师列表加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+function search(): void {
+  pageNum.value = 1
+  void load()
+}
+
+function resetFilters(): void {
+  keyword.value = ''
+  roleCode.value = ''
+  collegeId.value = ''
+  status.value = ''
+  search()
+}
+
+function resetForm(): void {
+  Object.assign(form, {
+    userNo: '', realName: '', roleCode: 'counselor', collegeId: '', phone: '', email: '', status: '0',
+  })
+  formError.value = ''
+}
+
+function openCreate(): void {
+  editingId.value = null
+  resetForm()
+  dialog.value?.showModal()
+}
+
+async function openEdit(row: TeacherVO): Promise<void> {
+  formError.value = ''
+  try {
+    const detail = await fetchTeacher(row.id)
+    editingId.value = detail.id
+    Object.assign(form, {
+      userNo: detail.userNo ?? '',
+      realName: detail.realName ?? '',
+      roleCode: detail.roleCodes?.split(',')[0] || 'counselor',
+      collegeId: detail.collegeId == null ? '' : String(detail.collegeId),
+      phone: detail.phone ?? '',
+      email: detail.email ?? '',
+      status: String(detail.status ?? 0),
+    })
+    dialog.value?.showModal()
+  } catch {
+    // 统一请求层已展示后端错误。
+  }
+}
+
+function buildFormPayload(): TeacherForm | null {
+  const email = form.email.trim()
+  if (isManager.value && !form.realName.trim()) {
+    formError.value = '请输入教师姓名'
+    return null
+  }
+  if (!editingId.value && !form.userNo.trim()) {
+    formError.value = '请输入教师工号'
+    return null
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    formError.value = '邮箱格式不正确'
+    return null
+  }
+  formError.value = ''
+  if (!isManager.value) return { phone: form.phone.trim(), email }
+  return {
+    ...(editingId.value ? {} : { userNo: form.userNo.trim() }),
+    realName: form.realName.trim(),
+    roleCode: form.roleCode,
+    collegeId: form.collegeId ? Number(form.collegeId) : null,
+    phone: form.phone.trim(),
+    email,
+    status: Number(form.status),
+  }
+}
+
+async function save(): Promise<void> {
+  const payload = buildFormPayload()
+  if (!payload || saving.value) return
+  saving.value = true
+  try {
+    if (editingId.value) {
+      await updateTeacher(editingId.value, payload)
+      toast.success('教师信息已更新')
+    } else {
+      await createTeacher(payload)
+      toast.success('教师已新增，初始密码为 123456')
+    }
+    dialog.value?.close()
+    await load()
+  } catch (caught) {
+    formError.value = caught instanceof Error ? caught.message : '保存失败'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row: TeacherVO): Promise<void> {
+  const accepted = await confirm.ask({
+    title: '删除教师',
+    message: `确定删除“${row.realName}（${row.userNo}）”吗？删除后可由管理员在回收站恢复。`,
+    confirmText: '删除',
+    tone: 'danger',
+  })
+  if (!accepted) return
+  try {
+    await deleteTeacher(row.id)
+    toast.success('教师已删除')
+    if (rows.value.length === 1 && pageNum.value > 1) pageNum.value -= 1
+    await load()
+  } catch {
+    // 统一请求层已展示后端错误。
+  }
+}
+
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function downloadTemplate(): Promise<void> {
+  try { saveBlob(await downloadTeacherTemplate(), '教师导入模板.xlsx') }
+  catch (caught) { toast.error(caught instanceof Error ? caught.message : '模板下载失败') }
+}
+
+async function exportList(): Promise<void> {
+  try {
+    saveBlob(await exportTeachers(queryParams()), '教师花名册.xlsx')
+    toast.success('教师花名册已导出')
+  } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导出失败') }
+}
+
+async function onFileSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!/\.xlsx?$/i.test(file.name)) {
+    toast.warning('请选择 .xlsx 或 .xls 文件')
+    return
+  }
+  try {
+    importReport.value = await importTeachers(file)
+    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    await load()
+  } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导入失败') }
+}
+
+onMounted(async () => {
+  const [, options] = await Promise.allSettled([load(), fetchCollegeOptions()])
+  if (options.status === 'fulfilled') colleges.value = options.value.filter((item) => item.status === 0)
+})
+</script>
+
+<template>
+  <div class="teacher-page">
+    <AppPageHeader
+      :title="isManager ? '教师管理' : '我的教师档案'"
+      :description="isManager ? '维护权限范围内的教师账号、人事归属与联系方式。' : '你只能查看本人档案，并可维护手机号和邮箱。'"
+    >
+      <template v-if="isManager" #actions>
+        <AppButton v-if="userStore.hasPerm('system:teacher:import')" @click="downloadTemplate">下载模板</AppButton>
+        <AppButton v-if="userStore.hasPerm('system:teacher:import')" @click="fileInput?.click()">导入</AppButton>
+        <AppButton v-if="userStore.hasPerm('system:teacher:export')" @click="exportList">导出</AppButton>
+        <AppButton v-if="userStore.hasPerm('system:teacher:add')" variant="primary" icon="plus" @click="openCreate">新增教师</AppButton>
+        <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
+      </template>
+    </AppPageHeader>
+
+    <AppCard v-if="isManager" class="filters" compact>
+      <form class="filters__grid" @submit.prevent="search">
+        <AppInput v-model="keyword" label="关键词" label-hidden type="search" placeholder="姓名 / 工号 / 账号" icon="search" />
+        <label class="select-field"><span>角色</span><select v-model="roleCode"><option value="">全部角色</option><option value="dean">院长</option><option value="secretary">学工书记</option><option value="counselor">辅导员</option></select></label>
+        <label class="select-field"><span>学院</span><select v-model="collegeId"><option value="">全部学院</option><option v-for="item in colleges" :key="item.id" :value="String(item.id)">{{ item.collegeName }}</option></select></label>
+        <label class="select-field"><span>状态</span><select v-model="status"><option value="">全部状态</option><option value="0">正常</option><option value="1">停用</option></select></label>
+        <div class="filters__actions"><AppButton type="submit" variant="primary">查询</AppButton><AppButton @click="resetFilters">重置</AppButton></div>
+      </form>
+    </AppCard>
+
+    <section v-if="importReport" class="import-report" aria-live="polite">
+      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
+      <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
+      <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.userNo}`">第 {{ item.rowNum }} 行 · {{ item.userNo || '无工号' }}：{{ item.reason }}</li></ul>
+    </section>
+
+    <AppCard class="teacher-list" divided>
+      <template #title>{{ isManager ? '教师列表' : '本人档案' }}</template>
+      <template #description>{{ loading ? '正在更新数据…' : `共 ${total} 位教师` }}</template>
+      <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
+      <AppErrorState v-else-if="error" :error="error" title="教师数据加载失败" @retry="load" />
+      <AppEmptyState v-else-if="!rows.length" compact icon="inbox" title="暂无教师数据" description="当前筛选条件下没有可查看的教师。" />
+      <div v-else class="table-wrap">
+        <table>
+          <thead><tr><th>教师</th><th>角色</th><th>归属学院</th><th>联系方式</th><th>状态</th><th>创建时间</th><th class="table__actions">操作</th></tr></thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.id">
+              <td><strong>{{ row.realName }}</strong><small>{{ row.userNo }}</small></td>
+              <td>{{ row.roleText || '—' }}</td><td>{{ row.collegeName || '未分配' }}</td>
+              <td><span>{{ row.phone || '—' }}</span><small>{{ row.email || '—' }}</small></td>
+              <td><span class="status" :class="row.status === 0 ? 'status--ok' : 'status--off'">{{ row.statusText }}</span></td>
+              <td>{{ formatDateTime(row.createTime) }}</td>
+              <td class="table__actions"><AppButton v-if="userStore.hasPerm('system:teacher:update')" size="s" @click="openEdit(row)">编辑</AppButton><AppButton v-if="userStore.hasPerm('system:teacher:delete')" size="s" variant="danger" @click="remove(row)">删除</AppButton></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <AppPagination v-if="isManager && total > 0" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total" :disabled="loading" @update:page-num="load" @update:page-size="load" />
+    </AppCard>
+
+    <dialog ref="dialog" class="teacher-dialog" @close="formError = ''">
+      <form method="dialog" class="teacher-dialog__shell" @submit.prevent="save">
+        <header><div><h2>{{ editingId ? '编辑教师' : '新增教师' }}</h2><p>{{ isManager ? '工号创建后不可修改。' : '人事信息由管理岗维护，你可更新联系方式。' }}</p></div><button type="button" aria-label="关闭" @click="dialog?.close()">×</button></header>
+        <div class="teacher-dialog__body">
+          <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+          <div class="form-grid">
+            <AppInput v-if="isManager" v-model="form.userNo" label="工号" required :disabled="!!editingId" :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.realName" label="姓名" required :maxlength="50" />
+            <label v-if="isManager" class="select-field"><span>教师角色 *</span><select v-model="form.roleCode" required><option value="dean">院长</option><option value="secretary">学工书记</option><option value="counselor">辅导员</option></select></label>
+            <label v-if="isManager" class="select-field"><span>归属学院</span><select v-model="form.collegeId"><option value="">未分配</option><option v-for="item in colleges" :key="item.id" :value="String(item.id)">{{ item.collegeName }}</option></select></label>
+            <AppInput v-model="form.phone" label="联系电话" type="tel" :maxlength="20" hint="已脱敏的号码保持不变；输入新号码可更新" />
+            <AppInput v-model="form.email" label="邮箱" type="email" :maxlength="100" />
+            <label v-if="isManager" class="select-field"><span>账号状态</span><select v-model="form.status"><option value="0">正常</option><option value="1">停用</option></select></label>
+          </div>
+        </div>
+        <footer><AppButton type="button" @click="dialog?.close()">取消</AppButton><AppButton type="submit" variant="primary" :loading="saving">保存</AppButton></footer>
+      </form>
+    </dialog>
+  </div>
+</template>
+
+<style scoped>
+.teacher-page { max-width: 1500px; }
+.filters { margin-bottom: var(--space-5); }
+.filters__grid { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(9rem, 1fr)) auto; gap: var(--space-3); align-items: end; }
+.filters__actions, .table__actions { display: flex; gap: var(--space-2); white-space: nowrap; }
+.select-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); }
+.select-field select { min-height: 40px; padding: var(--space-2) var(--space-3); color: var(--color-text-primary); background: var(--color-bg-surface); border: 1px solid var(--color-border-control); border-radius: var(--radius-s); }
+.import-report { margin-bottom: var(--space-5); padding: var(--space-3) var(--space-4); color: var(--color-success-text); background: var(--color-success-weak); border: 1px solid var(--color-success-border); border-radius: var(--radius-m); }
+.import-report > div { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.import-report > button { float: right; margin-top: -1.5rem; color: inherit; background: transparent; border: 0; font-size: var(--font-size-xl); }
+.import-report ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--color-danger-text); font-size: var(--font-size-s); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 64rem; }
+th, td { padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }
+th { color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); background: var(--color-bg-sunken); }
+td strong, td small, td span { display: block; }
+td small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
+.status { display: inline-flex; width: fit-content; padding: 2px var(--space-2); border-radius: var(--radius-pill); font-size: var(--font-size-xs); }
+.status--ok { color: var(--color-success-text); background: var(--color-success-weak); }
+.status--off { color: var(--color-text-tertiary); background: var(--color-bg-sunken); }
+.teacher-dialog { width: min(44rem, calc(100vw - var(--space-6))); max-height: calc(100dvh - var(--space-6)); padding: 0; color: var(--color-text-primary); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-l); box-shadow: var(--elevation-3); }
+.teacher-dialog::backdrop { background: var(--color-bg-overlay); }
+.teacher-dialog__shell { display: flex; flex-direction: column; max-height: inherit; }
+.teacher-dialog header, .teacher-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
+.teacher-dialog header h2, .teacher-dialog header p { margin: 0; }
+.teacher-dialog header p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
+.teacher-dialog header > button { color: var(--color-text-secondary); background: transparent; border: 0; font-size: var(--font-size-2xl); }
+.teacher-dialog__body { overflow-y: auto; padding: var(--space-5); }
+.teacher-dialog footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.form-error { margin: 0 0 var(--space-4); padding: var(--space-3); color: var(--color-danger-text); background: var(--color-danger-weak); border-radius: var(--radius-s); }
+@media (max-width: 1100px) { .filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .filters__grid, .form-grid { grid-template-columns: 1fr; } .filters__actions { grid-column: 1; } }
+</style>

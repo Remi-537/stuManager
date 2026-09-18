@@ -2,7 +2,7 @@
  * 仪表盘接口（DashboardController，基础路径 /dashboard）。
  */
 import { http } from '../http'
-import type { DashboardVO } from '../types'
+import type { DashboardVO, TodoCountVO } from '../types'
 
 /**
  * 首页汇总：统计卡 + 待办 + 未读消息数 + 最新 5 条公告，一次请求给齐。
@@ -12,6 +12,14 @@ export function fetchDashboardSummary(options?: { signal?: AbortSignal }): Promi
   return http.get<DashboardVO>('/dashboard/summary', {
     signal: options?.signal,
     // 失败由页面的分区错误态内联展示并支持重试，不弹全局 Toast
+    silent: true,
+  })
+}
+
+/** 顶栏常驻的待办数量；按当前登录人的角色与数据范围统计。 */
+export function fetchTodoCount(options?: { signal?: AbortSignal }): Promise<TodoCountVO> {
+  return http.get<TodoCountVO>('/dashboard/todo-count', {
+    signal: options?.signal,
     silent: true,
   })
 }

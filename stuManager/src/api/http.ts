@@ -104,7 +104,7 @@ export function classifyAuthMessage(msg: string): AuthFailureReason {
 // 基础地址与 URL 拼装
 // ---------------------------------------------------------------------------
 /** dev = /api-dev（Vite 代理到 8080），prod = /api。禁止在业务代码里硬编码。 */
-const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api-dev'
+export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api-dev'
 
 const DEFAULT_TIMEOUT_MS = 20_000
 
@@ -143,6 +143,8 @@ export interface RequestOptions {
   params?: Record<string, unknown>
   /** JSON 请求体 */
   data?: unknown
+  /** 文件上传表单；设置后不手动写 Content-Type，由浏览器补 multipart boundary。 */
+  formData?: FormData
   /** 调用方取消信号（组件卸载时 abort） */
   signal?: AbortSignal
   /** true = 不弹全局 Toast（由调用方内联展示错误，例如登录表单） */
@@ -168,7 +170,7 @@ export async function request<T>(
   url: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { params, data, signal, silent = false, authRedirect = true } = options
+  const { params, data, formData, signal, silent = false, authRedirect = true } = options
 
   const controller = new AbortController()
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -185,7 +187,7 @@ export async function request<T>(
   }
 
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (data !== undefined) headers['Content-Type'] = 'application/json'
+  if (data !== undefined && !formData) headers['Content-Type'] = 'application/json'
 
   bumpPending(1)
   let response: Response
@@ -193,7 +195,7 @@ export async function request<T>(
     response = await fetch(`${API_BASE}${url}${buildQuery(params)}`, {
       method,
       headers,
-      body: data === undefined ? undefined : JSON.stringify(data),
+      body: formData ?? (data === undefined ? undefined : JSON.stringify(data)),
       // Sa-Token Cookie 模式：必须带凭据（HttpOnly Cookie 由浏览器自动携带）
       credentials: 'include',
       signal: controller.signal,
@@ -260,4 +262,36 @@ export const http = {
   post: <T>(url: string, options?: RequestOptions) => request<T>('POST', url, options),
   put: <T>(url: string, options?: RequestOptions) => request<T>('PUT', url, options),
   del: <T>(url: string, options?: RequestOptions) => request<T>('DELETE', url, options),
+}
+
+/**
+ * 下载二进制文件。下载接口成功时不是统一 JSON，因此单独处理；若服务端返回 JSON 错误，
+ * 仍按统一业务码转成 BizError，调用方可以直接展示后端原文。
+ */
+export async function downloadFile(
+  url: string,
+  params?: Record<string, unknown>,
+): Promise<Blob> {
+  bumpPending(1)
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${url}${buildQuery(params)}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+    })
+  } catch {
+    throw new NetError('网络连接失败，请检查网络后重试')
+  } finally {
+    bumpPending(-1)
+  }
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    const result = (await response.json()) as Result<unknown>
+    if (result.code === 401) unauthorizedHandler?.(classifyAuthMessage(result.msg ?? ''))
+    throw new BizError(result.code, result.msg || '下载失败')
+  }
+  if (!response.ok) throw new NetError(`文件下载失败（HTTP ${response.status}）`, response.status)
+  return response.blob()
 }

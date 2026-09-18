@@ -42,7 +42,7 @@ WHERE r.deleted = 0
   )
   AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
 
--- 自检：期望 菜单=6、授权行=14（list/update 各 4 行 + 其余 4 项各 3 行 = 8+12=20？）见下方实际值
+-- 自检：期望 菜单=6、授权行=20（list/update 各 4 行 + 其余 4 项各 3 行）
 SELECT '教师管理菜单(127~132)' AS 指标, COUNT(*) AS 值 FROM sys_menu WHERE id BETWEEN 127 AND 132
 UNION ALL SELECT '授权行数', COUNT(*) FROM sys_role_menu WHERE menu_id BETWEEN 127 AND 132
 UNION ALL SELECT '已授权角色数', COUNT(DISTINCT rm.role_id) FROM sys_role_menu rm WHERE rm.menu_id BETWEEN 127 AND 132;

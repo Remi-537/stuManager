@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    outDir: '../src/main/resources/static',
     // preview 服务的是**生产构建产物**（dist），而生产构建里的 baseURL 是 `/api`
     // （见 .env.production）。本地验收时后端跑的是 dev profile（context-path /api-dev），
     // 因此把 `/api` 重写到 `/api-dev`。

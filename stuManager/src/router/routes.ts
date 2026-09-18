@@ -39,6 +39,8 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-class',
 ])
 
+const PEOPLE_GROUP_KEYS = new Set(['apartment', 'student', 'teacher'])
+
 /**
  * 生成占位路由。
  *
@@ -51,7 +53,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
 
   const seen = new Map<string, { item: NavItem; label: string }>()
   for (const item of allNavItems()) {
-    if (item.key === 'dashboard') continue // 已由真实页面承接
+    if (item.key === 'dashboard' || item.key === 'teacher' || item.key === 'apartment') continue // 已由真实页面承接
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
       if (!seen.has(path)) seen.set(path, { item, label: item.label(ctx) })
@@ -63,6 +65,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       { label: '仪表盘', to: '/dashboard' },
     ]
     if (SYSTEM_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '系统管理' })
+    if (PEOPLE_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '人员管理' })
     breadcrumb.push({ label })
 
     return {
@@ -102,6 +105,38 @@ export const routes: RouteRecordRaw[] = [
           navKey: 'dashboard',
           // 一级页面：单节点，不伪造层级
           breadcrumb: [{ label: '仪表盘' }],
+        },
+      },
+      {
+        path: 'apartment',
+        name: 'apartment',
+        component: () => import('@/views/ApartmentManageView.vue'),
+        meta: {
+          title: '公寓管理',
+          perm: 'apartment:list',
+          module: 'M14',
+          navKey: 'apartment',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '人员管理' },
+            { label: '公寓管理' },
+          ],
+        },
+      },
+      {
+        path: 'teacher',
+        name: 'teacher',
+        component: () => import('@/views/TeacherManageView.vue'),
+        meta: {
+          title: '教师管理',
+          perm: 'system:teacher:list',
+          module: 'M3',
+          navKey: 'teacher',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '人员管理' },
+            { label: '教师管理' },
+          ],
         },
       },
       ...buildPlaceholderRoutes(),

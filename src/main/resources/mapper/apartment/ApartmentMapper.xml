@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.apartment.mapper.ApartmentMapper">
+
+    <select id="findBuildings" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBuildingVO">
+        SELECT b.id, b.building_code, b.building_name, b.gender_limit, b.floor_count,
+               b.manager_name, b.manager_phone, b.status, b.sort,
+               COUNT(DISTINCT r.id) AS room_count,
+               COUNT(DISTINCT bed.id) AS bed_count,
+               COUNT(DISTINCT CASE WHEN bed.student_id IS NOT NULL THEN bed.id END) AS occupied_count
+        FROM apt_building b
+        LEFT JOIN apt_room r ON r.building_id = b.id AND r.deleted = 0
+        LEFT JOIN apt_bed bed ON bed.room_id = r.id
+        WHERE b.deleted = 0
+        GROUP BY b.id
+        ORDER BY b.sort ASC, b.building_code ASC, b.id ASC
+    </select>
+
+    <select id="findBuildingById" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countBuildingCode" resultType="int">
+        SELECT COUNT(*) FROM apt_building WHERE building_code = #{code}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <insert id="insertBuilding" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO apt_building (building_code, building_name, gender_limit, floor_count,
+                                  manager_name, manager_phone, status, sort, deleted)
+        VALUES (#{buildingCode}, #{buildingName}, #{genderLimit}, #{floorCount},
+                #{managerName}, #{managerPhone}, #{status}, #{sort}, 0)
+    </insert>
+
+    <update id="updateBuilding">
+        UPDATE apt_building
+        SET building_name = #{buildingName}, gender_limit = #{genderLimit}, floor_count = #{floorCount},
+            manager_name = #{managerName}, manager_phone = #{managerPhone},
+            status = #{status}, sort = #{sort}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteBuilding">
+        UPDATE apt_building SET deleted = 1 WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="countAllBuildings" resultType="long">SELECT COUNT(*) FROM apt_building WHERE deleted = 0</select>
+    <select id="countAllRooms" resultType="long">SELECT COUNT(*) FROM apt_room WHERE deleted = 0</select>
+    <select id="countAllBeds" resultType="long">
+        SELECT COUNT(*) FROM apt_bed bed JOIN apt_room r ON r.id = bed.room_id WHERE r.deleted = 0
+    </select>
+    <select id="countAllOccupiedBeds" resultType="long">
+        SELECT COUNT(*) FROM apt_bed bed JOIN apt_room r ON r.id = bed.room_id
+        WHERE r.deleted = 0 AND bed.student_id IS NOT NULL
+    </select>
+
+    <select id="findRooms" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentRoomVO">
+        SELECT r.id, r.building_id, r.room_no, r.floor_no, r.capacity, r.room_type,
+               r.status, r.remark,
+               (SELECT COUNT(*) FROM apt_bed bed WHERE bed.room_id = r.id AND bed.student_id IS NOT NULL) AS occupied_count
+        FROM apt_room r
+        WHERE r.deleted = 0 AND r.building_id = #{buildingId}
+        <if test="keyword != null and keyword != ''">
+            AND (r.room_no LIKE CONCAT('%', #{keyword}, '%') OR r.room_type LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="floorNo != null">AND r.floor_no = #{floorNo}</if>
+        <choose>
+            <when test="occupancy == 'vacant'">
+                AND NOT EXISTS (SELECT 1 FROM apt_bed bed WHERE bed.room_id = r.id AND bed.student_id IS NOT NULL)
+            </when>
+            <when test="occupancy == 'partial'">
+                AND EXISTS (SELECT 1 FROM apt_bed bed WHERE bed.room_id = r.id AND bed.student_id IS NOT NULL)
+                AND EXISTS (SELECT 1 FROM apt_bed bed WHERE bed.room_id = r.id AND bed.student_id IS NULL AND bed.status = 0)
+            </when>
+            <when test="occupancy == 'full'">
+                AND NOT EXISTS (SELECT 1 FROM apt_bed bed WHERE bed.room_id = r.id AND bed.student_id IS NULL AND bed.status = 0)
+            </when>
+        </choose>
+        ORDER BY r.floor_no ASC, r.room_no ASC, r.id ASC
+    </select>
+
+    <select id="findRoomById" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countRoomNo" resultType="int">
+        SELECT COUNT(*) FROM apt_room
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo}
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <insert id="insertRoom" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO apt_room (building_id, room_no, floor_no, capacity, room_type, status, remark, deleted)
+        VALUES (#{buildingId}, #{roomNo}, #{floorNo}, #{capacity}, #{roomType}, #{status}, #{remark}, 0)
+    </insert>
+
+    <update id="updateRoom">
+        UPDATE apt_room
+        SET room_no = #{roomNo}, floor_no = #{floorNo}, capacity = #{capacity},
+            room_type = #{roomType}, status = #{status}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteRoom">UPDATE apt_room SET deleted = 1 WHERE id = #{id} AND deleted = 0</update>
+    <select id="countRoomsByBuilding" resultType="long">
+        SELECT COUNT(*) FROM apt_room WHERE building_id = #{buildingId} AND deleted = 0
+    </select>
+    <select id="countOccupiedByRoom" resultType="long">
+        SELECT COUNT(*) FROM apt_bed WHERE room_id = #{roomId} AND student_id IS NOT NULL
+    </select>
+
+    <insert id="insertBed">
+        INSERT INTO apt_bed (room_id, bed_no, status) VALUES (#{roomId}, #{bedNo}, 0)
+    </insert>
+
+    <select id="findBedsByRoomIds" resultMap="bedMap">
+        SELECT bed.id, bed.room_id, bed.bed_no, bed.status,
+               s.id AS student_id, u.user_no AS student_no, s.name AS student_name, s.gender,
+               c.college_name, cl.class_name
+        FROM apt_bed bed
+        LEFT JOIN stu_student s ON s.id = bed.student_id AND s.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        WHERE bed.room_id IN
+        <foreach collection="roomIds" item="roomId" open="(" separator="," close=")">#{roomId}</foreach>
+        ORDER BY bed.room_id ASC, CAST(bed.bed_no AS UNSIGNED) ASC, bed.bed_no ASC
+    </select>
+
+    <resultMap id="bedMap" type="com.kk.stumanager.modules.apartment.vo.ApartmentBedVO">
+        <id property="id" column="id"/>
+        <result property="roomId" column="room_id"/>
+        <result property="bedNo" column="bed_no"/>
+        <result property="status" column="status"/>
+        <association property="resident" javaType="com.kk.stumanager.modules.apartment.vo.ApartmentResidentVO"
+                     notNullColumn="student_id">
+            <id property="studentId" column="student_id"/>
+            <result property="studentNo" column="student_no"/>
+            <result property="studentName" column="student_name"/>
+            <result property="gender" column="gender"/>
+            <result property="collegeName" column="college_name"/>
+            <result property="className" column="class_name"/>
+        </association>
+    </resultMap>
+
+    <select id="findBedDetail" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO">
+        SELECT bed.id AS bed_id, bed.room_id, bed.bed_no, bed.status AS bed_status, bed.student_id,
+               r.room_no, r.status AS room_status, b.id AS building_id, b.building_name,
+               b.status AS building_status, b.gender_limit
+        FROM apt_bed bed
+        JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE bed.id = #{bedId}
+    </select>
+
+    <update id="assignBed">
+        UPDATE apt_bed SET student_id = #{studentId}
+        WHERE id = #{bedId} AND student_id IS NULL AND status = 0
+    </update>
+
+    <update id="unassignBed">
+        UPDATE apt_bed SET student_id = NULL WHERE id = #{bedId} AND student_id = #{studentId}
+    </update>
+
+    <delete id="softDeleteBedsByRoom">DELETE FROM apt_bed WHERE room_id = #{roomId}</delete>
+
+    <select id="findStudentOptions" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO">
+        SELECT s.id, u.user_no AS student_no, s.name, s.gender, c.college_name, cl.class_name
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        WHERE s.deleted = 0 AND s.status = 0
+          AND NOT EXISTS (SELECT 1 FROM apt_bed bed WHERE bed.student_id = s.id)
+        <if test="keyword != null and keyword != ''">
+            AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY u.user_no ASC
+        LIMIT 30
+    </select>
+
+    <select id="findStudentOptionById" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO">
+        SELECT s.id, u.user_no AS student_no, s.name, s.gender, c.college_name, cl.class_name
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        WHERE s.id = #{studentId} AND s.deleted = 0 AND s.status = 0
+    </select>
+
+    <select id="countStudentAssignment" resultType="int">
+        SELECT COUNT(*) FROM apt_bed WHERE student_id = #{studentId}
+    </select>
+
+    <update id="updateStudentDorm">
+        UPDATE stu_student SET dorm_building = #{buildingName}, dorm_room = #{roomNo}
+        WHERE id = #{studentId} AND deleted = 0
+    </update>
+</mapper>

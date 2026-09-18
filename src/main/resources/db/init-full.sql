@@ -3435,6 +3435,82 @@ UNION ALL SELECT '新授权行(期望38=9+5*3+7*2)', COUNT(*) FROM sys_role_menu
 
 
 
+-- 增量：lesson51-teacher-manage.sql（教师管理菜单与授权）
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
+VALUES (127, 1,   '教师管理', 'C', '/teacher', 'system:teacher:list',   10),
+       (128, 127, '教师新增', 'F', NULL,       'system:teacher:add',     1),
+       (129, 127, '教师编辑', 'F', NULL,       'system:teacher:update',  2),
+       (130, 127, '教师删除', 'F', NULL,       'system:teacher:delete',  3),
+       (131, 127, '教师导入', 'F', NULL,       'system:teacher:import',  4),
+       (132, 127, '教师导出', 'F', NULL,       'system:teacher:export',  5);
+
+INSERT INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0
+  AND ((m.id IN (127,129) AND r.role_code IN ('admin','dean','secretary','counselor'))
+    OR (m.id IN (128,130,131,132) AND r.role_code IN ('admin','dean','secretary')))
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+
+-- 增量：lesson52-apartment.sql（空库终态不需要历史宿舍文本迁移）
+CREATE TABLE IF NOT EXISTS apt_building (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    building_code VARCHAR(20) NOT NULL,
+    building_name VARCHAR(50) NOT NULL,
+    gender_limit TINYINT NOT NULL DEFAULT 0,
+    floor_count INT NOT NULL DEFAULT 1,
+    manager_name VARCHAR(50) DEFAULT NULL,
+    manager_phone VARCHAR(20) DEFAULT NULL,
+    status TINYINT NOT NULL DEFAULT 0,
+    sort INT NOT NULL DEFAULT 0,
+    deleted TINYINT NOT NULL DEFAULT 0,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_apt_building_code (building_code),
+    KEY idx_apt_building_status (status, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生公寓楼栋';
+
+CREATE TABLE IF NOT EXISTS apt_room (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    building_id BIGINT NOT NULL,
+    room_no VARCHAR(20) NOT NULL,
+    floor_no INT NOT NULL,
+    capacity INT NOT NULL DEFAULT 4,
+    room_type VARCHAR(30) NOT NULL DEFAULT '标准间',
+    status TINYINT NOT NULL DEFAULT 0,
+    remark VARCHAR(200) DEFAULT NULL,
+    deleted TINYINT NOT NULL DEFAULT 0,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_apt_room (building_id, room_no),
+    KEY idx_apt_room_floor (building_id, floor_no, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生公寓房间';
+
+CREATE TABLE IF NOT EXISTS apt_bed (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    room_id BIGINT NOT NULL,
+    bed_no VARCHAR(10) NOT NULL,
+    student_id BIGINT DEFAULT NULL,
+    status TINYINT NOT NULL DEFAULT 0,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_apt_bed (room_id, bed_no),
+    UNIQUE KEY uk_apt_bed_student (student_id),
+    KEY idx_apt_bed_room (room_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生公寓床位';
+
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
+VALUES (133, 1, '公寓管理', 'C', '/apartment', 'apartment:list', 11),
+       (134, 133, '公寓维护', 'F', NULL, 'apartment:manage', 1),
+       (135, 133, '入住办理', 'F', NULL, 'apartment:assign', 2);
+
+INSERT INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.deleted = 0
+  AND ((m.id = 133 AND r.role_code IN ('admin','dean','secretary','counselor'))
+    OR (m.id = 134 AND r.role_code IN ('admin','dean','secretary'))
+    OR (m.id = 135 AND r.role_code IN ('admin','dean','secretary','counselor')))
+  AND NOT EXISTS (SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = r.id AND rm.menu_id = m.id);
+
 -- ===== 收尾：admin 全量授权 + 完整性自检 =====
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT r.id, m.id FROM sys_role r, sys_menu m

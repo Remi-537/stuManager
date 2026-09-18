@@ -17,6 +17,7 @@ import App from './App.vue'
 import { setToastHandler, setUnauthorizedHandler } from '@/api/http'
 import { useToast } from '@/composables/useToast'
 import { useUnread } from '@/composables/useUnread'
+import { useTodoCount } from '@/composables/useTodoCount'
 import { registerDirectives } from '@/directives/permission'
 import { router } from '@/router'
 import { registerGuard } from '@/router/guard'
@@ -54,11 +55,13 @@ setUnauthorizedHandler((reason) => {
   const userStore = useUserStore(pinia)
   const uiStore = useUiStore(pinia)
   const unread = useUnread()
+  const todo = useTodoCount()
 
   // 清本地状态（真实凭据在服务端，前端只清缓存）
   userStore.clear()
   uiStore.reset()
   unread.reset()
+  todo.reset()
 
   const current = router.currentRoute.value
   const onLoginPage = current.path === '/login'

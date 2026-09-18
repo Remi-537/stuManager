@@ -17,11 +17,13 @@ import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
+import { useTodoCount } from '@/composables/useTodoCount'
 import { useUiStore } from '@/stores/ui'
 
 const route = useRoute()
 const uiStore = useUiStore()
 const unread = useUnread()
+const todo = useTodoCount()
 const { isDesktop, isTablet, isMobile } = useBreakpoint()
 
 /** ≥1024px 用常驻侧栏，否则用抽屉 */
@@ -55,11 +57,14 @@ watch(
 onMounted(() => {
   void unread.refresh()
   unread.bindVisibilityRefresh()
+  void todo.refresh()
+  todo.bindVisibilityRefresh()
 })
 
 // 外壳卸载（登出）时不留监听器
 onBeforeUnmount(() => {
   unread.reset()
+  todo.reset()
 })
 </script>
 
@@ -98,7 +103,10 @@ onBeforeUnmount(() => {
 .layout {
   display: flex;
   align-items: stretch;
-  min-height: 100dvh;
+  /* 外壳固定在视口内，页面内容与侧栏分别管理自己的滚动区域。 */
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   background: var(--color-bg-canvas);
 }
 

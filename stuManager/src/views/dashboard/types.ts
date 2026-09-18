@@ -10,20 +10,18 @@ export interface StatCardItem {
   key: string
   label: string
   value: number
+  icon: import('@/components/icons').IconName
   /** 统计口径（来自后端 SQL 的真实定义，不含任何编造的同比/环比） */
   hint: string
 }
 
-/** 待办卡（点击进入列表页并携带相同筛选） */
+/** 旧待办卡类型仍供独立组件使用；仪表盘当前不再渲染该组件。 */
 export interface TodoCardItem {
   key: string
   label: string
   value: number
   icon: import('@/components/icons').IconName
-  /** 跳转目标（含筛选参数） */
   to: string
-  /** 与列表页 total 的一致性说明 */
   matchNote: string
-  /** 已知的口径限制（后端限制导致对不上时，必须显示） */
   limitNote?: string
 }

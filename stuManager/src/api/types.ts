@@ -56,22 +56,23 @@ export interface CtxUser {
 
 /** GET /dashboard/summary 返回（DashboardVO）。 */
 export interface DashboardVO {
-  /** 在职教师数（院长/书记/辅导员，去重、不含停用）—— 全局口径，与登录角色无关 */
-  teacherCount: number
+  /** 党员数（含预备党员）—— 全局口径 */
+  partyMemberCount: number
+  /** 团员档案数—— 全局口径 */
+  leagueMemberCount: number
   /** 在读学生数（stu_student.deleted=0 AND status=0）—— 全局口径 */
   studentCount: number
-  /** 社团数（org_unit status=0 且 unit_type=2）—— 全局口径 */
-  clubCount: number
-  /** 学生会数（unit_type=1 的顶层组织，不含部门）—— 全局口径 */
-  studentUnionCount: number
-  /** 待办：请假审批数（按登录人角色口径；学生为"本人进行中"） */
-  leaveTodo: number
-  /** 待办：组织申请数（成立/解散 + 入社/任职；后端口径仅对院长/书记/admin 统计，其余恒 0） */
-  orgTodo: number
-  /** 待办：我的未读消息数 */
-  unreadMessages: number
+  /** 在职教师数（院长/书记/辅导员，去重、不含停用）—— 全局口径 */
+  teacherCount: number
   /** 最新公告（最多 5 条，已发布，按登录人可见范围）；无数据时可能为 null */
   latestNotices: NoticeVO[] | null
+}
+
+/** 顶栏待办角标统计。 */
+export interface TodoCountVO {
+  leaveTodo: number
+  orgTodo: number
+  total: number
 }
 
 /** 公告（NoticeVO）。 */
@@ -117,6 +118,15 @@ export interface FileUploadVO {
 export interface LoginPayload {
   username: string
   password: string
+}
+
+/** 登录前获取的一次性加密凭证。 */
+export interface LoginCredential {
+  keyId: string | null
+  algorithm: 'RSA-OAEP-SHA256' | 'PLAINTEXT'
+  publicKey: string | null
+  nonce: string | null
+  expireSeconds: number
 }
 
 /** 400 参数校验错误的首条文案（后端只回一条）。 */

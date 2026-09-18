@@ -117,6 +117,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
             throw new BusinessException("工号已存在: " + userNo);
         }
         Long collegeId = resolveCollege(dto.getCollegeId(), roleCode);
+        enforceTargetCollege(collegeId);
 
         SysUserCreate create = new SysUserCreate();
         create.setUsername(userNo);          // 工号即登录账号（与学生"学号即账号"同口径）
@@ -162,16 +163,19 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         if (dto.getStatus() != null) {
             user.setStatus(dto.getStatus());
         }
-        if (dto.getCollegeId() != null) {
-            String roleCode = dto.getRoleCode() != null && !dto.getRoleCode().isBlank()
-                    ? dto.getRoleCode() : primaryTeacherRole(id);
-            user.setCollegeId(resolveCollege(dto.getCollegeId(), roleCode));
-        }
+        String targetRole = dto.getRoleCode() != null && !dto.getRoleCode().isBlank()
+                ? requireTeacherRole(dto.getRoleCode()) : primaryTeacherRole(id);
+        Long targetCollegeId = dto.getCollegeId() != null ? dto.getCollegeId() : user.getCollegeId();
+        // 角色改成院长/书记时，即使前端没同时提交学院，也必须重新校验“学院必填”；
+        // 院级管理岗也不能借编辑把教师移动到别的学院。
+        targetCollegeId = resolveCollege(targetCollegeId, targetRole);
+        enforceTargetCollege(targetCollegeId);
+        user.setCollegeId(targetCollegeId);
         applyPhoneAndEmail(user, dto);
         sysUserMapper.update(user);
 
         if (dto.getRoleCode() != null && !dto.getRoleCode().isBlank()) {
-            rebindTeacherRole(id, requireTeacherRole(dto.getRoleCode()));
+            rebindTeacherRole(id, targetRole);
         }
     }
 
@@ -338,6 +342,19 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         return roles.contains("admin") || roles.contains("dean") || roles.contains("secretary");
     }
 
+    /** admin 可指定任意学院；院长/书记只能在本人学院内建档或调整，防止横向越权。 */
+    private void enforceTargetCollege(Long targetCollegeId) {
+        List<String> roles = sysUserService.findRoleCodes(StpUtil.getLoginIdAsLong());
+        if (roles.contains("admin")) {
+            return;
+        }
+        SysUser me = sysUserMapper.findById(StpUtil.getLoginIdAsLong());
+        Long ownCollegeId = me == null ? null : me.getCollegeId();
+        if (ownCollegeId == null || !ownCollegeId.equals(targetCollegeId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "只能维护本学院教师");
+        }
+    }
+
     /** 记录是否落在范围参数内（内存判定：详情/编辑/删除三处复用同一口径，不各写一遍 SQL） */
     private boolean inScope(TeacherVO vo, TeacherQuery scope) {
         return matchesScope(vo.getCollegeId(), vo.getId(), scope);
@@ -412,8 +429,10 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         List<SysRole> current = sysRoleService.findRolesByUserId(userId);
         List<Long> keepIds = new ArrayList<>();
         boolean hasTarget = false;
+        int teacherRoleCount = 0;
         for (SysRole role : current) {
             if (TEACHER_ROLES.contains(role.getRoleCode())) {
+                teacherRoleCount++;
                 if (role.getId().equals(roleId)) {
                     hasTarget = true;
                 }
@@ -421,7 +440,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
                 keepIds.add(role.getId());
             }
         }
-        if (hasTarget && keepIds.size() == current.size()) {
+        if (hasTarget && teacherRoleCount == 1) {
             return;                                     // 角色集没变化 → 一次写库都不做（幂等）
         }
         sysUserMapper.deleteUserRoles(userId);

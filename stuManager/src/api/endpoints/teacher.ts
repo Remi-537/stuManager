@@ -1,0 +1,88 @@
+/** 教师管理接口。 */
+import { downloadFile, http } from '../http'
+import type { PageQuery, PageResult } from '../types'
+
+export interface TeacherVO {
+  id: number
+  username: string
+  userNo: string
+  realName: string
+  roleCodes: string
+  roleText: string
+  collegeId: number | null
+  collegeName: string | null
+  phone: string | null
+  email: string | null
+  status: number
+  statusText: string
+  createTime: string | null
+}
+
+export interface TeacherQuery extends PageQuery {
+  keyword?: string
+  roleCode?: string
+  filterCollegeId?: number
+  status?: number
+}
+
+export interface TeacherForm {
+  userNo?: string
+  realName?: string
+  roleCode?: string
+  collegeId?: number | null
+  phone?: string
+  email?: string
+  status?: number
+}
+
+export interface TeacherImportResult {
+  total: number
+  success: number
+  fail: number
+  errors: Array<{ rowNum: number; userNo: string | null; reason: string }>
+}
+
+export interface CollegeOption {
+  id: number
+  collegeCode: string
+  collegeName: string
+  status: number
+}
+
+export function fetchTeachers(query: TeacherQuery): Promise<PageResult<TeacherVO>> {
+  return http.get<PageResult<TeacherVO>>('/system/teacher/page', { params: { ...query } })
+}
+
+export function fetchTeacher(id: number): Promise<TeacherVO> {
+  return http.get<TeacherVO>(`/system/teacher/${id}`)
+}
+
+export function createTeacher(data: TeacherForm): Promise<number> {
+  return http.post<number>('/system/teacher', { data })
+}
+
+export function updateTeacher(id: number, data: TeacherForm): Promise<null> {
+  return http.put<null>(`/system/teacher/${id}`, { data })
+}
+
+export function deleteTeacher(id: number): Promise<null> {
+  return http.del<null>(`/system/teacher/${id}`)
+}
+
+export function importTeachers(file: File): Promise<TeacherImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<TeacherImportResult>('/system/teacher/import', { formData })
+}
+
+export function downloadTeacherTemplate(): Promise<Blob> {
+  return downloadFile('/system/teacher/import-template')
+}
+
+export function exportTeachers(query: TeacherQuery): Promise<Blob> {
+  return downloadFile('/system/teacher/export', { ...query })
+}
+
+export function fetchCollegeOptions(): Promise<CollegeOption[]> {
+  return http.get<CollegeOption[]>('/edu/college/options', { silent: true })
+}

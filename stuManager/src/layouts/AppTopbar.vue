@@ -19,6 +19,8 @@ import AppTopProgress from '@/components/AppTopProgress.vue'
 import UserMenu from './UserMenu.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
+import { useTodoCount } from '@/composables/useTodoCount'
+import { useUserStore } from '@/stores/user'
 
 defineProps<{
   /** 宽屏侧栏是否已收起（决定按钮图标方向与 aria-label） */
@@ -32,6 +34,15 @@ const emit = defineEmits<{ toggleSidebar: []; openDrawer: [] }>()
 const route = useRoute()
 const { isNarrow } = useBreakpoint()
 const unread = useUnread()
+const todo = useTodoCount()
+const userStore = useUserStore()
+
+const leaveTodoRoute = computed(() => {
+  if (userStore.hasRole('admin')) return '/approve?todo=pending'
+  if (userStore.hasRole('dean') || userStore.hasRole('secretary')) return '/approve?status=2'
+  if (userStore.hasPerm('leave:approve')) return '/approve?status=1'
+  return '/leave'
+})
 
 const title = computed(() => route.meta.title ?? '')
 const breadcrumb = computed(() => route.meta.breadcrumb ?? [])
@@ -70,6 +81,39 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
         <AppIcon name="bell" :size="20" />
         <AppBadge class="topbar__badge" :count="unread.count.value" />
       </RouterLink>
+
+      <details class="topbar__todo">
+        <summary class="topbar__todo-trigger">
+          <AppIcon name="check" :size="18" />
+          <span>我的待办</span>
+          <AppBadge :count="todo.counts.value.total" label-template="待办事项 {n} 条" tone="brand" />
+        </summary>
+        <div class="topbar__todo-panel">
+          <p class="topbar__todo-title">我的待办</p>
+          <RouterLink
+            v-if="userStore.hasPerm('leave:approve') || userStore.hasPerm('leave:apply')"
+            class="topbar__todo-row"
+            :to="leaveTodoRoute"
+          >
+            <span>请假待办</span>
+            <strong>{{ todo.counts.value.leaveTodo }}</strong>
+          </RouterLink>
+          <RouterLink
+            v-if="userStore.hasPerm('org:approve') || userStore.hasPerm('org:member:manage')"
+            class="topbar__todo-row"
+            to="/org?status=0"
+          >
+            <span>组织待办</span>
+            <strong>{{ todo.counts.value.orgTodo }}</strong>
+          </RouterLink>
+          <p
+            v-if="!userStore.hasPerm('leave:approve') && !userStore.hasPerm('leave:apply') && !userStore.hasPerm('org:approve') && !userStore.hasPerm('org:member:manage')"
+            class="topbar__todo-empty"
+          >
+            当前没有待办事项
+          </p>
+        </div>
+      </details>
 
       <UserMenu />
     </div>
@@ -149,6 +193,89 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
   position: absolute;
   top: 2px;
   right: 2px;
+}
+
+.topbar__todo {
+  position: relative;
+}
+
+.topbar__todo-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--duration-instant) var(--curve-standard);
+}
+
+.topbar__todo-trigger::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) {
+  .topbar__todo-trigger:hover {
+    color: var(--color-text-primary);
+    background: var(--color-bg-hover);
+  }
+}
+
+.topbar__todo[open] .topbar__todo-trigger {
+  color: var(--color-brand);
+  background: var(--color-bg-selected);
+}
+
+.topbar__todo-panel {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  top: calc(100% + var(--space-2));
+  right: 0;
+  width: min(18rem, calc(100vw - var(--space-6)));
+  padding: var(--space-2);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+  box-shadow: var(--elevation-3);
+}
+
+.topbar__todo-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-weight-semibold);
+}
+
+.topbar__todo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  border-radius: var(--radius-s);
+}
+
+.topbar__todo-row strong {
+  color: var(--color-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) {
+  .topbar__todo-row:hover {
+    background: var(--color-bg-hover);
+  }
+}
+
+.topbar__todo-empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
 }
 
 @media (max-width: 767px) {
