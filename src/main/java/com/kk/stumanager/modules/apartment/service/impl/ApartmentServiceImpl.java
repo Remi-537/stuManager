@@ -1,25 +1,36 @@
 package com.kk.stumanager.modules.apartment.service.impl;
 
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
+import com.kk.stumanager.modules.apartment.dto.ApartmentImportResult;
+import com.kk.stumanager.modules.apartment.dto.ApartmentRelocate;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRoomSave;
 import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
 import com.kk.stumanager.modules.apartment.entity.ApartmentRoom;
 import com.kk.stumanager.modules.apartment.mapper.ApartmentMapper;
 import com.kk.stumanager.modules.apartment.service.ApartmentService;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO;
+import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
+import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBuildingVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentFloorVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentOverviewVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentRoomVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
+import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +44,11 @@ public class ApartmentServiceImpl implements ApartmentService {
     private static final List<String> OCCUPANCY_VALUES = List.of("all", "vacant", "partial", "full");
 
     private final ApartmentMapper apartmentMapper;
+
+    /** 导入逐行事务必须经 Spring 代理调用，避免一行失败回滚整批。 */
+    @Lazy
+    @Autowired
+    private ApartmentService apartmentService;
 
     @Override
     public ApartmentOverviewVO overview(Long buildingId, String keyword, Integer floorNo, String occupancy) {
@@ -221,6 +237,150 @@ public class ApartmentServiceImpl implements ApartmentService {
         apartmentMapper.updateStudentDorm(bed.getStudentId(), null, null);
     }
 
+    @Override
+    public ApartmentStudentDetailVO studentDetail(Long studentId) {
+        ApartmentStudentDetailVO detail = apartmentMapper.findStudentDetailById(studentId);
+        if (detail == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在");
+        detail.setGenderText(switch (detail.getGender() == null ? 0 : detail.getGender()) {
+            case 1 -> "男";
+            case 2 -> "女";
+            default -> "未知";
+        });
+        detail.setStatusText(switch (detail.getStatus() == null ? -1 : detail.getStatus()) {
+            case 0 -> "在读";
+            case 1 -> "休学";
+            case 2 -> "退学";
+            case 3 -> "毕业";
+            case 4 -> "入伍保留学籍";
+            default -> "未知";
+        });
+        detail.setPhone(MaskUtils.maskPhone(detail.getPhone()));
+        return detail;
+    }
+
+    @Override
+    public List<ApartmentBedOptionVO> bedOptions(Long studentId, String keyword) {
+        ApartmentStudentDetailVO student = studentDetail(studentId);
+        ApartmentBedDetailVO source = apartmentMapper.findBedByStudent(studentId);
+        if (source == null) throw new BusinessException("该学生当前没有床位，请使用办理入住");
+        return apartmentMapper.findBedOptions(source.getBedId(), blankToNull(keyword)).stream()
+                .filter(target -> genderAllowed(target.getGenderLimit(), student.getGender()))
+                // 互换时，对方学生也必须满足当前楼栋的性别限制。
+                .filter(target -> target.getOccupiedStudentId() == null
+                        || genderAllowed(source.getGenderLimit(), target.getOccupiedStudentGender()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void relocate(Long studentId, ApartmentRelocate dto) {
+        ApartmentStudentDetailVO student = studentDetail(studentId);
+        ApartmentBedDetailVO source = apartmentMapper.findBedByStudent(studentId);
+        if (source == null) throw new BusinessException("该学生当前没有床位，请使用办理入住");
+        ApartmentBedDetailVO target = requireBed(dto.getTargetBedId());
+        if (source.getBedId().equals(target.getBedId())) throw new BusinessException("目标床位与当前床位相同");
+        ensureBedAvailable(target);
+        if (!genderAllowed(target.getGenderLimit(), student.getGender())) {
+            throw new BusinessException("学生性别与目标楼栋入住限制不符");
+        }
+
+        Long targetStudentId = target.getStudentId();
+        if (targetStudentId != null) {
+            ApartmentStudentDetailVO targetStudent = studentDetail(targetStudentId);
+            if (!genderAllowed(source.getGenderLimit(), targetStudent.getGender())) {
+                throw new BusinessException("对方学生性别与当前楼栋入住限制不符，不能互换");
+            }
+        }
+
+        // 唯一键约束要求先腾空双方床位，再按目标重新绑定；任一步失败由事务整体回滚。
+        if (apartmentMapper.unassignBed(source.getBedId(), studentId) == 0) {
+            throw new BusinessException("当前床位状态已变化，请刷新后重试");
+        }
+        if (targetStudentId != null && apartmentMapper.unassignBed(target.getBedId(), targetStudentId) == 0) {
+            throw new BusinessException("目标床位状态已变化，请刷新后重试");
+        }
+        if (apartmentMapper.assignBed(target.getBedId(), studentId) == 0) {
+            throw new BusinessException("目标床位状态已变化，请刷新后重试");
+        }
+        apartmentMapper.updateStudentDorm(studentId, target.getBuildingName(), target.getRoomNo());
+
+        if (targetStudentId != null) {
+            if (apartmentMapper.assignBed(source.getBedId(), targetStudentId) == 0) {
+                throw new BusinessException("原床位状态已变化，请刷新后重试");
+            }
+            apartmentMapper.updateStudentDorm(targetStudentId, source.getBuildingName(), source.getRoomNo());
+        }
+    }
+
+    @Override
+    public ApartmentImportResult importExcel(InputStream inputStream) {
+        List<ApartmentBedImport> rows;
+        try {
+            rows = EasyExcel.read(inputStream).head(ApartmentBedImport.class).sheet().doReadSync();
+        } catch (Exception e) {
+            throw new BusinessException("Excel 读取失败，请确认使用床位安排入住模板");
+        }
+        if (rows.isEmpty()) throw new BusinessException("Excel 中没有可导入的数据");
+
+        ApartmentImportResult result = new ApartmentImportResult();
+        for (int index = 0; index < rows.size(); index++) {
+            ApartmentBedImport row = rows.get(index);
+            result.setTotal(result.getTotal() + 1);
+            try {
+                apartmentService.importOne(row);
+                result.setSuccess(result.getSuccess() + 1);
+            } catch (BusinessException e) {
+                result.setFail(result.getFail() + 1);
+                result.addError(index + 2, row.getStudentNo(), e.getMessage());
+            } catch (Exception e) {
+                result.setFail(result.getFail() + 1);
+                result.addError(index + 2, row.getStudentNo(), "数据冲突，请检查该学生或床位是否重复");
+            }
+        }
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public void importOne(ApartmentBedImport row) {
+        String studentNo = requireText(row.getStudentNo(), "学工号不能为空");
+        ApartmentStudentOptionVO student = apartmentMapper.findStudentOptionByNo(studentNo);
+        if (student == null) throw new BusinessException("未找到在读学生: " + studentNo);
+        String studentName = blankToNull(row.getStudentName());
+        if (studentName != null && !studentName.equals(student.getName())) {
+            throw new BusinessException("姓名与学工号不匹配");
+        }
+
+        ImportLocation location = parseLocation(row);
+        ApartmentBuilding building = findOrCreateBuilding(location.building(), location.floorNo());
+        ApartmentRoom room = findOrCreateRoom(building, location);
+        ApartmentBedDetailVO target = apartmentMapper.findBedByRoomAndNo(room.getId(), location.bedNo());
+        if (target == null) {
+            apartmentMapper.insertBed(room.getId(), location.bedNo());
+            target = apartmentMapper.findBedByRoomAndNo(room.getId(), location.bedNo());
+        }
+        if (target.getStudentId() != null && !target.getStudentId().equals(student.getId())) {
+            throw new BusinessException("目标床位已由其他学生入住");
+        }
+        if (!genderAllowed(building.getGenderLimit(), student.getGender())) {
+            throw new BusinessException("学生性别与楼栋入住限制不符");
+        }
+        if (target.getStudentId() != null) return; // 同一学生同一床位，重复导入保持幂等。
+
+        ApartmentBedDetailVO source = apartmentMapper.findBedByStudent(student.getId());
+        if (source != null) apartmentMapper.unassignBed(source.getBedId(), student.getId());
+        if (apartmentMapper.assignBed(target.getBedId(), student.getId()) == 0) {
+            throw new BusinessException("目标床位状态已变化，请重试");
+        }
+        apartmentMapper.updateStudentDorm(student.getId(), building.getBuildingName(), room.getRoomNo());
+    }
+
+    @Override
+    public List<ApartmentBedExport> buildExportRows(Long buildingId) {
+        if (buildingId != null) requireBuilding(buildingId);
+        return apartmentMapper.buildExportRows(buildingId);
+    }
+
     private ApartmentBuilding requireBuilding(Long id) {
         ApartmentBuilding building = id == null ? null : apartmentMapper.findBuildingById(id);
         if (building == null) throw new BusinessException(ErrorCode.NOT_FOUND, "楼栋不存在");
@@ -238,6 +398,110 @@ public class ApartmentServiceImpl implements ApartmentService {
         if (bed == null) throw new BusinessException(ErrorCode.NOT_FOUND, "床位不存在");
         return bed;
     }
+
+    private void ensureBedAvailable(ApartmentBedDetailVO bed) {
+        if (Integer.valueOf(1).equals(bed.getBedStatus())
+                || Integer.valueOf(1).equals(bed.getRoomStatus())
+                || Integer.valueOf(1).equals(bed.getBuildingStatus())) {
+            throw new BusinessException("目标楼栋、房间或床位已停用");
+        }
+    }
+
+    private boolean genderAllowed(Integer limit, Integer gender) {
+        return limit == null || limit == 0 || limit.equals(gender);
+    }
+
+    private ApartmentBuilding findOrCreateBuilding(String name, int floorNo) {
+        ApartmentBuilding building = apartmentMapper.findBuildingByCodeOrName(name);
+        if (building != null) {
+            apartmentMapper.raiseBuildingFloorCount(building.getId(), floorNo);
+            building.setFloorCount(Math.max(building.getFloorCount(), floorNo));
+            return building;
+        }
+        ApartmentBuilding created = new ApartmentBuilding();
+        // 长名称用稳定哈希生成编码，避免直接截断导致不同楼栋前 20 字相同而撞唯一键。
+        created.setBuildingCode(name.length() <= 20 ? name : "AUTO-" + Integer.toHexString(name.hashCode()));
+        created.setBuildingName(name);
+        created.setGenderLimit(0);
+        created.setFloorCount(Math.max(1, floorNo));
+        created.setStatus(0);
+        created.setSort(0);
+        apartmentMapper.insertBuilding(created);
+        return created;
+    }
+
+    private ApartmentRoom findOrCreateRoom(ApartmentBuilding building, ImportLocation location) {
+        ApartmentRoom room = apartmentMapper.findRoomByBuildingAndNo(building.getId(), location.roomNo());
+        int desiredCapacity = Math.max(4, parsePositiveInt(location.bedNo(), 4));
+        if (room == null) {
+            room = new ApartmentRoom();
+            room.setBuildingId(building.getId());
+            room.setRoomNo(location.roomNo());
+            room.setFloorNo(location.floorNo());
+            room.setCapacity(desiredCapacity);
+            room.setRoomType("标准间");
+            room.setStatus(0);
+            apartmentMapper.insertRoom(room);
+            for (int index = 1; index <= desiredCapacity; index++) {
+                apartmentMapper.insertBed(room.getId(), String.valueOf(index));
+            }
+            return room;
+        }
+        if (!room.getFloorNo().equals(location.floorNo())) {
+            throw new BusinessException("房间已存在，但模板楼层与系统记录不一致");
+        }
+        if (desiredCapacity > room.getCapacity()) {
+            int previous = room.getCapacity();
+            room.setCapacity(desiredCapacity);
+            apartmentMapper.updateRoom(room);
+            for (int index = previous + 1; index <= desiredCapacity; index++) {
+                apartmentMapper.insertBed(room.getId(), String.valueOf(index));
+            }
+        }
+        return room;
+    }
+
+    private ImportLocation parseLocation(ApartmentBedImport row) {
+        String building = blankToNull(row.getBuilding());
+        String floor = blankToNull(row.getFloor());
+        String room = blankToNull(row.getRoom());
+        String bed = blankToNull(row.getBed());
+        String address = blankToNull(row.getAddress());
+        if ((building == null || floor == null || room == null || bed == null) && address != null) {
+            String[] parts = address.split("-");
+            if (parts.length >= 4) {
+                int end = parts.length;
+                if (building == null) building = parts[end - 4].trim();
+                if (floor == null) floor = parts[end - 3].trim();
+                if (room == null) room = parts[end - 2].trim();
+                if (bed == null) bed = parts[end - 1].trim();
+            }
+        }
+        building = requireText(building, "楼栋不能为空");
+        room = requireText(room, "房间不能为空");
+        bed = requireText(bed, "床位不能为空").replace("号床", "").trim();
+        int floorNo = parsePositiveInt(requireText(floor, "楼层不能为空"), -1);
+        if (floorNo < 1 || floorNo > 50) throw new BusinessException("楼层格式错误");
+        if (bed.isEmpty()) throw new BusinessException("床位格式错误");
+        return new ImportLocation(building, floorNo, room, bed);
+    }
+
+    private int parsePositiveInt(String value, int fallback) {
+        try {
+            int number = Integer.parseInt(value.replaceAll("[^0-9]", ""));
+            return number > 0 ? number : fallback;
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private String requireText(String value, String message) {
+        String normalized = blankToNull(value);
+        if (normalized == null) throw new BusinessException(message);
+        return normalized;
+    }
+
+    private record ImportLocation(String building, int floorNo, String roomNo, String bedNo) {}
 
     private void validateFloor(ApartmentBuilding building, Integer floorNo) {
         if (floorNo == null || floorNo < 1 || floorNo > building.getFloorCount()) {

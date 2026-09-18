@@ -16,26 +16,40 @@ import {
   createApartmentRoom,
   deleteApartmentBuilding,
   deleteApartmentRoom,
+  downloadApartmentTemplate,
+  exportApartmentAssignments,
+  fetchApartmentBedOptions,
   fetchApartmentOverview,
+  fetchApartmentStudentDetail,
   fetchApartmentStudentOptions,
+  importApartmentAssignments,
+  relocateApartmentStudent,
   unassignApartmentBed,
   updateApartmentBuilding,
   updateApartmentRoom,
   type ApartmentBed,
+  type ApartmentBedOption,
   type ApartmentBuilding,
   type ApartmentOverview,
+  type ApartmentImportResult,
   type ApartmentRoom,
   type ApartmentStudentOption,
+  type ApartmentStudentDetail,
 } from '@/api/endpoints/apartment'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
+import { formatDate } from '@/utils/format'
 
 const userStore = useUserStore()
 const toast = useToast()
 const confirm = useConfirm()
 const canManage = computed(() => userStore.hasPerm('apartment:manage'))
 const canAssign = computed(() => userStore.hasPerm('apartment:assign'))
+const viewMode = ref<'rooms' | 'statistics'>('rooms')
+const importInput = ref<HTMLInputElement | null>(null)
+const importing = ref(false)
+const importReport = ref<ApartmentImportResult | null>(null)
 
 const loading = ref(false)
 const error = ref<Error | null>(null)
@@ -90,6 +104,53 @@ function resetFilter(): void {
   floorNo.value = ''
   occupancy.value = 'all'
   void load()
+}
+
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function downloadTemplate(): Promise<void> {
+  try {
+    saveBlob(await downloadApartmentTemplate(), '床位安排入住模板.xlsx')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '模板下载失败')
+  }
+}
+
+async function exportAssignments(): Promise<void> {
+  try {
+    saveBlob(await exportApartmentAssignments(selectedBuildingId.value), '床位安排.xlsx')
+    toast.success('床位安排已导出')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导出失败')
+  }
+}
+
+async function onImportSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!/\.xlsx?$/i.test(file.name)) {
+    toast.warning('请选择 .xlsx 或 .xls 文件')
+    return
+  }
+  importing.value = true
+  try {
+    importReport.value = await importApartmentAssignments(file)
+    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    await load()
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导入失败')
+  } finally {
+    importing.value = false
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -323,6 +384,81 @@ async function unassignBed(bed: ApartmentBed): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 学生详情、更换寝室与床位互换
+// ---------------------------------------------------------------------------
+const studentDialog = ref<HTMLDialogElement | null>(null)
+const studentDetail = ref<ApartmentStudentDetail | null>(null)
+const loadingStudentDetail = ref(false)
+const relocateDialog = ref<HTMLDialogElement | null>(null)
+const relocateKeyword = ref('')
+const bedOptions = ref<ApartmentBedOption[]>([])
+const selectedTargetBedId = ref('')
+const loadingBedOptions = ref(false)
+const relocating = ref(false)
+const relocateError = ref('')
+
+async function openStudentDetail(studentId: number): Promise<void> {
+  loadingStudentDetail.value = true
+  studentDetail.value = null
+  studentDialog.value?.showModal()
+  try {
+    studentDetail.value = await fetchApartmentStudentDetail(studentId)
+  } catch {
+    studentDialog.value?.close()
+  } finally {
+    loadingStudentDetail.value = false
+  }
+}
+
+async function openRelocateDialog(): Promise<void> {
+  if (!studentDetail.value?.bedId) return
+  relocateKeyword.value = ''
+  selectedTargetBedId.value = ''
+  relocateError.value = ''
+  relocateDialog.value?.showModal()
+  await searchBedOptions()
+}
+
+async function searchBedOptions(): Promise<void> {
+  if (!studentDetail.value) return
+  loadingBedOptions.value = true
+  try {
+    bedOptions.value = await fetchApartmentBedOptions(
+      studentDetail.value.id,
+      relocateKeyword.value.trim() || undefined,
+    )
+  } catch {
+    bedOptions.value = []
+  } finally {
+    loadingBedOptions.value = false
+  }
+}
+
+const selectedBedOption = computed(() =>
+  bedOptions.value.find((item) => item.bedId === Number(selectedTargetBedId.value)) ?? null,
+)
+
+async function relocateStudent(): Promise<void> {
+  if (!studentDetail.value || !selectedTargetBedId.value) {
+    relocateError.value = '请选择目标床位'
+    return
+  }
+  relocating.value = true
+  relocateError.value = ''
+  try {
+    await relocateApartmentStudent(studentDetail.value.id, Number(selectedTargetBedId.value))
+    toast.success(selectedBedOption.value?.occupiedStudentId ? '床位互换成功' : '寝室更换成功')
+    relocateDialog.value?.close()
+    studentDialog.value?.close()
+    await load()
+  } catch (caught) {
+    relocateError.value = caught instanceof Error ? caught.message : '更换寝室失败'
+  } finally {
+    relocating.value = false
+  }
+}
+
 function roomTone(room: ApartmentRoom): string {
   if (room.status === 1) return 'off'
   if (room.occupiedCount === 0) return 'vacant'
@@ -336,19 +472,48 @@ onMounted(load)
 <template>
   <div class="apartment-page">
     <AppPageHeader title="公寓管理" description="按楼栋、楼层和房间统一管理床位与学生入住信息。">
-      <template v-if="canManage" #actions>
-        <AppButton icon="plus" variant="primary" @click="openBuildingDialog()">新增楼栋</AppButton>
+      <template #actions>
+        <div class="view-switch" aria-label="公寓管理视图">
+          <button type="button" :class="{ 'is-active': viewMode === 'rooms' }" @click="viewMode = 'rooms'">床位管理</button>
+          <button type="button" :class="{ 'is-active': viewMode === 'statistics' }" @click="viewMode = 'statistics'">统计信息</button>
+        </div>
+        <AppButton @click="downloadTemplate">下载模板</AppButton>
+        <AppButton v-if="canManage" :loading="importing" @click="importInput?.click()">一键导入</AppButton>
+        <AppButton @click="exportAssignments">一键导出</AppButton>
+        <AppButton v-if="canManage && viewMode === 'rooms'" icon="plus" variant="primary" @click="openBuildingDialog()">新增楼栋</AppButton>
+        <input ref="importInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onImportSelected">
       </template>
     </AppPageHeader>
 
-    <div class="overview-stats" aria-label="公寓数据概览">
-      <AppCard compact><span>楼栋</span><strong>{{ overview?.totalBuildingCount ?? 0 }}</strong><small>栋</small></AppCard>
-      <AppCard compact><span>房间</span><strong>{{ overview?.totalRoomCount ?? 0 }}</strong><small>间</small></AppCard>
-      <AppCard compact><span>空余床位</span><strong>{{ availableBeds }}</strong><small>个</small></AppCard>
-      <AppCard compact><span>入住率</span><strong>{{ occupancyRate }}</strong><small>%</small></AppCard>
-    </div>
+    <section v-if="importReport" class="import-report" aria-live="polite">
+      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span><small>有效数据行遇到不存在的楼栋、房间或床位时会自动创建</small></div>
+      <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
+      <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}`">第 {{ item.rowNum }} 行 · {{ item.studentNo || '无学工号' }}：{{ item.reason }}</li></ul>
+    </section>
 
-    <div class="apartment-workspace">
+    <section v-if="viewMode === 'statistics'" class="statistics-view" aria-labelledby="statistics-title">
+      <div class="statistics-view__head"><div><h2 id="statistics-title">公寓统计</h2><p>汇总全部楼栋的房间、床位与入住率。</p></div><span>实时数据</span></div>
+      <div class="overview-stats" aria-label="公寓数据概览">
+        <AppCard compact><span>楼栋</span><strong>{{ overview?.totalBuildingCount ?? 0 }}</strong><small>栋</small></AppCard>
+        <AppCard compact><span>房间</span><strong>{{ overview?.totalRoomCount ?? 0 }}</strong><small>间</small></AppCard>
+        <AppCard compact><span>空余床位</span><strong>{{ availableBeds }}</strong><small>个</small></AppCard>
+        <AppCard compact><span>入住率</span><strong>{{ occupancyRate }}</strong><small>%</small></AppCard>
+      </div>
+      <AppCard divided>
+        <template #title>楼栋入住对比</template>
+        <template #description>按入住率从各楼栋的实时床位数据汇总</template>
+        <AppEmptyState v-if="!overview?.buildings.length" compact icon="apartment" title="暂无统计数据" description="新增楼栋和房间后即可查看统计。" />
+        <ul v-else class="building-stat-list">
+          <li v-for="building in overview?.buildings ?? []" :key="building.id">
+            <div class="building-stat-list__name"><span class="building-item__mark"><AppIcon name="apartment" :size="18" /></span><div><strong>{{ building.buildingName }}</strong><small>{{ building.genderLimitText }} · {{ building.roomCount }} 间房</small></div></div>
+            <div class="building-stat-list__bar"><span :style="{ width: `${building.bedCount ? building.occupiedCount / building.bedCount * 100 : 0}%` }" /></div>
+            <div class="building-stat-list__value"><strong>{{ building.bedCount ? Math.round(building.occupiedCount / building.bedCount * 100) : 0 }}%</strong><small>{{ building.occupiedCount }}/{{ building.bedCount }} 人</small></div>
+          </li>
+        </ul>
+      </AppCard>
+    </section>
+
+    <div v-else class="apartment-workspace">
       <AppCard class="building-panel" compact>
         <div class="building-panel__head">
           <div><h2>楼栋</h2><p>{{ overview?.buildings.length ?? 0 }} 栋公寓</p></div>
@@ -416,7 +581,7 @@ onMounted(load)
                 <ul class="bed-list">
                   <li v-for="bed in room.beds" :key="bed.id" class="bed-item" :class="{ 'bed-item--occupied': bed.resident, 'bed-item--disabled': bed.status === 1 }">
                     <span class="bed-item__number">{{ bed.bedNo }}号床</span>
-                    <template v-if="bed.resident"><span class="bed-item__student"><strong>{{ bed.resident.studentName }}</strong><small>{{ bed.resident.studentNo }} · {{ bed.resident.className || '未分班' }}</small></span><button v-if="canAssign" type="button" class="bed-item__action" @click="unassignBed(bed)">退宿</button></template>
+                    <template v-if="bed.resident"><button type="button" class="bed-item__student" @click="openStudentDetail(bed.resident.studentId)"><strong>{{ bed.resident.studentName }}</strong><small>{{ bed.resident.studentNo }} · {{ bed.resident.className || '未分班' }}</small></button><button v-if="canAssign" type="button" class="bed-item__action" @click="unassignBed(bed)">退宿</button></template>
                     <template v-else><span class="bed-item__empty">{{ bed.status === 1 ? '已停用' : '空闲' }}</span><button v-if="canAssign && bed.status === 0 && room.status === 0 && selectedBuilding.status === 0" type="button" class="bed-item__action" @click="openAssignDialog(bed)">安排</button></template>
                   </li>
                 </ul>
@@ -451,16 +616,75 @@ onMounted(load)
         <footer><AppButton @click="assignDialog?.close()">取消</AppButton><AppButton type="submit" variant="primary" :loading="assigning">确认入住</AppButton></footer>
       </form>
     </dialog>
+
+    <dialog ref="studentDialog" class="manage-dialog manage-dialog--student">
+      <div class="manage-dialog__shell">
+        <header><div><h2>学生基本信息</h2><p>查看学籍与当前住宿信息。</p></div><button type="button" aria-label="关闭" @click="studentDialog?.close()">×</button></header>
+        <div class="manage-dialog__body">
+          <AppSkeleton v-if="loadingStudentDetail" :lines="6" height="2.5rem" />
+          <template v-else-if="studentDetail">
+            <div class="student-profile__hero"><span>{{ studentDetail.name.slice(0, 1) }}</span><div><h3>{{ studentDetail.name }}</h3><p>{{ studentDetail.studentNo }} · {{ studentDetail.statusText }}</p></div></div>
+            <dl class="student-profile__grid">
+              <div><dt>性别</dt><dd>{{ studentDetail.genderText }}</dd></div>
+              <div><dt>出生日期</dt><dd>{{ formatDate(studentDetail.birthDate) }}</dd></div>
+              <div><dt>学院</dt><dd>{{ studentDetail.collegeName || '—' }}</dd></div>
+              <div><dt>专业</dt><dd>{{ studentDetail.majorName || '—' }}</dd></div>
+              <div><dt>班级</dt><dd>{{ studentDetail.className || '未分班' }}</dd></div>
+              <div><dt>入学年份</dt><dd>{{ studentDetail.enrollYear || '—' }}</dd></div>
+              <div><dt>联系电话</dt><dd>{{ studentDetail.phone || '—' }}</dd></div>
+              <div><dt>籍贯</dt><dd>{{ studentDetail.nativePlace || '—' }}</dd></div>
+            </dl>
+            <section class="student-profile__housing"><div><span class="student-profile__housing-icon"><AppIcon name="apartment" :size="20" /></span><div><small>当前寝室</small><strong v-if="studentDetail.bedId">{{ studentDetail.buildingName }} · {{ studentDetail.roomNo }} · {{ studentDetail.bedNo }}号床</strong><strong v-else>暂未安排床位</strong></div></div><AppButton v-if="canAssign && studentDetail.bedId" variant="primary" @click="openRelocateDialog">更换寝室</AppButton></section>
+          </template>
+        </div>
+        <footer><AppButton @click="studentDialog?.close()">关闭</AppButton></footer>
+      </div>
+    </dialog>
+
+    <dialog ref="relocateDialog" class="manage-dialog manage-dialog--small">
+      <form class="manage-dialog__shell" @submit.prevent="relocateStudent">
+        <header><div><h2>更换寝室</h2><p>选择空床位直接更换；选择已入住床位则与对方互换。</p></div><button type="button" aria-label="关闭" @click="relocateDialog?.close()">×</button></header>
+        <div class="manage-dialog__body">
+          <p v-if="relocateError" class="form-error" role="alert">{{ relocateError }}</p>
+          <div class="student-search"><AppInput v-model="relocateKeyword" label="查找目标床位" type="search" icon="search" placeholder="楼栋、房间、姓名或学号" @enter="searchBedOptions" /><AppButton :loading="loadingBedOptions" @click="searchBedOptions">查找</AppButton></div>
+          <label class="select-field relocate-select"><span>目标床位</span><select v-model="selectedTargetBedId" size="7"><option v-for="bed in bedOptions" :key="bed.bedId" :value="String(bed.bedId)">{{ bed.buildingName }} · {{ bed.roomNo }} · {{ bed.bedNo }}号床 — {{ bed.occupiedStudentId ? `与 ${bed.occupiedStudentName}（${bed.occupiedStudentNo}）互换` : '空床位' }}</option></select></label>
+          <p v-if="!loadingBedOptions && !bedOptions.length" class="student-empty">没有符合性别与状态要求的目标床位</p>
+          <p v-if="selectedBedOption" class="relocate-hint" :class="{ 'relocate-hint--swap': selectedBedOption.occupiedStudentId }">{{ selectedBedOption.occupiedStudentId ? `确认后，${studentDetail?.name} 将与 ${selectedBedOption.occupiedStudentName} 互换床位。` : `确认后，${studentDetail?.name} 将搬入该空床位，原床位自动释放。` }}</p>
+        </div>
+        <footer><AppButton @click="relocateDialog?.close()">取消</AppButton><AppButton type="submit" variant="primary" :loading="relocating">{{ selectedBedOption?.occupiedStudentId ? '确认互换' : '确认更换' }}</AppButton></footer>
+      </form>
+    </dialog>
   </div>
 </template>
 
 <style scoped>
 .apartment-page { max-width: 1600px; }
+.view-switch { display: inline-flex; padding: 2px; background: var(--color-bg-sunken); border-radius: var(--radius-s); }
+.view-switch button { min-height: 36px; padding: var(--space-2) var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-s); border-radius: calc(var(--radius-s) - 2px); }
+.view-switch button.is-active { color: var(--color-brand); font-weight: var(--font-weight-semibold); background: var(--color-bg-surface); box-shadow: var(--elevation-1); }
+.import-report { position: relative; margin-bottom: var(--space-5); padding: var(--space-4); color: var(--color-success-text); background: var(--color-success-weak); border: 1px solid var(--color-success-border); border-radius: var(--radius-m); }
+.import-report > div { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
+.import-report > div small { color: var(--color-text-secondary); }
+.import-report > button { position: absolute; top: var(--space-2); right: var(--space-3); color: inherit; background: transparent; border: 0; font-size: var(--font-size-xl); }
+.import-report ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--color-danger-text); font-size: var(--font-size-s); }
+.statistics-view__head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-4); }
+.statistics-view__head h2, .statistics-view__head p { margin: 0; }
+.statistics-view__head p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
+.statistics-view__head > span { padding: var(--space-1) var(--space-3); color: var(--color-success-text); font-size: var(--font-size-xs); background: var(--color-success-weak); border: 1px solid var(--color-success-border); border-radius: var(--radius-pill); }
 .overview-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-5); }
 .overview-stats :deep(.card__body) { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: var(--space-1); border-top: 3px solid var(--color-brand); }
 .overview-stats span { color: var(--color-text-secondary); font-size: var(--font-size-s); }
 .overview-stats strong { color: var(--color-text-primary); font-size: var(--font-size-3xl); font-variant-numeric: tabular-nums; }
 .overview-stats small { color: var(--color-text-tertiary); }
+.building-stat-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.building-stat-list li { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 2fr) 6rem; align-items: center; gap: var(--space-4); padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
+.building-stat-list__name { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.building-stat-list__name strong, .building-stat-list__name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.building-stat-list__name small, .building-stat-list__value small { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.building-stat-list__bar { height: 8px; overflow: hidden; background: var(--color-bg-sunken); border-radius: var(--radius-pill); }
+.building-stat-list__bar span { display: block; height: 100%; background: var(--color-brand); border-radius: inherit; }
+.building-stat-list__value { text-align: right; font-variant-numeric: tabular-nums; }
+.building-stat-list__value strong, .building-stat-list__value small { display: block; }
 .apartment-workspace { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .building-panel { position: sticky; top: 0; max-height: calc(100dvh - var(--topbar-height) - var(--space-8)); overflow-y: auto; }
 .building-panel__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2); color: var(--color-brand); }
@@ -528,10 +752,11 @@ onMounted(load)
 .bed-item--occupied { background: var(--color-brand-weak); border-color: var(--color-bg-selected); }
 .bed-item--disabled { color: var(--color-text-disabled); background: var(--color-bg-sunken); }
 .bed-item__number { width: 3.5rem; flex: none; color: var(--color-text-secondary); font-size: var(--font-size-xs); }
-.bed-item__student { flex: 1 1 auto; min-width: 0; }
+.bed-item__student { flex: 1 1 auto; min-width: 0; padding: 0; color: var(--color-text-primary); text-align: left; background: transparent; border-radius: var(--radius-xs); }
 .bed-item__student strong, .bed-item__student small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bed-item__student strong { font-size: var(--font-size-s); }
 .bed-item__student small { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+@media (hover: hover) { .bed-item__student:hover strong { color: var(--color-brand); text-decoration: underline; } }
 .bed-item__empty { flex: 1 1 auto; color: var(--color-success-text); font-size: var(--font-size-s); }
 .bed-item__action { flex: none; padding: var(--space-1) var(--space-2); color: var(--color-brand); font-size: var(--font-size-xs); background: transparent; border-radius: var(--radius-xs); }
 @media (hover: hover) { .bed-item__action:hover { background: var(--color-bg-hover); } }
@@ -551,6 +776,22 @@ onMounted(load)
 .student-search { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); align-items: end; margin-bottom: var(--space-4); }
 .student-select select { min-height: 11rem; }
 .student-empty { margin: var(--space-3) 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-s); text-align: center; }
+.student-profile__hero { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
+.student-profile__hero > span { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; flex: none; color: var(--color-text-inverse); font-size: var(--font-size-xl); font-weight: var(--font-weight-semibold); background: var(--color-brand); border-radius: var(--radius-pill); }
+.student-profile__hero h3, .student-profile__hero p { margin: 0; }
+.student-profile__hero p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
+.student-profile__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.student-profile__grid div { padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
+.student-profile__grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.student-profile__grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
+.student-profile__housing { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-5); padding: var(--space-4); background: var(--color-brand-weak); border: 1px solid var(--color-bg-selected); border-radius: var(--radius-m); }
+.student-profile__housing > div { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.student-profile__housing-icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; color: var(--color-brand); background: var(--color-bg-surface); border-radius: var(--radius-s); }
+.student-profile__housing small, .student-profile__housing strong { display: block; }
+.student-profile__housing small { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.relocate-select select { min-height: 13rem; }
+.relocate-hint { margin: var(--space-3) 0 0; padding: var(--space-3); color: var(--color-success-text); font-size: var(--font-size-s); background: var(--color-success-weak); border-radius: var(--radius-s); }
+.relocate-hint--swap { color: var(--color-warning-text); background: var(--color-warning-weak); }
 @media (max-width: 1100px) { .apartment-workspace { grid-template-columns: 1fr; } .building-panel { position: static; max-height: none; } .building-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); } .room-toolbar__form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .building-summary__facts { width: 100%; justify-content: space-between; } .building-summary__actions { width: 100%; margin-left: 0; } .room-toolbar__form, .form-grid { grid-template-columns: 1fr; } .room-toolbar__actions { flex-wrap: wrap; } }
+@media (max-width: 767px) { .overview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .building-stat-list li { grid-template-columns: 1fr; } .building-stat-list__value { text-align: left; } .building-summary__facts { width: 100%; justify-content: space-between; } .building-summary__actions { width: 100%; margin-left: 0; } .room-toolbar__form, .form-grid, .student-profile__grid { grid-template-columns: 1fr; } .room-toolbar__actions { flex-wrap: wrap; } .student-profile__housing { align-items: stretch; flex-direction: column; } }
 </style>

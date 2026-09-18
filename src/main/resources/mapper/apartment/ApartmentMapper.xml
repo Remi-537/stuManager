@@ -20,6 +20,13 @@
         SELECT * FROM apt_building WHERE id = #{id} AND deleted = 0
     </select>
 
+    <select id="findBuildingByCodeOrName" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building
+        WHERE deleted = 0 AND (building_code = #{value} OR building_name = #{value})
+        ORDER BY CASE WHEN building_code = #{value} THEN 0 ELSE 1 END
+        LIMIT 1
+    </select>
+
     <select id="countBuildingCode" resultType="int">
         SELECT COUNT(*) FROM apt_building WHERE building_code = #{code}
         <if test="excludeId != null">AND id != #{excludeId}</if>
@@ -37,6 +44,11 @@
         SET building_name = #{buildingName}, gender_limit = #{genderLimit}, floor_count = #{floorCount},
             manager_name = #{managerName}, manager_phone = #{managerPhone},
             status = #{status}, sort = #{sort}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="raiseBuildingFloorCount">
+        UPDATE apt_building SET floor_count = GREATEST(floor_count, #{floorCount})
         WHERE id = #{id} AND deleted = 0
     </update>
 
@@ -81,6 +93,12 @@
 
     <select id="findRoomById" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
         SELECT * FROM apt_room WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findRoomByBuildingAndNo" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo} AND deleted = 0
+        LIMIT 1
     </select>
 
     <select id="countRoomNo" resultType="int">
@@ -153,6 +171,51 @@
         WHERE bed.id = #{bedId}
     </select>
 
+    <select id="findBedByStudent" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO">
+        SELECT bed.id AS bed_id, bed.room_id, bed.bed_no, bed.status AS bed_status, bed.student_id,
+               r.room_no, r.status AS room_status, b.id AS building_id, b.building_name,
+               b.status AS building_status, b.gender_limit
+        FROM apt_bed bed
+        JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE bed.student_id = #{studentId}
+        LIMIT 1
+    </select>
+
+    <select id="findBedByRoomAndNo" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO">
+        SELECT bed.id AS bed_id, bed.room_id, bed.bed_no, bed.status AS bed_status, bed.student_id,
+               r.room_no, r.status AS room_status, b.id AS building_id, b.building_name,
+               b.status AS building_status, b.gender_limit
+        FROM apt_bed bed
+        JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE bed.room_id = #{roomId} AND bed.bed_no = #{bedNo}
+        LIMIT 1
+    </select>
+
+    <select id="findBedOptions" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO">
+        SELECT bed.id AS bed_id, b.id AS building_id, b.building_name, b.gender_limit,
+               r.room_no, r.floor_no, bed.bed_no,
+               s.id AS occupied_student_id, u.user_no AS occupied_student_no,
+               s.name AS occupied_student_name, s.gender AS occupied_student_gender
+        FROM apt_bed bed
+        JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0 AND r.status = 0
+        JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0 AND b.status = 0
+        LEFT JOIN stu_student s ON s.id = bed.student_id AND s.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        WHERE bed.status = 0 AND bed.id != #{excludeBedId}
+        <if test="keyword != null and keyword != ''">
+            AND (b.building_name LIKE CONCAT('%', #{keyword}, '%')
+              OR b.building_code LIKE CONCAT('%', #{keyword}, '%')
+              OR r.room_no LIKE CONCAT('%', #{keyword}, '%')
+              OR s.name LIKE CONCAT('%', #{keyword}, '%')
+              OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY b.sort ASC, b.building_code ASC, r.floor_no ASC, r.room_no ASC,
+                 CAST(bed.bed_no AS UNSIGNED) ASC, bed.bed_no ASC
+        LIMIT 100
+    </select>
+
     <update id="assignBed">
         UPDATE apt_bed SET student_id = #{studentId}
         WHERE id = #{bedId} AND student_id IS NULL AND status = 0
@@ -188,6 +251,33 @@
         WHERE s.id = #{studentId} AND s.deleted = 0 AND s.status = 0
     </select>
 
+    <select id="findStudentOptionByNo" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO">
+        SELECT s.id, u.user_no AS student_no, s.name, s.gender, c.college_name, cl.class_name
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        WHERE u.user_no = #{studentNo} AND s.deleted = 0 AND s.status = 0
+        LIMIT 1
+    </select>
+
+    <select id="findStudentDetailById" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO">
+        SELECT s.id, u.user_no AS student_no, s.name, s.gender, s.birth_date, s.phone,
+               s.native_place, s.enroll_year, s.status,
+               c.college_name, m.major_name, cl.class_name,
+               bed.id AS bed_id, b.id AS building_id, b.building_name, r.room_no, bed.bed_no
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        LEFT JOIN edu_major m ON m.id = cl.major_id AND m.deleted = 0
+        LEFT JOIN apt_bed bed ON bed.student_id = s.id
+        LEFT JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        LEFT JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE s.id = #{studentId} AND s.deleted = 0
+        LIMIT 1
+    </select>
+
     <select id="countStudentAssignment" resultType="int">
         SELECT COUNT(*) FROM apt_bed WHERE student_id = #{studentId}
     </select>
@@ -196,4 +286,19 @@
         UPDATE stu_student SET dorm_building = #{buildingName}, dorm_room = #{roomNo}
         WHERE id = #{studentId} AND deleted = 0
     </update>
+
+    <select id="buildExportRows" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedExport">
+        SELECT u.user_no AS student_no, s.name AS student_name,
+               CONCAT(b.building_name, '-', r.floor_no, '-', r.room_no, '-', bed.bed_no, '号床') AS address,
+               b.building_name AS building, CAST(r.floor_no AS CHAR) AS floor,
+               r.room_no AS room, CONCAT(bed.bed_no, '号床') AS bed
+        FROM apt_bed bed
+        JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        LEFT JOIN stu_student s ON s.id = bed.student_id AND s.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        <if test="buildingId != null">WHERE b.id = #{buildingId}</if>
+        ORDER BY b.sort ASC, b.building_code ASC, r.floor_no ASC, r.room_no ASC,
+                 CAST(bed.bed_no AS UNSIGNED) ASC, bed.bed_no ASC
+    </select>
 </mapper>

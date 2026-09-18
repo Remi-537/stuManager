@@ -1,5 +1,5 @@
 /** 公寓管理接口。 */
-import { http } from '../http'
+import { downloadFile, http } from '../http'
 
 export interface ApartmentResident {
   studentId: number
@@ -76,6 +76,49 @@ export interface ApartmentStudentOption {
   className: string | null
 }
 
+export interface ApartmentStudentDetail {
+  id: number
+  studentNo: string
+  name: string
+  gender: number
+  genderText: string
+  birthDate: string | null
+  phone: string | null
+  nativePlace: string | null
+  enrollYear: string | null
+  status: number
+  statusText: string
+  collegeName: string | null
+  majorName: string | null
+  className: string | null
+  bedId: number | null
+  buildingId: number | null
+  buildingName: string | null
+  roomNo: string | null
+  bedNo: string | null
+}
+
+export interface ApartmentBedOption {
+  bedId: number
+  buildingId: number
+  buildingName: string
+  genderLimit: number
+  roomNo: string
+  floorNo: number
+  bedNo: string
+  occupiedStudentId: number | null
+  occupiedStudentNo: string | null
+  occupiedStudentName: string | null
+  occupiedStudentGender: number | null
+}
+
+export interface ApartmentImportResult {
+  total: number
+  success: number
+  fail: number
+  errors: Array<{ rowNum: number; studentNo: string | null; reason: string }>
+}
+
 export interface ApartmentBuildingForm {
   buildingCode: string
   buildingName: string
@@ -140,4 +183,32 @@ export function assignApartmentBed(bedId: number, studentId: number): Promise<nu
 
 export function unassignApartmentBed(bedId: number): Promise<null> {
   return http.del<null>(`/apartment/bed/${bedId}/assign`)
+}
+
+export function fetchApartmentStudentDetail(studentId: number): Promise<ApartmentStudentDetail> {
+  return http.get<ApartmentStudentDetail>(`/apartment/student/${studentId}`)
+}
+
+export function fetchApartmentBedOptions(studentId: number, keyword?: string): Promise<ApartmentBedOption[]> {
+  return http.get<ApartmentBedOption[]>(`/apartment/student/${studentId}/bed-options`, {
+    params: { keyword },
+  })
+}
+
+export function relocateApartmentStudent(studentId: number, targetBedId: number): Promise<null> {
+  return http.post<null>(`/apartment/student/${studentId}/relocate`, { data: { targetBedId } })
+}
+
+export function importApartmentAssignments(file: File): Promise<ApartmentImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<ApartmentImportResult>('/apartment/import', { formData, timeoutMs: 60_000 })
+}
+
+export function downloadApartmentTemplate(): Promise<Blob> {
+  return downloadFile('/apartment/import-template')
+}
+
+export function exportApartmentAssignments(buildingId?: number): Promise<Blob> {
+  return downloadFile('/apartment/export', { buildingId })
 }

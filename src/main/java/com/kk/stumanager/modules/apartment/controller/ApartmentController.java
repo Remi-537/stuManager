@@ -2,16 +2,24 @@ package com.kk.stumanager.modules.apartment.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
+import com.kk.stumanager.modules.apartment.dto.ApartmentImportResult;
+import com.kk.stumanager.modules.apartment.dto.ApartmentRelocate;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRoomSave;
 import com.kk.stumanager.modules.apartment.service.ApartmentService;
+import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
+import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentOverviewVO;
+import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +32,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** 公寓管理。 */
@@ -56,6 +68,64 @@ public class ApartmentController {
     public Result<List<ApartmentStudentOptionVO>> studentOptions(
             @RequestParam(required = false) String keyword) {
         return Result.success(apartmentService.studentOptions(keyword));
+    }
+
+    /** 点击入住学生时查看基本信息与当前住宿信息。 */
+    @SaCheckPermission("apartment:list")
+    @GetMapping("/student/{studentId}")
+    public Result<ApartmentStudentDetailVO> studentDetail(@PathVariable Long studentId) {
+        return Result.success(apartmentService.studentDetail(studentId));
+    }
+
+    /** 查询可更换的目标床位；已入住床位表示将与该学生互换。 */
+    @SaCheckPermission("apartment:assign")
+    @GetMapping("/student/{studentId}/bed-options")
+    public Result<List<ApartmentBedOptionVO>> bedOptions(
+            @PathVariable Long studentId, @RequestParam(required = false) String keyword) {
+        return Result.success(apartmentService.bedOptions(studentId, keyword));
+    }
+
+    @SaCheckPermission("apartment:assign")
+    @OperationLog(module = "公寓管理", action = "更换寝室")
+    @PostMapping("/student/{studentId}/relocate")
+    public Result<Void> relocate(@PathVariable Long studentId, @RequestBody @Valid ApartmentRelocate dto) {
+        apartmentService.relocate(studentId, dto);
+        return Result.success();
+    }
+
+    /** 按用户提供的十四列表格模板批量安排入住；缺少楼栋或房间时自动创建。 */
+    @SaCheckPermission("apartment:manage")
+    @OperationLog(module = "公寓管理", action = "导入床位安排")
+    @PostMapping("/import")
+    public Result<ApartmentImportResult> importExcel(@RequestParam("file") MultipartFile file) throws IOException {
+        return Result.success(apartmentService.importExcel(file.getInputStream()));
+    }
+
+    /** 下载与用户提供文件相同列顺序的导入模板。 */
+    @SaCheckPermission("apartment:list")
+    @GetMapping("/import-template")
+    public void importTemplate(HttpServletResponse response) throws IOException {
+        ApartmentBedImport sample = new ApartmentBedImport();
+        sample.setStudentNo("20230001");
+        sample.setStudentName("张三");
+        sample.setExpectedCheckIn("2026-09-01");
+        sample.setAddress("北苑校区-C3B-2-205-2号床");
+        sample.setCampus("北苑校区");
+        sample.setBuilding("C3B");
+        sample.setFloor("2");
+        sample.setRoom("205");
+        sample.setBed("2号床");
+        writeExcel(response, "床位安排入住模板.xlsx", ApartmentBedImport.class, List.of(sample));
+    }
+
+    /** 导出当前床位安排，列顺序与导入模板一致；buildingId 可空表示全部楼栋。 */
+    @SaCheckPermission("apartment:list")
+    @OperationLog(module = "公寓管理", action = "导出床位安排")
+    @GetMapping("/export")
+    public void export(@RequestParam(required = false) Long buildingId,
+                       HttpServletResponse response) throws IOException {
+        List<ApartmentBedExport> rows = apartmentService.buildExportRows(buildingId);
+        writeExcel(response, "床位安排.xlsx", ApartmentBedExport.class, rows);
     }
 
     @SaCheckPermission("apartment:manage")
@@ -118,5 +188,14 @@ public class ApartmentController {
     public Result<Void> unassign(@PathVariable Long bedId) {
         apartmentService.unassign(bedId);
         return Result.success();
+    }
+
+    private static void writeExcel(HttpServletResponse response, String fileName,
+                                   Class<?> head, List<?> rows) throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + encoded);
+        EasyExcel.write(response.getOutputStream(), head).sheet("SheetJS").doWrite(rows);
     }
 }
