@@ -48,6 +48,7 @@
   --color-brand-hover: #0847c4;
   --color-brand-pressed: #063a9e;
   --color-brand-weak: #e8f0fe;
+  --color-chart-female: #d94f87; /* 学生性别分布中的女性数据色，仅用于图形填充 */
 
   /* 语义：危险 */
   --color-danger: #d92d20; /* 实底，反白文字 4.83:1 ✓ */
@@ -209,6 +210,7 @@
   --color-brand-hover: #8bb7ff;
   --color-brand-pressed: #4a86e8;
   --color-brand-weak: #1d2c47;
+  --color-chart-female: #f07eaa;
 
   --color-danger: #f0655a;
   --color-danger-text: #ff8b81;

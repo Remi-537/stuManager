@@ -41,6 +41,34 @@
         SELECT COUNT(*) FROM party_profile WHERE deleted = 0 AND profile_type = 3
     </select>
 
+    <!-- 学生男女比例：只统计未删除且在读学生；保留“未知”避免用总数减男女数造成口径不透明。 -->
+    <select id="countStudentsByGender" resultType="com.kk.stumanager.modules.dashboard.vo.DashboardChartItemVO">
+        SELECT CASE gender WHEN 1 THEN '男生' WHEN 2 THEN '女生' ELSE '未知' END AS name,
+               COUNT(*) AS value
+        FROM stu_student
+        WHERE deleted = 0 AND status = 0
+        GROUP BY gender
+        ORDER BY FIELD(gender, 1, 2, 0)
+    </select>
+
+    <!-- 支部党员人数：筛选条件与 countPartyMembers 一字不差，只额外按支部名称分组。 -->
+    <select id="countPartyMembersByBranch" resultType="com.kk.stumanager.modules.dashboard.vo.DashboardChartItemVO">
+        SELECT COALESCE(NULLIF(TRIM(p.branch_name), ''), '未分配支部') AS name,
+               COUNT(*) AS value
+        FROM party_profile p
+        WHERE p.deleted = 0
+          AND p.profile_type IN (1, 2)
+          AND (
+                NOT EXISTS (SELECT 1 FROM party_process pp
+                             WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1))
+             OR EXISTS (SELECT 1 FROM party_process pp
+                        WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1)
+                          AND pp.stage &gt;= 5)
+              )
+        GROUP BY COALESCE(NULLIF(TRIM(p.branch_name), ''), '未分配支部')
+        ORDER BY value DESC, name ASC
+    </select>
+
     <select id="countLeaveTodo" resultType="long">
         SELECT COUNT(*)
         FROM leave_apply la

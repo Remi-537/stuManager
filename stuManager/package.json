@@ -12,6 +12,7 @@
     "verify:browser": "node scripts/verify/browser-acceptance.mjs"
   },
   "dependencies": {
+    "echarts": "^6.1.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.42",
     "vue-router": "^4.6.4"

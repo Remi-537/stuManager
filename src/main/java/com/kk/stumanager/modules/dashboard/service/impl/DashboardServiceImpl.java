@@ -45,6 +45,8 @@ public class DashboardServiceImpl implements DashboardService {
         vo.setLeagueMemberCount(dashboardMapper.countLeagueMembers());
         vo.setStudentCount(dashboardMapper.countStudents());
         vo.setTeacherCount(dashboardMapper.countTeachers());
+        vo.setStudentGenderStats(dashboardMapper.countStudentsByGender());
+        vo.setPartyBranchStats(dashboardMapper.countPartyMembersByBranch());
 
         // 最新公告：复用公告服务的可见性口径（学院过滤、只看已发布），取前 5 条
         NoticeQuery nq = new NoticeQuery();

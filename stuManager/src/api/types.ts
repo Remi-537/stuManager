@@ -66,6 +66,15 @@ export interface DashboardVO {
   teacherCount: number
   /** 最新公告（最多 5 条，已发布，按登录人可见范围）；无数据时可能为 null */
   latestNotices: NoticeVO[] | null
+  /** 在读学生性别分布，供 ECharts 饼图使用。 */
+  studentGenderStats: DashboardChartItem[] | null
+  /** 党员人数按党支部分布，供 ECharts 条形图使用。 */
+  partyBranchStats: DashboardChartItem[] | null
+}
+
+export interface DashboardChartItem {
+  name: string
+  value: number
 }
 
 /** 顶栏待办角标统计。 */

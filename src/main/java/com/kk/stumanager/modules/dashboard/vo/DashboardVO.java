@@ -30,4 +30,10 @@ public class DashboardVO {
 
     /** 最新公告（最多 5 条，已发布，按登录人可见范围） */
     private List<NoticeVO> latestNotices;
+
+    /** 在读学生性别分布：男、女、未知。 */
+    private List<DashboardChartItemVO> studentGenderStats;
+
+    /** 党员人数按党支部分布，未填写支部的归入“未分配支部”。 */
+    private List<DashboardChartItemVO> partyBranchStats;
 }

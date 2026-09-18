@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 数字化仪表盘：只呈现党团与师生四项核心人员数据。
+ * 图表化仪表盘：使用 ECharts 呈现学生性别比例与党员支部分布。
  * 消息和待办统一放在顶栏，避免同一信息在页面内重复出现。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -15,29 +15,15 @@ import { fetchNotices } from '@/api/endpoints/notice'
 import type { NoticeVO } from '@/api/types'
 import { useAsync } from '@/composables/useAsync'
 import { useUserStore } from '@/stores/user'
-import { toCount } from '@/utils/format'
+import DashboardCharts from './dashboard/DashboardCharts.vue'
 import LatestNotices from './dashboard/LatestNotices.vue'
-import StatCards from './dashboard/StatCards.vue'
-import type { StatCardItem } from './dashboard/types'
 
 const userStore = useUserStore()
 const summary = useAsync((signal) => fetchDashboardSummary({ signal }))
 const noticeFallback = useAsync((signal) =>
   fetchNotices({ pageNum: 1, pageSize: 5, status: 1 }, { signal }),
 )
-const hasEntered = ref(false)
 const summaryData = computed(() => summary.data.value)
-
-const statCards = computed<StatCardItem[]>(() => {
-  const data = summaryData.value
-  if (!data) return []
-  return [
-    { key: 'party', label: '党员数量', value: toCount(data.partyMemberCount), icon: 'party', hint: '含预备党员与正式党员' },
-    { key: 'league', label: '团员数量', value: toCount(data.leagueMemberCount), icon: 'league', hint: '当前有效团员档案数量' },
-    { key: 'student', label: '学生数量', value: toCount(data.studentCount), icon: 'student', hint: '当前未删除且在读的学生' },
-    { key: 'teacher', label: '教师数量', value: toCount(data.teacherCount), icon: 'teacher', hint: '当前正常状态的在职教师' },
-  ]
-})
 
 const notices = computed<NoticeVO[]>(() => {
   if (summaryData.value) return summaryData.value.latestNotices ?? []
@@ -69,7 +55,6 @@ async function retryNotices(): Promise<void> {
 
 onMounted(async () => {
   await loadSummary()
-  hasEntered.value = true
 })
 </script>
 
@@ -77,7 +62,7 @@ onMounted(async () => {
   <div class="dashboard">
     <AppPageHeader
       :title="`你好，${userStore.displayName}`"
-      description="核心人员数据一屏掌握；消息与待办统一收纳在右上角。"
+      description="通过图表查看学生结构与党员支部分布；消息与待办统一收纳在右上角。"
     >
       <template #actions>
         <AppButton icon="refresh" :loading="summary.loading.value" @click="loadSummary">刷新</AppButton>
@@ -87,19 +72,23 @@ onMounted(async () => {
     <section class="dashboard__section" aria-labelledby="stats-heading">
       <div class="dashboard__section-head">
         <div>
-          <h2 id="stats-heading" class="dashboard__section-title">人员数据总览</h2>
+          <h2 id="stats-heading" class="dashboard__section-title">人员结构总览</h2>
           <p class="dashboard__section-desc">数据为全校口径，不随当前登录角色变化</p>
         </div>
         <span class="dashboard__live">实时汇总</span>
       </div>
-      <AppSkeleton v-if="summary.loading.value && !summary.settled.value" :lines="3" height="7rem" />
+      <AppSkeleton v-if="summary.loading.value && !summary.settled.value" :lines="5" height="5rem" />
       <AppErrorState
         v-else-if="summary.error.value && !summaryData"
         :error="summary.error.value"
         title="统计概览加载失败"
         @retry="loadSummary"
       />
-      <StatCards v-else :cards="statCards" :animate="hasEntered && !summary.loading.value" />
+      <DashboardCharts
+        v-else
+        :student-gender="summaryData?.studentGenderStats ?? []"
+        :party-branches="summaryData?.partyBranchStats ?? []"
+      />
     </section>
 
     <section class="dashboard__section" aria-labelledby="notices-heading">

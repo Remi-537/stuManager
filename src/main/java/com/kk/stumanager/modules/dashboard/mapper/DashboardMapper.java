@@ -1,7 +1,10 @@
 package com.kk.stumanager.modules.dashboard.mapper;
 
+import com.kk.stumanager.modules.dashboard.vo.DashboardChartItemVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
 
 /**
  * 仪表盘统计数据访问层（第 44 课⑦）。
@@ -28,6 +31,12 @@ public interface DashboardMapper {
 
     /** 团员数：profile_type=3 且未删除的党团档案数 */
     long countLeagueMembers();
+
+    /** 在读学生按性别统计（0未知/1男/2女）。 */
+    List<DashboardChartItemVO> countStudentsByGender();
+
+    /** 按党支部统计党员数，党员身份口径与 countPartyMembers 完全一致。 */
+    List<DashboardChartItemVO> countPartyMembersByBranch();
 
     /**
      * 待审批请假数（按角色口径）：
