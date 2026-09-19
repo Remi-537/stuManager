@@ -117,6 +117,11 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 单独提供解绑语义，避免普通编辑接口中的 null 被动态 SQL 忽略。 -->
+    <update id="clearCounselorById">
+        UPDATE edu_class SET counselor_id = NULL WHERE id = #{id} AND deleted = 0
+    </update>
+
     <!-- 软删除 -->
     <update id="softDeleteById">
         UPDATE edu_class SET deleted = 1 WHERE id = #{id}

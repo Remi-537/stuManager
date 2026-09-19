@@ -113,6 +113,7 @@ public class SysUserServiceImpl implements SysUserService {
         // 否则会把脱敏串当真实手机号写库（第 31 课整改 3 的配套防护）
         if (dto.getPhone() != null && !MaskUtils.isMasked(dto.getPhone())) user.setPhone(dto.getPhone());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
+        if (dto.getAvatarUrl() != null && !dto.getAvatarUrl().isBlank()) user.setAvatarUrl(dto.getAvatarUrl());
         if (dto.getStatus() != null) user.setStatus(dto.getStatus());
         sysUserMapper.update(user);
     }

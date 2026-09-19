@@ -25,6 +25,7 @@ const isStudent = computed(() => userStore.isStudent)
 const isAdmin = computed(() => userStore.hasRole('admin'))
 const isCounselor = computed(() => userStore.hasRole('counselor'))
 const rows = ref<StudentVO[]>([])
+const personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
 const total = ref(0)
 const loading = ref(false)
 const error = ref<Error | null>(null)
@@ -203,7 +204,7 @@ onMounted(load)
     <AppCard v-if="isStudent && rows[0]" class="personal-card" divided>
       <template #title>我的个人信息</template>
       <template #description>个人照可在右上角资料中更新；权威学籍字段仅供查看。</template>
-      <div class="personal-hero"><div class="personal-photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h2>{{ rows[0].name }}</h2><p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p><span v-if="latestChange?.status === 0" class="pending-badge">信息待审核</span><span v-else-if="latestChange?.status === 2" class="rejected-badge">上次申请已驳回：{{ latestChange.reviewRemark }}</span></div><AppButton v-if="profileEditEnabled && latestChange?.status !== 0" class="personal-edit" @click="personalEditing = !personalEditing">{{ personalEditing ? '取消编辑' : '编辑个人信息' }}</AppButton></div>
+      <div class="personal-hero"><div class="personal-photo"><img v-if="personalAvatarUrl" :src="personalAvatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="42" /></div><div><h2>{{ rows[0].name }}</h2><p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p><span v-if="latestChange?.status === 0" class="pending-badge">信息待审核</span><span v-else-if="latestChange?.status === 2" class="rejected-badge">上次申请已驳回：{{ latestChange.reviewRemark }}</span></div><AppButton v-if="profileEditEnabled && latestChange?.status !== 0" class="personal-edit" @click="personalEditing = !personalEditing">{{ personalEditing ? '取消编辑' : '编辑个人信息' }}</AppButton></div>
       <nav class="profile-tabs" aria-label="个人信息分组"><button v-for="item in [{key:'basic',label:'基本信息'},{key:'academic',label:'学籍信息'},{key:'contact',label:'联系方式'},{key:'other',label:'其他信息'}]" :key="item.key" type="button" :class="{ 'is-active': personalTab === item.key }" @click="personalTab = item.key as typeof personalTab">{{ item.label }}</button></nav>
 
       <form v-if="personalEditing" class="personal-form" @submit.prevent="submitPersonal">
@@ -247,8 +248,8 @@ onMounted(load)
 
 <style scoped>
 .student-page { max-width: 1500px; }
-.personal-hero { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
-.personal-photo { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
+.personal-hero { display: flex; align-items: center; gap: var(--space-6); margin-bottom: var(--space-6); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border-subtle); }
+.personal-photo { display: flex; align-items: center; justify-content: center; width: 120px; height: 160px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-m); box-shadow: var(--elevation-1); overflow: hidden; }
 .personal-photo img { width: 100%; height: 100%; object-fit: cover; }
 .personal-hero h2, .personal-hero p { margin: 0; }
 .personal-hero p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
@@ -322,5 +323,5 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .detail-body dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
 .student-detail footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
 @media (max-width: 900px) { .personal-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid, .edit-grid, .personal-form { grid-template-columns: 1fr; } .personal-hero { align-items: flex-start; flex-wrap: wrap; } .personal-edit { width: 100%; margin-left: 0; } .review-card :deep(.card__body) { align-items: stretch; flex-direction: column; } }
+@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid, .edit-grid, .personal-form { grid-template-columns: 1fr; } .personal-hero { align-items: flex-start; flex-wrap: wrap; gap: var(--space-4); } .personal-photo { width: 108px; height: 144px; } .personal-edit { width: 100%; margin-left: 0; } .review-card :deep(.card__body) { align-items: stretch; flex-direction: column; } }
 </style>

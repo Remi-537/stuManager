@@ -171,6 +171,23 @@ class SysUserServiceTest {
     }
 
     @Test
+    @DisplayName("编辑-个人照片地址应写入数据库")
+    void update_shouldPersistAvatarUrl() {
+        String username = "ut_avatar_" + System.currentTimeMillis();
+        SysUserRegister register = new SysUserRegister();
+        register.setUsername(username);
+        register.setPassword("123456");
+        Long id = sysUserService.register(register);
+
+        SysUserUpdate update = new SysUserUpdate();
+        update.setAvatarUrl("/api-dev/file/view/2026/09/avatar.jpg");
+        sysUserService.update(id, update);
+
+        assertThat(sysUserService.findById(id).getAvatarUrl())
+                .isEqualTo("/api-dev/file/view/2026/09/avatar.jpg");
+    }
+
+    @Test
     @DisplayName("新增-管理员建号可指定身份/学院/初始角色，密码加密")
     void create_shouldSetTypeCollegeAndRoles() {
         // Arrange：找一个真实角色（辅导员）用于初始绑定

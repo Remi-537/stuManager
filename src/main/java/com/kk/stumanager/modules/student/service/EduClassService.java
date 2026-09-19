@@ -40,6 +40,9 @@ public interface EduClassService {
     /** 编辑（classCode 不可改；collegeId/majorId 可改，同样过一致性校验） */
     void update(Long id, EduClassCreate dto);
 
+    /** 解除班级当前绑定的辅导员；重复解绑保持幂等。 */
+    void unbindCounselor(Long id);
+
     /** 软删除 */
     void delete(Long id);
 

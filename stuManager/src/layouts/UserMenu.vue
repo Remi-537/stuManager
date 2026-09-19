@@ -158,7 +158,8 @@ async function onAvatarSelected(event: Event): Promise<void> {
       @keydown="onTriggerKeydown"
     >
       <span class="user-menu__avatar" aria-hidden="true">
-        <AppIcon name="account" :size="18" />
+        <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="">
+        <AppIcon v-else name="account" :size="18" />
       </span>
       <span class="user-menu__name">{{ userStore.displayName }}</span>
       <AppIcon name="chevronDown" :size="16" />
@@ -373,9 +374,11 @@ async function onAvatarSelected(event: Event): Promise<void> {
   font-weight: var(--font-weight-semibold);
 }
 
-.profile__avatar-block { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
-.profile__avatar { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
+.profile__avatar-block { display: flex; align-items: center; gap: var(--space-5); margin-bottom: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
+.profile__avatar { display: flex; align-items: center; justify-content: center; width: 108px; height: 144px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-m); box-shadow: var(--elevation-1); overflow: hidden; }
 .profile__avatar-block p { margin: var(--space-1) 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+
+.user-menu__avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .profile__list {
   margin: 0;

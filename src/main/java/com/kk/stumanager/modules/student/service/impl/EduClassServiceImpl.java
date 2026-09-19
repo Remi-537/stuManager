@@ -207,6 +207,17 @@ public class EduClassServiceImpl implements EduClassService {
 
     @Override
     @Transactional
+    public void unbindCounselor(Long id) {
+        EduClass eduClass = eduClassMapper.findByIdAny(id);
+        if (eduClass == null || eduClass.getDeleted() == 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
+        }
+        // 独立 SQL 明确写入 NULL；未绑定时重复调用也按成功处理。
+        eduClassMapper.clearCounselorById(id);
+    }
+
+    @Override
+    @Transactional
     public void delete(Long id) {
         // ① 软删前先确认行存在且未被删（重复删除 → 404 而不是静默成功）
         EduClass eduClass = eduClassMapper.findByIdAny(id);

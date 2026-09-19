@@ -143,6 +143,17 @@ public class EduClassController {
         return Result.success();
     }
 
+    /** 解除班级当前绑定的辅导员。 */
+    @SaCheckPermission("system:class:update")
+    @OperationLog(module = "班级管理", action = "解除辅导员")
+    @PutMapping("/{id}/counselor/unbind")
+    public Result<Void> unbindCounselor(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}]请求[解除班级辅导员 id={}]，IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        eduClassService.unbindCounselor(id);
+        return Result.success();
+    }
+
     // 权限：需登录且拥有 system:class:delete 权限。班级下存在未删除的学生时 code=400（返回学生名单）。
     /**
      * 软删除班级

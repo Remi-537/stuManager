@@ -190,6 +190,18 @@ class EduClassServiceTest {
     }
 
     @Test
+    @DisplayName("辅导员-支持显式解绑且重复解绑幂等")
+    void unbindCounselor_shouldClearRelation() {
+        Long id = 1L;
+        assertThat(eduClassService.findById(id).getCounselorId()).isNotNull();
+
+        eduClassService.unbindCounselor(id);
+        eduClassService.unbindCounselor(id);
+
+        assertThat(eduClassService.findById(id).getCounselorId()).isNull();
+    }
+
+    @Test
     @DisplayName("编辑-不存在抛 404")
     void update_shouldThrow404ForMissing() {
         assertThrows(BusinessException.class, () -> eduClassService.update(999999L, dto("UTX")));

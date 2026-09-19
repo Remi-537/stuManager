@@ -38,6 +38,7 @@ const isManager = computed(() => ['admin', 'dean', 'secretary'].some((role) => u
 const loading = ref(false)
 const error = ref<Error | null>(null)
 const rows = ref<TeacherVO[]>([])
+const personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
@@ -318,7 +319,7 @@ onMounted(async () => {
     <AppCard v-else-if="rows[0]" class="teacher-personal" divided>
       <template #title>我的教师档案</template>
       <template #description>查看完整个人信息，头像可在右上角个人资料中上传。</template>
-      <div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ rows[0].realName }}</h3><p>{{ rows[0].userNo }} · {{ rows[0].roleText || '—' }}</p></div></div>
+      <div class="teacher-detail__hero teacher-detail__hero--personal"><div class="teacher-detail__photo teacher-detail__photo--personal"><img v-if="personalAvatarUrl" :src="personalAvatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="42" /></div><div><h3>{{ rows[0].realName }}</h3><p>{{ rows[0].userNo }} · {{ rows[0].roleText || '—' }}</p></div></div>
       <dl class="teacher-detail__grid"><div><dt>登录账号</dt><dd>{{ rows[0].username }}</dd></div><div><dt>归属学院</dt><dd>{{ rows[0].collegeName || '未分配' }}</dd></div><div><dt>联系电话</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ rows[0].email || '—' }}</dd></div><div><dt>状态</dt><dd>{{ rows[0].statusText }}</dd></div><div><dt>创建时间</dt><dd>{{ formatDateTime(rows[0].createTime) }}</dd></div></dl>
     </AppCard>
 
@@ -390,6 +391,8 @@ td small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
 .teacher-detail__hero { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
 .teacher-detail__photo { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
 .teacher-detail__photo img { width: 100%; height: 100%; object-fit: cover; }
+.teacher-detail__hero--personal { gap: var(--space-6); margin-bottom: var(--space-6); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border-subtle); }
+.teacher-detail__photo--personal { width: 120px; height: 160px; border-radius: var(--radius-m); box-shadow: var(--elevation-1); }
 .teacher-detail__hero h3, .teacher-detail__hero p { margin: 0; }
 .teacher-detail__hero p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
 .teacher-detail__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
@@ -397,5 +400,5 @@ td small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
 .teacher-detail__grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .teacher-detail__grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .filters__grid, .form-grid, .teacher-detail__grid { grid-template-columns: 1fr; } .filters__actions { grid-column: 1; } }
+@media (max-width: 640px) { .filters__grid, .form-grid, .teacher-detail__grid { grid-template-columns: 1fr; } .filters__actions { grid-column: 1; } .teacher-detail__hero--personal { align-items: flex-start; gap: var(--space-4); } .teacher-detail__photo--personal { width: 108px; height: 144px; } }
 </style>
