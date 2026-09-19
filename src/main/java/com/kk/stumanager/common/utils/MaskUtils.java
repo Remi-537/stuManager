@@ -15,7 +15,7 @@ package com.kk.stumanager.common.utils;
 public final class MaskUtils {
 
     /** 手机号打码模板：保留前 3 位、后 4 位（138****0001） */
-    private static final String PHONE_MASK = "****";
+    // private static final String PHONE_MASK = "****";
 
     /** 身份证打码模板：保留前 4 位、后 4 位（1101********1234） */
     private static final String ID_CARD_MASK = "********";
