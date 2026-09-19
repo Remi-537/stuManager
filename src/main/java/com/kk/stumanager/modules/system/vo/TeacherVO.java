@@ -20,6 +20,9 @@ public class TeacherVO {
     /** 登录账号 */
     private String username;
 
+    /** 头像访问地址。 */
+    private String avatarUrl;
+
     /** 工号（业务编号） */
     private String userNo;
 

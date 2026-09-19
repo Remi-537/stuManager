@@ -7,6 +7,13 @@ import type { CtxUser, LoginCredential, LoginPayload } from '../types'
 
 const LOGIN_CREDENTIAL_INVALID = 1001
 
+/** 上传当前用户头像，返回刷新后的用户资料。 */
+export function uploadAvatar(file: File): Promise<CtxUser> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<CtxUser>('/auth/avatar', { formData })
+}
+
 /** Base64 编码的 SPKI 公钥转为 Web Crypto 可读取的字节。 */
 function decodeBase64(value: string): ArrayBuffer {
   const binary = atob(value.replace(/\s/g, ''))

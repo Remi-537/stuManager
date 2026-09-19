@@ -73,6 +73,11 @@ export const useUserStore = defineStore('user', () => {
     writeFlag(STORAGE_KEYS.hadSession, true)
   }
 
+  /** 用头像上传接口返回的新资料替换当前用户缓存。 */
+  function replaceUser(nextUser: CtxUser): void {
+    user.value = nextUser
+  }
+
   /** 清空本地登录态。真正的凭据失效由服务端负责。 */
   function clear(): void {
     user.value = null
@@ -143,6 +148,7 @@ export const useUserStore = defineStore('user', () => {
     hasRole,
     hasAnyPerm,
     login,
+    replaceUser,
     clear,
     restore,
     logout,

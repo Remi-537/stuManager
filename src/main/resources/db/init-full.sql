@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
     college_id  BIGINT       DEFAULT NULL            COMMENT '所属学院ID（→edu_college.id；教师/管理岗归属，"本院"数据权限来源）',
     phone       VARCHAR(20)  DEFAULT NULL            COMMENT '联系电话',
     email       VARCHAR(100) DEFAULT NULL            COMMENT '邮箱',
+    avatar_url  VARCHAR(500) DEFAULT NULL            COMMENT '头像访问地址',
     status      TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0正常 1停用',
     deleted     TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除（软删进回收站，不可登录）',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',

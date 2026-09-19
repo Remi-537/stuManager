@@ -44,6 +44,7 @@ export interface CtxUser {
   /** 已脱敏（前3后4）或 null */
   phone: string | null
   email: string | null
+  avatarUrl: string | null
   /** 0 正常 1 停用 */
   status: number | null
   deleted?: number | null

@@ -19,6 +19,7 @@ import { useToast } from '@/composables/useToast'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { useUiStore } from '@/stores/ui'
 import { useUserStore } from '@/stores/user'
+import { uploadAvatar } from '@/api/endpoints/auth'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -34,6 +35,8 @@ const firstItemRef = ref<HTMLButtonElement | null>(null)
 
 const profileOpen = ref(false)
 const profileDialogRef = ref<HTMLDialogElement | null>(null)
+const avatarInputRef = ref<HTMLInputElement | null>(null)
+const avatarUploading = ref(false)
 
 function onDocumentClick(event: MouseEvent): void {
   const target = event.target as Node | null
@@ -117,6 +120,30 @@ async function onLogout(): Promise<void> {
 function display(value: string | null | undefined): string {
   return value && String(value).trim() ? String(value) : '—'
 }
+
+async function onAvatarSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!file.type.startsWith('image/')) {
+    toast.warning('头像只能上传图片文件')
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    toast.warning('头像图片不能超过 5MB')
+    return
+  }
+  avatarUploading.value = true
+  try {
+    userStore.replaceUser(await uploadAvatar(file))
+    toast.success('头像已更新')
+  } catch {
+    // 统一请求层已展示后端错误。
+  } finally {
+    avatarUploading.value = false
+  }
+}
 </script>
 
 <template>
@@ -131,7 +158,8 @@ function display(value: string | null | undefined): string {
       @keydown="onTriggerKeydown"
     >
       <span class="user-menu__avatar" aria-hidden="true">
-        <AppIcon name="account" :size="18" />
+        <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="" />
+        <AppIcon v-else name="account" :size="18" />
       </span>
       <span class="user-menu__name">{{ userStore.displayName }}</span>
       <AppIcon name="chevronDown" :size="16" />
@@ -174,6 +202,17 @@ function display(value: string | null | undefined): string {
       @close="profileOpen = false"
     >
       <h2 id="profile-title" class="profile__title">我的资料</h2>
+      <div class="profile__avatar-block">
+        <div class="profile__avatar">
+          <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="当前头像" />
+          <AppIcon v-else name="account" :size="30" />
+        </div>
+        <div>
+          <AppButton size="s" :loading="avatarUploading" @click="avatarInputRef?.click()">上传头像</AppButton>
+          <input ref="avatarInputRef" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/gif" @change="onAvatarSelected">
+          <p>支持 JPG、PNG、GIF，大小不超过 5MB。</p>
+        </div>
+      </div>
       <dl class="profile__list">
         <div class="profile__row">
           <dt>姓名</dt>
@@ -252,6 +291,9 @@ function display(value: string | null | undefined): string {
   background: var(--color-brand-weak);
   border-radius: var(--radius-pill);
 }
+
+.user-menu__avatar img,
+.profile__avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 
 .user-menu__name {
   max-width: 8em;
@@ -332,6 +374,10 @@ function display(value: string | null | undefined): string {
   font-size: var(--font-size-l);
   font-weight: var(--font-weight-semibold);
 }
+
+.profile__avatar-block { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.profile__avatar { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border-radius: var(--radius-pill); overflow: hidden; }
+.profile__avatar-block p { margin: var(--space-1) 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 
 .profile__list {
   margin: 0;

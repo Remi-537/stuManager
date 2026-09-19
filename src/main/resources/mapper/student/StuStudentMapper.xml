@@ -6,7 +6,7 @@
     <sql id="studentVoColumns">
         s.id, s.user_id, s.name, s.gender, s.birth_date, s.id_card, s.phone, s.native_place,
         s.class_id, s.enroll_year, s.status, s.dorm_building, s.dorm_room, s.deleted, s.create_time,
-        u.username, u.user_no,
+        u.username, u.user_no, u.avatar_url,
         c.class_name, c.college_id, co.college_name, c.major_id, m.major_name
     </sql>
 

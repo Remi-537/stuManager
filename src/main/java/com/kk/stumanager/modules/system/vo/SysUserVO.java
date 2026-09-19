@@ -38,6 +38,9 @@ public class SysUserVO {
     /** 邮箱（可空） */
     private String email;
 
+    /** 头像访问地址。 */
+    private String avatarUrl;
+
     /** 账号状态：0正常 1停用（停用账号不可登录） */
     private Integer status;
 

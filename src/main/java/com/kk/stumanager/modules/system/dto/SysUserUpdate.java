@@ -42,6 +42,10 @@ public class SysUserUpdate {
     @Email(message = "邮箱格式不正确")
     private String email;
 
+    /** 头像地址（内部更新字段）。 */
+    @Size(max = 500, message = "头像地址过长")
+    private String avatarUrl;
+
     /** 状态：0正常 1停用（可空，不传则不修改） */
     @Min(value = 0, message = "状态只能为 0 或 1")
     @Max(value = 1, message = "状态只能为 0 或 1")

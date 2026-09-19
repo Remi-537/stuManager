@@ -13,14 +13,18 @@ import com.kk.stumanager.modules.system.service.SysMenuService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import com.kk.stumanager.modules.system.vo.LoginCredentialVO;
 import com.kk.stumanager.modules.system.vo.SysUserVO;
+import com.kk.stumanager.modules.file.service.FileService;
+import com.kk.stumanager.modules.file.vo.FileUploadVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /** 认证 */
 @Slf4j
@@ -31,12 +35,35 @@ public class AuthController {
     private final SysUserService sysUserService;
     private final SysMenuService sysMenuService;
     private final LoginSecurityService loginSecurityService;
+    private final FileService fileService;
 
     public AuthController(SysUserService sysUserService, SysMenuService sysMenuService,
-                          LoginSecurityService loginSecurityService) {
+                          LoginSecurityService loginSecurityService, FileService fileService) {
         this.sysUserService = sysUserService;
         this.sysMenuService = sysMenuService;
         this.loginSecurityService = loginSecurityService;
+        this.fileService = fileService;
+    }
+
+    /** 当前登录用户上传头像。头像只允许上传图片，地址写入用户档案。 */
+    @SaCheckLogin
+    @OperationLog(module = "认证", action = "上传头像")
+    @PostMapping("/avatar")
+    public Result<SysUserVO> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        String contentType = file == null ? null : file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new com.kk.stumanager.common.exception.BusinessException("头像只能上传图片文件");
+        }
+        FileUploadVO upload = fileService.upload(file);
+        Long userId = StpUtil.getLoginIdAsLong();
+        com.kk.stumanager.modules.system.dto.SysUserUpdate update = new com.kk.stumanager.modules.system.dto.SysUserUpdate();
+        update.setAvatarUrl(upload.getUrl());
+        sysUserService.update(userId, update);
+        SysUser user = sysUserService.getCurrentUser();
+        SysUserVO vo = SysUserVO.from(user);
+        vo.setRoles(sysUserService.findRoleCodes(user.getId()));
+        vo.setPerms(sysMenuService.findPermsByUserId(user.getId()));
+        return Result.success(vo);
     }
 
     // 权限：公开接口，无需登录。注册成功即创建学生身份账号（userType=2）。

@@ -26,6 +26,8 @@ public class StuStudentVO {
 
     /** 学号。联表带出，未关联时为 null */
     private String userNo;
+    /** 头像访问地址。 */
+    private String avatarUrl;
 
     /** 姓名 */
     private String name;

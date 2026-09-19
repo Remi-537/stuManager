@@ -5,7 +5,7 @@
 
     <!-- 公共查询列片段（<sql>+<include> 可被多处复用） -->
     <sql id="userColumns">
-        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, deleted, create_time
+        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, avatar_url, deleted, create_time
     </sql>
 
     <select id="findAll" resultType="SysUser">
@@ -115,6 +115,7 @@
             <if test="collegeId != null">college_id = #{collegeId},</if>
             <if test="phone != null and phone != ''">phone = #{phone},</if>
             <if test="email != null and email != ''">email = #{email},</if>
+            <if test="avatarUrl != null and avatarUrl != ''">avatar_url = #{avatarUrl},</if>
             <if test="status != null">status = #{status},</if>
         </set>
         WHERE id = #{id} AND deleted = 0
@@ -147,7 +148,7 @@
          admin 刻意排除在教师名册之外：它是系统账号，归"用户管理"维护。
          角色用相关子查询 GROUP_CONCAT 一次带出（编码串 + 中文名），既不会因多角色产生重复行，也不逐行回查。 -->
     <sql id="teacherSelect">
-        SELECT u.id, u.username, u.user_no, u.real_name, u.college_id, u.phone, u.email,
+        SELECT u.id, u.username, u.user_no, u.real_name, u.avatar_url, u.college_id, u.phone, u.email,
                u.status, u.create_time, c.college_name,
                (SELECT GROUP_CONCAT(r.role_code ORDER BY FIELD(r.role_code, 'dean', 'secretary', 'counselor'))
                   FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id

@@ -40,6 +40,9 @@ public class SysUser {
     /** 邮箱 */
     private String email;
 
+    /** 头像访问地址（文件服务返回的地址）。 */
+    private String avatarUrl;
+
     /** 状态：0正常 1停用 */
     private Integer status;
 

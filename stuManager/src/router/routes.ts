@@ -53,7 +53,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
 
   const seen = new Map<string, { item: NavItem; label: string }>()
   for (const item of allNavItems()) {
-    if (item.key === 'dashboard' || item.key === 'teacher' || item.key === 'apartment') continue // 已由真实页面承接
+    if (item.key === 'dashboard' || item.key === 'teacher' || item.key === 'apartment' || item.key === 'student') continue // 已由真实页面承接
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
       if (!seen.has(path)) seen.set(path, { item, label: item.label(ctx) })
@@ -105,6 +105,22 @@ export const routes: RouteRecordRaw[] = [
           navKey: 'dashboard',
           // 一级页面：单节点，不伪造层级
           breadcrumb: [{ label: '仪表盘' }],
+        },
+      },
+      {
+        path: 'student',
+        name: 'student',
+        component: () => import('@/views/StudentManageView.vue'),
+        meta: {
+          title: '学生管理',
+          perm: 'system:student:list',
+          module: 'M3',
+          navKey: 'student',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '人员管理' },
+            { label: '学生管理' },
+          ],
         },
       },
       {
