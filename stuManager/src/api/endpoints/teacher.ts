@@ -6,6 +6,7 @@ export interface TeacherVO {
   id: number
   username: string
   userNo: string
+  avatarUrl: string | null
   realName: string
   roleCodes: string
   roleText: string

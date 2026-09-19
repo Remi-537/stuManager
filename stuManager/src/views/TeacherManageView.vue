@@ -50,6 +50,8 @@ const importReport = ref<TeacherImportResult | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const dialog = ref<HTMLDialogElement | null>(null)
+const detailDialog = ref<HTMLDialogElement | null>(null)
+const detailRow = ref<TeacherVO | null>(null)
 const editingId = ref<number | null>(null)
 const saving = ref(false)
 const formError = ref('')
@@ -129,6 +131,15 @@ async function openEdit(row: TeacherVO): Promise<void> {
       status: String(detail.status ?? 0),
     })
     dialog.value?.showModal()
+  } catch {
+    // 统一请求层已展示后端错误。
+  }
+}
+
+async function openDetail(row: TeacherVO): Promise<void> {
+  try {
+    detailRow.value = await fetchTeacher(row.id)
+    detailDialog.value?.showModal()
   } catch {
     // 统一请求层已展示后端错误。
   }
@@ -274,7 +285,7 @@ onMounted(async () => {
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.userNo}`">第 {{ item.rowNum }} 行 · {{ item.userNo || '无工号' }}：{{ item.reason }}</li></ul>
     </section>
 
-    <AppCard class="teacher-list" divided>
+    <AppCard v-if="isManager" class="teacher-list" divided>
       <template #title>{{ isManager ? '教师列表' : '本人档案' }}</template>
       <template #description>{{ loading ? '正在更新数据…' : `共 ${total} 位教师` }}</template>
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
@@ -290,12 +301,19 @@ onMounted(async () => {
               <td><span>{{ row.phone || '—' }}</span><small>{{ row.email || '—' }}</small></td>
               <td><span class="status" :class="row.status === 0 ? 'status--ok' : 'status--off'">{{ row.statusText }}</span></td>
               <td>{{ formatDateTime(row.createTime) }}</td>
-              <td class="table__actions"><AppButton v-if="userStore.hasPerm('system:teacher:update')" size="s" @click="openEdit(row)">编辑</AppButton><AppButton v-if="userStore.hasPerm('system:teacher:delete')" size="s" variant="danger" @click="remove(row)">删除</AppButton></td>
+              <td class="table__actions"><AppButton size="s" @click="openDetail(row)">查看详情</AppButton><AppButton v-if="userStore.hasPerm('system:teacher:update')" size="s" @click="openEdit(row)">编辑</AppButton><AppButton v-if="userStore.hasPerm('system:teacher:delete')" size="s" variant="danger" @click="remove(row)">删除</AppButton></td>
             </tr>
           </tbody>
         </table>
       </div>
       <AppPagination v-if="isManager && total > 0" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total" :disabled="loading" @update:page-num="load" @update:page-size="load" />
+    </AppCard>
+
+    <AppCard v-else-if="rows[0]" class="teacher-personal" divided>
+      <template #title>我的教师档案</template>
+      <template #description>查看完整个人信息，头像可在右上角个人资料中上传。</template>
+      <div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ rows[0].realName }}</h3><p>{{ rows[0].userNo }} · {{ rows[0].roleText || '—' }}</p></div></div>
+      <dl class="teacher-detail__grid"><div><dt>登录账号</dt><dd>{{ rows[0].username }}</dd></div><div><dt>归属学院</dt><dd>{{ rows[0].collegeName || '未分配' }}</dd></div><div><dt>联系电话</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ rows[0].email || '—' }}</dd></div><div><dt>状态</dt><dd>{{ rows[0].statusText }}</dd></div><div><dt>创建时间</dt><dd>{{ formatDateTime(rows[0].createTime) }}</dd></div></dl>
     </AppCard>
 
     <dialog ref="dialog" class="teacher-dialog" @close="formError = ''">
@@ -316,6 +334,10 @@ onMounted(async () => {
         <footer><AppButton type="button" @click="dialog?.close()">取消</AppButton><AppButton type="submit" variant="primary" :loading="saving">保存</AppButton></footer>
       </form>
     </dialog>
+
+    <dialog ref="detailDialog" class="teacher-dialog" @close="detailRow = null">
+      <template v-if="detailRow"><header><div><h2>教师详细信息</h2><p>查看教师档案，不展示密码等敏感凭据。</p></div><button type="button" aria-label="关闭" @click="detailDialog?.close()">×</button></header><div class="teacher-dialog__body"><div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="detailRow.avatarUrl" :src="detailRow.avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ detailRow.realName }}</h3><p>{{ detailRow.userNo }} · {{ detailRow.roleText || '—' }}</p></div></div><dl class="teacher-detail__grid"><div><dt>登录账号</dt><dd>{{ detailRow.username }}</dd></div><div><dt>归属学院</dt><dd>{{ detailRow.collegeName || '未分配' }}</dd></div><div><dt>联系电话</dt><dd>{{ detailRow.phone || '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ detailRow.email || '—' }}</dd></div><div><dt>状态</dt><dd>{{ detailRow.statusText }}</dd></div><div><dt>创建时间</dt><dd>{{ formatDateTime(detailRow.createTime) }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailDialog?.close()">关闭</AppButton></footer></template>
+    </dialog>
   </div>
 </template>
 
@@ -331,8 +353,15 @@ onMounted(async () => {
 .import-report > button { float: right; margin-top: -1.5rem; color: inherit; background: transparent; border: 0; font-size: var(--font-size-xl); }
 .import-report ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--color-danger-text); font-size: var(--font-size-s); }
 .table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; min-width: 64rem; }
-th, td { padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; min-width: 64rem; }
+th, td { box-sizing: border-box; height: 76px; padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }
+th:nth-child(1), td:nth-child(1) { width: 15%; }
+th:nth-child(2), td:nth-child(2) { width: 13%; }
+th:nth-child(3), td:nth-child(3) { width: 15%; }
+th:nth-child(4), td:nth-child(4) { width: 20%; }
+th:nth-child(5), td:nth-child(5) { width: 10%; }
+th:nth-child(6), td:nth-child(6) { width: 15%; }
+th:nth-child(7), td:nth-child(7) { width: 12%; }
 th { color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); background: var(--color-bg-sunken); }
 td strong, td small, td span { display: block; }
 td small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
@@ -350,6 +379,15 @@ td small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
 .teacher-dialog footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .form-error { margin: 0 0 var(--space-4); padding: var(--space-3); color: var(--color-danger-text); background: var(--color-danger-weak); border-radius: var(--radius-s); }
+.teacher-detail__hero { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
+.teacher-detail__photo { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
+.teacher-detail__photo img { width: 100%; height: 100%; object-fit: cover; }
+.teacher-detail__hero h3, .teacher-detail__hero p { margin: 0; }
+.teacher-detail__hero p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
+.teacher-detail__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.teacher-detail__grid div { padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
+.teacher-detail__grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.teacher-detail__grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
 @media (max-width: 1100px) { .filters__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .filters__grid, .form-grid { grid-template-columns: 1fr; } .filters__actions { grid-column: 1; } }
+@media (max-width: 640px) { .filters__grid, .form-grid, .teacher-detail__grid { grid-template-columns: 1fr; } .filters__actions { grid-column: 1; } }
 </style>

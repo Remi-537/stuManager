@@ -133,7 +133,14 @@ onMounted(load)
       </form>
     </AppCard>
 
-    <AppCard class="student-list" divided>
+    <AppCard v-if="isStudent && rows[0]" class="personal-card" divided>
+      <template #title>我的个人信息</template>
+      <template #description>个人照可在右上角“查看资料”中上传或更新。</template>
+      <div class="personal-hero"><div class="personal-photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h2>{{ rows[0].name }}</h2><p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p></div></div>
+      <dl class="personal-grid"><div><dt>性别</dt><dd>{{ genderText(rows[0].gender) }}</dd></div><div><dt>学院</dt><dd>{{ rows[0].collegeName || '—' }}</dd></div><div><dt>专业</dt><dd>{{ rows[0].majorName || '—' }}</dd></div><div><dt>班级</dt><dd>{{ rows[0].className || '未分班' }}</dd></div><div><dt>入学年份</dt><dd>{{ rows[0].enrollYear || '—' }}</dd></div><div><dt>联系电话</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>籍贯</dt><dd>{{ rows[0].nativePlace || '—' }}</dd></div><div><dt>住宿</dt><dd>{{ rows[0].dormBuilding ? `${rows[0].dormBuilding} · ${rows[0].dormRoom || '未分配'}` : '未安排' }}</dd></div></dl>
+    </AppCard>
+
+    <AppCard v-else class="student-list" divided>
       <template #title>{{ isStudent ? '我的学生档案' : '学生列表' }}</template>
       <template #description>{{ loading ? '正在加载…' : `共 ${total} 条记录` }}</template>
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
@@ -158,13 +165,29 @@ onMounted(load)
 
 <style scoped>
 .student-page { max-width: 1500px; }
+.personal-hero { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
+.personal-photo { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
+.personal-photo img { width: 100%; height: 100%; object-fit: cover; }
+.personal-hero h2, .personal-hero p { margin: 0; }
+.personal-hero p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
+.personal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+.personal-grid div { padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
+.personal-grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.personal-grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
 .student-filters { margin-bottom: var(--space-5); }
 .student-filters form { display: grid; grid-template-columns: minmax(16rem, 2fr) minmax(10rem, 1fr) auto; gap: var(--space-3); align-items: end; }
 .student-filters label { display: flex; flex-direction: column; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); }
 .student-filters select { min-height: 40px; padding: var(--space-2) var(--space-3); color: var(--color-text-primary); background: var(--color-bg-surface); border: 1px solid var(--color-border-control); border-radius: var(--radius-s); }
 .table-wrap { overflow-x: auto; }
-table { width: 100%; min-width: 70rem; border-collapse: collapse; }
-th, td { padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }
+table { width: 100%; min-width: 70rem; table-layout: fixed; border-collapse: collapse; }
+th, td { box-sizing: border-box; height: 76px; padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }
+th:nth-child(1), td:nth-child(1) { width: 15%; }
+th:nth-child(2), td:nth-child(2) { width: 8%; }
+th:nth-child(3), td:nth-child(3) { width: 15%; }
+th:nth-child(4), td:nth-child(4) { width: 20%; }
+th:nth-child(5), td:nth-child(5) { width: 12%; }
+th:nth-child(6), td:nth-child(6) { width: 14%; }
+th:nth-child(7), td:nth-child(7) { width: 16%; }
 th { color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); background: var(--color-bg-sunken); }
 td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .student-cell { display: flex; align-items: center; gap: var(--space-2); }
@@ -192,5 +215,5 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .detail-body dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .detail-body dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
 .student-detail footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
-@media (max-width: 767px) { .student-filters form, .detail-body dl { grid-template-columns: 1fr; } }
+@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid { grid-template-columns: 1fr; } }
 </style>
