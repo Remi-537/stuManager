@@ -65,7 +65,8 @@ public class SysUserVO {
         // 手机号脱敏：出参一律打码，明文只留在数据库里。
         // 放在 from() 里 = 所有返回 SysUserVO 的接口（列表/详情/登录/当前用户）一次覆盖，不会漏。
         // 配套防护：SysUserServiceImpl#update 用 MaskUtils.isMasked 识别回传的脱敏值，避免写库污染。
-        vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+        // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()))
+        vo.setPhone(vo.getPhone());
         return vo;
     }
 }

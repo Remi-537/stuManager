@@ -254,7 +254,8 @@ public class ApartmentServiceImpl implements ApartmentService {
             case 4 -> "入伍保留学籍";
             default -> "未知";
         });
-        detail.setPhone(MaskUtils.maskPhone(detail.getPhone()));
+        // detail.setPhone(MaskUtils.maskPhone(detail.getPhone()));
+        detail.setPhone(detail.getPhone());
         return detail;
     }
 

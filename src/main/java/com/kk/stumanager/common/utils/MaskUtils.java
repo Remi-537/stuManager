@@ -34,17 +34,17 @@ public final class MaskUtils {
      * @param phone 明文手机号，可空
      * @return 脱敏后的手机号；已是脱敏值时再调用也不会变化
      */
-    public static String maskPhone(String phone) {
-        if (phone == null || phone.isBlank()) {
-            return phone;
-        }
-        String value = phone.trim();
-        // 长度不足：前 3 与后 4 会重叠，重叠即等于泄露原值，直接整体打码
-        if (value.length() < 7) {
-            return "***";
-        }
-        return value.substring(0, 3) + PHONE_MASK + value.substring(value.length() - 4);
-    }
+    // public static String maskPhone(String phone) {
+    //     if (phone == null || phone.isBlank()) {
+    //         return phone;
+    //     }
+    //     String value = phone.trim();
+    //     // 长度不足：前 3 与后 4 会重叠，重叠即等于泄露原值，直接整体打码
+    //     if (value.length() < 7) {
+    //         return "***";
+    //     }
+    //     return value.substring(0, 3) + PHONE_MASK + value.substring(value.length() - 4);
+    // }
 
     /**
      * 身份证号脱敏：保留前 4 位与后 4 位（与 {@code StuStudentServiceImpl} 原实现口径一致）。

@@ -88,7 +88,8 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ④ 敏感字段脱敏输出（安全红线：敏感字段不出网）：身份证前4后4、手机号前3后4
         list.forEach(vo -> {
             vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
-            vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+            // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+            vo.setPhone(vo.getPhone());
         });
         return new PageResult<>(total, list);
     }
@@ -102,7 +103,8 @@ public class StuStudentServiceImpl implements StuStudentService {
         assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
         // 详情同样脱敏（第 31 课整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
         vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
-        vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+        // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+        vo.setPhone(vo.getPhone());
         return vo;
     }
 

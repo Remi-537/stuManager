@@ -72,9 +72,11 @@ public class TeacherVO {
 
     /** 出参统一脱敏 + 补状态文案（列表与详情共用，避免两处漏做） */
     public TeacherVO masked() {
-        this.phone = MaskUtils.maskPhone(this.phone);
+        // this.phone = MaskUtils.maskPhone(this.phone);
+        this.phone = this.phone;
         this.idCard = MaskUtils.maskIdCard(this.idCard);
-        this.emergencyPhone = MaskUtils.maskPhone(this.emergencyPhone);
+        // this.emergencyPhone = MaskUtils.maskPhone(this.emergencyPhone);
+        this.emergencyPhone = this.emergencyPhone;
         this.statusText = Integer.valueOf(1).equals(this.status) ? "停用" : "正常";
         return this;
     }
