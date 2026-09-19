@@ -57,6 +57,8 @@ const saving = ref(false)
 const formError = ref('')
 const form = reactive({
   userNo: '',
+  username: '',
+  password: '',
   realName: '',
   roleCode: 'counselor',
   collegeId: '',
@@ -105,7 +107,7 @@ function resetFilters(): void {
 
 function resetForm(): void {
   Object.assign(form, {
-    userNo: '', realName: '', roleCode: 'counselor', collegeId: '', phone: '', email: '', status: '0',
+    userNo: '', username: '', password: '', realName: '', roleCode: 'counselor', collegeId: '', phone: '', email: '', status: '0',
   })
   formError.value = ''
 }
@@ -123,6 +125,8 @@ async function openEdit(row: TeacherVO): Promise<void> {
     editingId.value = detail.id
     Object.assign(form, {
       userNo: detail.userNo ?? '',
+      username: detail.username ?? '',
+      password: '',
       realName: detail.realName ?? '',
       roleCode: detail.roleCodes?.split(',')[0] || 'counselor',
       collegeId: detail.collegeId == null ? '' : String(detail.collegeId),
@@ -163,6 +167,8 @@ function buildFormPayload(): TeacherForm | null {
   if (!isManager.value) return { phone: form.phone.trim(), email }
   return {
     ...(editingId.value ? {} : { userNo: form.userNo.trim() }),
+    username: form.username.trim(),
+    password: form.password || undefined,
     realName: form.realName.trim(),
     roleCode: form.roleCode,
     collegeId: form.collegeId ? Number(form.collegeId) : null,
@@ -322,7 +328,9 @@ onMounted(async () => {
         <div class="teacher-dialog__body">
           <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
           <div class="form-grid">
-            <AppInput v-if="isManager" v-model="form.userNo" label="工号" required :disabled="!!editingId" :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.userNo" label="工号" required :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.username" label="登录账号" required :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.password" label="新密码" type="password" hint="留空表示不修改" :maxlength="100" />
             <AppInput v-if="isManager" v-model="form.realName" label="姓名" required :maxlength="50" />
             <label v-if="isManager" class="select-field"><span>教师角色 *</span><select v-model="form.roleCode" required><option value="dean">院长</option><option value="secretary">学工书记</option><option value="counselor">辅导员</option></select></label>
             <label v-if="isManager" class="select-field"><span>归属学院</span><select v-model="form.collegeId"><option value="">未分配</option><option v-for="item in colleges" :key="item.id" :value="String(item.id)">{{ item.collegeName }}</option></select></label>

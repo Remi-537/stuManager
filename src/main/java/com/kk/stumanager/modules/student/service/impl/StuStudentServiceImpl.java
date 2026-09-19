@@ -230,6 +230,10 @@ public class StuStudentServiceImpl implements StuStudentService {
         }
         // ③ 「基于查出的实体改造」：只覆盖可改字段；userId 是引用键，故意不 set
         StuStudent s = stuStudentMapper.findByIdAny(id);
+        SysUserUpdate accountUpdate = new SysUserUpdate();
+        accountUpdate.setUsername(dto.getStudentNo());
+        accountUpdate.setPassword(dto.getPassword());
+        sysUserService.update(s.getUserId(), accountUpdate);
         s.setName(dto.getName());
         s.setGender(dto.getGender());
         s.setBirthDate(dto.getBirthDate());

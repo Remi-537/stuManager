@@ -16,6 +16,14 @@ import lombok.Data;
 @Data
 public class SysUserUpdate {
 
+    /** 登录账号（管理员编辑时可修改，必须唯一）。 */
+    @Size(max = 50, message = "登录账号最长 50 个字符")
+    private String username;
+
+    /** 新密码（管理员重置时填写；不回显旧密码）。 */
+    @Size(min = 6, max = 100, message = "密码长度需在 6~100 位之间")
+    private String password;
+
     /** 真实姓名（可空，最长 50 字符） */
     @Size(max = 50, message = "姓名最长 50 个字符")
     private String realName;

@@ -18,6 +18,10 @@ import java.time.LocalDate;
 @Data
 public class StuStudentCreate {
 
+    /** 管理员编辑时可修改登录密码；新建时由服务端使用默认密码。 */
+    @Size(min = 6, max = 100, message = "密码长度需在 6~100 位之间")
+    private String password;
+
     /** 学号：必填，3~50 个字符，全局唯一；同时作为登录账号（编辑时不可修改） */
     @NotBlank(message = "学号不能为空")
     @Size(min = 3, max = 50, message = "学号长度需在 3~50 之间")

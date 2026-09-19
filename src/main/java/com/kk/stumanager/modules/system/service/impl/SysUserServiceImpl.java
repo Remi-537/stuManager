@@ -95,6 +95,16 @@ public class SysUserServiceImpl implements SysUserService {
         // 基于"查出来的完整实体"修改：只覆盖提交的字段，
         // 未提交的字段保留原值（避免把 NOT NULL 列误写成 null）
         SysUser user = findById(id); // 不存在直接抛 404
+        if (dto.getUsername() != null && !dto.getUsername().isBlank()
+                && !dto.getUsername().equals(user.getUsername())) {
+            if (sysUserMapper.countByUsername(dto.getUsername().trim()) > 0) {
+                throw new BusinessException("登录账号已存在: " + dto.getUsername().trim());
+            }
+            user.setUsername(dto.getUsername().trim());
+        }
+        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
+            user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
+        }
         if (dto.getRealName() != null) user.setRealName(dto.getRealName());
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
         if (dto.getUserNo() != null) user.setUserNo(dto.getUserNo());

@@ -109,6 +109,8 @@
     <update id="update">
         UPDATE sys_user
         <set>
+            <if test="username != null and username != ''">username = #{username},</if>
+            <if test="password != null and password != ''">password = #{password},</if>
             <if test="realName != null and realName != ''">real_name = #{realName},</if>
             <if test="userType != null">user_type = #{userType},</if>
             <if test="userNo != null and userNo != ''">user_no = #{userNo},</if>

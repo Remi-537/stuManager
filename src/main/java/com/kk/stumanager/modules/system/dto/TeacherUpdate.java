@@ -13,6 +13,14 @@ import lombok.Data;
 @Data
 public class TeacherUpdate {
 
+    /** 管理员可修改登录账号；教师本人不可修改。 */
+    @jakarta.validation.constraints.Size(max = 50, message = "登录账号最长 50 个字符")
+    private String username;
+
+    /** 管理员可重置密码；不回显旧密码。 */
+    @jakarta.validation.constraints.Size(min = 6, max = 100, message = "密码长度需在 6~100 位之间")
+    private String password;
+
     /** 真实姓名（可空，最长 50 字符） */
     @Size(max = 50, message = "姓名长度不能超过 50 个字符")
     private String realName;

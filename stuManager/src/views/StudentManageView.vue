@@ -38,6 +38,15 @@ const editDialogRef = ref<HTMLDialogElement | null>(null)
 const editRow = ref<StudentVO | null>(null)
 const editName = ref('')
 const editStatus = ref(0)
+const editAccount = ref('')
+const editPassword = ref('')
+const editGender = ref(0)
+const editBirthDate = ref('')
+const editPhone = ref('')
+const editNativePlace = ref('')
+const editEnrollYear = ref('')
+const editDormBuilding = ref('')
+const editDormRoom = ref('')
 
 watch(detailOpen, async (open) => {
   await nextTick()
@@ -87,12 +96,21 @@ function openEdit(row: StudentVO): void {
   editRow.value = row
   editName.value = row.name
   editStatus.value = row.status
+  editAccount.value = row.userNo || row.username || ''
+  editPassword.value = ''
+  editGender.value = row.gender
+  editBirthDate.value = row.birthDate || ''
+  editPhone.value = ''
+  editNativePlace.value = row.nativePlace || ''
+  editEnrollYear.value = row.enrollYear || ''
+  editDormBuilding.value = row.dormBuilding || ''
+  editDormRoom.value = row.dormRoom || ''
   editOpen.value = true
 }
 
 async function saveEdit(): Promise<void> {
   if (!editRow.value || !editName.value.trim()) return
-  await updateStudent(editRow.value.id, { studentNo: editRow.value.userNo, name: editName.value.trim(), status: editStatus.value })
+  await updateStudent(editRow.value.id, { studentNo: editAccount.value.trim(), password: editPassword.value || undefined, name: editName.value.trim(), gender: editGender.value, birthDate: editBirthDate.value || undefined, phone: editPhone.value || undefined, nativePlace: editNativePlace.value || undefined, enrollYear: editEnrollYear.value || undefined, dormBuilding: editDormBuilding.value || undefined, dormRoom: editDormRoom.value || undefined, status: editStatus.value })
   editOpen.value = false
   toast.success('学生信息已更新')
   await load()
@@ -159,7 +177,7 @@ onMounted(load)
       <template v-if="detail"><header><div class="detail-identity"><span class="detail-avatar"><img v-if="detail.avatarUrl" :src="detail.avatarUrl" alt="" /><AppIcon v-else name="account" :size="26" /></span><div><h2>{{ detail.name }}</h2><p>{{ detail.userNo || '—' }} · {{ statusText(detail.status) }}</p></div></div><button type="button" aria-label="关闭" @click="detailOpen = false">×</button></header><div class="detail-body"><dl><div><dt>性别</dt><dd>{{ genderText(detail.gender) }}</dd></div><div><dt>出生日期</dt><dd>{{ detail.birthDate || '—' }}</dd></div><div><dt>学院</dt><dd>{{ detail.collegeName || '—' }}</dd></div><div><dt>专业</dt><dd>{{ detail.majorName || '—' }}</dd></div><div><dt>班级</dt><dd>{{ detail.className || '未分班' }}</dd></div><div><dt>入学年份</dt><dd>{{ detail.enrollYear || '—' }}</dd></div><div><dt>联系电话</dt><dd>{{ detail.phone || '—' }}</dd></div><div><dt>籍贯</dt><dd>{{ detail.nativePlace || '—' }}</dd></div><div><dt>住宿</dt><dd>{{ detail.dormBuilding ? `${detail.dormBuilding} · ${detail.dormRoom || '未分配'}` : '未安排' }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailOpen = false">关闭</AppButton></footer></template>
     </dialog>
 
-    <dialog ref="editDialogRef" class="student-detail" @close="editOpen = false"><form class="edit-form" @submit.prevent="saveEdit"><header><h2>编辑学生</h2><button type="button" aria-label="关闭" @click="editOpen = false">×</button></header><div class="detail-body"><AppInput v-model="editName" label="姓名" required /><label><span>学籍状态</span><select v-model="editStatus"><option :value="0">在读</option><option :value="1">休学</option><option :value="2">退学</option><option :value="3">毕业</option><option :value="4">入伍保留学籍</option></select></label></div><footer><AppButton type="button" @click="editOpen = false">取消</AppButton><AppButton type="submit" variant="primary">保存</AppButton></footer></form></dialog>
+    <dialog ref="editDialogRef" class="student-detail" @close="editOpen = false"><form class="edit-form" @submit.prevent="saveEdit"><header><h2>编辑学生全部信息</h2><button type="button" aria-label="关闭" @click="editOpen = false">×</button></header><div class="detail-body"><div class="edit-grid"><AppInput v-model="editAccount" label="登录账号 / 学号" required /><AppInput v-model="editPassword" label="新密码" type="password" hint="留空表示不修改" /><AppInput v-model="editName" label="姓名" required /><label><span>性别</span><select v-model="editGender"><option :value="0">未知</option><option :value="1">男</option><option :value="2">女</option></select></label><AppInput v-model="editBirthDate" label="出生日期" type="text" placeholder="yyyy-MM-dd" /><AppInput v-model="editPhone" label="联系电话" /><AppInput v-model="editNativePlace" label="籍贯" /><AppInput v-model="editEnrollYear" label="入学年份" /><AppInput v-model="editDormBuilding" label="宿舍楼" /><AppInput v-model="editDormRoom" label="宿舍号" /><label><span>学籍状态</span><select v-model="editStatus"><option :value="0">在读</option><option :value="1">休学</option><option :value="2">退学</option><option :value="3">毕业</option><option :value="4">入伍保留学籍</option></select></label></div></div><footer><AppButton type="button" @click="editOpen = false">取消</AppButton><AppButton type="submit" variant="primary">保存</AppButton></footer></form></dialog>
   </div>
 </template>
 
@@ -199,6 +217,7 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .edit-form header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
 .edit-form header h2 { margin: 0; font-size: var(--font-size-l); }
 .edit-form header button { color: var(--color-text-secondary); background: transparent; border: 0; font-size: var(--font-size-2xl); }
+.edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
 .edit-form label { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); color: var(--color-text-secondary); font-size: var(--font-size-s); }
 .edit-form select { min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-s); }
 .student-detail { width: min(92vw, 38rem); padding: 0; color: var(--color-text-primary); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-l); box-shadow: var(--elevation-3); }
@@ -215,5 +234,5 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .detail-body dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .detail-body dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
 .student-detail footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
-@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid { grid-template-columns: 1fr; } }
+@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid, .edit-grid { grid-template-columns: 1fr; } }
 </style>

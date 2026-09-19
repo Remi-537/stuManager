@@ -157,6 +157,14 @@ public class SysTeacherServiceImpl implements SysTeacherService {
             return;
         }
 
+        if (dto.getUsername() != null || dto.getPassword() != null) {
+            if (!manager) throw new BusinessException(ErrorCode.FORBIDDEN, "教师本人不能修改账号或密码");
+            com.kk.stumanager.modules.system.dto.SysUserUpdate account = new com.kk.stumanager.modules.system.dto.SysUserUpdate();
+            account.setUsername(dto.getUsername());
+            account.setPassword(dto.getPassword());
+            sysUserService.update(id, account);
+        }
+
         if (dto.getRealName() != null && !dto.getRealName().isBlank()) {
             user.setRealName(dto.getRealName().trim());
         }
