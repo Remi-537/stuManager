@@ -28,6 +28,8 @@ public class StuStudentVO {
     private String userNo;
     /** 头像访问地址。 */
     private String avatarUrl;
+    /** 电子邮箱，来自登录账号。 */
+    private String email;
 
     /** 姓名 */
     private String name;
@@ -43,6 +45,30 @@ public class StuStudentVO {
     private String phone;
     /** 籍贯；可为 null */
     private String nativePlace;
+    private String formerName;
+    private String englishName;
+    private String nationality;
+    private String politicalStatus;
+    private LocalDate politicalJoinDate;
+    private String householdAddress;
+    private String bloodType;
+    private String studentCategory;
+    private LocalDate enrollmentDate;
+    private String educationLevel;
+    private String studyLength;
+    private String enrollmentType;
+    private String contactAddress;
+    private String homePhone;
+    private String postalCode;
+    private String qq;
+    private String maritalStatus;
+    private java.math.BigDecimal heightCm;
+    private java.math.BigDecimal weightKg;
+    private String healthStatus;
+    private String religion;
+    private String sourceProvince;
+    private String highSchool;
+    private String candidateNo;
     /** 所在班级 ID；为 null 表示未分班 */
     private Long classId;
 

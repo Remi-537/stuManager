@@ -5,8 +5,13 @@
     <!-- 五表联查列（第 9 课新知识点：档案→账号→班级→学院→专业 一条 SQL 全带出，避免 N+1） -->
     <sql id="studentVoColumns">
         s.id, s.user_id, s.name, s.gender, s.birth_date, s.id_card, s.phone, s.native_place,
-        s.class_id, s.enroll_year, s.status, s.dorm_building, s.dorm_room, s.deleted, s.create_time,
-        u.username, u.user_no, u.avatar_url,
+        s.class_id, s.enroll_year, s.status, s.dorm_building, s.dorm_room,
+        s.former_name, s.english_name, s.nationality, s.political_status, s.political_join_date,
+        s.household_address, s.blood_type, s.student_category, s.enrollment_date, s.education_level,
+        s.study_length, s.enrollment_type, s.contact_address, s.home_phone, s.postal_code, s.qq,
+        s.marital_status, s.height_cm, s.weight_kg, s.health_status, s.religion, s.source_province,
+        s.high_school, s.candidate_no, s.deleted, s.create_time,
+        u.username, u.user_no, u.avatar_url, u.email,
         c.class_name, c.college_id, co.college_name, c.major_id, m.major_name
     </sql>
 

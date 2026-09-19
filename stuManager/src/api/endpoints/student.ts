@@ -14,6 +14,31 @@ export interface StudentVO {
   idCard: string | null
   phone: string | null
   nativePlace: string | null
+  email: string | null
+  formerName: string | null
+  englishName: string | null
+  nationality: string | null
+  politicalStatus: string | null
+  politicalJoinDate: string | null
+  householdAddress: string | null
+  bloodType: string | null
+  studentCategory: string | null
+  enrollmentDate: string | null
+  educationLevel: string | null
+  studyLength: string | null
+  enrollmentType: string | null
+  contactAddress: string | null
+  homePhone: string | null
+  postalCode: string | null
+  qq: string | null
+  maritalStatus: string | null
+  heightCm: number | null
+  weightKg: number | null
+  healthStatus: string | null
+  religion: string | null
+  sourceProvince: string | null
+  highSchool: string | null
+  candidateNo: string | null
   classId: number | null
   className: string | null
   collegeId: number | null
@@ -54,4 +79,40 @@ export function deleteStudent(id: number): Promise<null> {
 
 export function downloadStudentExport(query: StudentQuery): Promise<Blob> {
   return downloadFile('/student/export', { ...query })
+}
+
+export interface ProfileChange extends Partial<StudentVO> {
+  id: number
+  studentId: number
+  studentNo: string
+  studentName: string
+  status: number
+  statusText: string
+  reviewRemark: string | null
+  submitTime: string
+  reviewTime: string | null
+}
+
+export function fetchProfileEditConfig(): Promise<{ enabled: boolean }> {
+  return http.get<{ enabled: boolean }>('/student/profile/edit-config')
+}
+
+export function setProfileEditConfig(enabled: boolean): Promise<null> {
+  return http.put<null>(`/student/profile/edit-config/${enabled}`, { data: {} })
+}
+
+export function fetchMyProfileChange(): Promise<ProfileChange | null> {
+  return http.get<ProfileChange | null>('/student/profile/change/my', { silent: true })
+}
+
+export function submitProfileChange(data: Record<string, unknown>): Promise<number> {
+  return http.post<number>('/student/profile/change', { data })
+}
+
+export function fetchPendingProfileChanges(): Promise<ProfileChange[]> {
+  return http.get<ProfileChange[]>('/student/profile/change/pending')
+}
+
+export function reviewProfileChange(id: number, decision: 1 | 2, remark?: string): Promise<null> {
+  return http.post<null>(`/student/profile/change/${id}/review`, { data: { decision, remark } })
 }

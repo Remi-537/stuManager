@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.student.mapper.StuProfileChangeMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO stu_profile_change
+        (student_id, name, gender, birth_date, id_card, phone, email, native_place,
+         former_name, english_name, nationality, political_status, political_join_date, household_address,
+         blood_type, student_category, enrollment_date, education_level, study_length, enrollment_type,
+         contact_address, home_phone, postal_code, qq, marital_status, height_cm, weight_kg, health_status,
+         religion, source_province, high_school, candidate_no, status, submit_time)
+        VALUES (#{studentId}, #{name}, #{gender}, #{birthDate}, #{idCard}, #{phone}, #{email}, #{nativePlace},
+        #{formerName}, #{englishName}, #{nationality}, #{politicalStatus}, #{politicalJoinDate}, #{householdAddress},
+        #{bloodType}, #{studentCategory}, #{enrollmentDate}, #{educationLevel}, #{studyLength}, #{enrollmentType},
+        #{contactAddress}, #{homePhone}, #{postalCode}, #{qq}, #{maritalStatus}, #{heightCm}, #{weightKg}, #{healthStatus},
+        #{religion}, #{sourceProvince}, #{highSchool}, #{candidateNo}, 0, NOW())
+    </insert>
+
+    <select id="findById" resultType="StuProfileChange">
+        SELECT * FROM stu_profile_change WHERE id = #{id}
+    </select>
+
+    <sql id="changeVoColumns">
+        c.id, c.student_id, u.user_no AS student_no, s.name AS student_name, cl.class_name,
+        c.name, c.gender, c.birth_date, c.id_card, c.phone, c.email, c.native_place,
+        c.former_name, c.english_name, c.nationality, c.political_status, c.political_join_date,
+        c.household_address, c.blood_type, c.student_category, c.enrollment_date, c.education_level,
+        c.study_length, c.enrollment_type, c.contact_address, c.home_phone, c.postal_code, c.qq,
+        c.marital_status, c.height_cm, c.weight_kg, c.health_status, c.religion, c.source_province,
+        c.high_school, c.candidate_no,
+        c.status, c.review_remark, c.submit_time, c.review_time
+    </sql>
+
+    <select id="findLatestByStudent" resultType="com.kk.stumanager.modules.student.vo.StuProfileChangeVO">
+        SELECT <include refid="changeVoColumns"/>
+        FROM stu_profile_change c
+        JOIN stu_student s ON s.id = c.student_id
+        JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class cl ON cl.id = s.class_id
+        WHERE c.student_id = #{studentId}
+        ORDER BY c.id DESC LIMIT 1
+    </select>
+
+    <select id="countPendingByStudent" resultType="int">
+        SELECT COUNT(*) FROM stu_profile_change WHERE student_id = #{studentId} AND status = 0
+    </select>
+
+    <select id="findPendingByCounselor" resultType="com.kk.stumanager.modules.student.vo.StuProfileChangeVO">
+        SELECT <include refid="changeVoColumns"/>
+        FROM stu_profile_change c
+        JOIN stu_student s ON s.id = c.student_id AND s.deleted = 0
+        JOIN sys_user u ON u.id = s.user_id
+        JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        WHERE c.status = 0 AND cl.counselor_id = #{counselorId}
+        ORDER BY c.submit_time ASC
+    </select>
+
+    <update id="review">
+        UPDATE stu_profile_change
+        SET status = #{status}, reviewer_id = #{reviewerId}, review_remark = #{remark}, review_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <update id="applyToStudent">
+        UPDATE stu_student
+        SET name = #{name}, gender = #{gender}, birth_date = #{birthDate},
+            id_card = #{idCard}, phone = #{phone}, native_place = #{nativePlace},
+            former_name = #{formerName}, english_name = #{englishName}, nationality = #{nationality},
+            political_status = #{politicalStatus}, political_join_date = #{politicalJoinDate},
+            household_address = #{householdAddress}, blood_type = #{bloodType}, student_category = #{studentCategory},
+            enrollment_date = #{enrollmentDate}, education_level = #{educationLevel}, study_length = #{studyLength},
+            enrollment_type = #{enrollmentType}, contact_address = #{contactAddress}, home_phone = #{homePhone},
+            postal_code = #{postalCode}, qq = #{qq}, marital_status = #{maritalStatus}, height_cm = #{heightCm},
+            weight_kg = #{weightKg}, health_status = #{healthStatus}, religion = #{religion},
+            source_province = #{sourceProvince}, high_school = #{highSchool}, candidate_no = #{candidateNo}
+        WHERE id = #{studentId} AND deleted = 0
+    </update>
+</mapper>

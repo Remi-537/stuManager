@@ -38,6 +38,30 @@ public class StuStudent {
 
     /** 籍贯 */
     private String nativePlace;
+    private String formerName;
+    private String englishName;
+    private String nationality;
+    private String politicalStatus;
+    private java.time.LocalDate politicalJoinDate;
+    private String householdAddress;
+    private String bloodType;
+    private String studentCategory;
+    private java.time.LocalDate enrollmentDate;
+    private String educationLevel;
+    private String studyLength;
+    private String enrollmentType;
+    private String contactAddress;
+    private String homePhone;
+    private String postalCode;
+    private String qq;
+    private String maritalStatus;
+    private java.math.BigDecimal heightCm;
+    private java.math.BigDecimal weightKg;
+    private String healthStatus;
+    private String religion;
+    private String sourceProvince;
+    private String highSchool;
+    private String candidateNo;
 
     /** 所在班级 ID（→edu_class.id；NULL=未分班） */
     private Long classId;

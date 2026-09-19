@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 学生管理与学生端“我的信息”：列表支持详情按钮，学生本人也复用同一资料视图。 */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -11,7 +11,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { deleteStudent, fetchStudent, fetchStudents, updateStudent, type StudentVO } from '@/api/endpoints/student'
+import { deleteStudent, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ProfileChange, type StudentVO } from '@/api/endpoints/student'
 import { useUserStore } from '@/stores/user'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
@@ -22,6 +22,8 @@ const toast = useToast()
 const canUpdate = computed(() => userStore.hasPerm('system:student:update'))
 const canDelete = computed(() => userStore.hasPerm('system:student:delete'))
 const isStudent = computed(() => userStore.isStudent)
+const isAdmin = computed(() => userStore.hasRole('admin'))
+const isCounselor = computed(() => userStore.hasRole('counselor'))
 const rows = ref<StudentVO[]>([])
 const total = ref(0)
 const loading = ref(false)
@@ -47,6 +49,12 @@ const editNativePlace = ref('')
 const editEnrollYear = ref('')
 const editDormBuilding = ref('')
 const editDormRoom = ref('')
+const profileEditEnabled = ref(false)
+const latestChange = ref<ProfileChange | null>(null)
+const personalEditing = ref(false)
+const personalTab = ref<'basic' | 'academic' | 'contact' | 'other'>('basic')
+const pendingChanges = ref<ProfileChange[]>([])
+const personalForm = reactive<any>({})
 
 watch(detailOpen, async (open) => {
   await nextTick()
@@ -76,11 +84,45 @@ async function load(): Promise<void> {
     })
     rows.value = result.records ?? []
     total.value = result.total ?? 0
+    if (isStudent.value && rows.value[0]) {
+      Object.assign(personalForm, rows.value[0])
+      const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()])
+      profileEditEnabled.value = config.enabled
+      latestChange.value = change
+    }
+    if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled
+    if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges()
   } catch (caught) {
     error.value = caught instanceof Error ? caught : new Error('学生数据加载失败')
   } finally {
     loading.value = false
   }
+}
+
+async function toggleProfileEdit(): Promise<void> {
+  await setProfileEditConfig(!profileEditEnabled.value)
+  profileEditEnabled.value = !profileEditEnabled.value
+  toast.success(profileEditEnabled.value ? '已开放学生个人信息编辑' : '已关闭学生个人信息编辑')
+}
+
+async function submitPersonal(): Promise<void> {
+  const allowed = ['name','gender','birthDate','idCard','phone','email','nativePlace','formerName','englishName','nationality','politicalStatus','politicalJoinDate','householdAddress','bloodType','studentCategory','enrollmentDate','educationLevel','studyLength','enrollmentType','contactAddress','homePhone','postalCode','qq','maritalStatus','heightCm','weightKg','healthStatus','religion','sourceProvince','highSchool','candidateNo']
+  const payload = Object.fromEntries(allowed.map((key) => [key, personalForm[key] === '' ? null : personalForm[key]]))
+  await submitProfileChange(payload)
+  latestChange.value = await fetchMyProfileChange()
+  personalEditing.value = false
+  toast.success('个人信息已提交，等待辅导员审核')
+}
+
+async function reviewChange(change: ProfileChange, decision: 1 | 2): Promise<void> {
+  let remark: string | undefined
+  if (decision === 2) {
+    remark = window.prompt('请输入驳回原因') ?? undefined
+    if (!remark) return
+  }
+  await reviewProfileChange(change.id, decision, remark)
+  toast.success(decision === 1 ? '申请已通过' : '申请已驳回')
+  pendingChanges.value = await fetchPendingProfileChanges()
 }
 
 async function openDetail(row: StudentVO): Promise<void> {
@@ -141,7 +183,14 @@ onMounted(load)
 
 <template>
   <div class="student-page">
-    <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'" :description="isStudent ? '查看本人的学籍、班级与住宿信息。头像可在右上角个人资料中更新。' : '按权限范围查看学生档案，点击详情查看完整信息。'" />
+    <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'" :description="isStudent ? '查看基本、学籍、联系方式和其他信息；开放编辑后提交内容需辅导员审核。' : '按权限范围查看学生档案与个人信息变更申请。'">
+      <template v-if="isAdmin" #actions><AppButton :variant="profileEditEnabled ? 'danger' : 'primary'" @click="toggleProfileEdit">{{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton></template>
+    </AppPageHeader>
+
+    <section v-if="isCounselor && pendingChanges.length" class="review-section">
+      <h2>个人信息待审核 <span>{{ pendingChanges.length }}</span></h2>
+      <AppCard v-for="change in pendingChanges" :key="change.id" compact class="review-card"><div><strong>{{ change.studentName }} · {{ change.studentNo }}</strong><small>{{ change.className || '未分班' }} · {{ change.submitTime }}</small></div><div class="review-card__actions"><AppButton size="s" variant="primary" @click="reviewChange(change, 1)">通过</AppButton><AppButton size="s" variant="danger" @click="reviewChange(change, 2)">驳回</AppButton></div></AppCard>
+    </section>
 
     <AppCard v-if="!isStudent" class="student-filters" compact>
       <form @submit.prevent="search">
@@ -153,9 +202,24 @@ onMounted(load)
 
     <AppCard v-if="isStudent && rows[0]" class="personal-card" divided>
       <template #title>我的个人信息</template>
-      <template #description>个人照可在右上角“查看资料”中上传或更新。</template>
-      <div class="personal-hero"><div class="personal-photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h2>{{ rows[0].name }}</h2><p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p></div></div>
-      <dl class="personal-grid"><div><dt>性别</dt><dd>{{ genderText(rows[0].gender) }}</dd></div><div><dt>学院</dt><dd>{{ rows[0].collegeName || '—' }}</dd></div><div><dt>专业</dt><dd>{{ rows[0].majorName || '—' }}</dd></div><div><dt>班级</dt><dd>{{ rows[0].className || '未分班' }}</dd></div><div><dt>入学年份</dt><dd>{{ rows[0].enrollYear || '—' }}</dd></div><div><dt>联系电话</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>籍贯</dt><dd>{{ rows[0].nativePlace || '—' }}</dd></div><div><dt>住宿</dt><dd>{{ rows[0].dormBuilding ? `${rows[0].dormBuilding} · ${rows[0].dormRoom || '未分配'}` : '未安排' }}</dd></div></dl>
+      <template #description>个人照可在右上角资料中更新；权威学籍字段仅供查看。</template>
+      <div class="personal-hero"><div class="personal-photo"><img v-if="rows[0].avatarUrl" :src="rows[0].avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h2>{{ rows[0].name }}</h2><p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p><span v-if="latestChange?.status === 0" class="pending-badge">信息待审核</span><span v-else-if="latestChange?.status === 2" class="rejected-badge">上次申请已驳回：{{ latestChange.reviewRemark }}</span></div><AppButton v-if="profileEditEnabled && latestChange?.status !== 0" class="personal-edit" @click="personalEditing = !personalEditing">{{ personalEditing ? '取消编辑' : '编辑个人信息' }}</AppButton></div>
+      <nav class="profile-tabs" aria-label="个人信息分组"><button v-for="item in [{key:'basic',label:'基本信息'},{key:'academic',label:'学籍信息'},{key:'contact',label:'联系方式'},{key:'other',label:'其他信息'}]" :key="item.key" type="button" :class="{ 'is-active': personalTab === item.key }" @click="personalTab = item.key as typeof personalTab">{{ item.label }}</button></nav>
+
+      <form v-if="personalEditing" class="personal-form" @submit.prevent="submitPersonal">
+        <template v-if="personalTab === 'basic'"><AppInput v-model="personalForm.name as string" label="姓名" /><AppInput v-model="personalForm.formerName as string" label="曾用名" /><AppInput v-model="personalForm.englishName as string" label="英文姓名" /><label><span>性别</span><select v-model="personalForm.gender"><option :value="0">未知</option><option :value="1">男</option><option :value="2">女</option></select></label><AppInput v-model="personalForm.birthDate as string" label="出生日期" placeholder="yyyy-MM-dd" /><AppInput v-model="personalForm.idCard as string" label="身份证号" hint="不修改时可留空" /><AppInput v-model="personalForm.nationality as string" label="民族" /><AppInput v-model="personalForm.politicalStatus as string" label="政治面貌" /><AppInput v-model="personalForm.politicalJoinDate as string" label="政治面貌加入时间" placeholder="yyyy-MM-dd" /><AppInput v-model="personalForm.householdAddress as string" label="户口所在地" /><AppInput v-model="personalForm.bloodType as string" label="血型" /><AppInput v-model="personalForm.studentCategory as string" label="学生类别" /></template>
+        <template v-else-if="personalTab === 'academic'"><div class="readonly-field"><span>学号</span><strong>{{ rows[0].userNo || '—' }}</strong></div><div class="readonly-field"><span>学院</span><strong>{{ rows[0].collegeName || '—' }}</strong></div><div class="readonly-field"><span>专业</span><strong>{{ rows[0].majorName || '—' }}</strong></div><div class="readonly-field"><span>班级</span><strong>{{ rows[0].className || '未分班' }}</strong></div><AppInput v-model="personalForm.enrollmentDate as string" label="入学日期" placeholder="yyyy-MM-dd" /><AppInput v-model="personalForm.educationLevel as string" label="学历层次" /><AppInput v-model="personalForm.studyLength as string" label="学制" /><AppInput v-model="personalForm.enrollmentType as string" label="入学方式" /><div class="readonly-field"><span>学籍状态</span><strong>{{ statusText(rows[0].status) }}</strong></div></template>
+        <template v-else-if="personalTab === 'contact'"><AppInput v-model="personalForm.phone as string" label="手机号码" /><AppInput v-model="personalForm.email as string" label="电子邮箱" type="email" /><AppInput v-model="personalForm.contactAddress as string" label="通讯地址" /><AppInput v-model="personalForm.homePhone as string" label="家庭电话" /><AppInput v-model="personalForm.postalCode as string" label="邮政编码" /><AppInput v-model="personalForm.qq as string" label="QQ号码" /></template>
+        <template v-else><AppInput v-model="personalForm.nativePlace as string" label="籍贯" /><AppInput v-model="personalForm.maritalStatus as string" label="婚姻状况" /><AppInput v-model="personalForm.heightCm as string" label="身高（cm）" /><AppInput v-model="personalForm.weightKg as string" label="体重（kg）" /><AppInput v-model="personalForm.healthStatus as string" label="健康状况" /><AppInput v-model="personalForm.religion as string" label="宗教信仰" /><AppInput v-model="personalForm.sourceProvince as string" label="生源省份" /><AppInput v-model="personalForm.highSchool as string" label="毕业中学" /><AppInput v-model="personalForm.candidateNo as string" label="考生号" /></template>
+        <div class="personal-form__actions"><AppButton type="submit" variant="primary">提交辅导员审核</AppButton></div>
+      </form>
+
+      <dl v-else class="personal-grid">
+        <template v-if="personalTab === 'basic'"><div><dt>姓名</dt><dd>{{ rows[0].name }}</dd></div><div><dt>曾用名</dt><dd>{{ rows[0].formerName || '—' }}</dd></div><div><dt>英文姓名</dt><dd>{{ rows[0].englishName || '—' }}</dd></div><div><dt>性别</dt><dd>{{ genderText(rows[0].gender) }}</dd></div><div><dt>出生日期</dt><dd>{{ rows[0].birthDate || '—' }}</dd></div><div><dt>民族</dt><dd>{{ rows[0].nationality || '—' }}</dd></div><div><dt>政治面貌</dt><dd>{{ rows[0].politicalStatus || '—' }}</dd></div><div><dt>户口所在地</dt><dd>{{ rows[0].householdAddress || '—' }}</dd></div><div><dt>血型</dt><dd>{{ rows[0].bloodType || '—' }}</dd></div></template>
+        <template v-else-if="personalTab === 'academic'"><div><dt>学号</dt><dd>{{ rows[0].userNo || '—' }}</dd></div><div><dt>学院</dt><dd>{{ rows[0].collegeName || '—' }}</dd></div><div><dt>专业</dt><dd>{{ rows[0].majorName || '—' }}</dd></div><div><dt>班级</dt><dd>{{ rows[0].className || '未分班' }}</dd></div><div><dt>入学日期</dt><dd>{{ rows[0].enrollmentDate || '—' }}</dd></div><div><dt>学历层次</dt><dd>{{ rows[0].educationLevel || '—' }}</dd></div><div><dt>学制</dt><dd>{{ rows[0].studyLength || '—' }}</dd></div><div><dt>学籍状态</dt><dd>{{ statusText(rows[0].status) }}</dd></div><div><dt>住宿</dt><dd>{{ rows[0].dormBuilding ? `${rows[0].dormBuilding} · ${rows[0].dormRoom || '未分配'}` : '未安排' }}</dd></div></template>
+        <template v-else-if="personalTab === 'contact'"><div><dt>手机号码</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>电子邮箱</dt><dd>{{ rows[0].email || '—' }}</dd></div><div><dt>通讯地址</dt><dd>{{ rows[0].contactAddress || '—' }}</dd></div><div><dt>家庭电话</dt><dd>{{ rows[0].homePhone || '—' }}</dd></div><div><dt>邮政编码</dt><dd>{{ rows[0].postalCode || '—' }}</dd></div><div><dt>QQ号码</dt><dd>{{ rows[0].qq || '—' }}</dd></div></template>
+        <template v-else><div><dt>籍贯</dt><dd>{{ rows[0].nativePlace || '—' }}</dd></div><div><dt>婚姻状况</dt><dd>{{ rows[0].maritalStatus || '—' }}</dd></div><div><dt>身高 / 体重</dt><dd>{{ rows[0].heightCm || '—' }} cm / {{ rows[0].weightKg || '—' }} kg</dd></div><div><dt>健康状况</dt><dd>{{ rows[0].healthStatus || '—' }}</dd></div><div><dt>宗教信仰</dt><dd>{{ rows[0].religion || '—' }}</dd></div><div><dt>生源省份</dt><dd>{{ rows[0].sourceProvince || '—' }}</dd></div><div><dt>毕业中学</dt><dd>{{ rows[0].highSchool || '—' }}</dd></div><div><dt>考生号</dt><dd>{{ rows[0].candidateNo || '—' }}</dd></div></template>
+      </dl>
     </AppCard>
 
     <AppCard v-else class="student-list" divided>
@@ -192,6 +256,29 @@ onMounted(load)
 .personal-grid div { padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
 .personal-grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .personal-grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
+.personal-edit { margin-left: auto; }
+.pending-badge, .rejected-badge { display: inline-flex; margin-top: var(--space-2); padding: var(--space-1) var(--space-3); font-size: var(--font-size-xs); border-radius: var(--radius-pill); }
+.pending-badge { color: var(--color-warning-text); background: var(--color-warning-weak); }
+.rejected-badge { color: var(--color-danger-text); background: var(--color-danger-weak); }
+.profile-tabs { display: flex; gap: var(--space-1); margin-bottom: var(--space-4); overflow-x: auto; border-bottom: 1px solid var(--color-border-subtle); }
+.profile-tabs button { min-height: 40px; padding: var(--space-2) var(--space-4); color: var(--color-text-secondary); white-space: nowrap; border-bottom: 2px solid transparent; }
+.profile-tabs button.is-active { color: var(--color-brand); font-weight: var(--font-weight-semibold); border-bottom-color: var(--color-brand); }
+.personal-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.personal-form label { display: flex; flex-direction: column; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); }
+.personal-form select { min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-s); }
+.readonly-field { padding: var(--space-3); background: var(--color-bg-sunken); border-radius: var(--radius-s); }
+.readonly-field span, .readonly-field strong { display: block; }
+.readonly-field span { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.readonly-field strong { margin-top: var(--space-1); }
+.personal-form__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.review-section { margin-bottom: var(--space-5); }
+.review-section h2 { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-size-l); }
+.review-section h2 span { padding: 1px var(--space-2); color: var(--color-text-inverse); font-size: var(--font-size-xs); background: var(--color-danger); border-radius: var(--radius-pill); }
+.review-card { margin-top: var(--space-2); }
+.review-card :deep(.card__body) { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.review-card strong, .review-card small { display: block; }
+.review-card small { margin-top: var(--space-1); color: var(--color-text-tertiary); }
+.review-card__actions { display: flex; gap: var(--space-2); }
 .student-filters { margin-bottom: var(--space-5); }
 .student-filters form { display: grid; grid-template-columns: minmax(16rem, 2fr) minmax(10rem, 1fr) auto; gap: var(--space-3); align-items: end; }
 .student-filters label { display: flex; flex-direction: column; gap: var(--space-2); color: var(--color-text-secondary); font-size: var(--font-size-s); font-weight: var(--font-weight-medium); }
@@ -234,5 +321,6 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .detail-body dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .detail-body dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); }
 .student-detail footer { justify-content: flex-end; border-top: 1px solid var(--color-border-subtle); border-bottom: 0; }
-@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid, .edit-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .personal-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767px) { .student-filters form, .detail-body dl, .personal-grid, .edit-grid, .personal-form { grid-template-columns: 1fr; } .personal-hero { align-items: flex-start; flex-wrap: wrap; } .personal-edit { width: 100%; margin-left: 0; } .review-card :deep(.card__body) { align-items: stretch; flex-direction: column; } }
 </style>
