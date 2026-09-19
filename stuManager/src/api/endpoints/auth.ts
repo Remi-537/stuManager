@@ -69,6 +69,7 @@ async function loginOnce(payload: LoginPayload): Promise<CtxUser> {
     data: {
       username: payload.username,
       password: encryptedPassword,
+      rememberMe: payload.rememberMe ?? false,
       keyId: credential.keyId,
       nonce: credential.nonce,
     },

@@ -31,4 +31,7 @@ public class SysUserLogin {
 
     /** 一次性登录凭证（取凭证接口返回的 nonce）；缺失/过期/已用过都会被判为凭证失效 */
     private String nonce;
+
+    /** 是否记住我：true 写持久 Cookie，false 写浏览器会话 Cookie。 */
+    private Boolean rememberMe;
 }

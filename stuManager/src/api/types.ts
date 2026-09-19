@@ -128,6 +128,7 @@ export interface FileUploadVO {
 export interface LoginPayload {
   username: string
   password: string
+  rememberMe?: boolean
 }
 
 /** 登录前获取的一次性加密凭证。 */

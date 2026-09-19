@@ -106,7 +106,7 @@ async function onSubmit(): Promise<void> {
 
   await guard(async () => {
     try {
-      await userStore.login({ username: username.value.trim(), password: password.value })
+      await userStore.login({ username: username.value.trim(), password: password.value, rememberMe: remember.value })
       persistRemembered(remember.value ? username.value.trim() : '')
       const target = sanitizeRedirect(route.query.redirect) ?? '/dashboard'
       await router.replace(target)

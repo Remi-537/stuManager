@@ -1,6 +1,7 @@
 package com.kk.stumanager.modules.system.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
+import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
@@ -234,7 +235,9 @@ public class SysUserServiceImpl implements SysUserService {
         if (user.getStatus() != null && user.getStatus() != 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已停用");
         }
-        StpUtil.login(user.getId());
+        // Sa-Token 官方“记住我”模式：持久 Cookie 可跨浏览器重启保留，会话 Cookie 关闭浏览器即失效。
+        StpUtil.login(user.getId(), SaLoginParameter.create()
+                .setIsLastingCookie(Boolean.TRUE.equals(dto.getRememberMe())));
         // 整改 C-01：返回已认证实体。绝不能让调用方再按 username 回查——
         // 用学号/工号登录时 username 列并不等于入参，回查必为 null。
         return user;
