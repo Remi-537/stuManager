@@ -92,7 +92,7 @@ onMounted(load)
       <div v-else class="table-wrap">
         <table>
           <thead><tr><th>学生</th><th>性别</th><th>学院 / 专业</th><th>班级</th><th>学籍状态</th><th>住宿</th><th>操作</th></tr></thead>
-          <tbody><tr v-for="row in rows" :key="row.id"><td><div class="student-cell"><span class="student-avatar"><img v-if="row.avatarUrl" :src="row.avatarUrl" alt="" /><AppIcon v-else name="account" :size="18" /></span><span><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></span></div></td><td>{{ genderText(row.gender) }}</td><td>{{ row.collegeName || '—' }}<small>{{ row.majorName || '—' }}</small></td><td>{{ row.className || '未分班' }}</td><td><span class="status-chip">{{ statusText(row.status) }}</span></td><td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td><td><AppButton size="s" @click="openDetail(row)">查看详情</AppButton></td></tr></tbody>
+          <tbody><tr v-for="row in rows" :key="row.id"><td><div class="student-cell"><span><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></span></div></td><td>{{ genderText(row.gender) }}</td><td>{{ row.collegeName || '—' }}<small>{{ row.majorName || '—' }}</small></td><td>{{ row.className || '未分班' }}</td><td><span class="status-chip">{{ statusText(row.status) }}</span></td><td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td><td><AppButton size="s" @click="openDetail(row)">查看详情</AppButton></td></tr></tbody>
         </table>
       </div>
       <AppPagination v-if="!isStudent && total" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total" :disabled="loading" @update:page-num="load" @update:page-size="load" />
@@ -125,7 +125,7 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .student-detail header, .student-detail footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
 .student-detail header > button { color: var(--color-text-secondary); background: transparent; border: 0; font-size: var(--font-size-2xl); }
 .detail-identity { display: flex; align-items: center; gap: var(--space-3); }
-.detail-avatar { width: 54px; height: 54px; }
+.detail-avatar { width: 72px; height: 96px; border-radius: var(--radius-s); }
 .detail-identity h2, .detail-identity p { margin: 0; }
 .detail-identity p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-s); }
 .detail-body { padding: var(--space-5); }

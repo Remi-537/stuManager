@@ -127,7 +127,7 @@ async function onAvatarSelected(event: Event): Promise<void> {
   input.value = ''
   if (!file) return
   if (!file.type.startsWith('image/')) {
-    toast.warning('头像只能上传图片文件')
+    toast.warning('个人照只能上传图片文件')
     return
   }
   if (file.size > 5 * 1024 * 1024) {
@@ -158,8 +158,7 @@ async function onAvatarSelected(event: Event): Promise<void> {
       @keydown="onTriggerKeydown"
     >
       <span class="user-menu__avatar" aria-hidden="true">
-        <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="" />
-        <AppIcon v-else name="account" :size="18" />
+        <AppIcon name="account" :size="18" />
       </span>
       <span class="user-menu__name">{{ userStore.displayName }}</span>
       <AppIcon name="chevronDown" :size="16" />
@@ -204,13 +203,13 @@ async function onAvatarSelected(event: Event): Promise<void> {
       <h2 id="profile-title" class="profile__title">我的资料</h2>
       <div class="profile__avatar-block">
         <div class="profile__avatar">
-          <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="当前头像" />
+          <img v-if="userStore.user?.avatarUrl" :src="userStore.user.avatarUrl" alt="当前个人照" />
           <AppIcon v-else name="account" :size="30" />
         </div>
         <div>
-          <AppButton size="s" :loading="avatarUploading" @click="avatarInputRef?.click()">上传头像</AppButton>
+          <AppButton size="s" :loading="avatarUploading" @click="avatarInputRef?.click()">上传个人照</AppButton>
           <input ref="avatarInputRef" class="visually-hidden" type="file" accept="image/jpeg,image/png,image/gif" @change="onAvatarSelected">
-          <p>支持 JPG、PNG、GIF，大小不超过 5MB。</p>
+          <p>建议上传竖版 3 寸人像照，支持 JPG、PNG、GIF，大小不超过 5MB。</p>
         </div>
       </div>
       <dl class="profile__list">
@@ -292,8 +291,7 @@ async function onAvatarSelected(event: Event): Promise<void> {
   border-radius: var(--radius-pill);
 }
 
-.user-menu__avatar img,
-.profile__avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.profile__avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .user-menu__name {
   max-width: 8em;
@@ -376,7 +374,7 @@ async function onAvatarSelected(event: Event): Promise<void> {
 }
 
 .profile__avatar-block { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
-.profile__avatar { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border-radius: var(--radius-pill); overflow: hidden; }
+.profile__avatar { display: flex; align-items: center; justify-content: center; width: 72px; height: 96px; flex: none; color: var(--color-brand); background: var(--color-brand-weak); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); overflow: hidden; }
 .profile__avatar-block p { margin: var(--space-1) 0 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 
 .profile__list {
