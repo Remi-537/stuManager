@@ -65,6 +65,18 @@ const form = reactive({
   collegeId: '',
   phone: '',
   email: '',
+  gender: '0',
+  birthDate: '',
+  idCard: '',
+  department: '',
+  jobTitle: '',
+  hireDate: '',
+  education: '',
+  specialty: '',
+  officeLocation: '',
+  address: '',
+  emergencyContact: '',
+  emergencyPhone: '',
   status: '0',
 })
 
@@ -108,7 +120,7 @@ function resetFilters(): void {
 
 function resetForm(): void {
   Object.assign(form, {
-    userNo: '', username: '', password: '', realName: '', roleCode: 'counselor', collegeId: '', phone: '', email: '', status: '0',
+    userNo: '', username: '', password: '', realName: '', roleCode: 'counselor', collegeId: '', phone: '', email: '', gender: '0', birthDate: '', idCard: '', department: '', jobTitle: '', hireDate: '', education: '', specialty: '', officeLocation: '', address: '', emergencyContact: '', emergencyPhone: '', status: '0',
   })
   formError.value = ''
 }
@@ -133,6 +145,18 @@ async function openEdit(row: TeacherVO): Promise<void> {
       collegeId: detail.collegeId == null ? '' : String(detail.collegeId),
       phone: detail.phone ?? '',
       email: detail.email ?? '',
+      gender: String(detail.gender ?? 0),
+      birthDate: detail.birthDate ?? '',
+      idCard: detail.idCard ?? '',
+      department: detail.department ?? '',
+      jobTitle: detail.jobTitle ?? '',
+      hireDate: detail.hireDate ?? '',
+      education: detail.education ?? '',
+      specialty: detail.specialty ?? '',
+      officeLocation: detail.officeLocation ?? '',
+      address: detail.address ?? '',
+      emergencyContact: detail.emergencyContact ?? '',
+      emergencyPhone: detail.emergencyPhone ?? '',
       status: String(detail.status ?? 0),
     })
     dialog.value?.showModal()
@@ -167,7 +191,7 @@ function buildFormPayload(): TeacherForm | null {
   formError.value = ''
   if (!isManager.value) return { phone: form.phone.trim(), email }
   return {
-    ...(editingId.value ? {} : { userNo: form.userNo.trim() }),
+    userNo: form.userNo.trim(),
     username: form.username.trim(),
     password: form.password || undefined,
     realName: form.realName.trim(),
@@ -175,8 +199,39 @@ function buildFormPayload(): TeacherForm | null {
     collegeId: form.collegeId ? Number(form.collegeId) : null,
     phone: form.phone.trim(),
     email,
+    gender: Number(form.gender),
+    birthDate: form.birthDate || null,
+    idCard: form.idCard.trim(),
+    department: form.department.trim(),
+    jobTitle: form.jobTitle.trim(),
+    hireDate: form.hireDate || null,
+    education: form.education.trim(),
+    specialty: form.specialty.trim(),
+    officeLocation: form.officeLocation.trim(),
+    address: form.address.trim(),
+    emergencyContact: form.emergencyContact.trim(),
+    emergencyPhone: form.emergencyPhone.trim(),
     status: Number(form.status),
   }
+}
+
+function genderText(value: number | null): string {
+  return value === 1 ? '男' : value === 2 ? '女' : '未知'
+}
+
+function teacherDetails(row: TeacherVO): Array<{ label: string; value: string }> {
+  return [
+    { label: '登录账号', value: row.username || '—' }, { label: '工号', value: row.userNo || '—' },
+    { label: '教师角色', value: row.roleText || '—' }, { label: '归属学院', value: row.collegeName || '未分配' },
+    { label: '性别', value: genderText(row.gender) }, { label: '出生日期', value: row.birthDate || '—' },
+    { label: '身份证号', value: row.idCard || '—' }, { label: '系部 / 教研室', value: row.department || '—' },
+    { label: '职称', value: row.jobTitle || '—' }, { label: '入职日期', value: row.hireDate || '—' },
+    { label: '最高学历', value: row.education || '—' }, { label: '专业方向', value: row.specialty || '—' },
+    { label: '联系电话', value: row.phone || '—' }, { label: '邮箱', value: row.email || '—' },
+    { label: '办公地点', value: row.officeLocation || '—' }, { label: '通讯地址', value: row.address || '—' },
+    { label: '紧急联系人', value: row.emergencyContact || '—' }, { label: '紧急联系电话', value: row.emergencyPhone || '—' },
+    { label: '账号状态', value: row.statusText }, { label: '创建时间', value: formatDateTime(row.createTime) },
+  ]
 }
 
 async function save(): Promise<void> {
@@ -319,8 +374,9 @@ onMounted(async () => {
     <AppCard v-else-if="rows[0]" class="teacher-personal" divided>
       <template #title>我的教师档案</template>
       <template #description>查看完整个人信息，头像可在右上角个人资料中上传。</template>
+      <template v-if="userStore.hasPerm('system:teacher:update')" #actions><AppButton @click="openEdit(rows[0])">编辑联系方式</AppButton></template>
       <div class="teacher-detail__hero teacher-detail__hero--personal"><div class="teacher-detail__photo teacher-detail__photo--personal"><img v-if="personalAvatarUrl" :src="personalAvatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="42" /></div><div><h3>{{ rows[0].realName }}</h3><p>{{ rows[0].userNo }} · {{ rows[0].roleText || '—' }}</p></div></div>
-      <dl class="teacher-detail__grid"><div><dt>登录账号</dt><dd>{{ rows[0].username }}</dd></div><div><dt>归属学院</dt><dd>{{ rows[0].collegeName || '未分配' }}</dd></div><div><dt>联系电话</dt><dd>{{ rows[0].phone || '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ rows[0].email || '—' }}</dd></div><div><dt>状态</dt><dd>{{ rows[0].statusText }}</dd></div><div><dt>创建时间</dt><dd>{{ formatDateTime(rows[0].createTime) }}</dd></div></dl>
+      <dl class="teacher-detail__grid"><div v-for="item in teacherDetails(rows[0])" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl>
     </AppCard>
 
     <dialog ref="dialog" class="teacher-dialog" @close="formError = ''">
@@ -337,6 +393,18 @@ onMounted(async () => {
             <label v-if="isManager" class="select-field"><span>归属学院</span><select v-model="form.collegeId"><option value="">未分配</option><option v-for="item in colleges" :key="item.id" :value="String(item.id)">{{ item.collegeName }}</option></select></label>
             <AppInput v-model="form.phone" label="联系电话" type="tel" :maxlength="20" hint="已脱敏的号码保持不变；输入新号码可更新" />
             <AppInput v-model="form.email" label="邮箱" type="email" :maxlength="100" />
+            <label v-if="isManager" class="select-field"><span>性别</span><select v-model="form.gender"><option value="0">未知</option><option value="1">男</option><option value="2">女</option></select></label>
+            <AppInput v-if="isManager" v-model="form.birthDate" label="出生日期" placeholder="yyyy-MM-dd" />
+            <AppInput v-if="isManager" v-model="form.idCard" label="身份证号" :maxlength="18" />
+            <AppInput v-if="isManager" v-model="form.department" label="系部 / 教研室" :maxlength="100" />
+            <AppInput v-if="isManager" v-model="form.jobTitle" label="职称" :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.hireDate" label="入职日期" placeholder="yyyy-MM-dd" />
+            <AppInput v-if="isManager" v-model="form.education" label="最高学历" :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.specialty" label="专业方向" :maxlength="100" />
+            <AppInput v-if="isManager" v-model="form.officeLocation" label="办公地点" :maxlength="100" />
+            <AppInput v-if="isManager" v-model="form.address" label="通讯地址" :maxlength="200" />
+            <AppInput v-if="isManager" v-model="form.emergencyContact" label="紧急联系人" :maxlength="50" />
+            <AppInput v-if="isManager" v-model="form.emergencyPhone" label="紧急联系电话" :maxlength="20" />
             <label v-if="isManager" class="select-field"><span>账号状态</span><select v-model="form.status"><option value="0">正常</option><option value="1">停用</option></select></label>
           </div>
         </div>
@@ -345,7 +413,7 @@ onMounted(async () => {
     </dialog>
 
     <dialog ref="detailDialog" class="teacher-dialog" @close="detailRow = null">
-      <template v-if="detailRow"><header><div><h2>教师详细信息</h2><p>查看教师档案，不展示密码等敏感凭据。</p></div><button type="button" aria-label="关闭" @click="detailDialog?.close()">×</button></header><div class="teacher-dialog__body"><div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="detailRow.avatarUrl" :src="detailRow.avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ detailRow.realName }}</h3><p>{{ detailRow.userNo }} · {{ detailRow.roleText || '—' }}</p></div></div><dl class="teacher-detail__grid"><div><dt>登录账号</dt><dd>{{ detailRow.username }}</dd></div><div><dt>归属学院</dt><dd>{{ detailRow.collegeName || '未分配' }}</dd></div><div><dt>联系电话</dt><dd>{{ detailRow.phone || '—' }}</dd></div><div><dt>邮箱</dt><dd>{{ detailRow.email || '—' }}</dd></div><div><dt>状态</dt><dd>{{ detailRow.statusText }}</dd></div><div><dt>创建时间</dt><dd>{{ formatDateTime(detailRow.createTime) }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailDialog?.close()">关闭</AppButton></footer></template>
+      <template v-if="detailRow"><header><div><h2>教师完整档案</h2><p>查看基础、人事、工作与联系方式，不展示密码等敏感凭据。</p></div><button type="button" aria-label="关闭" @click="detailDialog?.close()">×</button></header><div class="teacher-dialog__body"><div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="detailRow.avatarUrl" :src="detailRow.avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ detailRow.realName }}</h3><p>{{ detailRow.userNo }} · {{ detailRow.roleText || '—' }}</p></div></div><dl class="teacher-detail__grid"><div v-for="item in teacherDetails(detailRow)" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailDialog?.close()">关闭</AppButton></footer></template>
     </dialog>
   </div>
 </template>

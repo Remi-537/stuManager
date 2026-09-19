@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.student.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.student.dto.StuProfileChangeSubmit;
 import com.kk.stumanager.modules.student.dto.StuProfileReview;
 import com.kk.stumanager.modules.student.entity.StuProfileChange;
@@ -70,8 +71,8 @@ public class StuProfileServiceImpl implements StuProfileService {
         change.setName(dto.getName().trim());
         change.setGender(dto.getGender());
         change.setBirthDate(dto.getBirthDate());
-        change.setIdCard(blankToNull(dto.getIdCard()));
-        change.setPhone(blankToNull(dto.getPhone()));
+        change.setIdCard(MaskUtils.isMasked(dto.getIdCard()) ? student.getIdCard() : blankToNull(dto.getIdCard()));
+        change.setPhone(MaskUtils.isMasked(dto.getPhone()) ? student.getPhone() : blankToNull(dto.getPhone()));
         change.setEmail(blankToNull(dto.getEmail()));
         change.setNativePlace(blankToNull(dto.getNativePlace()));
         change.setFormerName(blankToNull(dto.getFormerName()));
@@ -157,7 +158,11 @@ public class StuProfileServiceImpl implements StuProfileService {
     }
 
     private StuProfileChangeVO fillText(StuProfileChangeVO vo) {
-        if (vo != null) vo.setStatusText(switch (vo.getStatus()) { case 1 -> "已通过"; case 2 -> "已驳回"; default -> "待审核"; });
+        if (vo != null) {
+            vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
+            vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
+            vo.setStatusText(switch (vo.getStatus()) { case 1 -> "已通过"; case 2 -> "已驳回"; default -> "待审核"; });
+        }
         return vo;
     }
 

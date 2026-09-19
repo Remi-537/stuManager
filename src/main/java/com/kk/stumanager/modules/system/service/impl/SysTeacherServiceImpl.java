@@ -9,6 +9,7 @@ import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.student.entity.EduCollege;
 import com.kk.stumanager.modules.student.service.EduCollegeService;
 import com.kk.stumanager.modules.system.dto.SysUserCreate;
+import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.dto.TeacherCreate;
 import com.kk.stumanager.modules.system.dto.TeacherImport;
 import com.kk.stumanager.modules.system.dto.TeacherImportResult;
@@ -131,6 +132,9 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         create.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         Long userId = sysUserService.create(create);
 
+        SysUserUpdate profile = teacherProfile(dto);
+        sysUserService.update(userId, profile);
+
         rebindTeacherRole(userId, roleCode);
         return userId;
     }
@@ -157,11 +161,12 @@ public class SysTeacherServiceImpl implements SysTeacherService {
             return;
         }
 
-        if (dto.getUsername() != null || dto.getPassword() != null) {
+        if (dto.getUsername() != null || dto.getPassword() != null || dto.getUserNo() != null) {
             if (!manager) throw new BusinessException(ErrorCode.FORBIDDEN, "教师本人不能修改账号或密码");
             com.kk.stumanager.modules.system.dto.SysUserUpdate account = new com.kk.stumanager.modules.system.dto.SysUserUpdate();
             account.setUsername(dto.getUsername());
             account.setPassword(dto.getPassword());
+            account.setUserNo(dto.getUserNo());
             sysUserService.update(id, account);
         }
 
@@ -180,11 +185,44 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         enforceTargetCollege(targetCollegeId);
         user.setCollegeId(targetCollegeId);
         applyPhoneAndEmail(user, dto);
+        applyTeacherProfile(user, dto);
         sysUserMapper.update(user);
 
         if (dto.getRoleCode() != null && !dto.getRoleCode().isBlank()) {
             rebindTeacherRole(id, targetRole);
         }
+    }
+
+    private SysUserUpdate teacherProfile(TeacherCreate dto) {
+        SysUserUpdate profile = new SysUserUpdate();
+        profile.setGender(dto.getGender());
+        profile.setBirthDate(dto.getBirthDate());
+        profile.setIdCard(blankToNull(dto.getIdCard()));
+        profile.setDepartment(blankToNull(dto.getDepartment()));
+        profile.setJobTitle(blankToNull(dto.getJobTitle()));
+        profile.setHireDate(dto.getHireDate());
+        profile.setEducation(blankToNull(dto.getEducation()));
+        profile.setSpecialty(blankToNull(dto.getSpecialty()));
+        profile.setOfficeLocation(blankToNull(dto.getOfficeLocation()));
+        profile.setAddress(blankToNull(dto.getAddress()));
+        profile.setEmergencyContact(blankToNull(dto.getEmergencyContact()));
+        profile.setEmergencyPhone(blankToNull(dto.getEmergencyPhone()));
+        return profile;
+    }
+
+    private void applyTeacherProfile(SysUser user, TeacherUpdate dto) {
+        if (dto.getGender() != null) user.setGender(dto.getGender());
+        if (dto.getBirthDate() != null) user.setBirthDate(dto.getBirthDate());
+        if (dto.getIdCard() != null && !MaskUtils.isMasked(dto.getIdCard())) user.setIdCard(dto.getIdCard().trim());
+        if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment().trim());
+        if (dto.getJobTitle() != null) user.setJobTitle(dto.getJobTitle().trim());
+        if (dto.getHireDate() != null) user.setHireDate(dto.getHireDate());
+        if (dto.getEducation() != null) user.setEducation(dto.getEducation().trim());
+        if (dto.getSpecialty() != null) user.setSpecialty(dto.getSpecialty().trim());
+        if (dto.getOfficeLocation() != null) user.setOfficeLocation(dto.getOfficeLocation().trim());
+        if (dto.getAddress() != null) user.setAddress(dto.getAddress().trim());
+        if (dto.getEmergencyContact() != null) user.setEmergencyContact(dto.getEmergencyContact().trim());
+        if (dto.getEmergencyPhone() != null && !MaskUtils.isMasked(dto.getEmergencyPhone())) user.setEmergencyPhone(dto.getEmergencyPhone().trim());
     }
 
     @Override

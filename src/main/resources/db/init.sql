@@ -58,6 +58,18 @@ CREATE TABLE IF NOT EXISTS sys_user (
     phone       VARCHAR(20)  DEFAULT NULL            COMMENT '联系电话',
     email       VARCHAR(100) DEFAULT NULL            COMMENT '邮箱',
     avatar_url  VARCHAR(500) DEFAULT NULL            COMMENT '个人照片访问地址',
+    gender      TINYINT      DEFAULT 0               COMMENT '教师性别：0未知 1男 2女',
+    birth_date  DATE         DEFAULT NULL            COMMENT '教师出生日期',
+    id_card     VARCHAR(18)  DEFAULT NULL            COMMENT '教师身份证号',
+    department  VARCHAR(100) DEFAULT NULL            COMMENT '所属系部或教研室',
+    job_title   VARCHAR(50)  DEFAULT NULL            COMMENT '职称',
+    hire_date   DATE         DEFAULT NULL            COMMENT '入职日期',
+    education   VARCHAR(50)  DEFAULT NULL            COMMENT '最高学历',
+    specialty   VARCHAR(100) DEFAULT NULL            COMMENT '专业方向',
+    office_location VARCHAR(100) DEFAULT NULL         COMMENT '办公地点',
+    address     VARCHAR(200) DEFAULT NULL             COMMENT '通讯地址',
+    emergency_contact VARCHAR(50) DEFAULT NULL        COMMENT '紧急联系人',
+    emergency_phone VARCHAR(20) DEFAULT NULL          COMMENT '紧急联系电话',
     status      TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0正常 1停用',
     deleted     TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除（软删进回收站，不可登录）',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -247,6 +259,30 @@ CREATE TABLE IF NOT EXISTS stu_student (
     id_card       VARCHAR(18) DEFAULT NULL            COMMENT '身份证号（接口输出脱敏）',
     phone         VARCHAR(20) DEFAULT NULL            COMMENT '联系电话',
     native_place  VARCHAR(100) DEFAULT NULL           COMMENT '籍贯',
+    former_name VARCHAR(50) DEFAULT NULL,
+    english_name VARCHAR(100) DEFAULT NULL,
+    nationality VARCHAR(30) DEFAULT NULL,
+    political_status VARCHAR(50) DEFAULT NULL,
+    political_join_date DATE DEFAULT NULL,
+    household_address VARCHAR(200) DEFAULT NULL,
+    blood_type VARCHAR(10) DEFAULT NULL,
+    student_category VARCHAR(50) DEFAULT NULL,
+    enrollment_date DATE DEFAULT NULL,
+    education_level VARCHAR(30) DEFAULT NULL,
+    study_length VARCHAR(20) DEFAULT NULL,
+    enrollment_type VARCHAR(50) DEFAULT NULL,
+    contact_address VARCHAR(200) DEFAULT NULL,
+    home_phone VARCHAR(20) DEFAULT NULL,
+    postal_code VARCHAR(10) DEFAULT NULL,
+    qq VARCHAR(20) DEFAULT NULL,
+    marital_status VARCHAR(20) DEFAULT NULL,
+    height_cm DECIMAL(5,2) DEFAULT NULL,
+    weight_kg DECIMAL(5,2) DEFAULT NULL,
+    health_status VARCHAR(50) DEFAULT NULL,
+    religion VARCHAR(50) DEFAULT NULL,
+    source_province VARCHAR(50) DEFAULT NULL,
+    high_school VARCHAR(100) DEFAULT NULL,
+    candidate_no VARCHAR(50) DEFAULT NULL,
     class_id      BIGINT      DEFAULT NULL            COMMENT '所在班级（→edu_class.id；NULL=未分班）',
     enroll_year   VARCHAR(10) DEFAULT NULL            COMMENT '入学年份，如 2024',
     status        TINYINT     NOT NULL DEFAULT 0      COMMENT '学籍状态：0在读 1休学 2退学 3毕业 4入伍保留学籍',
@@ -259,6 +295,35 @@ CREATE TABLE IF NOT EXISTS stu_student (
     KEY idx_class (class_id),
     KEY idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生档案表';
+
+-- 学生个人信息变更申请：正式档案在辅导员审核通过前保持不变。
+CREATE TABLE IF NOT EXISTS stu_profile_change (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    student_id BIGINT NOT NULL COMMENT '学生档案ID',
+    name VARCHAR(50) DEFAULT NULL, gender TINYINT DEFAULT NULL, birth_date DATE DEFAULT NULL,
+    id_card VARCHAR(18) DEFAULT NULL, phone VARCHAR(20) DEFAULT NULL, email VARCHAR(100) DEFAULT NULL,
+    native_place VARCHAR(100) DEFAULT NULL, former_name VARCHAR(50) DEFAULT NULL,
+    english_name VARCHAR(100) DEFAULT NULL, nationality VARCHAR(30) DEFAULT NULL,
+    political_status VARCHAR(50) DEFAULT NULL, political_join_date DATE DEFAULT NULL,
+    household_address VARCHAR(200) DEFAULT NULL, blood_type VARCHAR(10) DEFAULT NULL,
+    student_category VARCHAR(50) DEFAULT NULL, enrollment_date DATE DEFAULT NULL,
+    education_level VARCHAR(30) DEFAULT NULL, study_length VARCHAR(20) DEFAULT NULL,
+    enrollment_type VARCHAR(50) DEFAULT NULL, contact_address VARCHAR(200) DEFAULT NULL,
+    home_phone VARCHAR(20) DEFAULT NULL, postal_code VARCHAR(10) DEFAULT NULL, qq VARCHAR(20) DEFAULT NULL,
+    marital_status VARCHAR(20) DEFAULT NULL, height_cm DECIMAL(5,2) DEFAULT NULL,
+    weight_kg DECIMAL(5,2) DEFAULT NULL, health_status VARCHAR(50) DEFAULT NULL,
+    religion VARCHAR(50) DEFAULT NULL, source_province VARCHAR(50) DEFAULT NULL,
+    high_school VARCHAR(100) DEFAULT NULL, candidate_no VARCHAR(50) DEFAULT NULL,
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '0待审核 1已通过 2已驳回',
+    reviewer_id BIGINT DEFAULT NULL, review_remark VARCHAR(255) DEFAULT NULL,
+    submit_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, review_time DATETIME DEFAULT NULL,
+    KEY idx_profile_change_student (student_id, status),
+    KEY idx_profile_change_status (status, submit_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生个人信息变更申请';
+
+INSERT INTO sys_config (config_key, config_value, remark)
+SELECT 'student.profile.edit.enabled', 'false', '是否允许学生提交个人信息变更申请'
+WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'student.profile.edit.enabled');
 
 -- ----------------------------------------------------------------------------
 -- 模块四：请假管理（状态机 + 审批留痕）

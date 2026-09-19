@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import java.time.LocalDate;
 
 /**
  * 管理员编辑用户入参。
@@ -53,6 +54,20 @@ public class SysUserUpdate {
     /** 头像地址（内部更新字段）。 */
     @Size(max = 500, message = "头像地址过长")
     private String avatarUrl;
+
+    private Integer gender;
+    private LocalDate birthDate;
+    @Size(max = 18, message = "身份证号最长18位")
+    private String idCard;
+    @Size(max = 100) private String department;
+    @Size(max = 50) private String jobTitle;
+    private LocalDate hireDate;
+    @Size(max = 50) private String education;
+    @Size(max = 100) private String specialty;
+    @Size(max = 100) private String officeLocation;
+    @Size(max = 200) private String address;
+    @Size(max = 50) private String emergencyContact;
+    @Size(max = 20) private String emergencyPhone;
 
     /** 状态：0正常 1停用（可空，不传则不修改） */
     @Min(value = 0, message = "状态只能为 0 或 1")

@@ -83,31 +83,24 @@
 
     <!-- 不限删除状态查询（编辑/删除前校验用，返回实体） -->
     <select id="findByIdAny" resultType="StuStudent">
-        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
-               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
-        FROM stu_student WHERE id = #{id}
+        SELECT * FROM stu_student WHERE id = #{id}
     </select>
 
     <!-- 按主键批量查（第 36 课）：把"循环里逐生查档案"的 2N 次往返压成 1 次 -->
     <select id="findByIds" resultType="StuStudent">
-        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
-               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
-        FROM stu_student
+        SELECT * FROM stu_student
         WHERE id IN
         <foreach collection="ids" item="sid" open="(" separator="," close=")">#{sid}</foreach>
     </select>
 
     <!-- 按账号 ID 查档案（学生「本人」数据权限用） -->
     <select id="findByUserId" resultType="StuStudent">
-        SELECT id, user_id, name, gender, birth_date, id_card, phone, native_place,
-               class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time
-        FROM stu_student WHERE user_id = #{userId} AND deleted = 0
+        SELECT * FROM stu_student WHERE user_id = #{userId} AND deleted = 0
     </select>
 
     <!-- 按学号查档案（第 29 课整改 22：综测打分模板导入按学号匹配学生） -->
     <select id="findByStudentNo" resultType="StuStudent">
-        SELECT s.id, s.user_id, s.name, s.gender, s.birth_date, s.id_card, s.phone, s.native_place,
-               s.class_id, s.enroll_year, s.status, s.dorm_building, s.dorm_room, s.deleted, s.create_time
+        SELECT s.*
         FROM stu_student s
         JOIN sys_user u ON u.id = s.user_id
         WHERE u.username = #{studentNo} AND s.deleted = 0
@@ -121,9 +114,17 @@
     <!-- 新增（deleted 恒为 0） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO stu_student (user_id, name, gender, birth_date, id_card, phone, native_place,
-                                 class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time)
+            former_name, english_name, nationality, political_status, political_join_date, household_address,
+            blood_type, student_category, enrollment_date, education_level, study_length, enrollment_type,
+            contact_address, home_phone, postal_code, qq, marital_status, height_cm, weight_kg, health_status,
+            religion, source_province, high_school, candidate_no,
+            class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time)
         VALUES (#{userId}, #{name}, #{gender}, #{birthDate}, #{idCard}, #{phone}, #{nativePlace},
-                #{classId}, #{enrollYear}, #{status}, #{dormBuilding}, #{dormRoom}, 0, #{createTime})
+            #{formerName}, #{englishName}, #{nationality}, #{politicalStatus}, #{politicalJoinDate}, #{householdAddress},
+            #{bloodType}, #{studentCategory}, #{enrollmentDate}, #{educationLevel}, #{studyLength}, #{enrollmentType},
+            #{contactAddress}, #{homePhone}, #{postalCode}, #{qq}, #{maritalStatus}, #{heightCm}, #{weightKg}, #{healthStatus},
+            #{religion}, #{sourceProvince}, #{highSchool}, #{candidateNo},
+            #{classId}, #{enrollYear}, #{status}, #{dormBuilding}, #{dormRoom}, 0, #{createTime})
     </insert>
 
     <!-- 编辑：动态 SET 不含 user_id（引用键不可变）；class_id 可改（转班） -->
@@ -136,6 +137,30 @@
             <if test="idCard != null and idCard != ''">id_card = #{idCard},</if>
             <if test="phone != null and phone != ''">phone = #{phone},</if>
             <if test="nativePlace != null and nativePlace != ''">native_place = #{nativePlace},</if>
+            <if test="formerName != null">former_name = #{formerName},</if>
+            <if test="englishName != null">english_name = #{englishName},</if>
+            <if test="nationality != null">nationality = #{nationality},</if>
+            <if test="politicalStatus != null">political_status = #{politicalStatus},</if>
+            <if test="politicalJoinDate != null">political_join_date = #{politicalJoinDate},</if>
+            <if test="householdAddress != null">household_address = #{householdAddress},</if>
+            <if test="bloodType != null">blood_type = #{bloodType},</if>
+            <if test="studentCategory != null">student_category = #{studentCategory},</if>
+            <if test="enrollmentDate != null">enrollment_date = #{enrollmentDate},</if>
+            <if test="educationLevel != null">education_level = #{educationLevel},</if>
+            <if test="studyLength != null">study_length = #{studyLength},</if>
+            <if test="enrollmentType != null">enrollment_type = #{enrollmentType},</if>
+            <if test="contactAddress != null">contact_address = #{contactAddress},</if>
+            <if test="homePhone != null">home_phone = #{homePhone},</if>
+            <if test="postalCode != null">postal_code = #{postalCode},</if>
+            <if test="qq != null">qq = #{qq},</if>
+            <if test="maritalStatus != null">marital_status = #{maritalStatus},</if>
+            <if test="heightCm != null">height_cm = #{heightCm},</if>
+            <if test="weightKg != null">weight_kg = #{weightKg},</if>
+            <if test="healthStatus != null">health_status = #{healthStatus},</if>
+            <if test="religion != null">religion = #{religion},</if>
+            <if test="sourceProvince != null">source_province = #{sourceProvince},</if>
+            <if test="highSchool != null">high_school = #{highSchool},</if>
+            <if test="candidateNo != null">candidate_no = #{candidateNo},</if>
             <if test="classId != null">class_id = #{classId},</if>
             <if test="enrollYear != null and enrollYear != ''">enroll_year = #{enrollYear},</if>
             <if test="status != null">status = #{status},</if>

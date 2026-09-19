@@ -69,6 +69,18 @@ export function fetchStudent(id: number): Promise<StudentVO> {
   return http.get<StudentVO>(`/student/${id}`)
 }
 
+export interface ClassOption {
+  id: number
+  className: string
+  grade: string
+  collegeName: string | null
+  majorName: string | null
+}
+
+export function fetchClassOptions(): Promise<ClassOption[]> {
+  return http.get<ClassOption[]>('/edu/class/options', { silent: true })
+}
+
 export function updateStudent(id: number, data: Record<string, unknown>): Promise<null> {
   return http.put<null>(`/student/${id}`, { data })
 }

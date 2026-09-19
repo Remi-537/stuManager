@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -223,6 +224,33 @@ class StuStudentServiceTest {
 
         // 明文原值必须还在，不能被 "138****5678" 覆盖
         assertThat(stuStudentService.findByIdAny(sid).getPhone()).isEqualTo("13800005678");
+    }
+
+    @Test
+    @DisplayName("编辑-完整学生档案字段均可保存")
+    void update_shouldPersistCompleteProfile() {
+        StuStudentCreate create = dto(uniqueNo());
+        Long sid = stuStudentService.create(create);
+        StuStudentCreate update = dto(create.getStudentNo());
+        update.setFormerName("曾用名");
+        update.setNationality("汉族");
+        update.setPoliticalStatus("共青团员");
+        update.setEnrollmentDate(LocalDate.of(2025, 9, 1));
+        update.setEducationLevel("本科");
+        update.setContactAddress("测试通讯地址");
+        update.setHealthStatus("健康");
+        update.setHighSchool("测试中学");
+        update.setEmail("student@example.com");
+
+        stuStudentService.update(sid, update);
+        StuStudentVO result = stuStudentService.findById(sid);
+        assertThat(result.getFormerName()).isEqualTo("曾用名");
+        assertThat(result.getNationality()).isEqualTo("汉族");
+        assertThat(result.getPoliticalStatus()).isEqualTo("共青团员");
+        assertThat(result.getEnrollmentDate()).isEqualTo(LocalDate.of(2025, 9, 1));
+        assertThat(result.getContactAddress()).isEqualTo("测试通讯地址");
+        assertThat(result.getHighSchool()).isEqualTo("测试中学");
+        assertThat(result.getEmail()).isEqualTo("student@example.com");
     }
 
     // ===== 数据权限第一版 =====

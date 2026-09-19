@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.system.entity;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /**
  * 用户实体类：与 sys_user 表一一对应。
@@ -42,6 +43,31 @@ public class SysUser {
 
     /** 头像访问地址（文件服务返回的地址）。 */
     private String avatarUrl;
+
+    /** 教师性别：0未知、1男、2女。 */
+    private Integer gender;
+    /** 教师出生日期。 */
+    private LocalDate birthDate;
+    /** 教师身份证号，接口出参统一脱敏。 */
+    private String idCard;
+    /** 所属系部或教研室。 */
+    private String department;
+    /** 职称。 */
+    private String jobTitle;
+    /** 入职日期。 */
+    private LocalDate hireDate;
+    /** 最高学历。 */
+    private String education;
+    /** 专业方向。 */
+    private String specialty;
+    /** 办公地点。 */
+    private String officeLocation;
+    /** 通讯地址。 */
+    private String address;
+    /** 紧急联系人。 */
+    private String emergencyContact;
+    /** 紧急联系电话。 */
+    private String emergencyPhone;
 
     /** 状态：0正常 1停用 */
     private Integer status;

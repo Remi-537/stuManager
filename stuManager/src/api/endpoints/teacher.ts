@@ -14,6 +14,18 @@ export interface TeacherVO {
   collegeName: string | null
   phone: string | null
   email: string | null
+  gender: number | null
+  birthDate: string | null
+  idCard: string | null
+  department: string | null
+  jobTitle: string | null
+  hireDate: string | null
+  education: string | null
+  specialty: string | null
+  officeLocation: string | null
+  address: string | null
+  emergencyContact: string | null
+  emergencyPhone: string | null
   status: number
   statusText: string
   createTime: string | null
@@ -36,6 +48,18 @@ export interface TeacherForm {
   phone?: string
   email?: string
   status?: number
+  gender?: number
+  birthDate?: string | null
+  idCard?: string
+  department?: string
+  jobTitle?: string
+  hireDate?: string | null
+  education?: string
+  specialty?: string
+  officeLocation?: string
+  address?: string
+  emergencyContact?: string
+  emergencyPhone?: string
 }
 
 export interface TeacherImportResult {

@@ -17,6 +17,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -185,6 +186,34 @@ class SysUserServiceTest {
 
         assertThat(sysUserService.findById(id).getAvatarUrl())
                 .isEqualTo("/api-dev/file/view/2026/09/avatar.jpg");
+    }
+
+    @Test
+    @DisplayName("编辑-教师扩展档案字段应写入数据库")
+    void update_shouldPersistTeacherProfile() {
+        String username = "ut_teacher_profile_" + System.currentTimeMillis();
+        SysUserRegister register = new SysUserRegister();
+        register.setUsername(username);
+        register.setPassword("123456");
+        Long id = sysUserService.register(register);
+
+        SysUserUpdate update = new SysUserUpdate();
+        update.setGender(1);
+        update.setBirthDate(LocalDate.of(1985, 6, 15));
+        update.setDepartment("软件工程系");
+        update.setJobTitle("副教授");
+        update.setHireDate(LocalDate.of(2012, 9, 1));
+        update.setEducation("博士研究生");
+        update.setOfficeLocation("信息楼 302");
+        sysUserService.update(id, update);
+
+        SysUser result = sysUserService.findById(id);
+        assertThat(result.getGender()).isEqualTo(1);
+        assertThat(result.getBirthDate()).isEqualTo(LocalDate.of(1985, 6, 15));
+        assertThat(result.getDepartment()).isEqualTo("软件工程系");
+        assertThat(result.getJobTitle()).isEqualTo("副教授");
+        assertThat(result.getEducation()).isEqualTo("博士研究生");
+        assertThat(result.getOfficeLocation()).isEqualTo("信息楼 302");
     }
 
     @Test

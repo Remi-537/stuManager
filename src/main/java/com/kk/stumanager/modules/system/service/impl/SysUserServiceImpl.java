@@ -107,13 +107,31 @@ public class SysUserServiceImpl implements SysUserService {
         }
         if (dto.getRealName() != null) user.setRealName(dto.getRealName());
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
-        if (dto.getUserNo() != null) user.setUserNo(dto.getUserNo());
+        if (dto.getUserNo() != null && !dto.getUserNo().isBlank()
+                && !dto.getUserNo().trim().equals(user.getUserNo())) {
+            if (sysUserMapper.countByUserNo(dto.getUserNo().trim()) > 0) {
+                throw new BusinessException("学号或工号已存在: " + dto.getUserNo().trim());
+            }
+            user.setUserNo(dto.getUserNo().trim());
+        }
         if (dto.getCollegeId() != null) user.setCollegeId(dto.getCollegeId());
         // 手机号：前端编辑表单回显的是脱敏值（138****0001），原样提交回来时必须保持原值，
         // 否则会把脱敏串当真实手机号写库（第 31 课整改 3 的配套防护）
         if (dto.getPhone() != null && !MaskUtils.isMasked(dto.getPhone())) user.setPhone(dto.getPhone());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
         if (dto.getAvatarUrl() != null && !dto.getAvatarUrl().isBlank()) user.setAvatarUrl(dto.getAvatarUrl());
+        if (dto.getGender() != null) user.setGender(dto.getGender());
+        if (dto.getBirthDate() != null) user.setBirthDate(dto.getBirthDate());
+        if (dto.getIdCard() != null && !MaskUtils.isMasked(dto.getIdCard())) user.setIdCard(dto.getIdCard());
+        if (dto.getDepartment() != null) user.setDepartment(dto.getDepartment());
+        if (dto.getJobTitle() != null) user.setJobTitle(dto.getJobTitle());
+        if (dto.getHireDate() != null) user.setHireDate(dto.getHireDate());
+        if (dto.getEducation() != null) user.setEducation(dto.getEducation());
+        if (dto.getSpecialty() != null) user.setSpecialty(dto.getSpecialty());
+        if (dto.getOfficeLocation() != null) user.setOfficeLocation(dto.getOfficeLocation());
+        if (dto.getAddress() != null) user.setAddress(dto.getAddress());
+        if (dto.getEmergencyContact() != null) user.setEmergencyContact(dto.getEmergencyContact());
+        if (dto.getEmergencyPhone() != null && !MaskUtils.isMasked(dto.getEmergencyPhone())) user.setEmergencyPhone(dto.getEmergencyPhone());
         if (dto.getStatus() != null) user.setStatus(dto.getStatus());
         sysUserMapper.update(user);
     }

@@ -157,6 +157,8 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ③ 回填业务编号（学号唯一主权在 sys_user.user_no，档案表不重复存学号——素材 3.3）
         SysUserUpdate upd = new SysUserUpdate();
         upd.setUserNo(dto.getStudentNo());
+        upd.setPhone(dto.getPhone());
+        upd.setEmail(dto.getEmail());
         sysUserService.update(userId, upd);
         // ④ 分配「学生」角色（findAll 后流式过滤 role_code；生产可缓存）
         Long studentRoleId = sysRoleService.findAll().stream()
@@ -198,6 +200,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setIdCard(dto.getIdCard());
         s.setPhone(dto.getPhone());
         s.setNativePlace(dto.getNativePlace());
+        applyExtendedFields(s, dto);
         s.setClassId(dto.getClassId());
         s.setEnrollYear(dto.getEnrollYear());
         s.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
@@ -232,7 +235,11 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudent s = stuStudentMapper.findByIdAny(id);
         SysUserUpdate accountUpdate = new SysUserUpdate();
         accountUpdate.setUsername(dto.getStudentNo());
+        accountUpdate.setUserNo(dto.getStudentNo());
         accountUpdate.setPassword(dto.getPassword());
+        accountUpdate.setRealName(dto.getName());
+        accountUpdate.setPhone(dto.getPhone());
+        accountUpdate.setEmail(dto.getEmail());
         sysUserService.update(s.getUserId(), accountUpdate);
         s.setName(dto.getName());
         s.setGender(dto.getGender());
@@ -245,6 +252,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）
         s.setPhone(MaskUtils.isMasked(dto.getPhone()) ? null : dto.getPhone());
         s.setNativePlace(dto.getNativePlace());
+        applyExtendedFields(s, dto);
         s.setClassId(dto.getClassId());
         s.setEnrollYear(dto.getEnrollYear());
         s.setStatus(dto.getStatus());
@@ -258,6 +266,34 @@ public class StuStudentServiceImpl implements StuStudentService {
             nameUpd.setRealName(dto.getName());
             sysUserService.update(s.getUserId(), nameUpd);
         }
+    }
+
+    /** 将管理员可维护的完整学生档案字段写入实体。 */
+    private void applyExtendedFields(StuStudent student, StuStudentCreate dto) {
+        student.setFormerName(dto.getFormerName());
+        student.setEnglishName(dto.getEnglishName());
+        student.setNationality(dto.getNationality());
+        student.setPoliticalStatus(dto.getPoliticalStatus());
+        student.setPoliticalJoinDate(dto.getPoliticalJoinDate());
+        student.setHouseholdAddress(dto.getHouseholdAddress());
+        student.setBloodType(dto.getBloodType());
+        student.setStudentCategory(dto.getStudentCategory());
+        student.setEnrollmentDate(dto.getEnrollmentDate());
+        student.setEducationLevel(dto.getEducationLevel());
+        student.setStudyLength(dto.getStudyLength());
+        student.setEnrollmentType(dto.getEnrollmentType());
+        student.setContactAddress(dto.getContactAddress());
+        student.setHomePhone(dto.getHomePhone());
+        student.setPostalCode(dto.getPostalCode());
+        student.setQq(dto.getQq());
+        student.setMaritalStatus(dto.getMaritalStatus());
+        student.setHeightCm(dto.getHeightCm());
+        student.setWeightKg(dto.getWeightKg());
+        student.setHealthStatus(dto.getHealthStatus());
+        student.setReligion(dto.getReligion());
+        student.setSourceProvince(dto.getSourceProvince());
+        student.setHighSchool(dto.getHighSchool());
+        student.setCandidateNo(dto.getCandidateNo());
     }
 
     @Override

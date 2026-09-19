@@ -5,7 +5,9 @@
 
     <!-- 公共查询列片段（<sql>+<include> 可被多处复用） -->
     <sql id="userColumns">
-        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, avatar_url, deleted, create_time
+        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, avatar_url,
+        gender, birth_date, id_card, department, job_title, hire_date, education, specialty,
+        office_location, address, emergency_contact, emergency_phone, deleted, create_time
     </sql>
 
     <select id="findAll" resultType="SysUser">
@@ -118,6 +120,18 @@
             <if test="phone != null and phone != ''">phone = #{phone},</if>
             <if test="email != null and email != ''">email = #{email},</if>
             <if test="avatarUrl != null and avatarUrl != ''">avatar_url = #{avatarUrl},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
+            <if test="idCard != null">id_card = #{idCard},</if>
+            <if test="department != null">department = #{department},</if>
+            <if test="jobTitle != null">job_title = #{jobTitle},</if>
+            <if test="hireDate != null">hire_date = #{hireDate},</if>
+            <if test="education != null">education = #{education},</if>
+            <if test="specialty != null">specialty = #{specialty},</if>
+            <if test="officeLocation != null">office_location = #{officeLocation},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="emergencyContact != null">emergency_contact = #{emergencyContact},</if>
+            <if test="emergencyPhone != null">emergency_phone = #{emergencyPhone},</if>
             <if test="status != null">status = #{status},</if>
         </set>
         WHERE id = #{id} AND deleted = 0
@@ -151,6 +165,8 @@
          角色用相关子查询 GROUP_CONCAT 一次带出（编码串 + 中文名），既不会因多角色产生重复行，也不逐行回查。 -->
     <sql id="teacherSelect">
         SELECT u.id, u.username, u.user_no, u.real_name, u.avatar_url, u.college_id, u.phone, u.email,
+               u.gender, u.birth_date, u.id_card, u.department, u.job_title, u.hire_date,
+               u.education, u.specialty, u.office_location, u.address, u.emergency_contact, u.emergency_phone,
                u.status, u.create_time, c.college_name,
                (SELECT GROUP_CONCAT(r.role_code ORDER BY FIELD(r.role_code, 'dean', 'secretary', 'counselor'))
                   FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id

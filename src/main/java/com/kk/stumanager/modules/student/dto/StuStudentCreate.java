@@ -4,9 +4,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Email;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.math.BigDecimal;
 
 /**
  * 学生建档/编辑入参
@@ -51,6 +53,35 @@ public class StuStudentCreate {
     /** 籍贯：可空，最长 100 个字符，如 山东济南 */
     @Size(max = 100, message = "籍贯最长 100 个字符")
     private String nativePlace;
+
+    @Email(message = "邮箱格式不正确")
+    @Size(max = 100, message = "邮箱最长100个字符")
+    private String email;
+
+    @Size(max = 50) private String formerName;
+    @Size(max = 100) private String englishName;
+    @Size(max = 30) private String nationality;
+    @Size(max = 50) private String politicalStatus;
+    private LocalDate politicalJoinDate;
+    @Size(max = 200) private String householdAddress;
+    @Size(max = 10) private String bloodType;
+    @Size(max = 50) private String studentCategory;
+    private LocalDate enrollmentDate;
+    @Size(max = 30) private String educationLevel;
+    @Size(max = 20) private String studyLength;
+    @Size(max = 50) private String enrollmentType;
+    @Size(max = 200) private String contactAddress;
+    @Size(max = 20) private String homePhone;
+    @Size(max = 10) private String postalCode;
+    @Size(max = 20) private String qq;
+    @Size(max = 20) private String maritalStatus;
+    private BigDecimal heightCm;
+    private BigDecimal weightKg;
+    @Size(max = 50) private String healthStatus;
+    @Size(max = 50) private String religion;
+    @Size(max = 50) private String sourceProvince;
+    @Size(max = 100) private String highSchool;
+    @Size(max = 50) private String candidateNo;
 
     /** 所在班级 ID：可空（空=未分班）；与 classCode 二选一，本字段优先 */
     private Long classId;

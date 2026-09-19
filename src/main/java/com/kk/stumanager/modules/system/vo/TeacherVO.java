@@ -4,6 +4,7 @@ import com.kk.stumanager.common.utils.MaskUtils;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 
 /**
  * 教师列表响应模型
@@ -47,6 +48,19 @@ public class TeacherVO {
     /** 邮箱（可空） */
     private String email;
 
+    private Integer gender;
+    private LocalDate birthDate;
+    private String idCard;
+    private String department;
+    private String jobTitle;
+    private LocalDate hireDate;
+    private String education;
+    private String specialty;
+    private String officeLocation;
+    private String address;
+    private String emergencyContact;
+    private String emergencyPhone;
+
     /** 账号状态：0正常 1停用 */
     private Integer status;
 
@@ -59,6 +73,8 @@ public class TeacherVO {
     /** 出参统一脱敏 + 补状态文案（列表与详情共用，避免两处漏做） */
     public TeacherVO masked() {
         this.phone = MaskUtils.maskPhone(this.phone);
+        this.idCard = MaskUtils.maskIdCard(this.idCard);
+        this.emergencyPhone = MaskUtils.maskPhone(this.emergencyPhone);
         this.statusText = Integer.valueOf(1).equals(this.status) ? "停用" : "正常";
         return this;
     }
