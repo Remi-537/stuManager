@@ -344,6 +344,14 @@ const SYSTEM_ITEMS: NavItem[] = [
     perm: 'system:class:list',
     module: 'M3',
   },
+  {
+    key: 'sys-recycle',
+    label: () => '回收站',
+    to: () => '/recycle',
+    icon: 'inbox',
+    perm: 'system:user:list',
+    module: 'M2',
+  },
 ]
 
 /** 单条目可见性判定：perm 与 when 同时成立。 */

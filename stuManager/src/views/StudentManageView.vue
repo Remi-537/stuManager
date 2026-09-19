@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 学生管理与学生端“我的信息”：列表支持详情按钮，学生本人也复用同一资料视图。 */
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -11,10 +11,16 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { fetchStudent, fetchStudents, type StudentVO } from '@/api/endpoints/student'
+import { deleteStudent, fetchStudent, fetchStudents, updateStudent, type StudentVO } from '@/api/endpoints/student'
 import { useUserStore } from '@/stores/user'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
 
 const userStore = useUserStore()
+const confirm = useConfirm()
+const toast = useToast()
+const canUpdate = computed(() => userStore.hasPerm('system:student:update'))
+const canDelete = computed(() => userStore.hasPerm('system:student:delete'))
 const isStudent = computed(() => userStore.isStudent)
 const rows = ref<StudentVO[]>([])
 const total = ref(0)
@@ -26,6 +32,28 @@ const keyword = ref('')
 const status = ref('')
 const detail = ref<StudentVO | null>(null)
 const detailOpen = ref(false)
+const detailDialogRef = ref<HTMLDialogElement | null>(null)
+const editOpen = ref(false)
+const editDialogRef = ref<HTMLDialogElement | null>(null)
+const editRow = ref<StudentVO | null>(null)
+const editName = ref('')
+const editStatus = ref(0)
+
+watch(detailOpen, async (open) => {
+  await nextTick()
+  const dialog = detailDialogRef.value
+  if (!dialog) return
+  if (open && !dialog.open) dialog.showModal()
+  if (!open && dialog.open) dialog.close()
+})
+
+watch(editOpen, async (open) => {
+  await nextTick()
+  const dialog = editDialogRef.value
+  if (!dialog) return
+  if (open && !dialog.open) dialog.showModal()
+  if (!open && dialog.open) dialog.close()
+})
 
 async function load(): Promise<void> {
   loading.value = true
@@ -53,6 +81,28 @@ async function openDetail(row: StudentVO): Promise<void> {
   } catch {
     // 统一请求层已展示后端错误。
   }
+}
+
+function openEdit(row: StudentVO): void {
+  editRow.value = row
+  editName.value = row.name
+  editStatus.value = row.status
+  editOpen.value = true
+}
+
+async function saveEdit(): Promise<void> {
+  if (!editRow.value || !editName.value.trim()) return
+  await updateStudent(editRow.value.id, { studentNo: editRow.value.userNo, name: editName.value.trim(), status: editStatus.value })
+  editOpen.value = false
+  toast.success('学生信息已更新')
+  await load()
+}
+
+async function remove(row: StudentVO): Promise<void> {
+  if (!await confirm.ask({ title: '删除学生档案', message: `确定软删除“${row.name}（${row.userNo}）”吗？管理员可在回收站恢复。`, confirmText: '删除', tone: 'danger' })) return
+  await deleteStudent(row.id)
+  toast.success('学生档案已移入回收站')
+  await load()
 }
 
 function search(): void {
@@ -92,15 +142,17 @@ onMounted(load)
       <div v-else class="table-wrap">
         <table>
           <thead><tr><th>学生</th><th>性别</th><th>学院 / 专业</th><th>班级</th><th>学籍状态</th><th>住宿</th><th>操作</th></tr></thead>
-          <tbody><tr v-for="row in rows" :key="row.id"><td><div class="student-cell"><span><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></span></div></td><td>{{ genderText(row.gender) }}</td><td>{{ row.collegeName || '—' }}<small>{{ row.majorName || '—' }}</small></td><td>{{ row.className || '未分班' }}</td><td><span class="status-chip">{{ statusText(row.status) }}</span></td><td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td><td><AppButton size="s" @click="openDetail(row)">查看详情</AppButton></td></tr></tbody>
+          <tbody><tr v-for="row in rows" :key="row.id"><td><div class="student-cell"><span><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></span></div></td><td>{{ genderText(row.gender) }}</td><td>{{ row.collegeName || '—' }}<small>{{ row.majorName || '—' }}</small></td><td>{{ row.className || '未分班' }}</td><td><span class="status-chip">{{ statusText(row.status) }}</span></td><td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td><td class="student-actions"><AppButton size="s" @click="openDetail(row)">查看详情</AppButton><AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton><AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton></td></tr></tbody>
         </table>
       </div>
       <AppPagination v-if="!isStudent && total" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total" :disabled="loading" @update:page-num="load" @update:page-size="load" />
     </AppCard>
 
-    <dialog class="student-detail" :open="detailOpen" @close="detailOpen = false">
+    <dialog ref="detailDialogRef" class="student-detail" @close="detailOpen = false">
       <template v-if="detail"><header><div class="detail-identity"><span class="detail-avatar"><img v-if="detail.avatarUrl" :src="detail.avatarUrl" alt="" /><AppIcon v-else name="account" :size="26" /></span><div><h2>{{ detail.name }}</h2><p>{{ detail.userNo || '—' }} · {{ statusText(detail.status) }}</p></div></div><button type="button" aria-label="关闭" @click="detailOpen = false">×</button></header><div class="detail-body"><dl><div><dt>性别</dt><dd>{{ genderText(detail.gender) }}</dd></div><div><dt>出生日期</dt><dd>{{ detail.birthDate || '—' }}</dd></div><div><dt>学院</dt><dd>{{ detail.collegeName || '—' }}</dd></div><div><dt>专业</dt><dd>{{ detail.majorName || '—' }}</dd></div><div><dt>班级</dt><dd>{{ detail.className || '未分班' }}</dd></div><div><dt>入学年份</dt><dd>{{ detail.enrollYear || '—' }}</dd></div><div><dt>联系电话</dt><dd>{{ detail.phone || '—' }}</dd></div><div><dt>籍贯</dt><dd>{{ detail.nativePlace || '—' }}</dd></div><div><dt>住宿</dt><dd>{{ detail.dormBuilding ? `${detail.dormBuilding} · ${detail.dormRoom || '未分配'}` : '未安排' }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailOpen = false">关闭</AppButton></footer></template>
     </dialog>
+
+    <dialog ref="editDialogRef" class="student-detail" @close="editOpen = false"><form class="edit-form" @submit.prevent="saveEdit"><header><h2>编辑学生</h2><button type="button" aria-label="关闭" @click="editOpen = false">×</button></header><div class="detail-body"><AppInput v-model="editName" label="姓名" required /><label><span>学籍状态</span><select v-model="editStatus"><option :value="0">在读</option><option :value="1">休学</option><option :value="2">退学</option><option :value="3">毕业</option><option :value="4">入伍保留学籍</option></select></label></div><footer><AppButton type="button" @click="editOpen = false">取消</AppButton><AppButton type="submit" variant="primary">保存</AppButton></footer></form></dialog>
   </div>
 </template>
 
@@ -120,6 +172,12 @@ td small { display: block; margin-top: 2px; color: var(--color-text-tertiary); f
 .student-avatar { width: 34px; height: 34px; }
 .student-avatar img, .detail-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .status-chip { display: inline-flex; padding: 2px var(--space-2); color: var(--color-success-text); background: var(--color-success-weak); border-radius: var(--radius-pill); font-size: var(--font-size-xs); }
+.student-actions { display: flex; gap: var(--space-1); white-space: nowrap; }
+.edit-form header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
+.edit-form header h2 { margin: 0; font-size: var(--font-size-l); }
+.edit-form header button { color: var(--color-text-secondary); background: transparent; border: 0; font-size: var(--font-size-2xl); }
+.edit-form label { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-4); color: var(--color-text-secondary); font-size: var(--font-size-s); }
+.edit-form select { min-height: 40px; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-s); }
 .student-detail { width: min(92vw, 38rem); padding: 0; color: var(--color-text-primary); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-l); box-shadow: var(--elevation-3); }
 .student-detail::backdrop { background: var(--color-bg-overlay); }
 .student-detail header, .student-detail footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }

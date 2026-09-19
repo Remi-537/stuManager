@@ -37,6 +37,7 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-college',
   'sys-major',
   'sys-class',
+  'sys-recycle',
 ])
 
 const PEOPLE_GROUP_KEYS = new Set(['apartment', 'student', 'teacher'])
@@ -105,6 +106,18 @@ export const routes: RouteRecordRaw[] = [
           navKey: 'dashboard',
           // 一级页面：单节点，不伪造层级
           breadcrumb: [{ label: '仪表盘' }],
+        },
+      },
+      {
+        path: 'recycle',
+        name: 'recycle',
+        component: () => import('@/views/RecycleBinView.vue'),
+        meta: {
+          title: '回收站',
+          perm: 'system:user:list',
+          module: 'M2',
+          navKey: 'sys-recycle',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '系统管理' }, { label: '回收站' }],
         },
       },
       {

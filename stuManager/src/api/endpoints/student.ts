@@ -44,6 +44,14 @@ export function fetchStudent(id: number): Promise<StudentVO> {
   return http.get<StudentVO>(`/student/${id}`)
 }
 
+export function updateStudent(id: number, data: Record<string, unknown>): Promise<null> {
+  return http.put<null>(`/student/${id}`, { data })
+}
+
+export function deleteStudent(id: number): Promise<null> {
+  return http.del<null>(`/student/${id}`)
+}
+
 export function downloadStudentExport(query: StudentQuery): Promise<Blob> {
   return downloadFile('/student/export', { ...query })
 }
