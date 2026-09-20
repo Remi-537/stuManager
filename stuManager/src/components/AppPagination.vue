@@ -13,7 +13,7 @@
  * 渲染策略：不做虚拟化，但页码按钮数量有上限（省略号折叠），
  * 避免"一次渲染上千个按钮"。
  */
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 import AppButton from './AppButton.vue'
 import { MAX_PAGE_SIZE } from '@/api/types'
@@ -34,6 +34,13 @@ const emit = defineEmits<{
   'update:pageNum': [value: number]
   'update:pageSize': [value: number]
 }>()
+
+/**
+ * 唯一 id：同一页面可能同时存在多个分页器（如请假审批的"待办"双列表），
+ * 固定 id 会造成 id 重复并使 label 指向错误控件，因此按实例生成。
+ */
+const uid = useId()
+const sizeSelectId = `page-size-${uid}`
 
 const totalPages = computed(() => {
   const size = Math.max(1, props.pageSize)
@@ -128,9 +135,16 @@ function changePageSize(event: Event): void {
       </AppButton>
     </div>
 
-    <label class="pager__size">
+    <label class="pager__size" :for="sizeSelectId">
       <span class="pager__size-label">每页</span>
-      <select class="pager__select" :value="pageSize" :disabled="disabled" @change="changePageSize">
+      <select
+        :id="sizeSelectId"
+        class="pager__select"
+        name="pageSize"
+        :value="pageSize"
+        :disabled="disabled"
+        @change="changePageSize"
+      >
         <option v-for="size in pageSizeOptions" :key="size" :value="size">{{ size }}</option>
       </select>
       <span class="pager__size-label">条</span>

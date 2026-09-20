@@ -17,8 +17,19 @@ public class LeaveApplyQuery {
     /** 学生姓名模糊匹配（可空，不传不参与过滤） */
     private String keyword;
 
-    /** 请假状态筛选（可空，0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 7已撤销） */
+    /** 请假状态筛选（可空，0草稿 1审批中 3已批准 4已驳回 7已撤销） */
     private Integer status;
+
+    /** 审批级别筛选（可空，1..N：只看停在第 N 级的单） */
+    private Integer level;
+
+    /**
+     * 只看"该我批"的单（可空）：状态=审批中 且 本级角色包含我的角色（院长/管理员兜底可批）。
+     *
+     * 顶栏「请假待办」与审批页「待办」页签用它 —— 层级可配后"待我处理"不是固定的一级/二级。
+     * 前端只传 true/false，Service 负责按配置翻译成级别集合。
+     */
+    private Boolean mine;
 
     /** 页码（可空，默认 1，取值 ≥1） */
     private Integer pageNum;
@@ -63,4 +74,11 @@ public class LeaveApplyQuery {
      * @ignore
      */
     private Long offset;
+
+    /**
+     * 内部字段（前端勿传，Service 填充）：只看这些级别（mine=true 时按角色翻译而来）
+     *
+     * @ignore
+     */
+    private List<Integer> currentLevels;
 }

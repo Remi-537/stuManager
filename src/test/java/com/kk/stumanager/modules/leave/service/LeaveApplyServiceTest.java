@@ -11,10 +11,12 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyCreate;
+import com.kk.stumanager.modules.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.modules.leave.entity.LeaveApply;
 import com.kk.stumanager.modules.leave.entity.LeaveStatus;
 import com.kk.stumanager.modules.leave.mapper.LeaveApplyMapper;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproverVO;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.service.SysUserService;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,6 +54,7 @@ class LeaveApplyServiceTest {
     @Autowired private LeaveApplyMapper leaveApplyMapper;   // 断言落库结果用
     @Autowired private StuStudentService stuStudentService;
     @Autowired private SysUserService sysUserService;
+    @Autowired private LeaveFlowLevelService leaveFlowLevelService;
 
     /** 学号唯一后缀（同一毫秒内多次调用也不会撞） */
     private static final AtomicInteger SEQ = new AtomicInteger();
@@ -140,7 +144,8 @@ class LeaveApplyServiceTest {
         LeaveApply row = leaveApplyMapper.findById(id);
         assertThat(row).isNotNull();
         assertThat(row.getStudentId()).isEqualTo(s.studentId());
-        assertThat(row.getStatus()).isEqualTo(LeaveStatus.PENDING_COUNSELOR.getCode());
+        assertThat(row.getStatus()).isEqualTo(LeaveStatus.PENDING.getCode());
+        assertThat(row.getCurrentLevel()).isEqualTo(1);   // 第 57 课：初始级别 = 1
         assertThat(row.getDays()).isEqualByComparingTo(new BigDecimal("1.0"));   // 精确小数用 compareTo 断言
     }
 
@@ -216,7 +221,9 @@ class LeaveApplyServiceTest {
         assertThat(pageA.getRecords()).hasSize(2);
         assertThat(pageA.getRecords()).allMatch(v -> v.getStudentId().equals(a.studentId()));
         assertThat(pageA.getRecords().get(0).getId()).isEqualTo(aSecond);          // ORDER BY id DESC
-        assertThat(pageA.getRecords().get(0).getStatusText()).isEqualTo("待辅导员审批"); // 枚举翻译
+        // 第 57 课：状态文案 = 状态 + 当前级别（级别文案按配置角色拼出）
+        assertThat(pageA.getRecords().get(0).getStatusText()).isEqualTo("审批中（第1级 · 辅导员）");
+        assertThat(pageA.getRecords().get(0).getCurrentLevel()).isEqualTo(1);
         assertThat(pageA.getRecords().get(0).getLeaveTypeText()).isEqualTo("事假");     // 字典 JOIN 翻译
 
         // B 的视角：只有自己的 1 条
@@ -232,5 +239,98 @@ class LeaveApplyServiceTest {
         loginDean();
         BusinessException ex = assertThrows(BusinessException.class, () -> leaveApplyService.myPage(1, 10));
         assertThat(ex.getMessage()).contains("仅学生可查看请假记录");
+    }
+
+    // ===== 第 56 课：可配置审批流程 + 有权限审批人 =====
+
+    /**
+     * 临时替换审批层级配置（第 57 课：层级可配）。
+     *
+     * 用例事务回滚后配置自动恢复，不影响其他用例与开发库。
+     */
+    private void setLevels(java.util.List<com.kk.stumanager.modules.leave.dto.LeaveFlowLevelSave> levels) {
+        leaveFlowLevelService.replaceLevels(levels);
+    }
+
+    /** 造一级配置：角色 + 天数上限（null = 不限，仅最后一级可用） */
+    private com.kk.stumanager.modules.leave.dto.LeaveFlowLevelSave level(
+            java.math.BigDecimal maxDays, String... roleCodes) {
+        com.kk.stumanager.modules.leave.dto.LeaveFlowLevelSave save =
+                new com.kk.stumanager.modules.leave.dto.LeaveFlowLevelSave();
+        save.setRoleCodes(List.of(roleCodes));
+        save.setMaxDays(maxDays);
+        return save;
+    }
+
+    @Test
+    @DisplayName("可审批人-一级=本班辅导员（不是别的辅导员）+院长/管理员兜底；二级=本院书记")
+    void approvers_shouldListScopedApproversAndFallbacks() {
+        StudentPair s = createStudent();          // 建档在种子班级 1（辅导员=测试辅导员，另有李四带别的班）
+        Long id = leaveApplyService.apply(dto("sick",
+                LocalDateTime.of(2026, 9, 1, 8, 0),
+                LocalDateTime.of(2026, 9, 2, 8, 0)));
+
+        // 学生本人即可查看"谁会批我的单"
+        StpUtil.login(s.userId());
+        List<LeaveApproverVO> list = leaveApplyService.approvers(id);
+
+        assertThat(list).isNotEmpty();
+        // ① 一级：班级 1 绑定的辅导员，来源标注"本班辅导员"
+        assertThat(list).anyMatch(v -> v.getLevel() == 1
+                && "counselor".equals(v.getRoleCode())
+                && "测试辅导员".equals(v.getRealName())
+                && "本班辅导员".equals(v.getSourceText())
+                && v.getFallback() == 0
+                && "第1级 · 辅导员".equals(v.getLevelText()));
+        // ② 别的辅导员（李四，未带班级 1）不得出现在本单的一级名单里 —— 他批不了这条单
+        assertThat(list).noneMatch(v -> "李四".equals(v.getRealName()));
+        // ③ 二级：本院学工书记
+        assertThat(list).anyMatch(v -> v.getLevel() == 2
+                && "secretary".equals(v.getRoleCode())
+                && "第2级 · 学工书记".equals(v.getLevelText()));
+        // ④ 兜底角色必须列出来（角色闸里 dean/admin 恒放行，名单要如实反映）
+        assertThat(list).anyMatch(v -> v.getLevel() == 1 && "院长".equals(v.getRoleText()) && v.getFallback() == 1);
+        assertThat(list).anyMatch(v -> "admin".equals(v.getRoleCode()) && v.getFallback() == 1);
+    }
+
+    @Test
+    @DisplayName("可审批人-别人的单不可见（404 防探测）")
+    void approvers_ofOthersApply_shouldThrow404() {
+        StudentPair a = createStudent();
+        Long id = leaveApplyService.apply(dto("sick",
+                LocalDateTime.of(2026, 9, 1, 8, 0),
+                LocalDateTime.of(2026, 9, 2, 8, 0)));
+
+        createStudent();   // 学生 B（切到 B 的登录态）
+        BusinessException ex = assertThrows(BusinessException.class, () -> leaveApplyService.approvers(id));
+        assertThat(ex.getMessage()).contains("请假申请不存在");
+    }
+
+    @Test
+    @DisplayName("配置生效-把一级审批角色改成院长后，辅导员批不了、院长能批")
+    void approve_roleGateShouldFollowConfig() {
+        StudentPair s = createStudent();
+        Long id = leaveApplyService.apply(dto("sick",
+                LocalDateTime.of(2026, 9, 1, 8, 0),
+                LocalDateTime.of(2026, 9, 2, 8, 0)));
+        // 管理员把一级审批人改成院长（天数上限不变：3 天以上才升级）
+        setLevels(List.of(
+                level(new java.math.BigDecimal("3"), "dean"),
+                level(null, "secretary")));
+
+        LeaveApproveCreate agree = new LeaveApproveCreate();
+        agree.setResult(1);
+        agree.setOpinion("同意");
+
+        // ① 辅导员（原本的一级审批人）现在被角色闸拦下
+        StpUtil.login(sysUserService.findByUsername("counselor").getId());
+        BusinessException forbidden = assertThrows(BusinessException.class,
+                () -> leaveApplyService.approve(id, agree));
+        assertThat(forbidden.getMessage()).contains("第 1 级");
+
+        // ② 院长（新配置的一级审批人，且数据范围本院）可以批
+        loginDean();
+        leaveApplyService.approve(id, agree);
+        assertThat(leaveApplyMapper.findById(id).getStatus()).isNotEqualTo(LeaveStatus.PENDING.getCode());
     }
 }

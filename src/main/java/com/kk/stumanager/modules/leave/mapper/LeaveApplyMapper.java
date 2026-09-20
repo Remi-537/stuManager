@@ -44,11 +44,20 @@ public interface LeaveApplyMapper {
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /**
-     * 审批状态 CAS：带"读取时的状态"作为前置条件（第 36 课）。
+     * 审批 CAS：带"读取时的状态 + 级别"作为前置条件（第 36 课引入，第 57 课扩展到级别）。
      *
-     * @return 影响行数；0 = 已被并发审批（调用方必须判 0 报错，否则会插两条审批记录、结论互相覆盖）
+     * 【为什么要带级别】多层级流程升级时状态仍是"审批中(1)"：只比状态的话，
+     * 两个不同级别的人可能同时通过，各自插一条审批记录、各改一次级别（结论互相覆盖）。
+     * 带上 fromLevel 后，只有"读取时那一级"的调用能生效。
+     *
+     * @param toStatus       目标状态（审批中 1 / 已批准 3 / 已驳回 4）
+     * @param fromLevel      读取时的级别（CAS 前置）
+     * @param toCurrentLevel 写入的级别（同状态升级时 = fromLevel + 1；终态时可写回原级别）
+     * @return 影响行数；0 = 已被并发处理（调用方必须判 0 报错）
      */
     int updateStatusIf(@Param("id") Long id,
                        @Param("fromStatus") Integer fromStatus,
-                       @Param("toStatus") Integer toStatus);
+                       @Param("toStatus") Integer toStatus,
+                       @Param("fromLevel") Integer fromLevel,
+                       @Param("toCurrentLevel") Integer toCurrentLevel);
 }

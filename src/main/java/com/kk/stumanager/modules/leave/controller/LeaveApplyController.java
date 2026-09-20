@@ -1,6 +1,7 @@
 package com.kk.stumanager.modules.leave.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.PageResult;
@@ -11,6 +12,7 @@ import com.kk.stumanager.modules.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyQuery;
 import com.kk.stumanager.modules.leave.service.LeaveApplyService;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproverVO;
 import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -160,5 +162,27 @@ public class LeaveApplyController {
         log.info("用户[{}] 请求[查询请假审批记录 id={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         return Result.success(leaveApplyService.approveRecords(id));
+    }
+
+    // 权限：仅需登录——学生（本人单据）与审批人（范围内单据）都要能看到"这单该谁批"；
+    //      可见性由 Service 复核（本人 或 审批数据范围内；越权与不存在同口径 404，防探测）。
+    /**
+     * 查询该请假单**有权限审批的人**
+     *
+     * 名单 = 管理员在「系统管理 → 请假流程配置」里配置的审批角色对应人员（按各自数据范围取人：
+     * 辅导员=本班、院长/书记=本院、管理员=全量）+ 角色闸恒放行的兜底角色（院长 / 管理员）。
+     * 这是"谁能批"，不是"谁批过"——审批历史见 /leave/apply/{id}/approves。
+     *
+     * @param id 请假申请 ID（必填，路径参数，取值 ≥1）
+     * @return 统一返回体，data 为 LeaveApproverVO 数组
+     *         （level/levelText/roleCode/roleText/userId/realName/sourceText/fallback）；
+     *         申请不在本人或审批数据范围内 code=404
+     */
+    @SaCheckLogin
+    @GetMapping("/apply/{id}/approvers")
+    public Result<List<LeaveApproverVO>> approvers(@PathVariable @Min(1) Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询请假可审批人 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(leaveApplyService.approvers(id));
     }
 }

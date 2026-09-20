@@ -40,12 +40,18 @@ public interface DashboardMapper {
 
     /**
      * 待审批请假数（按角色口径）：
-     * counselor=本班待辅导员批(status=1)；college=本院待书记批(status=2)；student=本人进行中；admin=全部待批。
+     * counselor=本班中"由辅导员级别负责"的单；college=本院中"由院长/学工书记级别负责"的单；
+     * student=本人进行中；admin=全部进行中。
+     *
+     * 【第 57 课】层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，调用方按配置翻译成级别集合传入；
+     * 空集合一律传 [-1]（空范围 ≠ 全范围，踩坑 #22）。
      */
     long countLeaveTodo(@Param("kind") String kind,
                         @Param("userId") Long userId,
                         @Param("collegeId") Long collegeId,
-                        @Param("studentId") Long studentId);
+                        @Param("studentId") Long studentId,
+                        @Param("counselorLevels") List<Integer> counselorLevels,
+                        @Param("collegeLevels") List<Integer> collegeLevels);
 
     /**
      * 组织待办数（成立/解散申请 + 入社/任职申请，status=0）：

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.leave.mapper.LeaveFlowLevelMapper">
+
+    <!-- 第 57 课：审批层级配置（单表，无逻辑删除——覆盖式保存直接全量替换） -->
+
+    <select id="findAllOrderByLevelNo" resultType="LeaveFlowLevel">
+        SELECT id, level_no, role_codes, max_days, remark, create_time
+        FROM leave_flow_level
+        ORDER BY level_no ASC
+    </select>
+
+    <delete id="deleteAll">
+        DELETE FROM leave_flow_level
+    </delete>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO leave_flow_level (level_no, role_codes, max_days, remark, create_time)
+        VALUES (#{levelNo}, #{roleCodes}, #{maxDays}, #{remark}, #{createTime})
+    </insert>
+
+</mapper>

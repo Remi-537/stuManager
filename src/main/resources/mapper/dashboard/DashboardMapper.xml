@@ -78,10 +78,22 @@
             la.deleted = 0
             AND c.deleted = 0
             <choose>
-                <when test="kind == 'counselor'">AND la.status = 1 AND c.counselor_id = #{userId}</when>
-                <when test="kind == 'college'">AND la.status = 2 AND c.college_id = #{collegeId}</when>
-                <when test="kind == 'student'">AND la.student_id = #{studentId} AND la.status IN (1, 2)</when>
-                <otherwise>AND la.status IN (1, 2)</otherwise>
+                <!-- 第 57 课：状态只有"审批中(1)"一种进行态，具体第几级看 current_level；
+                     级别与角色的对应关系来自配置，由 Service 翻译成级别集合传入 -->
+                <when test="kind == 'counselor'">
+                    AND la.status = 1
+                    AND la.current_level IN
+                    <foreach collection="counselorLevels" item="lv" open="(" separator="," close=")">#{lv}</foreach>
+                    AND c.counselor_id = #{userId}
+                </when>
+                <when test="kind == 'college'">
+                    AND la.status = 1
+                    AND la.current_level IN
+                    <foreach collection="collegeLevels" item="lv" open="(" separator="," close=")">#{lv}</foreach>
+                    AND c.college_id = #{collegeId}
+                </when>
+                <when test="kind == 'student'">AND la.student_id = #{studentId} AND la.status = 1</when>
+                <otherwise>AND la.status = 1</otherwise>
             </choose>
         </where>
     </select>

@@ -5,6 +5,7 @@ import com.kk.stumanager.modules.leave.dto.LeaveApproveCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyCreate;
 import com.kk.stumanager.modules.leave.dto.LeaveApplyQuery;
 import com.kk.stumanager.modules.leave.vo.LeaveApplyVO;
+import com.kk.stumanager.modules.leave.vo.LeaveApproverVO;
 import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
 
 import java.util.List;
@@ -51,4 +52,12 @@ public interface LeaveApplyService {
      * 数据范围同审批列表（dean/书记本院 / 辅导员本班）；越权与不存在同口径返回 404（防探测）。
      */
     List<LeaveApproveVO> approveRecords(Long applyId);
+
+    /**
+     * 某请假单**有权限审批的人**（按管理员配置的审批角色 + 数据范围反查，含兜底角色）。
+     *
+     * 可见性：本人（学生看自己的单）或在该单的审批数据范围内；越权与不存在同口径 404（防探测）。
+     * 返回的是"谁能批"，不是"谁批过"——后者走 approveRecords。
+     */
+    List<LeaveApproverVO> approvers(Long applyId);
 }

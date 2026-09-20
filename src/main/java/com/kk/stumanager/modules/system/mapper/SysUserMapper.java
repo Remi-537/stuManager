@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.system.mapper;
 import com.kk.stumanager.modules.system.dto.SysUserQuery;
 import com.kk.stumanager.modules.system.dto.TeacherQuery;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.vo.RoleUserVO;
 import com.kk.stumanager.modules.system.vo.TeacherVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -126,6 +127,16 @@ public interface SysUserMapper {
 
     /** 按角色编码取未删除用户 id（跨模块通知用：危机事件通知书记/管理员） */
     List<Long> findUserIdsByRoleCode(@Param("roleCode") String roleCode);
+
+    /**
+     * 按角色编码 + 学院范围反查用户（含角色名）。
+     *
+     * 请假流程图用它把"配置的审批角色"翻译成"具体是谁"；
+     * 调用方必须保证 roleCodes 非空（空列表会拼出非法 SQL），
+     * collegeId 为 null 表示不限学院（仅适合 admin 这类全局角色）。
+     */
+    List<RoleUserVO> findRoleUsers(@Param("roleCodes") List<String> roleCodes,
+                                   @Param("collegeId") Long collegeId);
 
     /** 回收站分页：只查已软删（deleted=1）记录 */
     List<SysUser> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);

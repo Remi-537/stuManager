@@ -9,14 +9,14 @@
     <!-- 新增申请：useGeneratedKeys + keyProperty 回填自增主键
          （对比第 3 课 JdbcTemplate 手写 KeyHolder，MyBatis 一行属性搞定） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO leave_apply (student_id, leave_type, start_time, end_time, days, reason, status, deleted, create_time)
-        VALUES (#{studentId}, #{leaveType}, #{startTime}, #{endTime}, #{days}, #{reason}, #{status}, 0, #{createTime})
+        INSERT INTO leave_apply (student_id, leave_type, start_time, end_time, days, reason, status, current_level, deleted, create_time)
+        VALUES (#{studentId}, #{leaveType}, #{startTime}, #{endTime}, #{days}, #{reason}, #{status}, #{currentLevel}, 0, #{createTime})
     </insert>
 
     <!-- 按主键查询（只查未删除） -->
     <select id="findById" resultType="LeaveApply">
         SELECT id, student_id, leave_type, start_time, end_time, days, reason,
-               status, deleted, create_time
+               status, current_level, deleted, create_time
         FROM leave_apply
         WHERE id = #{id} AND deleted = 0
     </select>
@@ -25,7 +25,7 @@
          联表字段装不进实体，返回类型用 VO，全限定名） -->
     <select id="findPageByStudentId" resultType="com.kk.stumanager.modules.leave.vo.LeaveApplyVO">
         SELECT l.id, l.student_id, l.leave_type, d.dict_label AS leave_type_text,
-               l.start_time, l.end_time, l.days, l.reason, l.status,
+               l.start_time, l.end_time, l.days, l.reason, l.status, l.current_level,
                l.create_time
         FROM leave_apply l
         LEFT JOIN sys_dict_data d ON d.dict_code = 'leave_type' AND d.dict_value = l.leave_type
@@ -47,7 +47,7 @@
     <select id="findByQuery" resultType="com.kk.stumanager.modules.leave.vo.LeaveApplyVO">
         SELECT l.id, l.student_id, s.name AS student_name, c.class_name,
                l.leave_type, d.dict_label AS leave_type_text,
-               l.start_time, l.end_time, l.days, l.reason, l.status,
+               l.start_time, l.end_time, l.days, l.reason, l.status, l.current_level,
                l.create_time
         FROM leave_apply l
         LEFT JOIN stu_student s ON s.id = l.student_id
@@ -56,6 +56,11 @@
         <where>
             l.deleted = 0
             <if test="status != null"> AND l.status = #{status}</if>
+            <if test="level != null"> AND l.current_level = #{level}</if>
+            <if test="currentLevels != null and currentLevels.size() > 0">
+                AND l.current_level IN
+                <foreach collection="currentLevels" item="lv" open="(" separator="," close=")">#{lv}</foreach>
+            </if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
             <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
@@ -78,6 +83,11 @@
         <where>
             l.deleted = 0
             <if test="status != null"> AND l.status = #{status}</if>
+            <if test="level != null"> AND l.current_level = #{level}</if>
+            <if test="currentLevels != null and currentLevels.size() > 0">
+                AND l.current_level IN
+                <foreach collection="currentLevels" item="lv" open="(" separator="," close=")">#{lv}</foreach>
+            </if>
             <if test="keyword != null and keyword != ''"> AND s.name LIKE CONCAT('%', #{keyword}, '%')</if>
             <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
             <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
@@ -98,8 +108,8 @@
          没有它，两个审批人同时点"同意/驳回"会各插一条 leave_approve、各改一次状态、各发一条通知，
          最终状态由后写者决定（结论互相覆盖）。加 CAS 后只有一方影响行数=1。 -->
     <update id="updateStatusIf">
-        UPDATE leave_apply SET status = #{toStatus}
-        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+        UPDATE leave_apply SET status = #{toStatus}, current_level = #{toCurrentLevel}
+        WHERE id = #{id} AND status = #{fromStatus} AND current_level = #{fromLevel} AND deleted = 0
     </update>
 
 </mapper>

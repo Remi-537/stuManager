@@ -329,7 +329,8 @@ WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'student.profile.e
 -- 模块四：请假管理（状态机 + 审批留痕）
 -- ----------------------------------------------------------------------------
 
--- 15. 请假申请表（status 一个列承载 8 个状态，合法流转由 Java 枚举转移表保证）
+-- 15. 请假申请表（status 承载结论态：0草稿 1审批中 3已批准 4已驳回 7已撤销；
+--     走到第几级由 current_level 表达 —— 第 57 课起审批层级可配置）
 CREATE TABLE IF NOT EXISTS leave_apply (
     id           BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     student_id   BIGINT        NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
@@ -338,13 +339,30 @@ CREATE TABLE IF NOT EXISTS leave_apply (
     end_time     DATETIME      NOT NULL                COMMENT '请假结束时间',
     days         DECIMAL(4,1)  NOT NULL                COMMENT '请假天数（提交时计算，0.5 天步进）',
     reason       VARCHAR(500)  NOT NULL                COMMENT '请假事由',
-    status       TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 7已撤销',
+    status       TINYINT       NOT NULL DEFAULT 0      COMMENT '状态机：0草稿 1审批中 3已批准 4已驳回 7已撤销',
+    current_level INT          NOT NULL DEFAULT 1      COMMENT '当前审批级别（第 57 课：多层级流程，status=1 时有效）',
     deleted      TINYINT       NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     create_time  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
     KEY idx_student (student_id),
     KEY idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假申请表';
+
+-- 15.1 请假审批层级配置表（第 57 课：层级数不限，每级可配角色与天数上限）
+CREATE TABLE IF NOT EXISTS leave_flow_level (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    level_no    INT          NOT NULL                COMMENT '级别序号 1..N（连续，越小越先审批）',
+    role_codes  VARCHAR(200) NOT NULL                COMMENT '本级审批角色编码（逗号分隔，如 counselor,dean）',
+    max_days    DECIMAL(4,1) DEFAULT NULL            COMMENT '本级负责的天数上限；超过转下一级；NULL=不限（仅最后一级）',
+    remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_level_no (level_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='请假审批层级配置';
+
+INSERT IGNORE INTO leave_flow_level (level_no, role_codes, max_days, remark) VALUES
+    (1, 'counselor', 3.0,  '默认一级审批：辅导员（≤3 天）'),
+    (2, 'secretary', NULL, '默认二级审批：学工书记（超过 3 天，不设上限）');
 
 -- 16. 请假审批记录表（一条记录=一次审批动作，只增不改不删）
 CREATE TABLE IF NOT EXISTS leave_approve (
@@ -630,11 +648,12 @@ INSERT IGNORE INTO sys_dict_data (dict_code, dict_label, dict_value, sort) VALUE
     ('difficulty_level','比较困难',   'comparative', 2),
     ('difficulty_level','一般困难',   'general',     3);
 
--- 系统参数（3 个：系统名称 / 分页条数 / 请假二级审批阈值）
+-- 系统参数（2 个：系统名称 / 分页条数）
+--   ⚠️ 请假审批流程不在 sys_config 里：第 57 课起改用 leave_flow_level 表
+--   （层级数不限、每级角色 + 天数上限），页面在「系统管理 → 请假流程配置」。
 INSERT IGNORE INTO sys_config (config_key, config_value, remark) VALUES
     ('system.name',     '学工管理系统', '系统名称（登录页/顶栏展示）'),
-    ('system.pageSize', '10',           '前端分页默认条数'),
-    ('leave.maxDays',   '3',            '请假二级审批阈值：超过该天数需书记审批');
+    ('system.pageSize', '10',           '前端分页默认条数');
 
 -- ----------------------------------------------------------------------------
 -- 3.4 菜单种子（完整菜单树，显式 id 1~58，幂等）

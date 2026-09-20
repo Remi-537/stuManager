@@ -14,6 +14,7 @@ import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.mapper.SysUserMapper;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.system.vo.RoleUserVO;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -288,6 +289,13 @@ public class SysUserServiceImpl implements SysUserService {
         // 跨模块能力（第 26 课加）：危机事件按等级即时通知书记/管理员，需要"角色 → 用户"反查。
         // 只做转发，不掺业务判断——"该通知谁"是调用方（crisis）的规则。
         return sysUserMapper.findUserIdsByRoleCode(roleCode);
+    }
+
+    @Override
+    public List<RoleUserVO> findRoleUsers(List<String> roleCodes, Long collegeId) {
+        // 空列表直接返回空：XML 里 IN () 是非法 SQL，防御放在这里（调用方不必各自判空）
+        if (roleCodes == null || roleCodes.isEmpty()) return List.of();
+        return sysUserMapper.findRoleUsers(roleCodes, collegeId);
     }
 
     /**

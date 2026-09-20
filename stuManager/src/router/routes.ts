@@ -34,6 +34,7 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-user',
   'sys-role',
   'sys-menu',
+  'sys-flow',
   'sys-college',
   'sys-major',
   'sys-class',
@@ -54,7 +55,16 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
 
   const seen = new Map<string, { item: NavItem; label: string }>()
   for (const item of allNavItems()) {
-    if (item.key === 'dashboard' || item.key === 'teacher' || item.key === 'apartment' || item.key === 'student') continue // 已由真实页面承接
+    // 已由真实页面承接的条目不再生成占位路由（新增模块时在这里补 key）
+    if (
+      item.key === 'dashboard' ||
+      item.key === 'teacher' ||
+      item.key === 'apartment' ||
+      item.key === 'student' ||
+      item.key === 'leave-mine' ||
+      item.key === 'leave-approve' ||
+      item.key === 'sys-flow'
+    ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
       if (!seen.has(path)) seen.set(path, { item, label: item.label(ctx) })
@@ -121,6 +131,23 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // 管理员配置请假审批流程：一级/二级审批角色 + 二级审批阈值（第 56 课）
+        path: 'flow-config',
+        name: 'flow-config',
+        component: () => import('@/views/SystemLeaveFlowView.vue'),
+        meta: {
+          title: '请假流程配置',
+          perm: 'system:config:update',
+          module: 'M2',
+          navKey: 'sys-flow',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '请假流程配置' },
+          ],
+        },
+      },
+      {
         path: 'student',
         name: 'student',
         component: () => import('@/views/StudentManageView.vue'),
@@ -134,6 +161,32 @@ export const routes: RouteRecordRaw[] = [
             { label: '人员管理' },
             { label: '学生管理' },
           ],
+        },
+      },
+      {
+        // 学生端：提交申请、查看本人记录、撤回未审批完成的申请
+        path: 'leave',
+        name: 'leave',
+        component: () => import('@/views/LeaveManageView.vue'),
+        meta: {
+          title: '我的请假',
+          perm: 'leave:apply',
+          module: 'M4',
+          navKey: 'leave-mine',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的请假' }],
+        },
+      },
+      {
+        // 审批端：一级辅导员 / 二级学工书记；支持 ?status=1|2 与 ?todo=pending 深链
+        path: 'approve',
+        name: 'approve',
+        component: () => import('@/views/LeaveApproveView.vue'),
+        meta: {
+          title: '请假审批',
+          perm: 'leave:approve',
+          module: 'M4',
+          navKey: 'leave-approve',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '请假审批' }],
         },
       },
       {

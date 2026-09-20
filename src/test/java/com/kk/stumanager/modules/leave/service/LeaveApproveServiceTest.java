@@ -47,8 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 请假审批服务测试（第 12 课）。
  *
  * 覆盖本课四大知识点：
- * ① 多级审批：≤3 天辅导员一级通过；>3 天转书记二级（阈值来自 sys_config）；
- * ② 级别匹配：一级只能辅导员批、二级只能书记批；
+ * ① 多级审批：≤3 天辅导员一级通过；>3 天升级到二级（阈值来自 leave_flow_level 配置）；
+ * ② 级别匹配：每一级只能由该级配置的角色审批（第 57 课起级别可配，不再是写死的一级/二级）；
  * ③ 数据范围：辅导员本班、书记本院，越界 404（与"申请不存在"同口径，防探测，整改 H-15）；
  * ④ 审批留痕 + 站内消息：只增不改的记录 + 与业务同事务的通知。
  */
@@ -179,6 +179,11 @@ class LeaveApproveServiceTest {
         return LeaveStatus.of(leaveApplyMapper.findById(applyId).getStatus());
     }
 
+    /** 当前审批级别（第 57 课：状态不再区分级别，级别单独看 current_level） */
+    private int levelOf(Long applyId) {
+        return leaveApplyMapper.findById(applyId).getCurrentLevel();
+    }
+
     // ===== 用例 =====
 
     @Test
@@ -216,7 +221,9 @@ class LeaveApproveServiceTest {
         StpUtil.login(counselorId);
         leaveApplyService.approve(applyId, approveDto(1, "同意转书记"));
 
-        assertThat(statusOf(applyId)).isEqualTo(LeaveStatus.PENDING_SECRETARY);
+        // 第 57 课：升级到下一级时状态仍是"审批中"，级别变为 2
+        assertThat(statusOf(applyId)).isEqualTo(LeaveStatus.PENDING);
+        assertThat(levelOf(applyId)).isEqualTo(2);
         assertThat(leaveApproveMapper.findByApplyId(applyId).get(0).getApproveLevel()).isEqualTo(1);
     }
 
@@ -271,7 +278,7 @@ class LeaveApproveServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> leaveApplyService.approve(applyId, approveDto(1, null)));
-        assertThat(ex.getMessage()).contains("需书记审批");
+        assertThat(ex.getMessage()).contains("第 2 级");
     }
 
     @Test
@@ -336,10 +343,10 @@ class LeaveApproveServiceTest {
 
         // 状态筛选：书记只看"待辅导员"，返回行必须全部是状态 1
         LeaveApplyQuery q3 = new LeaveApplyQuery();
-        q3.setStatus(LeaveStatus.PENDING_COUNSELOR.getCode());
+        q3.setStatus(LeaveStatus.PENDING.getCode());
         PageResult<LeaveApplyVO> p3 = leaveApplyService.approvePage(q3);
         assertThat(p3.getRecords()).isNotEmpty();
-        assertThat(p3.getRecords()).allMatch(v -> v.getStatus().equals(LeaveStatus.PENDING_COUNSELOR.getCode()));
+        assertThat(p3.getRecords()).allMatch(v -> v.getStatus().equals(LeaveStatus.PENDING.getCode()));
         assertThat(p3.getRecords()).anyMatch(v -> v.getStudentId().equals(s1.studentId()));
     }
 }

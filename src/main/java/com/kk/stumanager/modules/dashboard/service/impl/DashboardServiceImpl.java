@@ -7,6 +7,7 @@ import com.kk.stumanager.modules.dashboard.vo.DashboardVO;
 import com.kk.stumanager.modules.dashboard.vo.TodoCountVO;
 import com.kk.stumanager.modules.notice.dto.NoticeQuery;
 import com.kk.stumanager.modules.notice.service.NoticeService;
+import com.kk.stumanager.modules.leave.service.LeaveFlowLevelService;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.service.SysUserService;
@@ -20,8 +21,10 @@ import java.util.List;
  *
  * 【口径】数字卡是**全校全局口径**：同一时刻任何角色看到的都是同一组数字，
  * 因此前端必须把口径写清楚，不能让人误读成"我能管的范围"。
- * "待办"按登录人角色切换：辅导员=本班待我批、书记/院长=本院待书记批、
- * 学生/学生管理员=我进行中的申请、admin=全部。跨模块数字直查聚合 SQL（只读，见 DashboardMapper 注释）。
+ * "待办"按登录人角色切换：辅导员=本班中由辅导员级别负责的单、书记/院长=本院中由院级级别负责的单、
+ * 学生/学生管理员=我进行中的申请、admin=全部进行中。
+ * 第 57 课起层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，这里按配置翻译成级别集合后再打库。
+ * 跨模块数字直查聚合 SQL（只读，见 DashboardMapper 注释）。
  */
 @Service
 @RequiredArgsConstructor
@@ -31,6 +34,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
     private final NoticeService noticeService;
+    private final LeaveFlowLevelService leaveFlowLevelService;
 
     /** 请假/组织待办的口径分类：一次登录只算一次，两个统计共用 */
     private static final String KIND_ADMIN = "admin";
@@ -72,7 +76,12 @@ public class DashboardServiceImpl implements DashboardService {
             StuStudent self = stuStudentService.findByUserId(userId);
             studentId = self == null ? -1L : self.getId();
         }
-        long leave = dashboardMapper.countLeaveTodo(kind, userId, collegeParam, studentId);
+        // 第 57 课：层级可配 ⇒ "哪几级归辅导员/院领导"必须按配置算；空范围传 [-1]（不是不传）
+        List<Integer> counselorLevels = levelScope(leaveFlowLevelService.levelNosForRoles(List.of("counselor")));
+        List<Integer> collegeLevels = levelScope(
+                leaveFlowLevelService.levelNosForRoles(List.of("dean", "secretary")));
+        long leave = dashboardMapper.countLeaveTodo(kind, userId, collegeParam, studentId,
+                counselorLevels, collegeLevels);
 
         // 组织待办：只有本院审批角色与 admin 有，其他角色直接给 0（不打库，语义见 countOrgTodo 注释）
         long org = KIND_COLLEGE.equals(kind) ? dashboardMapper.countOrgTodo(KIND_COLLEGE, collegeParam)
@@ -96,5 +105,15 @@ public class DashboardServiceImpl implements DashboardService {
             return KIND_COUNSELOR;
         }
         return KIND_STUDENT;
+    }
+
+    /**
+     * 级别范围收敛：空集合传 [-1]（恒不匹配）。
+     *
+     * 【为什么不能传空】SQL 里 `IN ()` 是非法语句；而"不过滤"会让空范围变成全范围（踩坑 #22）。
+     * 语义上"没有任何级别归这个角色"就等于"待办数 0"，用 [-1] 表达得最准确。
+     */
+    private List<Integer> levelScope(List<Integer> levels) {
+        return (levels == null || levels.isEmpty()) ? List.of(-1) : levels;
     }
 }

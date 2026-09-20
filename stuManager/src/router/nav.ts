@@ -321,6 +321,14 @@ const SYSTEM_ITEMS: NavItem[] = [
     module: 'M2',
   },
   {
+    key: 'sys-flow',
+    label: () => '请假流程配置',
+    to: () => '/flow-config',
+    icon: 'branch',
+    perm: 'system:config:update',
+    module: 'M2',
+  },
+  {
     key: 'sys-college',
     label: () => '学院管理',
     to: () => '/college',

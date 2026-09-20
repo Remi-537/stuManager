@@ -7,6 +7,7 @@ import com.kk.stumanager.modules.system.dto.SysUserRegister;
 import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.system.entity.SysUser;
+import com.kk.stumanager.modules.system.vo.RoleUserVO;
 
 import java.util.List;
 
@@ -92,6 +93,14 @@ public interface SysUserService {
      * 过滤软删用户与软删/停用角色——通知只发给"当前有效"的账号。
      */
     List<Long> findUserIdsByRoleCode(String roleCode);
+
+    /**
+     * 按角色编码 + 学院范围反查用户（含角色名），供跨模块"显示有权限的人"使用。
+     *
+     * @param roleCodes 角色编码列表（非空；空列表返回空结果，不拼非法 SQL）
+     * @param collegeId 学院范围；null = 不限学院（仅适合 admin 这类全局角色）
+     */
+    List<RoleUserVO> findRoleUsers(List<String> roleCodes, Long collegeId);
 
     /** 回收站分页（管理员）：查询已软删（deleted=1）的记录 */
     PageResult<SysUser> recyclePage(int pageNum, int pageSize);

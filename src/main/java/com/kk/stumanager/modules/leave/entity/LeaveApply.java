@@ -38,8 +38,11 @@ public class LeaveApply {
     /** 请假事由 */
     private String reason;
 
-    /** 状态机码：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 7已撤销 */
+    /** 状态机码：0草稿 1审批中 3已批准 4已驳回 7已撤销（第 57 课起"审批中"不再区分级别） */
     private Integer status;
+
+    /** 当前审批级别（第 57 课：多层级流程；status=1 审批中时有效，1..N） */
+    private Integer currentLevel;
 
     /** 逻辑删除：0正常 1已删除 */
     private Integer deleted;
