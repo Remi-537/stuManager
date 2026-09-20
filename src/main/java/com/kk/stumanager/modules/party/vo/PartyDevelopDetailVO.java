@@ -40,9 +40,6 @@ public class PartyDevelopDetailVO {
     /** 是否已是正式党员（阶段5已通过推进 或 存量 stage=6 终态行） */
     private boolean finished;
 
-    /** 是否团员（存在未删团员档案）：决定"团组织推荐表"等仅团员步骤是否必答 */
-    private Boolean isLeagueMember;
-
     /** 五阶段全量矩阵（stage 升序，各阶段内步骤按 sort 升序） */
     private List<PartyDevelopStageVO> stages;
 }

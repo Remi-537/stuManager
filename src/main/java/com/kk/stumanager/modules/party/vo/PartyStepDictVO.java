@@ -22,9 +22,6 @@ public class PartyStepDictVO {
     /** 是否必答：1必答（计入提交/推进校验） 0可选（记录性） */
     private Integer required;
 
-    /** 是否仅团员必答：1=群众自动跳过该步（如团组织推荐表） 0=全员必答 */
-    private Integer onlyLeague;
-
     /** 时限提示文案（仅提醒不拦截；可空） */
     private String timeHint;
 

@@ -120,20 +120,6 @@ public class PartyController {
         return Result.success(partyService.myDevelop());
     }
 
-    // 权限：需登录且拥有 party:my:league 权限（学生本人，登录态取人）。
-    /**
-     * 查询我的团员档案
-     *
-     * @return 统一返回体，data 为团员档案（含推导身份文案）；本人无团员档案时 data 为 null
-     */
-    @SaCheckPermission("party:my:league")
-    @GetMapping("/my/league")
-    public Result<PartyProfileVO> myLeague(HttpServletRequest request) {
-        log.info("用户[{}] 请求[查询我的团员档案], IP地址为 {}",
-                StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        return Result.success(partyService.myLeague());
-    }
-
     // 权限：需登录且拥有 party:apply:submit 权限（学生本人）。
     /**
      * 递交入党申请书

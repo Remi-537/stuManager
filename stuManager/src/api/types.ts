@@ -59,8 +59,6 @@ export interface CtxUser {
 export interface DashboardVO {
   /** 党员数（含预备党员）—— 全局口径 */
   partyMemberCount: number
-  /** 团员档案数—— 全局口径 */
-  leagueMemberCount: number
   /** 在读学生数（stu_student.deleted=0 AND status=0）—— 全局口径 */
   studentCount: number
   /** 在职教师数（院长/书记/辅导员，去重、不含停用）—— 全局口径 */

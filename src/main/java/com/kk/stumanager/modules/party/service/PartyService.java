@@ -48,9 +48,6 @@ public interface PartyService {
     /** 我的入党流程详情：无入党流程档案返回 null（前端据此显示"递交入党申请书"入口） */
     PartyDevelopDetailVO myDevelop();
 
-    /** 我的团员档案：无团员档案返回 null */
-    PartyProfileVO myLeague();
-
     /** 递交入党申请书：建档+阶段1流程行+申请书材料三步一体，返回档案 ID */
     Long apply(PartyApplyCreate dto);
 

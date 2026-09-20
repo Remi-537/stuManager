@@ -20,7 +20,7 @@ public enum PartyProfileType {
     PROBATIONARY(2, "预备党员"),
 
     /** 团员档案：无流程行、无材料 */
-    LEAGUE(3, "团员");
+    ;
 
     private final int code;
     private final String text;

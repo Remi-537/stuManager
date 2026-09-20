@@ -5,7 +5,7 @@
  *   列表 / 建档 / 编辑 / 删除 / 支部下拉 / 流程详情 / 材料审核 / 流程推进，外加阶段与步骤字典。
  *
  * 【契约要点（读源码得到，不猜）】
- *   - 党员管理页固定 profileType=1（入党流程档案）；团员档案走团员管理页；
+ *   - 只处理入党流程档案（profileType=1）：第 58 课已整体下线团员档案；
  *   - 阶段码：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备党员教育考察转正 6正式党员；
  *   - 阶段状态：0进行中 1已提交待审 2已通过已推进；null = 该阶段尚未开始；
  *   - 材料审核状态：0待审核 1已通过 2已打回；
@@ -27,7 +27,7 @@ export interface PartyProfileVO {
   studentName: string | null
   studentNo: string | null
   className: string | null
-  /** 1入党流程 3团员（2预备党员已废弃） */
+  /** 档案类型（第 58 课起只剩 1入党流程；2预备党员为存量废弃值） */
   profileType: number
   profileTypeText: string | null
   branchName: string | null
@@ -68,10 +68,6 @@ export interface PartyDevelopStepVO {
   stepName: string
   /** 1必答 0可选 */
   required: number
-  /** 1=仅团员必答（群众跳过） */
-  onlyLeague: number
-  /** true=本步对该生不适用（仅团员步骤 + 该生是群众） */
-  notApplicable: boolean | null
   timeHint: string | null
   materials: PartyMaterialVO[]
 }
@@ -111,7 +107,7 @@ export interface PartyStageVO {
 /** 列表查询条件（PartyProfileQuery 的前端可见部分）。 */
 export interface PartyProfileQuery {
   keyword?: string
-  /** 党员管理页固定传 1；团员管理页固定传 3 */
+  /** 固定传 1（入党流程档案） */
   profileType?: number
   personType?: number
   currentStage?: number
@@ -203,11 +199,6 @@ export function fetchMyDevelop(options?: { signal?: AbortSignal }): Promise<Part
   return http.get<PartyDevelopDetailVO | null>('/party/my/develop', { signal: options?.signal })
 }
 
-/** 我的团员档案：GET /party/my/league（需 party:my:league）；无档案返回 null。 */
-export function fetchMyLeague(options?: { signal?: AbortSignal }): Promise<PartyProfileVO | null> {
-  return http.get<PartyProfileVO | null>('/party/my/league', { signal: options?.signal })
-}
-
 /**
  * 递交入党申请书：POST /party/apply（需 party:apply:submit）。
  *
@@ -244,7 +235,7 @@ export function deletePartyMaterial(id: number): Promise<null> {
 /**
  * 提交阶段审核：PUT /party/process/{profileId}/submit（需 party:process:apply）。
  *
- * 前置：本阶段**计入必答**的每个步骤各 ≥1 张材料（可选步骤不查、群众跳过"仅团员"步骤）；
+ * 前置：本阶段**计入必答**的每个步骤各 ≥1 张材料（可选步骤不查）；
  * 不满足时后端返回「材料未齐全：谈话、入党申请人公示」，前端原样透出。
  * 提交后阶段冻结（学生不能再传/改/删），等待老师审核。
  */

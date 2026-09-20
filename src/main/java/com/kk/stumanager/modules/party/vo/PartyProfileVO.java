@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 党团档案响应模型
  *
- * 用于 GET /party/profile/page 分页列表项与 GET /party/my/league。
+ * 用于 GET /party/profile/page 分页列表项与流程详情头部。
  *
  * 联表字段：studentName / className 联表带出；personName 取学生学籍姓名或教师账号姓名；
  * currentStage 取进行中/待审的流程阶段。personTypeText / profileTypeText / currentStageText 由 Service 用枚举翻译。

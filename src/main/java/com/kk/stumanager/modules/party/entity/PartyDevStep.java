@@ -26,9 +26,6 @@ public class PartyDevStep {
     /** 必答步骤：1计入进门闸 0可选（记录性） */
     private Integer required;
 
-    /** 仅团员必答：1=群众自动跳过该步（如团组织推荐表） */
-    private Integer onlyLeague;
-
     /** 时限提示文案（仅提醒，不做硬校验；可空） */
     private String timeHint;
 

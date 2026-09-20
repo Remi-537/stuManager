@@ -14,8 +14,7 @@ public enum PartyDerivedIdentity {
     DEVELOP_TARGET(3, "发展对象"),
     DEVELOP_ACCEPTING(4, "发展对象（接收审批中）"),
     PROBATIONARY(5, "预备党员"),
-    FULL_MEMBER(6, "正式党员"),
-    LEAGUE_MEMBER(7, "团员");
+    FULL_MEMBER(6, "正式党员");
 
     private final int code;
     private final String text;

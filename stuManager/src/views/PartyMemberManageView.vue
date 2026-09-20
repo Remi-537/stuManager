@@ -8,7 +8,7 @@
  * 因此本页三件事：**看流程走到哪、审材料、推进阶段**（外加建档/编辑/删除）。
  *
  * 【口径与权限（均来自后端，前端只做显隐）】
- *   - 列表固定 profileType=1（团员档案在团员管理页）；
+ *   - 列表固定 profileType=1（入党流程档案；第 58 课已下线团员档案）；
  *   - 「身份」列用 derivedIdentityText（由流程阶段推导），与「当前阶段」永不矛盾；
  *   - 审核材料要 party:material:audit；推进要 party:process:advance（书记/院长）；
  *   - 推进只在"阶段已提交待审"时可点；材料没全过审时后端会返回
@@ -249,8 +249,7 @@ async function submitForm(): Promise<void> {
         return
       }
       payload.studentId = Number(form.studentId)
-      // 团员档案没有流程阶段，不传 currentStage
-      if (form.profileType === 1) payload.currentStage = Number(form.currentStage)
+      payload.currentStage = Number(form.currentStage)
     } else {
       if (!form.userId) {
         formError.value = '请选择教师账号'
@@ -491,7 +490,7 @@ onMounted(async () => {
   <div class="party-page">
     <AppPageHeader
       title="党员管理"
-      description="入党流程档案：查看五阶段进度、审核学生上传的材料、推进阶段（团员档案在「团员管理」页）。"
+      description="入党流程档案：查看五阶段进度、审核学生上传的材料、推进阶段。"
     >
       <template #actions>
         <AppButton icon="refresh" :loading="refreshing" @click="reload">刷新</AppButton>
@@ -717,24 +716,7 @@ onMounted(async () => {
               </div>
             </template>
 
-            <fieldset class="form-field form-field--full" :disabled="!!editingId || saving">
-              <legend>档案类别 <span class="form-required" aria-hidden="true">*</span></legend>
-              <div class="radio-row">
-                <label class="radio-option">
-                  <input v-model="form.profileType" type="radio" name="profileType" :value="1">
-                  <span>入党流程档案</span>
-                </label>
-                <label class="radio-option">
-                  <input v-model="form.profileType" type="radio" name="profileType" :value="3">
-                  <span>团员档案</span>
-                </label>
-              </div>
-              <span v-if="form.profileType === 3" class="form-hint form-hint--warn">
-                团员档案的日常维护在「团员管理」页；这里建好后本页列表不会显示（本页只列入党流程档案）。
-              </span>
-            </fieldset>
-
-            <div v-if="!editingId && form.personType === 2 && form.profileType === 1" class="form-field">
+            <div v-if="!editingId && form.personType === 2" class="form-field">
               <label class="select-field select-field--plain" for="form-stage">
                 <span>起始阶段</span>
                 <select id="form-stage" v-model="form.currentStage" name="currentStage">
@@ -752,7 +734,7 @@ onMounted(async () => {
 
             <div class="form-field">
               <label class="form-label" for="form-branch">
-                {{ form.profileType === 3 ? '团支部' : '所在支部' }}
+                所在支部
               </label>
               <input
                 id="form-branch"
@@ -770,7 +752,7 @@ onMounted(async () => {
 
             <div class="form-field">
               <label class="form-label" for="form-join-date">
-                {{ form.profileType === 3 ? '入团日期' : '入党/相关日期' }}
+                入党/相关日期
               </label>
               <input
                 id="form-join-date"
@@ -832,13 +814,6 @@ onMounted(async () => {
           />
 
           <template v-else-if="detail">
-            <p v-if="detail.isLeagueMember === false" class="scope-note scope-note--inline">
-              <AppIcon name="info" :size="16" />
-              <span>
-                该生是群众（无团员档案）：「仅团员必答」的步骤对其自动跳过，不计入提交与推进校验。
-              </span>
-            </p>
-
             <section v-for="item in detail.stages" :key="item.stage" class="stage">
               <!-- 一级：大阶段（点击展开/收起） -->
               <button
@@ -867,7 +842,6 @@ onMounted(async () => {
                     <span class="tag" :class="step.required === 1 ? 'tag--danger' : 'tag--off'">
                       {{ step.required === 1 ? '必答' : '可选' }}
                     </span>
-                    <span v-if="step.onlyLeague === 1 && step.notApplicable" class="tag tag--off">非团员免交</span>
                     <span v-if="step.timeHint" class="step__hint">{{ step.timeHint }}</span>
                     <span class="step__audit">{{ stepAuditSummary(step.materials) }}</span>
                     <AppButton

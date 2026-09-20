@@ -148,8 +148,8 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可建档");
 
-        // ── ② 档案类型闸：第 49 课起只许建 1入党流程 / 3团员 ─────────
-        int profileType = dto.getProfileType() == null ? PartyProfileType.LEAGUE.getCode() : dto.getProfileType();
+        // ── ② 档案类型闸：第 58 课下线团员档案，只剩 1入党流程 ─────────
+        int profileType = dto.getProfileType() == null ? PartyProfileType.MEMBER.getCode() : dto.getProfileType();
         requireSelectableProfileType(profileType);
 
         // ── ③ 人员类型分流（第 29 课整改 18）：学生档案 / 教师账号 ──────
@@ -409,7 +409,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     }
 
     // ============================================================
-    // 方法 3：stepList / developDetail / myDevelop / myLeague —— 只读三件套
+    // 方法 3：stepList / developDetail / myDevelop —— 只读三件套
     // ============================================================
     @Override
     public List<PartyStepDictVO> stepList() {
@@ -419,7 +419,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             vo.setStage(step.getStage());
             vo.setStepName(step.getStepName());
             vo.setRequired(step.getRequired());
-            vo.setOnlyLeague(step.getOnlyLeague());
             vo.setTimeHint(step.getTimeHint());
             vo.setSortOrder(step.getSortOrder());
             return vo;
@@ -446,25 +445,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return profile == null ? null : buildDevelopDetail(profile);
     }
 
-    @Override
-    public PartyProfileVO myLeague() {
-        Long userId = StpUtil.getLoginIdAsLong();
-        StuStudent student = stuStudentService.findByUserId(userId);
-        if (student == null) {
-            return null;
-        }
-        PartyProfile profile = partyProfileMapper.findByStudentAndType(
-                student.getId(), PartyProfileType.LEAGUE.getCode());
-        if (profile == null) {
-            return null;
-        }
-        PartyProfileVO vo = partyProfileMapper.findVOById(profile.getId());
-        if (vo != null) {
-            decorateVos(List.of(vo));
-        }
-        return vo;
-    }
-
     /** 组装发展详情：五阶段全量矩阵 + 推导身份 + 停留阶段状态（教师/学生两端共用一个装配口） */
     private PartyDevelopDetailVO buildDevelopDetail(PartyProfile profile) {
         StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
@@ -480,10 +460,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         List<PartyDevStep> steps = partyDevStepMapper.findAllNotDeleted();
         List<PartyProcess> rows = partyProcessMapper.findByStudent(profile.getStudentId());
         PartyProcess current = latestActiveRow(rows);
-        boolean league = partyProfileMapper.findByStudentAndType(
-                profile.getStudentId(), PartyProfileType.LEAGUE.getCode()) != null;
-        vo.setIsLeagueMember(league);
-
         PartyDerivedIdentity identity = deriveIdentity(rows, current);
         vo.setDerivedIdentityText(identity.getText());
         vo.setFinished(identity == PartyDerivedIdentity.FULL_MEMBER);
@@ -521,9 +497,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
                 stepVO.setStepId(step.getId());
                 stepVO.setStepName(step.getStepName());
                 stepVO.setRequired(step.getRequired());
-                stepVO.setOnlyLeague(step.getOnlyLeague());
-                // 群众（无团员档案）× 仅团员步骤 → 不适用：不要求上传、不计进门闸
-                stepVO.setNotApplicable(step.getOnlyLeague() == 1 && !league);
                 stepVO.setTimeHint(step.getTimeHint());
                 stepVO.setMaterials(matsByStep.getOrDefault(step.getId(), List.of()));
                 stepVOs.add(stepVO);
@@ -556,12 +529,11 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         // 进门闸前置：本阶段"计入必答"的每个步骤各 ≥1 张未删材料（可选步骤不查、群众跳过仅团员步骤）
         List<PartyDevStep> steps = partyDevStepMapper.findAllNotDeleted();
-        boolean league = hasLeagueProfile(student.getId());
         Set<Integer> uploadedStepIds = partyDevMaterialMapper
                 .findActiveByProfileIds(List.of(profile.getId())).stream()
                 .map(PartyDevMaterial::getStepId).collect(Collectors.toSet());
         List<String> missing = steps.stream()
-                .filter(s -> s.getStage().equals(current.getStage()) && countsAsRequiredBase(s, league))
+                .filter(s -> s.getStage().equals(current.getStage()) && countsAsRequiredBase(s))
                 .filter(s -> !uploadedStepIds.contains(s.getId()))
                 .map(PartyDevStep::getStepName).collect(Collectors.toList());
         if (!missing.isEmpty()) {
@@ -610,10 +582,9 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         // ── ③ 推进闸：必答步骤的每张已上传材料全部过审（可选步骤材料未审不挡推进）──
         List<PartyDevStep> steps = partyDevStepMapper.findAllNotDeleted();
-        boolean league = hasLeagueProfile(student.getId());
         List<PartyDevMaterial> materials = partyDevMaterialMapper.findActiveByProfileIds(List.of(profile.getId()));
         List<String> notPassed = steps.stream()
-                .filter(s -> s.getStage().equals(current.getStage()) && countsAsRequiredBase(s, league))
+                .filter(s -> s.getStage().equals(current.getStage()) && countsAsRequiredBase(s))
                 .filter(s -> {
                     List<PartyDevMaterial> ofStep = materials.stream()
                             .filter(m -> m.getStepId().equals(s.getId())).collect(Collectors.toList());
@@ -663,10 +634,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         if (!teacher) {
             // 学生：只能传本人档案、只能传当前停留阶段（待审阶段材料已被教师接手，禁止追加）
-            // M-11：only_league 步骤（如团组织推荐表）仅团员适用——无团员档案的群众不得上传
-            if (Integer.valueOf(1).equals(step.getOnlyLeague()) && !hasLeagueProfile(student.getId())) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "该步骤仅适用于团员");
-            }
             PartyProcess current = partyProcessMapper.findCurrentByStudent(student.getId());
             assertStudentStageAllowed(current, step.getStage(), "当前阶段不包含该步骤，不能上传");
         }
@@ -856,9 +823,6 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         Map<Long, List<PartyProcess>> rowsByStudent = studentIds.isEmpty() ? Map.of()
                 : partyProcessMapper.findByStudentIds(studentIds).stream()
                         .collect(Collectors.groupingBy(PartyProcess::getStudentId));
-        Set<Long> leagueStudents = studentIds.isEmpty() ? Set.of()
-                : partyProfileMapper.findByStudentIdsAndType(studentIds, PartyProfileType.LEAGUE.getCode())
-                        .stream().map(PartyProfile::getStudentId).collect(Collectors.toSet());
         List<Long> partyProfileIds = records.stream()
                 .filter(r -> r.getStudentId() != null
                         && Integer.valueOf(PartyProfileType.MEMBER.getCode()).equals(r.getProfileType()))
@@ -870,9 +834,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         for (PartyProfileVO vo : records) {
             PartyDerivedIdentity identity;
-            if (Integer.valueOf(PartyProfileType.LEAGUE.getCode()).equals(vo.getProfileType())) {
-                identity = PartyDerivedIdentity.LEAGUE_MEMBER;
-            } else if (Integer.valueOf(PartyProfileType.PROBATIONARY.getCode()).equals(vo.getProfileType())) {
+            if (Integer.valueOf(PartyProfileType.PROBATIONARY.getCode()).equals(vo.getProfileType())) {
                 identity = PartyDerivedIdentity.PROBATIONARY;   // 存量废止类型：兼容翻译，不再产生新数据
             } else {
                 List<PartyProcess> rows = vo.getStudentId() == null ? List.of()
@@ -881,18 +843,17 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             }
             vo.setDerivedIdentity(identity.getCode());
             vo.setDerivedIdentityText(identity.getText());
-            // 终态标记（前端状态列）：推导到正式党员即"流程已毕业"；团员/废止类型恒 false
+            // 终态标记（前端状态列）：推导到正式党员即"流程已毕业"；废止类型恒 false
             vo.setFinished(identity == PartyDerivedIdentity.FULL_MEMBER);
 
-            // 材料进度只在"停留在某个 1~5 阶段"的入党流程档案上出现；团员/教师/已毕业为 null
+            // 材料进度只在"停留在某个 1~5 阶段"的入党流程档案上出现；教师/已毕业为 null
             boolean showProgress = Integer.valueOf(PartyProfileType.MEMBER.getCode()).equals(vo.getProfileType())
                     && vo.getStudentId() != null
                     && vo.getCurrentStage() != null
                     && vo.getCurrentStage() < PartyStage.FULL_MEMBER.getCode();
             if (showProgress) {
                 vo.setStageProgressText(buildProgressText(vo.getCurrentStage(),
-                        matsByProfile.getOrDefault(vo.getId(), List.of()), allSteps,
-                        leagueStudents.contains(vo.getStudentId())));
+                        matsByProfile.getOrDefault(vo.getId(), List.of()), allSteps));
             }
         }
     }
@@ -925,7 +886,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
     /** 「已传x/应传y·待审z」：x=已传材料的必答步骤数，y=计入必答的步骤数，z=本阶段待审材料数 */
     private String buildProgressText(int stage, List<PartyDevMaterial> materials,
-                                     List<PartyDevStep> allSteps, boolean league) {
+                                     List<PartyDevStep> allSteps) {
         Set<Integer> uploadedStepIds = materials.stream()
                 .map(PartyDevMaterial::getStepId).collect(Collectors.toSet());
         int requiredTotal = 0;
@@ -934,7 +895,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         for (PartyDevStep step : allSteps) {
             if (!step.getStage().equals(stage)) continue;
             stageStepIds.add(step.getId());
-            if (countsAsRequiredBase(step, league)) {
+            if (countsAsRequiredBase(step)) {
                 requiredTotal++;
                 if (uploadedStepIds.contains(step.getId())) requiredUploaded++;
             }
@@ -944,27 +905,21 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return "已传" + requiredUploaded + "/应传" + requiredTotal + "·待审" + pending;
     }
 
-    /** 团员判定（第 49 课口径）：party_profile 中该生存在 profileType=3 未删档案 → 仅团员步骤才算必答 */
-    private boolean hasLeagueProfile(Long studentId) {
-        return partyProfileMapper.findByStudentAndType(
-                studentId, PartyProfileType.LEAGUE.getCode()) != null;
-    }
-
-    /** 该步骤是否"计入必答"：required=1 且非（onlyLeague=1 且该生无团员档案）。submit/advance/进度三处同口径 */
-    private boolean countsAsRequiredBase(PartyDevStep step, boolean league) {
-        return step.getRequired() == 1 && (step.getOnlyLeague() == 0 || league);
+    /** 该步骤是否"计入必答"：required=1（第 58 课下线"仅团员"步骤后不再有例外）。submit/advance/进度三处同口径 */
+    private boolean countsAsRequiredBase(PartyDevStep step) {
+        return step.getRequired() == 1;
     }
 
     // ============================================================
     // 私有助手 —— 闸与装载
     // ============================================================
 
-    /** 档案类型闸：只许 1入党流程/3团员；2预备党员已废止（身份由流程推导），文案与前端对齐 */
+    /** 档案类型闸：第 58 课起只许 1入党流程（团员与"2预备党员"均已下线） */
     private void requireSelectableProfileType(int profileType) {
         if (profileType == PartyProfileType.PROBATIONARY.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "预备党员身份由流程推导，请选择入党流程档案");
         }
-        if (profileType != PartyProfileType.MEMBER.getCode() && profileType != PartyProfileType.LEAGUE.getCode()) {
+        if (profileType != PartyProfileType.MEMBER.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "档案类型只能为 1入党流程 或 3团员");
         }
     }

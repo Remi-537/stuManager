@@ -184,16 +184,9 @@ class PartyDevelopFlowTest {
     // ===== ① 递交入党申请书 =====
 
     @Test
-    @DisplayName("apply-群众三步一体：档案+阶段1行+101材料；团员档案不挡申请；重复递交400")
+    @DisplayName("apply-三步一体：档案+阶段1行+101材料；重复递交400")
     void apply_threeInOne_andDuplicateRejected() {
         StudentPair s = createStudent();
-        // 群众先有团员档案——第 49 课双档案并存：判重只按 (studentId, type=1) 口径，团员不挡入党申请
-        loginDean();
-        PartyProfileCreate leagueDto = new PartyProfileCreate();
-        leagueDto.setStudentId(s.studentId());
-        leagueDto.setProfileType(PartyProfileType.LEAGUE.getCode());
-        partyService.createProfile(leagueDto);
-
         StpUtil.login(s.userId());
         Long profileId = partyService.apply(applyDto(matUrl("apply")));
 
@@ -414,37 +407,19 @@ class PartyDevelopFlowTest {
         assertThat(wrongStage.getMessage()).contains("当前阶段不包含该步骤");
     }
 
-    // ===== ⑦ 团员口径 =====
+    // ===== ⑦ 阶段2 必答步骤（第 58 课下线"仅团员"步骤后，阶段2 必答从 111 双推会开始）=====
 
     @Test
-    @DisplayName("only_league：群众阶段2不要求110；补团员档案后要求；notApplicable同步翻转")
-    void onlyLeague_stepRequiredOnlyForLeagueMembers() {
+    @DisplayName("阶段2必答口径：缺项清单从「双推会」开始（团组织推荐表已随团员业务下线）")
+    void stage2_requiredSteps_afterLeagueRemoval() {
         StudentPair s = createStudent();
         Long profileId = createPartyProfileAt(s, 2);   // 教师补录：直接停在阶段2
 
         StpUtil.login(s.userId());
-        BusinessException citizen = assertThrows(BusinessException.class,
+        BusinessException missing = assertThrows(BusinessException.class,
                 () -> partyService.submitStage(profileId));
-        // 群众（无团员档案）：110 团组织推荐表不计必答，缺项清单从 111 双推会开头
-        assertThat(citizen.getMessage()).startsWith("材料未齐全：双推会")
+        assertThat(missing.getMessage()).startsWith("材料未齐全：双推会")
                 .doesNotContain("团组织推荐表");
-        PartyDevelopDetailVO citizenView = partyService.myDevelop();
-        assertThat(citizenView.getStages().get(1).getSteps().get(0).getNotApplicable()).isTrue();
-        assertThat(citizenView.getIsLeagueMember()).isFalse();
-
-        // 补建团员档案 → 110 变成必答，notApplicable 翻回 false
-        loginDean();
-        PartyProfileCreate leagueDto = new PartyProfileCreate();
-        leagueDto.setStudentId(s.studentId());
-        leagueDto.setProfileType(PartyProfileType.LEAGUE.getCode());
-        partyService.createProfile(leagueDto);
-
-        StpUtil.login(s.userId());
-        BusinessException league = assertThrows(BusinessException.class,
-                () -> partyService.submitStage(profileId));
-        assertThat(league.getMessage()).startsWith("材料未齐全：团组织推荐表、双推会");
-        assertThat(partyService.myDevelop().getStages().get(1).getSteps().get(0).getNotApplicable()).isFalse();
-        assertThat(partyService.myDevelop().getIsLeagueMember()).isTrue();
     }
 
     // ===== ⑧ 阶段5推完毕业 =====
@@ -482,26 +457,13 @@ class PartyDevelopFlowTest {
         assertThat(again.getMessage()).contains("没有进行中");
     }
 
-    // ===== 杂项：字典与团员档案 =====
+    // ===== 杂项：步骤字典 =====
 
     @Test
-    @DisplayName("stepList 返回39步全量；myLeague 团员档案/null 口径")
-    void stepDict_andMyLeague() {
-        assertThat(partyService.stepList()).hasSize(39)
-                .filteredOn(v -> v.getId().equals(110)).allMatch(v -> v.getOnlyLeague() == 1);
-
-        StudentPair s = createStudent();
-        StpUtil.login(s.userId());
-        assertThat(partyService.myLeague()).isNull();
-
-        loginDean();
-        PartyProfileCreate leagueDto = new PartyProfileCreate();
-        leagueDto.setStudentId(s.studentId());
-        leagueDto.setProfileType(PartyProfileType.LEAGUE.getCode());
-        partyService.createProfile(leagueDto);
-
-        StpUtil.login(s.userId());
-        assertThat(partyService.myLeague().getDerivedIdentityText()).isEqualTo("团员");
+    @DisplayName("stepList 返回 38 步全量（第 58 课删除「团组织推荐表」后）")
+    void stepDict_afterLeagueRemoval() {
+        assertThat(partyService.stepList()).hasSize(38)
+                .allMatch(v -> v.getRequired() == 0 || v.getRequired() == 1);
     }
 
     private PartyProfileCreate profilePartyDto(Long studentId) {

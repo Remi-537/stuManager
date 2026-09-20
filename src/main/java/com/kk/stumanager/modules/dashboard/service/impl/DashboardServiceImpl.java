@@ -46,7 +46,6 @@ public class DashboardServiceImpl implements DashboardService {
     public DashboardVO summary() {
         DashboardVO vo = new DashboardVO();
         vo.setPartyMemberCount(dashboardMapper.countPartyMembers());
-        vo.setLeagueMemberCount(dashboardMapper.countLeagueMembers());
         vo.setStudentCount(dashboardMapper.countStudents());
         vo.setTeacherCount(dashboardMapper.countTeachers());
         vo.setStudentGenderStats(dashboardMapper.countStudentsByGender());

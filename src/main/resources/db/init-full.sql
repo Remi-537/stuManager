@@ -507,7 +507,7 @@ CREATE TABLE IF NOT EXISTS aid_review (
 CREATE TABLE IF NOT EXISTS party_profile (
                                              id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
                                              student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，唯一）',
-                                             profile_type TINYINT      NOT NULL DEFAULT 3      COMMENT '档案身份：1党员 2预备党员 3团员',
+                                             profile_type TINYINT      NOT NULL DEFAULT 1      COMMENT '档案类型：1入党流程（第 58 课起唯一；2预备党员为存量废弃值）',
                                              branch_name  VARCHAR(100) DEFAULT NULL            COMMENT '所在支部，如 计算机学院学生第一党支部',
     join_date    DATE         DEFAULT NULL            COMMENT '入团/入党日期',
     remark       VARCHAR(500) DEFAULT NULL            COMMENT '备注',
@@ -2864,7 +2864,6 @@ UNION ALL SELECT '新权限点授权行', COUNT(*) FROM sys_role_menu WHERE menu
 --   ② 步骤字典 party_dev_step：required=0 可选（预备期/延长预备期/继续教育考察）；
 
 
---      only_league=1 仅团员必答（团组织推荐——群众自动跳过该步）；time_hint 只提醒不拦截；
 
 
 --   ③ 材料 party_dev_material：一步多图（≤9），audit_status 0待审 1通过 2打回；
@@ -2912,8 +2911,7 @@ CREATE TABLE IF NOT EXISTS party_dev_step (
     required    TINYINT      NOT NULL DEFAULT 1 COMMENT '1 必答（进门闸计入） 0 可选（记录性）',
 
 
-    only_league TINYINT      NOT NULL DEFAULT 0 COMMENT '1=仅团员身份必答（群众自动跳过，如团组织推荐）',
-
+    
 
     time_hint   VARCHAR(100) DEFAULT NULL COMMENT '时限提示文案（仅提醒，不做硬校验）',
 
@@ -2939,7 +2937,7 @@ CREATE TABLE IF NOT EXISTS party_dev_step (
 -- 阶段1 入党申请（101~103）
 
 
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
 (101, 1, '入党申请书',           1, 1, 0, NULL),
@@ -2957,10 +2955,9 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, o
 -- 阶段2 入党积极分子的确定和培养教育（110~118）
 
 
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
-(110, 2, '团组织推荐表',                 1, 1, 1, '仅团员必答；递交入党申请书满6个月后方可确定积极分子'),
 
 
 (111, 2, '双推会（党员推荐+群众推优）',   2, 1, 0, NULL),
@@ -2993,7 +2990,7 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, o
 -- 阶段3 发展对象的确定和考察（120~129）
 
 
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
 (120, 3, '发展对象座谈会',         1, 1, 0, NULL),
@@ -3032,7 +3029,7 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, o
 -- 阶段4 预备党员的接收（130~137）
 
 
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
 (130, 4, '支委会审查',             1, 1, 0, NULL),
@@ -3065,7 +3062,7 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, o
 -- 阶段5 预备党员的教育考察和转正（140~148）
 
 
-INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, only_league, time_hint) VALUES
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
 (140, 5, '预备期',                       1, 0, 0, '预备期一年，期满方可申请转正'),
@@ -3264,13 +3261,11 @@ UPDATE sys_menu SET menu_name = '党员管理' WHERE id = 56;
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
 
 
-(118, 0, '团员管理',   'C', '/league',    'party:league:list',   6),
 
 
 (119, 0, '我的入党',   'C', '/my-party',  'party:my:develop',    6),
 
 
-(120, 0, '我的团员',   'C', '/my-league', 'party:my:league',     6),
 
 
 (121, 56, '材料上传', 'F', NULL, 'party:material:add',    10),

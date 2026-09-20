@@ -526,7 +526,7 @@ CREATE TABLE IF NOT EXISTS aid_review (
 CREATE TABLE IF NOT EXISTS party_profile (
     id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，唯一）',
-    profile_type TINYINT      NOT NULL DEFAULT 3      COMMENT '档案身份：1党员 2预备党员 3团员',
+    profile_type TINYINT      NOT NULL DEFAULT 1      COMMENT '档案类型：1入党流程（第 58 课起唯一；2预备党员为存量废弃值）',
     branch_name  VARCHAR(100) DEFAULT NULL            COMMENT '所在支部，如 计算机学院学生第一党支部',
     join_date    DATE         DEFAULT NULL            COMMENT '入团/入党日期',
     remark       VARCHAR(500) DEFAULT NULL            COMMENT '备注',

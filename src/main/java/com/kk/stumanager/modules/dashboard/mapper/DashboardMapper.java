@@ -29,9 +29,6 @@ public interface DashboardMapper {
     /** 党员数：身份推导为预备党员/正式党员的党团档案数（口径见 XML） */
     long countPartyMembers();
 
-    /** 团员数：profile_type=3 且未删除的党团档案数 */
-    long countLeagueMembers();
-
     /** 在读学生按性别统计（0未知/1男/2女）。 */
     List<DashboardChartItemVO> countStudentsByGender();
 

@@ -20,8 +20,6 @@ public class DashboardVO {
     private Long partyMemberCount;
 
     /** 团员数（师生合计） */
-    private Long leagueMemberCount;
-
     /** 在读学生数 */
     private Long studentCount;
 

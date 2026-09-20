@@ -79,12 +79,12 @@ const editable = computed(
   () => !!currentStage.value && detail.value?.currentStageStatus === 0 && !detail.value?.finished,
 )
 
-/** 本阶段"计入必答"但还没传材料的步骤名（群众自动排除"仅团员"步骤） */
+/** 本阶段"计入必答"但还没传材料的步骤名 */
 const missingSteps = computed<string[]>(() => {
   const stage = currentStage.value
   if (!stage) return []
   return stage.steps
-    .filter((step) => step.required === 1 && !step.notApplicable)
+    .filter((step) => step.required === 1)
     .filter((step) => step.materials.length === 0)
     .map((step) => step.stepName)
 })
@@ -149,7 +149,7 @@ function closeMaterials(): void {
 }
 
 // ---------------------------------------------------------------------------
-// 上传材料（当前阶段 + 未冻结 + 非"仅团员不适用"）
+// 上传材料（仅当前阶段 + 未冻结）
 // ---------------------------------------------------------------------------
 const addInput = ref<HTMLInputElement | null>(null)
 const replaceInput = ref<HTMLInputElement | null>(null)
@@ -171,7 +171,7 @@ const editableStepIds = computed<Set<number>>(() => {
   const stage = currentStage.value
   if (!editable.value || !stage) return ids
   for (const step of stage.steps) {
-    if (!step.notApplicable) ids.add(step.stepId)
+    ids.add(step.stepId)
   }
   return ids
 })
@@ -423,7 +423,6 @@ onMounted(reload)
             </p>
             <p class="overview__meta">
               {{ detail.studentName ?? '—' }}（{{ detail.studentNo ?? '—' }}）· {{ detail.collegeName ?? '—' }}
-              <template v-if="detail.isLeagueMember === false">· 群众（仅团员步骤自动跳过）</template>
             </p>
           </div>
         </div>
@@ -465,7 +464,7 @@ onMounted(reload)
         <template #title>提交「{{ currentStage.stageText }}」</template>
         <template #description>
           本阶段共 {{ currentStage.steps.length }} 个步骤，其中必答
-          {{ currentStage.steps.filter((s) => s.required === 1 && !s.notApplicable).length }} 个
+          {{ currentStage.steps.filter((s) => s.required === 1).length }} 个
         </template>
         <p v-if="detail.currentStageStatus === 1" class="submit-hint">已提交待审，等待老师审核中。</p>
         <p v-else-if="missingSteps.length" class="submit-hint submit-hint--warn">
@@ -501,7 +500,7 @@ onMounted(reload)
         <template #description>
           {{
             item.steps.filter((s) => s.materials.length > 0).length
-          }} / {{ item.steps.filter((s) => s.required === 1 && !s.notApplicable).length }} 个必答步骤已上传材料
+          }} / {{ item.steps.filter((s) => s.required === 1).length }} 个必答步骤已上传材料
         </template>
         <template #actions>
           <AppButton size="s" @click="toggleStage(item)">
@@ -516,7 +515,6 @@ onMounted(reload)
               <span class="tag" :class="step.required === 1 ? 'tag--danger' : 'tag--off'">
                 {{ step.required === 1 ? '必答' : '可选' }}
               </span>
-              <span v-if="step.onlyLeague === 1 && step.notApplicable" class="tag tag--off">非团员免交</span>
               <span v-if="step.materials.length" class="tag tag--brand">
                 已传 {{ step.materials.length }}/{{ MAX_PER_STEP }}
               </span>
@@ -546,8 +544,7 @@ onMounted(reload)
                 每步最多 {{ MAX_PER_STEP }} 张，可一次选多张
               </span>
             </div>
-            <p v-if="step.notApplicable" class="step__empty">本步骤对群众不适用，无需上传</p>
-            <p v-else-if="!step.materials.length" class="step__empty">还没有材料</p>
+            <p v-if="!step.materials.length" class="step__empty">还没有材料</p>
           </article>
         </div>
       </AppCard>

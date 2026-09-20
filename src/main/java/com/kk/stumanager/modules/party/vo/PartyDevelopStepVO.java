@@ -21,12 +21,6 @@ public class PartyDevelopStepVO {
     /** 是否必答：1必答 0可选 */
     private Integer required;
 
-    /** 是否仅团员必答：1=群众自动跳过 */
-    private Integer onlyLeague;
-
-    /** 本步骤对该生是否不适用：true=仅团员必答步骤且该生无团员档案（群众，跳过不要求上传） */
-    private Boolean notApplicable;
-
     /** 时限提示文案（仅提醒不拦截；可空） */
     private String timeHint;
 

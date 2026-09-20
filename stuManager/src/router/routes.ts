@@ -65,8 +65,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'leave-approve' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
-      item.key === 'my-party' ||
-      item.key === 'my-league'
+      item.key === 'my-party'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
@@ -216,19 +215,6 @@ export const routes: RouteRecordRaw[] = [
           module: 'M9',
           navKey: 'my-party',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的入党' }],
-        },
-      },
-      {
-        // 学生端：我的团员（只读档案卡）
-        path: 'my-league',
-        name: 'my-league',
-        component: () => import('@/views/MyLeagueView.vue'),
-        meta: {
-          title: '我的团员',
-          perm: 'party:my:league',
-          module: 'M9',
-          navKey: 'my-league',
-          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的团员' }],
         },
       },
       {

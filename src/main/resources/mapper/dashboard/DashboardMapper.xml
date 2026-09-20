@@ -36,11 +36,6 @@
               )
     </select>
 
-    <!-- 团员数：profile_type=3 的未删档案（与「团员管理」列表同源同口径） -->
-    <select id="countLeagueMembers" resultType="long">
-        SELECT COUNT(*) FROM party_profile WHERE deleted = 0 AND profile_type = 3
-    </select>
-
     <!-- 学生男女比例：只统计未删除且在读学生；保留“未知”避免用总数减男女数造成口径不透明。 -->
     <select id="countStudentsByGender" resultType="com.kk.stumanager.modules.dashboard.vo.DashboardChartItemVO">
         SELECT CASE gender WHEN 1 THEN '男生' WHEN 2 THEN '女生' ELSE '未知' END AS name,
