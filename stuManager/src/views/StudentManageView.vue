@@ -15,62 +15,732 @@ import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 
 type GroupKey = 'basic' | 'academic' | 'contact' | 'other'
-interface FieldMeta { key: keyof StudentVO; label: string; group: GroupKey; type?: 'text'|'email'; self?: boolean }
-const GROUPS: Array<{key:GroupKey;label:string}> = [{key:'basic',label:'基本信息'},{key:'academic',label:'学籍信息'},{key:'contact',label:'联系方式'},{key:'other',label:'其他信息'}]
+interface FieldMeta { key: keyof StudentVO; label: string; group: GroupKey; type?: 'text' | 'email'; self?: boolean }
+const GROUPS: Array<{ key: GroupKey; label: string }> = [{ key: 'basic', label: '基本信息' }, { key: 'academic', label: '学籍信息' }, { key: 'contact', label: '联系方式' }, { key: 'other', label: '其他信息' }]
 const FIELDS: FieldMeta[] = [
-  {key:'name',label:'姓名',group:'basic',self:true},{key:'formerName',label:'曾用名',group:'basic',self:true},{key:'englishName',label:'英文姓名',group:'basic',self:true},{key:'gender',label:'性别',group:'basic',self:true},{key:'birthDate',label:'出生日期',group:'basic',self:true},{key:'idCard',label:'身份证号',group:'basic',self:true},{key:'nationality',label:'民族',group:'basic',self:true},{key:'politicalStatus',label:'政治面貌',group:'basic',self:true},{key:'politicalJoinDate',label:'政治面貌加入时间',group:'basic',self:true},{key:'householdAddress',label:'户口所在地',group:'basic',self:true},{key:'bloodType',label:'血型',group:'basic',self:true},{key:'studentCategory',label:'学生类别',group:'basic',self:true},
-  {key:'userNo',label:'学号',group:'academic'},{key:'username',label:'登录账号',group:'academic'},{key:'collegeName',label:'学院',group:'academic'},{key:'majorName',label:'专业',group:'academic'},{key:'className',label:'班级',group:'academic'},{key:'enrollYear',label:'入学年份',group:'academic'},{key:'enrollmentDate',label:'入学日期',group:'academic',self:true},{key:'educationLevel',label:'学历层次',group:'academic',self:true},{key:'studyLength',label:'学制',group:'academic',self:true},{key:'enrollmentType',label:'入学方式',group:'academic',self:true},{key:'status',label:'学籍状态',group:'academic'},{key:'dormBuilding',label:'宿舍楼',group:'academic'},{key:'dormRoom',label:'宿舍号',group:'academic'},
-  {key:'phone',label:'手机号码',group:'contact',self:true},{key:'email',label:'电子邮箱',group:'contact',type:'email',self:true},{key:'contactAddress',label:'通讯地址',group:'contact',self:true},{key:'homePhone',label:'家庭电话',group:'contact',self:true},{key:'postalCode',label:'邮政编码',group:'contact',self:true},{key:'qq',label:'QQ号码',group:'contact',self:true},
-  {key:'nativePlace',label:'籍贯',group:'other',self:true},{key:'maritalStatus',label:'婚姻状况',group:'other',self:true},{key:'heightCm',label:'身高（cm）',group:'other',self:true},{key:'weightKg',label:'体重（kg）',group:'other',self:true},{key:'healthStatus',label:'健康状况',group:'other',self:true},{key:'religion',label:'宗教信仰',group:'other',self:true},{key:'sourceProvince',label:'生源省份',group:'other',self:true},{key:'highSchool',label:'毕业中学',group:'other',self:true},{key:'candidateNo',label:'考生号',group:'other',self:true},{key:'createTime',label:'建档时间',group:'other'}]
+  { key: 'name', label: '姓名', group: 'basic', self: true }, { key: 'formerName', label: '曾用名', group: 'basic', self: true }, { key: 'englishName', label: '英文姓名', group: 'basic', self: true }, { key: 'gender', label: '性别', group: 'basic', self: true }, { key: 'birthDate', label: '出生日期', group: 'basic', self: true }, { key: 'idCard', label: '身份证号', group: 'basic', self: true }, { key: 'nationality', label: '民族', group: 'basic', self: true }, { key: 'politicalStatus', label: '政治面貌', group: 'basic', self: true }, { key: 'politicalJoinDate', label: '政治面貌加入时间', group: 'basic', self: true }, { key: 'householdAddress', label: '户口所在地', group: 'basic', self: true }, { key: 'bloodType', label: '血型', group: 'basic', self: true }, { key: 'studentCategory', label: '学生类别', group: 'basic', self: true },
+  { key: 'userNo', label: '学号', group: 'academic' }, { key: 'username', label: '登录账号', group: 'academic' }, { key: 'collegeName', label: '学院', group: 'academic' }, { key: 'majorName', label: '专业', group: 'academic' }, { key: 'className', label: '班级', group: 'academic' }, { key: 'enrollYear', label: '入学年份', group: 'academic' }, { key: 'enrollmentDate', label: '入学日期', group: 'academic', self: true }, { key: 'educationLevel', label: '学历层次', group: 'academic', self: true }, { key: 'studyLength', label: '学制', group: 'academic', self: true }, { key: 'enrollmentType', label: '入学方式', group: 'academic', self: true }, { key: 'status', label: '学籍状态', group: 'academic' }, { key: 'dormBuilding', label: '宿舍楼', group: 'academic' }, { key: 'dormRoom', label: '宿舍号', group: 'academic' },
+  { key: 'phone', label: '手机号码', group: 'contact', self: true }, { key: 'email', label: '电子邮箱', group: 'contact', type: 'email', self: true }, { key: 'contactAddress', label: '通讯地址', group: 'contact', self: true }, { key: 'homePhone', label: '家庭电话', group: 'contact', self: true }, { key: 'postalCode', label: '邮政编码', group: 'contact', self: true }, { key: 'qq', label: 'QQ号码', group: 'contact', self: true },
+  { key: 'nativePlace', label: '籍贯', group: 'other', self: true }, { key: 'maritalStatus', label: '婚姻状况', group: 'other', self: true }, { key: 'heightCm', label: '身高（cm）', group: 'other', self: true }, { key: 'weightKg', label: '体重（kg）', group: 'other', self: true }, { key: 'healthStatus', label: '健康状况', group: 'other', self: true }, { key: 'religion', label: '宗教信仰', group: 'other', self: true }, { key: 'sourceProvince', label: '生源省份', group: 'other', self: true }, { key: 'highSchool', label: '毕业中学', group: 'other', self: true }, { key: 'candidateNo', label: '考生号', group: 'other', self: true }, { key: 'createTime', label: '建档时间', group: 'other' }]
 
-const userStore=useUserStore(), confirm=useConfirm(), toast=useToast()
-const canUpdate=computed(()=>userStore.hasPerm('system:student:update')), canDelete=computed(()=>userStore.hasPerm('system:student:delete'))
-const isStudent=computed(()=>userStore.hasRole('student')&&!canUpdate.value), isAdmin=computed(()=>userStore.hasRole('admin')), isCounselor=computed(()=>userStore.hasRole('counselor'))
-const rows=ref<StudentVO[]>([]), total=ref(0), loading=ref(false), error=ref<Error|null>(null), pageNum=ref(1), pageSize=ref(10), keyword=ref(''), status=ref('')
-const classes=ref<ClassOption[]>([]), viewMode=ref<'list'|'review'>('list')
-const profileEditEnabled=ref(false), latestChange=ref<ProfileChange|null>(null), personalEditing=ref(false), personalTab=ref<GroupKey>('basic')
-const personalForm=reactive<Record<string,any>>({}), personalAvatarUrl=computed(()=>userStore.user?.avatarUrl||rows.value[0]?.avatarUrl||null)
-const detail=ref<StudentVO|null>(null), detailOpen=ref(false), detailDialogRef=ref<HTMLDialogElement|null>(null)
-const editOpen=ref(false), editDialogRef=ref<HTMLDialogElement|null>(null), editForm=reactive<Record<string,any>>({password:''})
-const pendingChanges=ref<ProfileChange[]>([]), reviewChangeRow=ref<ProfileChange|null>(null), reviewStudent=ref<StudentVO|null>(null), reviewRemark=ref(''), reviewDialogRef=ref<HTMLDialogElement|null>(null), reviewing=ref(false)
-watch(detailOpen,async open=>{await nextTick();if(open&&!detailDialogRef.value?.open)detailDialogRef.value?.showModal();if(!open&&detailDialogRef.value?.open)detailDialogRef.value.close()})
-watch(editOpen,async open=>{await nextTick();if(open&&!editDialogRef.value?.open)editDialogRef.value?.showModal();if(!open&&editDialogRef.value?.open)editDialogRef.value.close()})
-const currentFields=computed(()=>FIELDS.filter(f=>f.group===personalTab.value)), reviewFields=computed(()=>FIELDS.filter(f=>f.self))
-const excludedEditKeys=['userNo','username','collegeName','majorName','className','status','createTime']
-function genderText(v:unknown){return Number(v)===1?'男':Number(v)===2?'女':'未知'}
-function statusText(v:unknown){return ['在读','休学','退学','毕业','入伍保留学籍'][Number(v)]??'未知'}
-function display(v:unknown){return v===null||v===undefined||v===''?'—':String(v)}
-function fieldValue(source:Partial<StudentVO>|null,field:FieldMeta){if(!source)return'—';const v=source[field.key];return field.key==='gender'?genderText(v):field.key==='status'?statusText(v):display(v)}
-function isChanged(field:FieldMeta){return !!reviewChangeRow.value&&!!reviewStudent.value&&display(reviewChangeRow.value[field.key])!==display(reviewStudent.value[field.key])}
+const userStore = useUserStore(), confirm = useConfirm(), toast = useToast()
+const canUpdate = computed(() => userStore.hasPerm('system:student:update')), canDelete = computed(() => userStore.hasPerm('system:student:delete'))
+const isStudent = computed(() => userStore.hasRole('student') && !canUpdate.value), isAdmin = computed(() => userStore.hasRole('admin')), isCounselor = computed(() => userStore.hasRole('counselor'))
+const rows = ref<StudentVO[]>([]), total = ref(0), loading = ref(false), error = ref<Error | null>(null), pageNum = ref(1), pageSize = ref(10), keyword = ref(''), status = ref('')
+const classes = ref<ClassOption[]>([]), viewMode = ref<'list' | 'review'>('list')
+const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(null), personalEditing = ref(false), personalTab = ref<GroupKey>('basic')
+const personalForm = reactive<Record<string, any>>({}), personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
+const detail = ref<StudentVO | null>(null), detailOpen = ref(false), detailDialogRef = ref<HTMLDialogElement | null>(null)
+const editOpen = ref(false), editDialogRef = ref<HTMLDialogElement | null>(null), editForm = reactive<Record<string, any>>({ password: '' })
+const pendingChanges = ref<ProfileChange[]>([]), reviewChangeRow = ref<ProfileChange | null>(null), reviewStudent = ref<StudentVO | null>(null), reviewRemark = ref(''), reviewDialogRef = ref<HTMLDialogElement | null>(null), reviewing = ref(false)
+watch(detailOpen, async open => { await nextTick(); if (open && !detailDialogRef.value?.open) detailDialogRef.value?.showModal(); if (!open && detailDialogRef.value?.open) detailDialogRef.value.close() })
+watch(editOpen, async open => { await nextTick(); if (open && !editDialogRef.value?.open) editDialogRef.value?.showModal(); if (!open && editDialogRef.value?.open) editDialogRef.value.close() })
+const currentFields = computed(() => FIELDS.filter(f => f.group === personalTab.value)), reviewFields = computed(() => FIELDS.filter(f => f.self))
+const excludedEditKeys = ['userNo', 'username', 'collegeName', 'majorName', 'className', 'status', 'createTime']
+function genderText(v: unknown) { return Number(v) === 1 ? '男' : Number(v) === 2 ? '女' : '未知' }
+function statusText(v: unknown) { return ['在读', '休学', '退学', '毕业', '入伍保留学籍'][Number(v)] ?? '未知' }
+function display(v: unknown) { return v === null || v === undefined || v === '' ? '—' : String(v) }
+function fieldValue(source: Partial<StudentVO> | null, field: FieldMeta) { if (!source) return '—'; const v = source[field.key]; return field.key === 'gender' ? genderText(v) : field.key === 'status' ? statusText(v) : display(v) }
+function isChanged(field: FieldMeta) { return !!reviewChangeRow.value && !!reviewStudent.value && display(reviewChangeRow.value[field.key]) !== display(reviewStudent.value[field.key]) }
 
-async function load(){loading.value=true;error.value=null;try{const result=await fetchStudents({keyword:keyword.value.trim()||undefined,status:status.value===''?undefined:Number(status.value),pageNum:pageNum.value,pageSize:pageSize.value});rows.value=result.records??[];total.value=result.total??0;if(isStudent.value&&rows.value[0]){Object.assign(personalForm,rows.value[0]);const [config,change]=await Promise.all([fetchProfileEditConfig(),fetchMyProfileChange()]);profileEditEnabled.value=config.enabled;latestChange.value=change}if(isAdmin.value)profileEditEnabled.value=(await fetchProfileEditConfig()).enabled;if(isCounselor.value)pendingChanges.value=await fetchPendingProfileChanges()}catch(e){error.value=e instanceof Error?e:new Error('学生数据加载失败')}finally{loading.value=false}}
-async function toggleProfileEdit(){await setProfileEditConfig(!profileEditEnabled.value);profileEditEnabled.value=!profileEditEnabled.value;toast.success(profileEditEnabled.value?'已开放学生个人信息编辑':'已关闭学生个人信息编辑')}
-async function submitPersonal(){const payload=Object.fromEntries(FIELDS.filter(f=>f.self).map(f=>[f.key,personalForm[f.key]===''?null:personalForm[f.key]]));await submitProfileChange(payload);latestChange.value=await fetchMyProfileChange();personalEditing.value=false;toast.success('个人信息已提交，等待辅导员审核')}
-async function openDetail(row:StudentVO){detail.value=await fetchStudent(row.id);detailOpen.value=true}
-async function openEdit(row:StudentVO){const full=await fetchStudent(row.id);Object.keys(editForm).forEach(k=>delete editForm[k]);Object.assign(editForm,full,{password:'',classId:full.classId==null?'':String(full.classId)});editOpen.value=true}
-async function saveEdit(){if(!editForm.id||!String(editForm.name||'').trim())return;const payload:Record<string,unknown>={...editForm};['id','userId','avatarUrl','collegeId','collegeName','majorId','majorName','className','createTime'].forEach(k=>delete payload[k]);payload.studentNo=String(editForm.userNo||'').trim();payload.password=editForm.password||undefined;payload.classId=editForm.classId===''?null:Number(editForm.classId);await updateStudent(Number(editForm.id),payload);editOpen.value=false;toast.success('学生完整档案已更新');await load()}
-async function remove(row:StudentVO){if(!await confirm.ask({title:'删除学生档案',message:`确定将“${row.name}（${row.userNo}）”移入回收站吗？`,confirmText:'删除',tone:'danger'}))return;await deleteStudent(row.id);toast.success('学生档案已移入回收站');await load()}
-async function openReview(change:ProfileChange){reviewChangeRow.value=change;reviewStudent.value=await fetchStudent(change.studentId);reviewRemark.value='';reviewDialogRef.value?.showModal()}
-async function decideReview(decision:1|2){if(!reviewChangeRow.value||reviewing.value)return;if(decision===2&&!reviewRemark.value.trim()){toast.warning('驳回时请填写审核意见');return}reviewing.value=true;try{await reviewProfileChange(reviewChangeRow.value.id,decision,reviewRemark.value.trim()||undefined);toast.success(decision===1?'学生信息变更已通过':'学生信息变更已驳回');reviewDialogRef.value?.close();pendingChanges.value=await fetchPendingProfileChanges();await load()}finally{reviewing.value=false}}
-function search(){pageNum.value=1;void load()}
-onMounted(async()=>{const [,opts]=await Promise.allSettled([load(),fetchClassOptions()]);if(opts.status==='fulfilled')classes.value=opts.value})
+async function load() { loading.value = true; error.value = null; try { const result = await fetchStudents({ keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value), pageNum: pageNum.value, pageSize: pageSize.value }); rows.value = result.records ?? []; total.value = result.total ?? 0; if (isStudent.value && rows.value[0]) { Object.assign(personalForm, rows.value[0]); const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()]); profileEditEnabled.value = config.enabled; latestChange.value = change } if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled; if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges() } catch (e) { error.value = e instanceof Error ? e : new Error('学生数据加载失败') } finally { loading.value = false } }
+async function toggleProfileEdit() { await setProfileEditConfig(!profileEditEnabled.value); profileEditEnabled.value = !profileEditEnabled.value; toast.success(profileEditEnabled.value ? '已开放学生个人信息编辑' : '已关闭学生个人信息编辑') }
+async function submitPersonal() { const payload = Object.fromEntries(FIELDS.filter(f => f.self).map(f => [f.key, personalForm[f.key] === '' ? null : personalForm[f.key]])); await submitProfileChange(payload); latestChange.value = await fetchMyProfileChange(); personalEditing.value = false; toast.success('个人信息已提交，等待辅导员审核') }
+async function openDetail(row: StudentVO) { detail.value = await fetchStudent(row.id); detailOpen.value = true }
+async function openEdit(row: StudentVO) { const full = await fetchStudent(row.id); Object.keys(editForm).forEach(k => delete editForm[k]); Object.assign(editForm, full, { password: '', classId: full.classId == null ? '' : String(full.classId) }); editOpen.value = true }
+async function saveEdit() { if (!editForm.id || !String(editForm.name || '').trim()) return; const payload: Record<string, unknown> = { ...editForm };['id', 'userId', 'avatarUrl', 'collegeId', 'collegeName', 'majorId', 'majorName', 'className', 'createTime'].forEach(k => delete payload[k]); payload.studentNo = String(editForm.userNo || '').trim(); payload.password = editForm.password || undefined; payload.classId = editForm.classId === '' ? null : Number(editForm.classId); await updateStudent(Number(editForm.id), payload); editOpen.value = false; toast.success('学生完整档案已更新'); await load() }
+async function remove(row: StudentVO) { if (!await confirm.ask({ title: '删除学生档案', message: `确定将“${row.name}（${row.userNo}）”移入回收站吗？`, confirmText: '删除', tone: 'danger' })) return; await deleteStudent(row.id); toast.success('学生档案已移入回收站'); await load() }
+async function openReview(change: ProfileChange) { reviewChangeRow.value = change; reviewStudent.value = await fetchStudent(change.studentId); reviewRemark.value = ''; reviewDialogRef.value?.showModal() }
+async function decideReview(decision: 1 | 2) { if (!reviewChangeRow.value || reviewing.value) return; if (decision === 2 && !reviewRemark.value.trim()) { toast.warning('驳回时请填写审核意见'); return } reviewing.value = true; try { await reviewProfileChange(reviewChangeRow.value.id, decision, reviewRemark.value.trim() || undefined); toast.success(decision === 1 ? '学生信息变更已通过' : '学生信息变更已驳回'); reviewDialogRef.value?.close(); pendingChanges.value = await fetchPendingProfileChanges(); await load() } finally { reviewing.value = false } }
+function search() { pageNum.value = 1; void load() }
+onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetchClassOptions()]); if (opts.status === 'fulfilled') classes.value = opts.value })
 </script>
 
-<template><div class="student-page">
-  <AppPageHeader :title="isStudent?'我的信息':'学生管理'" :description="isStudent?'查看并维护个人档案；提交修改后由辅导员审核。':'查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions><AppButton v-if="isCounselor" :variant="viewMode==='review'?'primary':'secondary'" @click="viewMode=viewMode==='review'?'list':'review'">{{viewMode==='review'?'返回学生列表':`信息审核${pendingChanges.length?`（${pendingChanges.length}）`:''}`}}</AppButton><AppButton v-if="isAdmin" :variant="profileEditEnabled?'danger':'primary'" @click="toggleProfileEdit">{{profileEditEnabled?'关闭学生自助编辑':'开放学生自助编辑'}}</AppButton></template></AppPageHeader>
+<template>
+  <div class="student-page">
+    <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'"
+      :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
+        <AppButton v-if="isCounselor" :variant="viewMode === 'review' ? 'primary' : 'secondary'"
+          @click="viewMode = viewMode === 'review' ? 'list' : 'review'">
+          {{ viewMode === 'review' ? '返回学生列表' : `信息审核${pendingChanges.length ? `（${pendingChanges.length}）` : ''}` }}
+        </AppButton>
+        <AppButton v-if="isAdmin" :variant="profileEditEnabled ? 'danger' : 'primary'" @click="toggleProfileEdit">
+          {{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
+      </template>
+    </AppPageHeader>
 
-  <section v-if="isCounselor&&viewMode==='review'" class="review-page"><div class="review-head"><div><h2>学生信息审核</h2><p>逐项核对当前档案与申请内容，再执行通过或驳回。</p></div><span>{{pendingChanges.length}} 项待处理</span></div><div v-if="pendingChanges.length" class="review-list"><AppCard v-for="change in pendingChanges" :key="change.id" compact class="review-card"><div class="review-identity"><span><AppIcon name="student" :size="22"/></span><div><strong>{{change.studentName}}</strong><small>{{change.studentNo}} · {{change.className||'未分班'}}</small></div></div><div class="review-time"><small>提交时间</small><strong>{{change.submitTime}}</strong></div><AppButton variant="primary" @click="openReview(change)">查看并审核</AppButton></AppCard></div><AppEmptyState v-else icon="inbox" title="暂无待审核申请" description="所带班级学生提交信息变更后，将在这里集中处理。"/></section>
+    <section v-if="isCounselor && viewMode === 'review'" class="review-page">
+      <div class="review-head">
+        <div>
+          <h2>学生信息审核</h2>
+          <p>逐项核对当前档案与申请内容，再执行通过或驳回。</p>
+        </div><span>{{ pendingChanges.length }} 项待处理</span>
+      </div>
+      <div v-if="pendingChanges.length" class="review-list">
+        <AppCard v-for="change in pendingChanges" :key="change.id" compact class="review-card">
+          <div class="review-identity"><span>
+              <AppIcon name="student" :size="22" />
+            </span>
+            <div><strong>{{ change.studentName }}</strong><small>{{ change.studentNo }} ·
+                {{ change.className || '未分班' }}</small>
+            </div>
+          </div>
+          <div class="review-time"><small>提交时间</small><strong>{{ change.submitTime }}</strong></div>
+          <AppButton variant="primary" @click="openReview(change)">查看并审核</AppButton>
+        </AppCard>
+      </div>
+      <AppEmptyState v-else icon="inbox" title="暂无待审核申请" description="所带班级学生提交信息变更后，将在这里集中处理。" />
+    </section>
 
-  <template v-else><AppCard v-if="!isStudent" class="filters" compact><form @submit.prevent="search"><AppInput v-model="keyword" label="关键词" label-hidden type="search" icon="search" placeholder="姓名 / 学号 / 账号"/><label class="select-field"><span>学籍状态</span><select v-model="status"><option value="">全部状态</option><option v-for="(text,index) in ['在读','休学','退学','毕业','入伍保留学籍']" :key="text" :value="index">{{text}}</option></select></label><AppButton type="submit" variant="primary">查询</AppButton></form></AppCard>
-  <AppCard v-if="isStudent&&rows[0]" divided><template #title>我的个人信息</template><template #description>个人照可在右上角资料中更新；权威学籍字段仅供查看。</template><div class="personal-hero"><div class="personal-photo"><img v-if="personalAvatarUrl" :src="personalAvatarUrl" alt="个人照"><AppIcon v-else name="account" :size="42"/></div><div><h2>{{rows[0].name}}</h2><p>{{rows[0].userNo||'—'}} · {{statusText(rows[0].status)}}</p><span v-if="latestChange?.status===0" class="badge pending">信息待审核</span><span v-else-if="latestChange?.status===2" class="badge rejected">上次申请已驳回：{{latestChange.reviewRemark}}</span></div><AppButton v-if="profileEditEnabled&&latestChange?.status!==0" class="personal-edit" @click="personalEditing=!personalEditing">{{personalEditing?'取消编辑':'编辑个人信息'}}</AppButton></div><nav class="tabs"><button v-for="g in GROUPS" :key="g.key" type="button" :class="{active:personalTab===g.key}" @click="personalTab=g.key">{{g.label}}</button></nav><form v-if="personalEditing" class="form-grid" @submit.prevent="submitPersonal"><template v-for="field in currentFields" :key="field.key"><label v-if="field.key==='gender'" class="select-field"><span>{{field.label}}</span><select v-model="personalForm.gender"><option :value="0">未知</option><option :value="1">男</option><option :value="2">女</option></select></label><AppInput v-else-if="field.self" v-model="personalForm[field.key]" :label="field.label" :type="field.type||'text'"/><div v-else class="info-item"><span>{{field.label}}</span><strong>{{fieldValue(rows[0],field)}}</strong></div></template><div class="form-actions"><AppButton type="submit" variant="primary">提交辅导员审核</AppButton></div></form><dl v-else class="info-grid"><div v-for="field in currentFields" :key="field.key"><dt>{{field.label}}</dt><dd>{{fieldValue(rows[0],field)}}</dd></div></dl></AppCard>
-  <AppCard v-else divided><template #title>学生列表</template><template #description>{{loading?'正在加载…':`共 ${total} 条记录`}}</template><AppSkeleton v-if="loading&&!rows.length" :lines="5" height="3rem"/><AppErrorState v-else-if="error" :error="error" title="学生数据加载失败" @retry="load"/><AppEmptyState v-else-if="!rows.length" compact icon="student" title="暂无学生档案"/><div v-else class="table-wrap"><table><thead><tr><th>学生</th><th>性别</th><th>学院 / 专业</th><th>班级</th><th>学籍状态</th><th>住宿</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td><strong>{{row.name}}</strong><small>{{row.userNo||row.username||'—'}}</small></td><td>{{genderText(row.gender)}}</td><td>{{row.collegeName||'—'}}<small>{{row.majorName||'—'}}</small></td><td>{{row.className||'未分班'}}</td><td><span class="status">{{statusText(row.status)}}</span></td><td>{{row.dormBuilding?`${row.dormBuilding} · ${row.dormRoom||'未分配'}`:'未安排'}}</td><td class="actions"><AppButton size="s" @click="openDetail(row)">查看详情</AppButton><AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton><AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton></td></tr></tbody></table></div><AppPagination v-if="total" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total" :disabled="loading" @update:page-num="load" @update:page-size="load"/></AppCard></template>
+    <template v-else>
+      <AppCard v-if="!isStudent" class="filters" compact>
+        <form @submit.prevent="search">
+          <AppInput v-model="keyword" label="关键词" label-hidden type="search" icon="search" placeholder="姓名 / 学号 / 账号" />
+          <label class="select-field"><span>学籍状态</span><select v-model="status">
+              <option value="">全部状态</option>
+              <option v-for="(text, index) in ['在读', '休学', '退学', '毕业', '入伍保留学籍']" :key="text" :value="index">{{ text }}
+              </option>
+            </select></label>
+          <AppButton type="submit" variant="primary">查询</AppButton>
+        </form>
+      </AppCard>
+      <AppCard v-if="isStudent && rows[0]" divided><template #title>我的个人信息</template><template
+          #description>个人照可在右上角资料中更新；权威学籍字段仅供查看。</template>
+        <div class="personal-hero">
+          <div class="personal-photo"><img v-if="personalAvatarUrl" :src="personalAvatarUrl" alt="个人照">
+            <AppIcon v-else name="account" :size="42" />
+          </div>
+          <div>
+            <h2>{{ rows[0].name }}</h2>
+            <p>{{ rows[0].userNo || '—' }} · {{ statusText(rows[0].status) }}</p><span v-if="latestChange?.status === 0"
+              class="badge pending">信息待审核</span><span v-else-if="latestChange?.status === 2"
+              class="badge rejected">上次申请已驳回：{{
+                latestChange.reviewRemark }}</span>
+          </div>
+          <AppButton v-if="profileEditEnabled && latestChange?.status !== 0" class="personal-edit"
+            @click="personalEditing = !personalEditing">{{ personalEditing ? '取消编辑' : '编辑个人信息' }}</AppButton>
+        </div>
+        <nav class="tabs"><button v-for="g in GROUPS" :key="g.key" type="button"
+            :class="{ active: personalTab === g.key }" @click="personalTab = g.key">{{ g.label }}</button></nav>
+        <form v-if="personalEditing" class="form-grid" @submit.prevent="submitPersonal"><template
+            v-for="field in currentFields" :key="field.key"><label v-if="field.key === 'gender'"
+              class="select-field"><span>{{ field.label }}</span><select v-model="personalForm.gender">
+                <option :value="0">未知</option>
+                <option :value="1">男</option>
+                <option :value="2">女</option>
+              </select></label>
+            <AppInput v-else-if="field.self" v-model="personalForm[field.key]" :label="field.label"
+              :type="field.type || 'text'" />
+            <div v-else class="info-item"><span>{{ field.label }}</span><strong>{{ fieldValue(rows[0], field)
+            }}</strong>
+            </div>
+          </template>
+          <div class="form-actions">
+            <AppButton type="submit" variant="primary">提交辅导员审核</AppButton>
+          </div>
+        </form>
+        <dl v-else class="info-grid">
+          <div v-for="field in currentFields" :key="field.key">
+            <dt>{{ field.label }}</dt>
+            <dd>{{ fieldValue(rows[0], field) }}</dd>
+          </div>
+        </dl>
+      </AppCard>
+      <AppCard v-else divided><template #title>学生列表</template><template #description>{{ loading ? '正在加载…' : `共 ${total}
+          条记录`}}</template>
+        <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
+        <AppErrorState v-else-if="error" :error="error" title="学生数据加载失败" @retry="load" />
+        <AppEmptyState v-else-if="!rows.length" compact icon="student" title="暂无学生档案" />
+        <div v-else class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>学生</th>
+                <th>性别</th>
+                <th>学院 / 专业</th>
+                <th>班级</th>
+                <th>学籍状态</th>
+                <th>住宿</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.id">
+                <td><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></td>
+                <td>{{ genderText(row.gender) }}</td>
+                <td>{{ row.collegeName || '—' }}<small>{{ row.majorName || '—' }}</small></td>
+                <td>{{ row.className || '未分班' }}</td>
+                <td><span class="status">{{ statusText(row.status) }}</span></td>
+                <td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td>
+                <td class="actions">
+                  <AppButton size="s" @click="openDetail(row)">查看详情</AppButton>
+                  <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>
+                  <AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <AppPagination v-if="total" v-model:page-num="pageNum" v-model:page-size="pageSize" :total="total"
+          :disabled="loading" @update:page-num="load" @update:page-size="load" />
+      </AppCard>
+    </template>
 
-  <dialog ref="detailDialogRef" class="dialog" @close="detailOpen=false"><template v-if="detail"><header><div><h2>学生完整档案</h2><p>{{detail.name}} · {{detail.userNo||'—'}}</p></div><button type="button" @click="detailOpen=false">×</button></header><div class="dialog-body"><section v-for="g in GROUPS" :key="g.key"><h3>{{g.label}}</h3><dl class="info-grid"><div v-for="field in FIELDS.filter(x=>x.group===g.key)" :key="field.key"><dt>{{field.label}}</dt><dd>{{fieldValue(detail,field)}}</dd></div></dl></section></div><footer><AppButton variant="primary" @click="detailOpen=false">关闭</AppButton></footer></template></dialog>
-  <dialog ref="editDialogRef" class="dialog wide" @close="editOpen=false"><form @submit.prevent="saveEdit"><header><div><h2>编辑学生完整档案</h2><p>账号、密码、学籍、联系方式及其他字段均可维护。</p></div><button type="button" @click="editOpen=false">×</button></header><div class="dialog-body"><section><h3>账号与归属</h3><div class="form-grid"><AppInput v-model="editForm.userNo" label="学号 / 登录账号" required/><AppInput v-model="editForm.password" label="新密码" type="password" hint="留空表示不修改"/><label class="select-field"><span>班级</span><select v-model="editForm.classId"><option value="">未分班</option><option v-for="item in classes" :key="item.id" :value="String(item.id)">{{item.className}} · {{item.collegeName}}</option></select></label><label class="select-field"><span>学籍状态</span><select v-model="editForm.status"><option v-for="(text,index) in ['在读','休学','退学','毕业','入伍保留学籍']" :key="text" :value="index">{{text}}</option></select></label></div></section><section v-for="g in GROUPS" :key="g.key"><h3>{{g.label}}</h3><div class="form-grid"><template v-for="field in FIELDS.filter(x=>x.group===g.key&&!excludedEditKeys.includes(String(x.key)))" :key="field.key"><label v-if="field.key==='gender'" class="select-field"><span>性别</span><select v-model="editForm.gender"><option :value="0">未知</option><option :value="1">男</option><option :value="2">女</option></select></label><AppInput v-else v-model="editForm[field.key]" :label="field.label" :type="field.type||'text'"/></template></div></section></div><footer><AppButton type="button" @click="editOpen=false">取消</AppButton><AppButton type="submit" variant="primary">保存完整档案</AppButton></footer></form></dialog>
-  <dialog ref="reviewDialogRef" class="dialog wide" @close="reviewChangeRow=null"><template v-if="reviewChangeRow&&reviewStudent"><header><div><h2>审核学生信息变更</h2><p>{{reviewChangeRow.studentName}} · {{reviewChangeRow.studentNo}} · {{reviewChangeRow.className||'未分班'}}</p></div><button type="button" @click="reviewDialogRef?.close()">×</button></header><div class="dialog-body"><div class="compare-head"><span>高亮与当前档案不同的字段</span><strong>{{reviewFields.filter(isChanged).length}} 项发生变化</strong></div><div class="compare"><article v-for="field in reviewFields" :key="field.key" :class="{changed:isChanged(field)}"><h3>{{field.label}}<span v-if="isChanged(field)">已变更</span></h3><div><small>当前档案</small><p>{{fieldValue(reviewStudent,field)}}</p></div><AppIcon name="chevronRight" :size="18"/><div><small>申请修改为</small><p>{{fieldValue(reviewChangeRow,field)}}</p></div></article></div><label class="remark"><span>审核意见</span><textarea v-model="reviewRemark" rows="3" placeholder="通过时可选填；驳回时必须填写原因"/></label></div><footer><AppButton :loading="reviewing" variant="danger" @click="decideReview(2)">驳回申请</AppButton><AppButton :loading="reviewing" variant="primary" @click="decideReview(1)">通过并更新档案</AppButton></footer></template></dialog>
-</div></template>
+    <dialog ref="detailDialogRef" class="dialog" @close="detailOpen = false"><template v-if="detail">
+        <header>
+          <div>
+            <h2>学生完整档案</h2>
+            <p>{{ detail.name }} · {{ detail.userNo || '—' }}</p>
+          </div><button type="button" @click="detailOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <section v-for="g in GROUPS" :key="g.key">
+            <h3>{{ g.label }}</h3>
+            <dl class="info-grid">
+              <div v-for="field in FIELDS.filter(x => x.group === g.key)" :key="field.key">
+                <dt>{{ field.label }}</dt>
+                <dd>{{ fieldValue(detail, field) }}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <footer>
+          <AppButton variant="primary" @click="detailOpen = false">关闭</AppButton>
+        </footer>
+      </template>
+    </dialog>
+    <dialog ref="editDialogRef" class="dialog wide" @close="editOpen = false">
+      <form @submit.prevent="saveEdit">
+        <header>
+          <div>
+            <h2>编辑学生完整档案</h2>
+            <p>账号、密码、学籍、联系方式及其他字段均可维护。</p>
+          </div><button type="button" @click="editOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <section>
+            <h3>账号与归属</h3>
+            <div class="form-grid">
+              <AppInput v-model="editForm.userNo" label="学号 / 登录账号" required />
+              <AppInput v-model="editForm.password" label="新密码" type="password" hint="留空表示不修改" /><label
+                class="select-field"><span>班级</span><select v-model="editForm.classId">
+                  <option value="">未分班</option>
+                  <option v-for="item in classes" :key="item.id" :value="String(item.id)">{{ item.className }} ·
+                    {{ item.collegeName }}</option>
+                </select></label><label class="select-field"><span>学籍状态</span><select v-model="editForm.status">
+                  <option v-for="(text, index) in ['在读', '休学', '退学', '毕业', '入伍保留学籍']" :key="text" :value="index">{{ text
+                  }}
+                  </option>
+                </select></label>
+            </div>
+          </section>
+          <section v-for="g in GROUPS" :key="g.key">
+            <h3>{{ g.label }}</h3>
+            <div class="form-grid"><template
+                v-for="field in FIELDS.filter(x => x.group === g.key && !excludedEditKeys.includes(String(x.key)))"
+                :key="field.key"><label v-if="field.key === 'gender'" class="select-field"><span>性别</span><select
+                    v-model="editForm.gender">
+                    <option :value="0">未知</option>
+                    <option :value="1">男</option>
+                    <option :value="2">女</option>
+                  </select></label>
+                <AppInput v-else v-model="editForm[field.key]" :label="field.label" :type="field.type || 'text'" />
+              </template>
+            </div>
+          </section>
+        </div>
+        <footer>
+          <AppButton type="button" @click="editOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary">保存完整档案</AppButton>
+        </footer>
+      </form>
+    </dialog>
+    <dialog ref="reviewDialogRef" class="dialog wide" @close="reviewChangeRow = null"><template
+        v-if="reviewChangeRow && reviewStudent">
+        <header>
+          <div>
+            <h2>审核学生信息变更</h2>
+            <p>{{ reviewChangeRow.studentName }} · {{ reviewChangeRow.studentNo }} · {{ reviewChangeRow.className ||
+              '未分班' }}
+            </p>
+          </div><button type="button" @click="reviewDialogRef?.close()">×</button>
+        </header>
+        <div class="dialog-body">
+          <div class="compare-head"><span>高亮与当前档案不同的字段</span><strong>{{ reviewFields.filter(isChanged).length }}
+              项发生变化</strong></div>
+          <div class="compare">
+            <article v-for="field in reviewFields" :key="field.key" :class="{ changed: isChanged(field) }">
+              <h3>{{ field.label }}<span v-if="isChanged(field)">已变更</span></h3>
+              <div><small>当前档案</small>
+                <p>{{ fieldValue(reviewStudent, field) }}</p>
+              </div>
+              <AppIcon name="chevronRight" :size="18" />
+              <div><small>申请修改为</small>
+                <p>{{ fieldValue(reviewChangeRow, field) }}</p>
+              </div>
+            </article>
+          </div><label class="remark"><span>审核意见</span><textarea v-model="reviewRemark" rows="3"
+              placeholder="通过时可选填；驳回时必须填写原因" /></label>
+        </div>
+        <footer>
+          <AppButton :loading="reviewing" variant="danger" @click="decideReview(2)">驳回申请</AppButton>
+          <AppButton :loading="reviewing" variant="primary" @click="decideReview(1)">通过并更新档案</AppButton>
+        </footer>
+      </template>
+    </dialog>
+  </div>
+</template>
 
 <style scoped>
-.student-page{max-width:1500px}.filters{margin-bottom:var(--space-5)}.filters form,.form-grid,.info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}.filters form{grid-template-columns:minmax(16rem,2fr) minmax(10rem,1fr) auto;align-items:end}.select-field{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;color:var(--color-text-secondary);font-size:var(--font-size-s);font-weight:var(--font-weight-medium)}.select-field select,.remark textarea{min-height:40px;padding:var(--space-2) var(--space-3);color:var(--color-text-primary);background:var(--color-bg-surface);border:1px solid var(--color-border-control);border-radius:var(--radius-s)}.personal-hero{display:flex;align-items:center;gap:var(--space-6);margin-bottom:var(--space-6);padding-bottom:var(--space-6);border-bottom:1px solid var(--color-border-subtle)}.personal-photo{display:grid;place-items:center;width:120px;height:160px;flex:none;color:var(--color-brand);background:var(--color-brand-weak);border:1px solid var(--color-border-subtle);border-radius:var(--radius-m);overflow:hidden}.personal-photo img{width:100%;height:100%;object-fit:cover}.personal-hero h2,.personal-hero p{margin:0}.personal-hero p{margin-top:var(--space-1);color:var(--color-text-tertiary)}.personal-edit{margin-left:auto}.badge{display:inline-flex;margin-top:var(--space-2);padding:var(--space-1) var(--space-3);border-radius:var(--radius-pill);font-size:var(--font-size-xs)}.pending{color:var(--color-warning-text);background:var(--color-warning-weak)}.rejected{color:var(--color-danger-text);background:var(--color-danger-weak)}.tabs{display:flex;gap:var(--space-1);margin-bottom:var(--space-5);overflow:auto;border-bottom:1px solid var(--color-border-subtle)}.tabs button{padding:var(--space-2) var(--space-4);color:var(--color-text-secondary);white-space:nowrap;border-bottom:2px solid transparent}.tabs button.active{color:var(--color-brand);font-weight:600;border-bottom-color:var(--color-brand)}.info-grid{margin:0}.info-grid>div,.info-item{padding:var(--space-3);background:var(--color-bg-canvas);border-radius:var(--radius-s)}.info-grid dt,.info-item span{color:var(--color-text-tertiary);font-size:var(--font-size-xs)}.info-grid dd,.info-item strong{display:block;margin:var(--space-1) 0 0;font-weight:600;overflow-wrap:anywhere}.form-actions{grid-column:1/-1;display:flex;justify-content:flex-end}.table-wrap{overflow:auto}table{width:100%;min-width:70rem;table-layout:fixed;border-collapse:collapse}th,td{height:76px;padding:var(--space-3);text-align:left;border-bottom:1px solid var(--color-border-subtle)}th{color:var(--color-text-secondary);background:var(--color-bg-sunken)}td small{display:block;margin-top:2px;color:var(--color-text-tertiary)}.status{padding:2px var(--space-2);color:var(--color-success-text);background:var(--color-success-weak);border-radius:var(--radius-pill)}.actions{display:flex;gap:var(--space-1);white-space:nowrap}.review-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);margin-bottom:var(--space-4);padding:var(--space-5);background:linear-gradient(135deg,var(--color-brand-weak),var(--color-bg-surface));border:1px solid var(--color-border-subtle);border-radius:var(--radius-l)}.review-head h2,.review-head p{margin:0}.review-head p{margin-top:var(--space-1);color:var(--color-text-secondary)}.review-head>span{padding:var(--space-2) var(--space-3);color:var(--color-warning-text);background:var(--color-warning-weak);border-radius:var(--radius-pill)}.review-list{display:grid;gap:var(--space-3)}.review-card :deep(.card__body){display:grid;grid-template-columns:minmax(15rem,2fr) minmax(12rem,1fr) auto;align-items:center;gap:var(--space-4)}.review-identity{display:flex;align-items:center;gap:var(--space-3)}.review-identity>span{display:grid;place-items:center;width:42px;height:42px;color:var(--color-brand);background:var(--color-brand-weak);border-radius:var(--radius-m)}.review-identity small,.review-time small{display:block;color:var(--color-text-tertiary)}.dialog{width:min(92vw,52rem);max-height:calc(100dvh - var(--space-6));padding:0;color:var(--color-text-primary);background:var(--color-bg-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-l);box-shadow:var(--elevation-3)}.dialog.wide{width:min(94vw,74rem)}.dialog::backdrop{background:var(--color-bg-overlay)}.dialog form{display:flex;flex-direction:column;max-height:inherit}.dialog header,.dialog footer{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);padding:var(--space-4) var(--space-5);border-bottom:1px solid var(--color-border-subtle)}.dialog header h2,.dialog header p{margin:0}.dialog header p{margin-top:var(--space-1);color:var(--color-text-tertiary)}.dialog header>button{font-size:var(--font-size-2xl)}.dialog footer{justify-content:flex-end;border-top:1px solid var(--color-border-subtle);border-bottom:0}.dialog-body{max-height:calc(100dvh - 12rem);overflow:auto;padding:var(--space-5)}.dialog-body section+section{margin-top:var(--space-6)}.dialog-body section h3{margin:0 0 var(--space-3)}.compare-head{display:flex;justify-content:space-between;margin-bottom:var(--space-4)}.compare{display:grid;gap:var(--space-2)}.compare article{display:grid;grid-template-columns:9rem 1fr auto 1fr;align-items:center;gap:var(--space-3);padding:var(--space-3);border:1px solid var(--color-border-subtle);border-radius:var(--radius-s)}.compare article.changed{background:var(--color-warning-weak);border-color:var(--color-warning-border)}.compare h3,.compare p{margin:0}.compare h3 span{margin-left:var(--space-2);padding:1px var(--space-2);color:var(--color-warning-text);background:var(--color-bg-surface);border-radius:var(--radius-pill);font-size:var(--font-size-xs)}.compare small{color:var(--color-text-tertiary)}.remark{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-5);font-weight:600}.remark textarea{resize:vertical}
-@media(max-width:900px){.form-grid,.info-grid{grid-template-columns:repeat(2,1fr)}.review-card :deep(.card__body){grid-template-columns:1fr auto}.review-time{display:none}.compare article{grid-template-columns:7rem 1fr}.compare article>svg{display:none}}@media(max-width:640px){.filters form,.form-grid,.info-grid{grid-template-columns:1fr}.personal-hero{align-items:flex-start;flex-wrap:wrap;gap:var(--space-4)}.personal-photo{width:108px;height:144px}.personal-edit{width:100%;margin:0}.review-head,.review-card :deep(.card__body){align-items:flex-start;grid-template-columns:1fr;flex-direction:column}.compare article{grid-template-columns:1fr}.dialog{width:calc(100vw - var(--space-3))}.dialog-body{padding:var(--space-4)}}
+.student-page {
+  max-width: 1500px
+}
+
+.filters {
+  margin-bottom: var(--space-5)
+}
+
+.filters form,
+.form-grid,
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3)
+}
+
+.filters form {
+  grid-template-columns: minmax(16rem, 2fr) minmax(10rem, 1fr) auto;
+  align-items: end
+}
+
+.select-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium)
+}
+
+.select-field select,
+.remark textarea {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s)
+}
+
+.personal-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-bottom: var(--space-6);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border-subtle)
+}
+
+.personal-photo {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 160px;
+  flex: none;
+  color: var(--color-brand);
+  background: var(--color-brand-weak);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+  overflow: hidden
+}
+
+.personal-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover
+}
+
+.personal-hero h2,
+.personal-hero p {
+  margin: 0
+}
+
+.personal-hero p {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary)
+}
+
+.personal-edit {
+  margin-left: auto
+}
+
+.badge {
+  display: inline-flex;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs)
+}
+
+.pending {
+  color: var(--color-warning-text);
+  background: var(--color-warning-weak)
+}
+
+.rejected {
+  color: var(--color-danger-text);
+  background: var(--color-danger-weak)
+}
+
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-5);
+  overflow: auto;
+  border-bottom: 1px solid var(--color-border-subtle)
+}
+
+.tabs button {
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  border-bottom: 2px solid transparent
+}
+
+.tabs button.active {
+  color: var(--color-brand);
+  font-weight: 600;
+  border-bottom-color: var(--color-brand)
+}
+
+.info-grid {
+  margin: 0
+}
+
+.info-grid>div,
+.info-item {
+  padding: var(--space-3);
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-s)
+}
+
+.info-grid dt,
+.info-item span {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs)
+}
+
+.info-grid dd,
+.info-item strong {
+  display: block;
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere
+}
+
+.form-actions {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: flex-end
+}
+
+.table-wrap {
+  overflow: auto
+}
+
+table {
+  width: 100%;
+  min-width: 70rem;
+  table-layout: fixed;
+  border-collapse: collapse
+}
+
+th,
+td {
+  height: 76px;
+  padding: var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border-subtle)
+}
+
+th {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken)
+}
+
+td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-tertiary)
+}
+
+.status {
+  padding: 2px var(--space-2);
+  color: var(--color-success-text);
+  background: var(--color-success-weak);
+  border-radius: var(--radius-pill)
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-1);
+  white-space: nowrap
+}
+
+.review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-5);
+  background: linear-gradient(135deg, var(--color-brand-weak), var(--color-bg-surface));
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-l)
+}
+
+.review-head h2,
+.review-head p {
+  margin: 0
+}
+
+.review-head p {
+  margin-top: var(--space-1);
+  color: var(--color-text-secondary)
+}
+
+.review-head>span {
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-warning-text);
+  background: var(--color-warning-weak);
+  border-radius: var(--radius-pill)
+}
+
+.review-list {
+  display: grid;
+  gap: var(--space-3)
+}
+
+.review-card :deep(.card__body) {
+  display: grid;
+  grid-template-columns: minmax(15rem, 2fr) minmax(12rem, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4)
+}
+
+.review-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3)
+}
+
+.review-identity>span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--color-brand);
+  background: var(--color-brand-weak);
+  border-radius: var(--radius-m)
+}
+
+.review-identity small,
+.review-time small {
+  display: block;
+  color: var(--color-text-tertiary)
+}
+
+.dialog {
+  width: min(92vw, 52rem);
+  max-height: calc(100dvh - var(--space-6));
+  padding: 0;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-l);
+  box-shadow: var(--elevation-3)
+}
+
+.dialog.wide {
+  width: min(94vw, 74rem)
+}
+
+.dialog::backdrop {
+  background: var(--color-bg-overlay)
+}
+
+.dialog form {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit
+}
+
+.dialog header,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle)
+}
+
+.dialog header h2,
+.dialog header p {
+  margin: 0
+}
+
+.dialog header p {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary)
+}
+
+.dialog header>button {
+  font-size: var(--font-size-2xl)
+}
+
+.dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 0
+}
+
+.dialog-body {
+  max-height: calc(100dvh - 12rem);
+  overflow: auto;
+  padding: var(--space-5)
+}
+
+.dialog-body section+section {
+  margin-top: var(--space-6)
+}
+
+.dialog-body section h3 {
+  margin: 0 0 var(--space-3)
+}
+
+.compare-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-4)
+}
+
+.compare {
+  display: grid;
+  gap: var(--space-2)
+}
+
+.compare article {
+  display: grid;
+  grid-template-columns: 9rem 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-s)
+}
+
+.compare article.changed {
+  background: var(--color-warning-weak);
+  border-color: var(--color-warning-border)
+}
+
+.compare h3,
+.compare p {
+  margin: 0
+}
+
+.compare h3 span {
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  color: var(--color-warning-text);
+  background: var(--color-bg-surface);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs)
+}
+
+.compare small {
+  color: var(--color-text-tertiary)
+}
+
+.remark {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  font-weight: 600
+}
+
+.remark textarea {
+  resize: vertical
+}
+
+@media(max-width:900px) {
+
+  .form-grid,
+  .info-grid {
+    grid-template-columns: repeat(2, 1fr)
+  }
+
+  .review-card :deep(.card__body) {
+    grid-template-columns: 1fr auto
+  }
+
+  .review-time {
+    display: none
+  }
+
+  .compare article {
+    grid-template-columns: 7rem 1fr
+  }
+
+  .compare article>svg {
+    display: none
+  }
+}
+
+@media(max-width:640px) {
+
+  .filters form,
+  .form-grid,
+  .info-grid {
+    grid-template-columns: 1fr
+  }
+
+  .personal-hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--space-4)
+  }
+
+  .personal-photo {
+    width: 108px;
+    height: 144px
+  }
+
+  .personal-edit {
+    width: 100%;
+    margin: 0
+  }
+
+  .review-head,
+  .review-card :deep(.card__body) {
+    align-items: flex-start;
+    grid-template-columns: 1fr;
+    flex-direction: column
+  }
+
+  .compare article {
+    grid-template-columns: 1fr
+  }
+
+  .dialog {
+    width: calc(100vw - var(--space-3))
+  }
+
+  .dialog-body {
+    padding: var(--space-4)
+  }
+}
 </style>
