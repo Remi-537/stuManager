@@ -14,10 +14,12 @@ import com.kk.stumanager.modules.party.dto.PartyMaterialCreate;
 import com.kk.stumanager.modules.party.dto.PartyMaterialUpdate;
 import com.kk.stumanager.modules.party.dto.PartyProfileCreate;
 import com.kk.stumanager.modules.party.dto.PartyProfileQuery;
+import com.kk.stumanager.modules.party.entity.PartyStage;
 import com.kk.stumanager.modules.party.service.PartyService;
 import com.kk.stumanager.modules.party.vo.PartyDevelopDetailVO;
 import com.kk.stumanager.modules.party.vo.PartyProfileVO;
 import com.kk.stumanager.modules.party.vo.PartyStepDictVO;
+import com.kk.stumanager.modules.party.vo.PartyStageVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Arrays;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.kk.stumanager.modules.party.entity.PartyProfile;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -66,6 +69,21 @@ public class PartyController {
         log.info("用户[{}] 请求[查询发展步骤字典], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
         return Result.success(partyService.stepList());
+    }
+
+    // 权限：仅需登录——阶段文案是枚举事实源，任何登录用户（含学生看自己的流程）都需要它。
+    /**
+     * 查询入党发展阶段字典
+     *
+     * 返回 6 个阶段的码与文案（含"正式党员"终态），供前端做阶段筛选、建档起始阶段与流程步骤条。
+     *
+     * @return 统一返回体，data 为 PartyStageVO 数组（code/text/selectable，按阶段升序）
+     */
+    @SaCheckLogin
+    @GetMapping("/stage/list")
+    public Result<List<PartyStageVO>> stageList(HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询入党阶段字典], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        return Result.success(Arrays.stream(PartyStage.values()).map(PartyStageVO::from).toList());
     }
 
     // 权限：需登录且拥有 party:profile:list 权限（数据范围：admin 全量；教师本院/本班，学生仅本人）。

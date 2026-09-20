@@ -63,7 +63,10 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'student' ||
       item.key === 'leave-mine' ||
       item.key === 'leave-approve' ||
-      item.key === 'sys-flow'
+      item.key === 'sys-flow' ||
+      item.key === 'party-member' ||
+      item.key === 'my-party' ||
+      item.key === 'my-league'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
@@ -187,6 +190,45 @@ export const routes: RouteRecordRaw[] = [
           module: 'M4',
           navKey: 'leave-approve',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '请假审批' }],
+        },
+      },
+      {
+        // 党员管理：入党流程档案（五阶段三十九步材料审核 + 阶段推进）
+        path: 'party',
+        name: 'party',
+        component: () => import('@/views/PartyMemberManageView.vue'),
+        meta: {
+          title: '党员管理',
+          perm: 'party:profile:list',
+          module: 'M9',
+          navKey: 'party-member',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '党员管理' }],
+        },
+      },
+      {
+        // 学生端：我的入党（递交申请书 + 分阶段上传材料 + 提交审核）
+        path: 'my-party',
+        name: 'my-party',
+        component: () => import('@/views/MyPartyView.vue'),
+        meta: {
+          title: '我的入党',
+          perm: 'party:my:develop',
+          module: 'M9',
+          navKey: 'my-party',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的入党' }],
+        },
+      },
+      {
+        // 学生端：我的团员（只读档案卡）
+        path: 'my-league',
+        name: 'my-league',
+        component: () => import('@/views/MyLeagueView.vue'),
+        meta: {
+          title: '我的团员',
+          perm: 'party:my:league',
+          module: 'M9',
+          navKey: 'my-league',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的团员' }],
         },
       },
       {
