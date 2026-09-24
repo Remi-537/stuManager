@@ -74,4 +74,25 @@ public class ActivityVO {
 
     /** 当前登录学生的报名状态：1已报名 2已取消 3已签到（未报名为 null） */
     private Integer mySignupStatus;
+
+    // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
+
+    /** 主办组织 ID（NULL=学院/校级活动）；与评奖的"组织经历"口径打通 */
+    private Long orgUnitId;
+
+    /** 兜底 PU 单值（0=不计分；活动开放角色档位时以档位为准） */
+    private java.math.BigDecimal puScore;
+
+    /** 是否需要签退：0否 1是（开启后签退成功才计分） */
+    private Integer needCheckout;
+
+    /** 签到/签退窗口（分钟）：以 start_time / end_time 为锚点 */
+    /** 可提前签到分钟 */
+    private Integer checkinAdvanceMinutes;
+    /** 可延后签到分钟 */
+    private Integer checkinDelayMinutes;
+    /** 可提前签退分钟 */
+    private Integer checkoutAdvanceMinutes;
+    /** 可延后签退分钟（相对 end_time） */
+    private Integer checkoutDelayMinutes;
 }

@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.activity.mapper;
 
 import com.kk.stumanager.modules.activity.dto.SignupQuery;
 import com.kk.stumanager.modules.activity.entity.ActSignup;
+import com.kk.stumanager.modules.activity.vo.PuPendingVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -50,4 +51,62 @@ public interface ActSignupMapper {
      * 只取有登录账号且未软删的档案——无账号的学生发不了站内信，直接不收进来。
      */
     List<Long> findActiveStudentUserIdsByActivity(@Param("activityId") Long activityId);
+
+    // ===== 第 60 课：签到 / 签退 / PU 快照 =====
+
+    /** 签到：status→3，写签到时间与方式（CAS：仅在已报名态生效，防重复签到） */
+    int updateCheckin(@Param("id") Long id,
+                      @Param("checkinTime") java.time.LocalDateTime checkinTime,
+                      @Param("checkinType") Integer checkinType);
+
+    /** 签退：status→4，写签退时间与方式（CAS：仅在已签到态生效） */
+    int updateCheckout(@Param("id") Long id,
+                       @Param("checkoutTime") java.time.LocalDateTime checkoutTime,
+                       @Param("checkoutType") Integer checkoutType);
+
+    /** PU 计分快照（按报名所选档位定格） */
+    int updatePuSnapshot(@Param("id") Long id, @Param("puScore") java.math.BigDecimal puScore);
+
+    /**
+     * 写入报名所选档位（第 60 课）。
+     *
+     * 取消后重新报名允许换身份（比如先报"观众"后改"参赛者"），因此复报路径也要调它；
+     * 报名一旦签到，档位就随流水快照定格，不能再改（改分只影响之后的签到）。
+     */
+    int updatePuRole(@Param("id") Long id, @Param("puRoleId") Long puRoleId);
+
+    /**
+     * 只更新备注（教师补签留痕用）。
+     *
+     * <p>为什么不复用 updateStatus？那个方法会一并写 status —— 补签刚把状态改成"已签到"，
+     * 再拿方法开始前读到的旧实体回写，会把状态**改回上一档**（典型的"读-改-写"事故）。
+     */
+    int updateRemark(@Param("id") Long id, @Param("remark") String remark);
+
+    /**
+     * 活动 PU 发放名单（第 60 课）：已签到/已签退的报名行 + 学生信息 + 所选档位 + 流水发放状态。
+     *
+     * 为什么以 act_signup 为驱动表而不是 act_pu_ledger？因为"该生签到了但还没签退"这种情况
+     * **没有流水**，却必须出现在名单里并标明"不可发放：未签退"——否则组织者会以为漏了人。
+     */
+    List<PuPendingVO> findPuPendingByActivity(@Param("activityId") Long activityId);
+
+    /** 该生在该活动的有效报名（未取消）；无则 null */
+    ActSignup findActiveByActivityAndStudent(@Param("activityId") Long activityId,
+                                             @Param("studentId") Long studentId);
+
+    /**
+     * 按主键查报名行（含已取消/已软删，调用方自行判断）。
+     *
+     * <p>教师补签必须按"报名行 ID"定位：同一学生对同一活动只有一行，
+     * 靠它才能校验"这一行确实属于这个活动"，避免拿别活动的报名行来补签。
+     */
+    ActSignup findByIdAny(@Param("id") Long id);
+
+    /**
+     * 活动内该档位的**生效 PU 分值**：活动覆盖值 → 档位默认值 → 活动兜底单值，逐级回落。
+     * 返回 null 表示该活动该档位不计分。
+     */
+    java.math.BigDecimal findEffectivePuScore(@Param("activityId") Long activityId,
+                                              @Param("puRoleId") Long puRoleId);
 }

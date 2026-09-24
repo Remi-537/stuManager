@@ -18,7 +18,6 @@ export const RECYCLE_TABS: RecycleTab[] = [
   { key: 'major', label: '专业', pageUrl: '/edu/major/recycle/page', restoreUrl: (id) => `/edu/major/recycle/${id}/restore` },
   { key: 'class', label: '班级', pageUrl: '/edu/class/recycle/page', restoreUrl: (id) => `/edu/class/recycle/${id}/restore` },
   { key: 'activity', label: '活动', pageUrl: '/activity/recycle/page', restoreUrl: (id) => `/activity/recycle/${id}/restore` },
-  { key: 'award', label: '奖项', pageUrl: '/award/item/recycle/page', restoreUrl: (id) => `/award/item/recycle/${id}/restore` },
   { key: 'assess', label: '测评方案', pageUrl: '/assess/scheme/recycle/page', restoreUrl: (id) => `/assess/scheme/recycle/${id}/restore` },
 ]
 

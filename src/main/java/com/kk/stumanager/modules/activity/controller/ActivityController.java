@@ -9,6 +9,7 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.activity.dto.ActivityCreate;
 import com.kk.stumanager.modules.activity.dto.ActivityQuery;
 import com.kk.stumanager.modules.activity.dto.SignupQuery;
+import com.kk.stumanager.modules.activity.dto.SignupCreate;
 import com.kk.stumanager.modules.activity.service.ActivityService;
 import com.kk.stumanager.modules.activity.vo.ActivityVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
@@ -205,17 +206,24 @@ public class ActivityController {
      *
      * 仅「报名中」且未过截止时间的活动可报名；名额满、重复报名都会被拒绝。
      * 第 43 课院级收口：学生只能报本院活动——跨院活动按"活动不存在"返回（防探测）。
+     * 第 60 课：活动开放了 PU 档位时**必须选一个身份**（body: `{puRoleId}`），
+     * 按所选档位计分；未开放档位的活动忽略该参数，按活动兜底单值计分。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
+     * @param dto 报名入参（可空）：puRoleId 参加身份档位；活动开放了档位却没传 code=400
      * @return 统一返回体（data 恒为 null）；非学生 code=403；活动不存在或属他院 code=404；
-     *         状态不允许/已截止/名额已满/重复报名 code=400
+     *         状态不允许/已截止/名额已满/重复报名/未选身份或身份不在开放范围 code=400
      */
     @SaCheckPermission("activity:signup")
     @OperationLog(module = "活动管理", action = "活动报名")
     @PostMapping("/{id}/signup")
-    public Result<Void> signup(@PathVariable @Min(1) Long id, HttpServletRequest request) {
-        log.info("用户[{}] 请求[活动报名 activityId={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
-        activityService.signup(id);
+    public Result<Void> signup(@PathVariable @Min(1) Long id,
+                               @RequestBody(required = false) SignupCreate dto,
+                               HttpServletRequest request) {
+        Long puRoleId = dto == null ? null : dto.getPuRoleId();
+        log.info("用户[{}] 请求[活动报名 activityId={} puRoleId={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, puRoleId, IPUtils.getClientIp(request));
+        activityService.signup(id, puRoleId);
         return Result.success();
     }
 

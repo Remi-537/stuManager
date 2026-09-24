@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_pu_ledger (student_id, source_type, source_id, pu_role_id, pu_score, status,
+                                   occur_date, academic_year, reverse_of, remark, create_time)
+        VALUES (#{studentId}, #{sourceType}, #{sourceId}, #{puRoleId}, #{puScore}, #{status},
+                #{occurDate}, #{academicYear}, #{reverseOf}, #{remark}, #{createTime})
+    </insert>
+
+    <select id="findBySource" resultType="ActPuLedger">
+        SELECT id, student_id, source_type, source_id, pu_role_id, pu_score, status,
+               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark, create_time
+        FROM act_pu_ledger
+        WHERE source_type = #{sourceType} AND source_id = #{sourceId} AND student_id = #{studentId}
+        LIMIT 1
+    </select>
+
+    <!-- 评奖口径：只算已到账（1）；待发放不计入 -->
+    <select id="sumIssued" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger
+        WHERE student_id = #{studentId} AND academic_year = #{academicYear} AND status = 1
+    </select>
+
+    <select id="findById" resultType="ActPuLedger">
+        SELECT id, student_id, source_type, source_id, pu_role_id, pu_score, status,
+               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark, create_time
+        FROM act_pu_ledger WHERE id = #{id}
+    </select>
+
+    <!-- 待发放：单列展示给学生，不计入评奖资格 -->
+    <select id="sumPending" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger
+        WHERE student_id = #{studentId} AND academic_year = #{academicYear} AND status = 0
+    </select>
+
+    <!-- 学生明细：活动标题只有活动来源才有（source_type=1）；冲正行 source_id 为 NULL，
+         片段在此处为 null，由 Service 补成"撤销冲正"文案 -->
+    <select id="findByStudent" resultType="com.kk.stumanager.modules.activity.vo.PuLedgerVO">
+        SELECT l.id,
+               l.source_type,
+               l.source_id,
+               a.title                       AS source_name,
+               r.role_name,
+               l.pu_score,
+               l.status,
+               l.occur_date,
+               l.academic_year,
+               l.reverse_of,
+               l.issue_time,
+               iu.real_name                  AS issue_by_name,
+               COALESCE(NULLIF(l.issue_remark, ''), l.remark) AS remark
+        FROM act_pu_ledger l
+        LEFT JOIN act_activity a ON l.source_type = 1 AND a.id = l.source_id
+        LEFT JOIN act_pu_role r ON r.id = l.pu_role_id
+        LEFT JOIN sys_user iu ON iu.id = l.issue_by
+        WHERE l.student_id = #{studentId} AND l.academic_year = #{academicYear}
+        ORDER BY l.occur_date DESC, l.id DESC
+    </select>
+
+    <!-- 批量发放：多表 UPDATE，用 act_signup.id 锚定"这一场的那一次参与"。
+         l.status = 0 是 CAS 前置：并发点击只有一个请求拿到行数，另一个写不到数据。 -->
+    <update id="issueBySignupIds">
+        UPDATE act_pu_ledger l
+        JOIN act_signup sg ON sg.student_id = l.student_id AND sg.activity_id = l.source_id AND sg.deleted = 0
+        SET l.status = 1, l.issue_by = #{issueBy}, l.issue_time = #{issueTime}, l.issue_remark = #{issueRemark}
+        WHERE l.source_type = 1 AND l.source_id = #{activityId} AND l.status = 0
+          AND sg.id IN <foreach collection="signupIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </update>
+
+    <update id="issueAll">
+        UPDATE act_pu_ledger
+        SET status = 1, issue_by = #{issueBy}, issue_time = #{issueTime}, issue_remark = #{issueRemark}
+        WHERE source_type = 1 AND source_id = #{activityId} AND status = 0
+    </update>
+
+    <update id="markRevoked">
+        UPDATE act_pu_ledger SET status = 2 WHERE id = #{id} AND status = 1
+    </update>
+
+</mapper>

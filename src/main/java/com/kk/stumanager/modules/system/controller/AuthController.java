@@ -12,6 +12,7 @@ import com.kk.stumanager.modules.system.service.LoginSecurityService;
 import com.kk.stumanager.modules.system.service.SysMenuService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import com.kk.stumanager.modules.system.vo.LoginCredentialVO;
+import com.kk.stumanager.modules.system.vo.AuthTokenVO;
 import com.kk.stumanager.modules.system.vo.SysUserVO;
 import com.kk.stumanager.modules.file.service.FileService;
 import com.kk.stumanager.modules.file.vo.FileUploadVO;
@@ -127,6 +128,30 @@ public class AuthController {
         userVO.setRoles(sysUserService.findRoleCodes(user.getId()));
         userVO.setPerms(sysMenuService.findPermsByUserId(user.getId()));
         return Result.success(userVO);
+    }
+
+    // 权限：公开接口。与 /auth/login 同一套账号校验，差别只在
+    //   ① 密码按**明文**提交（仅小程序等无法做 RSA 加密的客户端，必须走 HTTPS）；
+    //   ② 响应体显式返回 token，供客户端后续以 `satoken` 请求头携带。
+    /**
+     * 登录并返回 token（小程序专用）
+     *
+     * @param dto 登录入参（JSON 请求体）：username 登录账号（支持用户名或学号/工号）、password 明文密码
+     * @return 统一返回体，data 为 `{token, user}`；账号或密码错误 code=401，账号停用 code=403
+     */
+    @OperationLog(module = "认证", action = "小程序登录")
+    @PostMapping("/login-token")
+    public Result<AuthTokenVO> loginToken(@RequestBody @Valid SysUserLogin dto, HttpServletRequest request) {
+        log.info("{} 请求小程序登录，IP地址为 {}", dto.getUsername(), IPUtils.getClientIp(request));
+        // 不走 RSA 解密：小程序侧明文提交，由 HTTPS 保证传输安全（Web 端仍强制密文）
+        SysUser user = sysUserService.login(dto);
+        SysUserVO userVO = SysUserVO.from(user);
+        userVO.setRoles(sysUserService.findRoleCodes(user.getId()));
+        userVO.setPerms(sysMenuService.findPermsByUserId(user.getId()));
+        AuthTokenVO vo = new AuthTokenVO();
+        vo.setToken(StpUtil.getTokenValue());
+        vo.setUser(userVO);
+        return Result.success(vo);
     }
 
     // 权限：需登录。

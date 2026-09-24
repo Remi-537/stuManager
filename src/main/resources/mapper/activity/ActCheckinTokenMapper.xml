@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActCheckinTokenMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_checkin_token (activity_id, token, purpose, expire_time, status, created_by, create_time)
+        VALUES (#{activityId}, #{token}, #{purpose}, #{expireTime}, 1, #{createdBy}, #{createTime})
+    </insert>
+
+    <!-- 有效码：未过期且未作废。JSON 里带上活动与本人状态由 Service 组装 -->
+    <select id="findValid" resultType="ActCheckinToken">
+        SELECT id, activity_id, token, purpose, expire_time, status, created_by, create_time
+        FROM act_checkin_token
+        WHERE token = #{token} AND status = 1 AND expire_time &gt; NOW()
+    </select>
+
+    <update id="invalidatePrevious">
+        UPDATE act_checkin_token SET status = 2
+        WHERE activity_id = #{activityId} AND purpose = #{purpose} AND status = 1
+    </update>
+
+</mapper>

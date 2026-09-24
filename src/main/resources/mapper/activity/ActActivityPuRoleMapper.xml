@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActActivityPuRoleMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_activity_pu_role (activity_id, pu_role_id, pu_score)
+        VALUES (#{activityId}, #{puRoleId}, #{puScore})
+    </insert>
+
+    <delete id="deleteByActivity">
+        DELETE FROM act_activity_pu_role WHERE activity_id = #{activityId}
+    </delete>
+
+    <!-- 生效分值：活动覆盖值优先，未覆盖回落档位默认值（与报名计分 findEffectivePuScore 同一口径） -->
+    <select id="findByActivity" resultType="com.kk.stumanager.modules.activity.vo.ActivityPuRoleVO">
+        SELECT r.id   AS pu_role_id,
+               r.role_code,
+               r.role_name,
+               r.default_pu,
+               COALESCE(apr.pu_score, r.default_pu) AS pu_score,
+               CASE WHEN apr.pu_score IS NULL THEN 0 ELSE 1 END AS overridden,
+               r.sort
+        FROM act_activity_pu_role apr
+        JOIN act_pu_role r ON r.id = apr.pu_role_id
+        WHERE apr.activity_id = #{activityId} AND r.status = 0
+        ORDER BY r.sort ASC, r.id ASC
+    </select>
+
+    <select id="findOpenRoleIds" resultType="java.lang.Long">
+        SELECT pu_role_id FROM act_activity_pu_role WHERE activity_id = #{activityId}
+    </select>
+
+    <select id="countByActivity" resultType="int">
+        SELECT COUNT(*) FROM act_activity_pu_role WHERE activity_id = #{activityId}
+    </select>
+
+    <delete id="deleteByActivityIdAndRole">
+        DELETE FROM act_activity_pu_role WHERE pu_role_id = #{puRoleId}
+    </delete>
+
+</mapper>

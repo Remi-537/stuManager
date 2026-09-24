@@ -12,11 +12,14 @@ import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
 import com.kk.stumanager.modules.activity.entity.ActCategory;
 import com.kk.stumanager.modules.activity.entity.ActSignup;
 import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
+import com.kk.stumanager.modules.activity.entity.PuScoreRule;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
+import com.kk.stumanager.modules.activity.mapper.ActActivityPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.activity.service.ActivityService;
 import com.kk.stumanager.modules.activity.vo.ActivityVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
+import com.kk.stumanager.modules.org.service.OrgService;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -29,6 +32,7 @@ import org.springframework.dao.DuplicateKeyException;   // 你写 signup() 时�
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -53,31 +57,53 @@ import java.util.List;
 @Service
 public class ActivityServiceImpl implements ActivityService {
 
-    /** 能管理活动的角色（admin 在 isManager 里恒放行，不重复列） */
-    private static final List<String> MANAGER_ROLES = List.of("student_admin");
+    /**
+     * 能管理活动的角色（admin 在 canManage 里恒放行，不重复列）。
+     *
+     * 【第 60 课：club_leader 入列】社团/学生会负责人要能自己办活动、出签到码、确认发放 PU，
+     * 否则"组织办活动"这条业务线必须由老师代发，组织经历与 PU 就只是摆设。
+     * 代价是**必须按组织收口**：见 assertWriteScope —— club_leader 只能动"自己发布的、
+     * 且绑定本人负责组织"的活动，不是自己学院的活动池随便动。
+     */
+    private static final List<String> MANAGER_ROLES = List.of("student_admin", "club_leader");
+
+    /** 能看到别人草稿的角色（草稿是"管理者的工作台"；club_leader 只看自己的草稿，靠发布人过滤） */
+    private static final List<String> DRAFT_VISIBLE_ROLES = List.of("student_admin");
+
+    /** 签到/签退窗口默认值（分钟）：与 lesson60 建表默认值保持一致 */
+    private static final int DEFAULT_CHECKIN_ADVANCE = 30;
+    private static final int DEFAULT_CHECKIN_DELAY = 30;
+    private static final int DEFAULT_CHECKOUT_ADVANCE = 0;
+    private static final int DEFAULT_CHECKOUT_DELAY = 30;
 
     /** 空数据范围哨兵值（同 OrgServiceImpl 口径）：拿不到学院时落这里，任何真实 college_id 都不等于它（"本院"退化为"零行"，绝不退化成"全院"） */
     private static final long EMPTY_SCOPE = -1L;
 
     private final ActActivityMapper actActivityMapper;
     private final ActSignupMapper actSignupMapper;
+    private final ActActivityPuRoleMapper actActivityPuRoleMapper;
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
     private final SysMessageService sysMessageService;
+    private final OrgService orgService;
 
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
+                               ActActivityPuRoleMapper actActivityPuRoleMapper,
                                SysUserService sysUserService,
                                StuStudentService stuStudentService,
                                EduClassService eduClassService,
-                               SysMessageService sysMessageService) {
+                               SysMessageService sysMessageService,
+                               OrgService orgService) {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
+        this.actActivityPuRoleMapper = actActivityPuRoleMapper;
         this.sysUserService = sysUserService;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysMessageService = sysMessageService;
+        this.orgService = orgService;
     }
 
     // =======================================================================
@@ -91,6 +117,7 @@ public class ActivityServiceImpl implements ActivityService {
         Long uid = StpUtil.getLoginIdAsLong();
         requireManager(uid);              // 角色闸：只有学生管理员/admin 能建活动
         validateTimes(dto);               // 跨字段时间校验：注解管不了"字段之间"的关系
+        List<String> roles = sysUserService.findRoleCodes(uid);
 
         ActActivity a = new ActActivity();
         a.setTitle(dto.getTitle().trim());
@@ -106,7 +133,28 @@ public class ActivityServiceImpl implements ActivityService {
         a.setPublisherId(uid);
         // 第43课院级收口：主办学院取发布者学院（admin 例外须显式传）。这是"活动归谁"的唯一真相来源，
         // 前端传不传、传什么都不能越过它——否则 dean 就能把活动挂到别的学院去（越权指定）。
-        a.setCollegeId(resolvePublishCollege(uid, sysUserService.findRoleCodes(uid), dto.getCollegeId()));
+        a.setCollegeId(resolvePublishCollege(uid, roles, dto.getCollegeId()));
+        // 第 60 课：主办组织 + PU + 签到/签退窗口（发布时可配，决定后面签退开关与计分口径）
+        Long orgUnitId = resolveOrgUnit(uid, roles, dto.getOrgUnitId());
+        // club_leader 必须绑定自己的组织：后面"生成签到码 / 确认发放 PU"都按它做限本组织复核，
+        // 不绑定的话这道闸就没有锚点，"社团负责人"与"普通学生张贴者"就没区别了
+        if (orgUnitId == null && roles.contains("club_leader") && !roles.contains("student_admin")) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择你负责的社团/学生会组织");
+        }
+        a.setOrgUnitId(orgUnitId);
+        // 兜底单值可空入参，但列是 NOT NULL DEFAULT 0：显式写 NULL 会覆盖默认值并直接抛约束异常，
+        // 所以这里把"没填"落成 0（= 不计分），而不是留给数据库兜底。
+        a.setPuScore(dto.getPuScore() == null
+                ? BigDecimal.ZERO : PuScoreRule.normalize(dto.getPuScore(), "兜底 PU 分值"));
+        a.setNeedCheckout(dto.getNeedCheckout() == null ? 0 : normalizeFlag(dto.getNeedCheckout()));
+        a.setCheckinAdvanceMinutes(dto.getCheckinAdvanceMinutes() == null
+                ? DEFAULT_CHECKIN_ADVANCE : dto.getCheckinAdvanceMinutes());
+        a.setCheckinDelayMinutes(dto.getCheckinDelayMinutes() == null
+                ? DEFAULT_CHECKIN_DELAY : dto.getCheckinDelayMinutes());
+        a.setCheckoutAdvanceMinutes(dto.getCheckoutAdvanceMinutes() == null
+                ? DEFAULT_CHECKOUT_ADVANCE : dto.getCheckoutAdvanceMinutes());
+        a.setCheckoutDelayMinutes(dto.getCheckoutDelayMinutes() == null
+                ? DEFAULT_CHECKOUT_DELAY : dto.getCheckoutDelayMinutes());
         a.setRemark(dto.getRemark());
         a.setCreateTime(LocalDateTime.now());
         actActivityMapper.insert(a);
@@ -118,7 +166,7 @@ public class ActivityServiceImpl implements ActivityService {
     public PageResult<ActivityVO> page(ActivityQuery query) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
-        if (!isManager(roles)) {
+        if (!seesDrafts(roles)) {
             // 学生 / 管理岗（只读）统一走"学生可见范围"：status IN (1,2,3,4)
             query.setStudentVisibleOnly(true);
         }
@@ -140,7 +188,7 @@ public class ActivityServiceImpl implements ActivityService {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
         ActActivityStatus st = ActActivityStatus.of(vo.getStatus());
-        if (!isManager(roles) && (st == ActActivityStatus.DRAFT || st == ActActivityStatus.CANCELED)) {
+        if (!seesDrafts(roles) && (st == ActActivityStatus.DRAFT || st == ActActivityStatus.CANCELED)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
         // 第43课院级收口：跨院活动同样按"活动不存在"处理（防探测，口径与上面一致）
@@ -187,7 +235,8 @@ public class ActivityServiceImpl implements ActivityService {
         }
         // 第 2.5 步｜第43课院级收口（踩坑 #22：过了功能权限 ≠ 能动别人学院的数据）：
         //            只能发布本院活动；跨院按"活动不存在"404 处理（防探测）
-        assertCollegeScope(uid, id, a.getCollegeId());
+        //            第 60 课再加一层：club_leader 只能动自己发布、且绑定本人负责组织的活动
+        assertWriteScope(uid, sysUserService.findRoleCodes(uid), a);
         // 第 3 步｜状态机校验（本课核心，务必用枚举而不是 if (status == 0)）：
         //          ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
         //          if (!cur.canTransitTo(ActActivityStatus.OPEN)) {
@@ -234,8 +283,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (old == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
-        // 第43课院级收口：只能编辑本院活动（跨院 404 防探测）
-        assertCollegeScope(uid, id, old.getCollegeId());
+        // 第43课院级收口：只能编辑本院活动（跨院 404 防探测）；第 60 课：club_leader 限本组织
+        assertWriteScope(uid, sysUserService.findRoleCodes(uid), old);
         ActActivityStatus st = ActActivityStatus.of(old.getStatus());
         if (st != ActActivityStatus.DRAFT && st != ActActivityStatus.OPEN) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿或报名中的活动可以编辑");
@@ -259,6 +308,23 @@ public class ActivityServiceImpl implements ActivityService {
         upd.setEndTime(dto.getEndTime());
         upd.setSignupDeadline(dto.getSignupDeadline());
         upd.setRemark(dto.getRemark());
+        // 第 60 课：主办组织 + PU + 签到/签退窗口可随编辑调整（改分值只影响**之后**的签到，
+        // 已产生的待发放流水按签到时的快照走，不回改）
+        upd.setOrgUnitId(resolveOrgUnit(uid, sysUserService.findRoleCodes(uid),
+                dto.getOrgUnitId() == null ? old.getOrgUnitId() : dto.getOrgUnitId()));
+        BigDecimal newPuScore = dto.getPuScore() == null ? old.getPuScore() : dto.getPuScore();
+        upd.setPuScore(newPuScore == null
+                ? BigDecimal.ZERO : PuScoreRule.normalize(newPuScore, "兜底 PU 分值"));
+        upd.setNeedCheckout(dto.getNeedCheckout() == null
+                ? old.getNeedCheckout() : normalizeFlag(dto.getNeedCheckout()));
+        upd.setCheckinAdvanceMinutes(dto.getCheckinAdvanceMinutes() == null
+                ? old.getCheckinAdvanceMinutes() : dto.getCheckinAdvanceMinutes());
+        upd.setCheckinDelayMinutes(dto.getCheckinDelayMinutes() == null
+                ? old.getCheckinDelayMinutes() : dto.getCheckinDelayMinutes());
+        upd.setCheckoutAdvanceMinutes(dto.getCheckoutAdvanceMinutes() == null
+                ? old.getCheckoutAdvanceMinutes() : dto.getCheckoutAdvanceMinutes());
+        upd.setCheckoutDelayMinutes(dto.getCheckoutDelayMinutes() == null
+                ? old.getCheckoutDelayMinutes() : dto.getCheckoutDelayMinutes());
         // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准；
         // capacity 已由上面的原子 UPDATE 写完，这里不再重复写（H-19）
         actActivityMapper.update(upd);
@@ -274,8 +340,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
-        // 第43课院级收口：只能取消本院活动（跨院 404 防探测）
-        assertCollegeScope(uid, id, a.getCollegeId());
+        // 第43课院级收口：只能取消本院活动（跨院 404 防探测）；第 60 课：club_leader 限本组织
+        assertWriteScope(uid, sysUserService.findRoleCodes(uid), a);
         ActActivityStatus cur = ActActivityStatus.of(a.getStatus());
         if (!cur.canTransitTo(ActActivityStatus.CANCELED)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前状态（" + cur.getText() + "）不允许取消");
@@ -303,8 +369,8 @@ public class ActivityServiceImpl implements ActivityService {
         if (a == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
         }
-        // 第43课院级收口：只能删本院草稿（跨院 404 防探测）
-        assertCollegeScope(uid, id, a.getCollegeId());
+        // 第43课院级收口：只能删本院草稿（跨院 404 防探测）；第 60 课：club_leader 限本组织
+        assertWriteScope(uid, sysUserService.findRoleCodes(uid), a);
         if (ActActivityStatus.of(a.getStatus()) != ActActivityStatus.DRAFT) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿活动可以删除；已发布的活动请使用取消");
         }
@@ -322,7 +388,7 @@ public class ActivityServiceImpl implements ActivityService {
      */
     @Override
     @Transactional
-    public void signup(Long activityId) {
+    public void signup(Long activityId, Long puRoleId) {
         // ─────────────── 你来写：学生报名 ───────────────
         //
         // 【要做什么】当前登录学生报名一个"报名中"的活动；名额满了要拒绝，重复报名要拒绝。
@@ -380,6 +446,10 @@ public class ActivityServiceImpl implements ActivityService {
         //                 （注意：这条路径不需要 insert，但**同样要占名额**——见第 6 步）
         //          · old == null → 走"新增报名"（第 7 步）
         //
+        // 第 5.5 步｜第 60 课：身份档位（PU 分档的入口，必须在写库前定下来）——
+        //          活动开放了档位就**必选一个**，不选不给报名；没开放档位时忽略入参，
+        //          计分回落到活动兜底单值。
+        Long roleToUse = resolveSignupPuRole(activityId, puRoleId);
         ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
         if (old != null && ActSignupStatus.of(old.getStatus()).isActive()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
@@ -392,6 +462,8 @@ public class ActivityServiceImpl implements ActivityService {
                     ActSignupStatus.SIGNED.getCode(), null) == 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
             }
+            // 复报允许换身份（先报"观众"后改"参赛者"）：档位是这一行的属性，跟着复报一起更新
+            actSignupMapper.updatePuRole(old.getId(), roleToUse);
         }
         // 第 6 步｜★ 原子占名额（本课最关键的工程点，顺序不能颠倒）：
         //          int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
@@ -432,6 +504,7 @@ public class ActivityServiceImpl implements ActivityService {
             sg.setStudentId(stu.getId());
             sg.setStatus(ActSignupStatus.SIGNED.getCode());
             sg.setSignupTime(LocalDateTime.now());
+            sg.setPuRoleId(roleToUse);             // 第 60 课：所选身份档位（未开放档位时为 null）
             try {
                 actSignupMapper.insert(sg);
             } catch (DuplicateKeyException e) {
@@ -554,7 +627,8 @@ public class ActivityServiceImpl implements ActivityService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + query.getActivityId());
         }
         // 第43课院级收口：名单是管理动作，同样只能看本院活动的名单（跨院 404 防探测）
-        assertCollegeScope(uid, query.getActivityId(), a.getCollegeId());
+        // 第 60 课：club_leader 只能看自己办的活动的名单
+        assertWriteScope(uid, sysUserService.findRoleCodes(uid), a);
         int pageNum = (query.getPageNum() == null || query.getPageNum() < 1) ? 1 : query.getPageNum();
         int pageSize = (query.getPageSize() == null || query.getPageSize() < 1) ? 10 : Math.min(query.getPageSize(), 100);
         query.setPageNum(pageNum);
@@ -597,7 +671,74 @@ public class ActivityServiceImpl implements ActivityService {
     // 私有助手
     // =======================================================================
 
-    /** 是否"活动管理者"：admin 恒放行（系统最高权限），或持有 student_admin 角色 */
+    /**
+     * 解析主办组织（第 60 课）。
+     *
+     * <p>为什么发布者不能随便绑组织：`act_activity.org_unit_id` 是"这活动归谁办"的唯一真相来源，
+     * 后面的签到码与 PU 发放都按它做"限本组织"复核。若谁都能把活动挂到别人的社团名下，
+     * 那 club_leader 就能拿别组织的名义发分。
+     *
+     * <p>规则：不传 → 不绑（学院/校级活动）；教师侧（admin/dean/secretary）可绑任意组织；
+     * 学生侧必须**本人是该组织的正职/副职/团委副书记**（走 OrgService 的跨模块判定）。
+     *
+     * @param uid      操作人账号 ID
+     * @param roles    操作人角色编码
+     * @param orgUnitId 前端传入的组织 ID（可空）
+     * @return 实际落库的组织 ID；null = 不绑组织
+     */
+    private Long resolveOrgUnit(Long uid, List<String> roles, Long orgUnitId) {
+        if (orgUnitId == null) {
+            return null;
+        }
+        boolean teacherSide = roles.stream()
+                .anyMatch(r -> List.of("admin", "dean", "secretary").contains(r));
+        if (teacherSide) {
+            return orgUnitId;
+        }
+        if (!orgService.isMyManagedUnit(orgUnitId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "组织不存在: id=" + orgUnitId);
+        }
+        return orgUnitId;
+    }
+
+    /** 0/1 开关兜底：其它值一律按 0 处理（防前端传 2 这种脏值写进库） */
+    private int normalizeFlag(Integer value) {
+        return Integer.valueOf(1).equals(value) ? 1 : 0;
+    }
+
+    /**
+     * 校验并规范化报名时选择的 PU 身份档位（第 60 课）。
+     *
+     * <p>规则：
+     * ① 活动开放了档位 → 必须选其中一个（`puRoleId` 为空按 400 拦下，
+     *    否则学生会以"没身份的报名"入场，签到时代码只能给他 0 分，事后还得人工改）；
+     * ② 所选档位必须在**本活动开放列表**里（不能拿别的活动的档位，也不能用管理员停用后未开放的档位）；
+     * ③ 活动没开放任何档位（历史/兜底活动）→ 入参一律忽略，返回 null，计分回落到活动兜底单值。
+     *
+     * @param activityId 活动 ID
+     * @param puRoleId   前端传入的档位 ID（可空）
+     * @return 实际要落库的档位 ID；null = 不记档位
+     */
+    private Long resolveSignupPuRole(Long activityId, Long puRoleId) {
+        List<Long> openRoleIds = actActivityPuRoleMapper.findOpenRoleIds(activityId);
+        if (openRoleIds == null || openRoleIds.isEmpty()) {
+            return null;
+        }
+        if (puRoleId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择参加身份（如观众 / 参赛者 / 志愿者）");
+        }
+        if (!openRoleIds.contains(puRoleId)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "所选参加身份不在本活动开放范围内");
+        }
+        return puRoleId;
+    }
+
+    /**
+     * 是否"活动管理者"（写路径角色闸）：admin 恒放行，或持有 student_admin / club_leader。
+     *
+     * <p>注意 club_leader 只是"能办活动"，不等于"能看全院草稿"——草稿可见性另由 seesDrafts 判定，
+     * 数据范围再由 assertWriteScope 收口。三道闸各管一段，别合成一个 boolean。
+     */
     private boolean isManager(List<String> roles) {
         if (roles.contains("admin")) {
             return true;
@@ -608,6 +749,14 @@ public class ActivityServiceImpl implements ActivityService {
             }
         }
         return false;
+    }
+
+    /** 是否能看到"别人建的草稿"：admin 与 student_admin（管理岗）；club_leader 只看自己的草稿 */
+    private boolean seesDrafts(List<String> roles) {
+        if (roles.contains("admin")) {
+            return true;
+        }
+        return roles.stream().anyMatch(DRAFT_VISIBLE_ROLES::contains);
     }
 
     /** 角色闸：非管理者一律 403（写路径的入口都先过这道闸） */
@@ -682,6 +831,29 @@ public class ActivityServiceImpl implements ActivityService {
         if (!resolveCollegeOf(userId).equals(activityCollegeId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + activityId);
         }
+    }
+
+    /**
+     * 写路径的数据范围复核（第 60 课，在院级闸之上再加一层组织闸）。
+     *
+     * <p>为什么光有院级闸不够：一个学院里有十几个社团，club_leader 之间是同院关系，
+     * 院级闸对他们是"全员放行"——甲社团负责人能改乙社团的活动、发乙社团的 PU。
+     * 因此对 club_leader 追加组织归属校验：**必须是自己发布的、且绑定了本人负责组织**的活动。
+     * 不满足时与"活动不存在"同口径返回 404（防探测，与全项目一致）。
+     *
+     * @param userId 操作人账号 ID
+     * @param roles  操作人角色编码（调用方已查过，避免重复查库）
+     * @param a      活动实体
+     */
+    private void assertWriteScope(Long userId, List<String> roles, ActActivity a) {
+        assertCollegeScope(userId, a.getId(), a.getCollegeId());
+        if (roles.contains("admin") || roles.contains("student_admin")) {
+            return;
+        }
+        if (userId.equals(a.getPublisherId()) && orgService.isMyManagedUnit(a.getOrgUnitId())) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + a.getId());
     }
 
     /** sys_message.content 是 VARCHAR(500)：超长会 1406 报错并回滚业务，发送前统一截断（H-18） */

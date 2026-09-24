@@ -370,6 +370,24 @@ public class OrgServiceImpl implements OrgService {
     }
 
     /**
+     * 当前登录学生是否是该组织的管理身份（正职/副职/团委副书记）。
+     *
+     * 【第 60 课跨模块能力】活动模块的 club_leader 闸要用它做"限本组织"复核。
+     * 口径与 managedUnitIdsByRoles 完全一致，因此这里直接复用同一个私有方法——
+     * 两处各写一套判定，早晚会出现"发活动放行、发 PU 拦住"这类不一致。
+     */
+    @Override
+    public boolean isMyManagedUnit(Long unitId) {
+        if (unitId == null) {
+            return false;
+        }
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<Long> ids = managedUnitIdsByRoles(userId, MANAGE_ROLE_CODES);
+        // managedUnitIdsByRoles 空范围落 [-1]，与任何真实组织 ID 都不相等，这里不用额外判空
+        return ids.contains(unitId);
+    }
+
+    /**
      * 提交申请：归属学院由"档案→班级→学院"推导（前端不传，防伪造）；
      * 解散申请仅组织正职可发起（副部长/成员不行）。
      */

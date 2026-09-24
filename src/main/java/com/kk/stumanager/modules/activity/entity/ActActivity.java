@@ -60,6 +60,26 @@ public class ActActivity {
     /** 更新时间（每次修改自动刷新） */
     private LocalDateTime updateTime;
 
+    // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
+
+    /** 主办组织（→org_unit.id；NULL=学院/校级活动） */
+    private Long orgUnitId;
+
+    /** 兜底 PU 单值（未启用角色档位时使用；0=不计分） */
+    private java.math.BigDecimal puScore;
+
+    /** 是否需要签退：0否 1是（开签退的活动签退成功才计分） */
+    private Integer needCheckout;
+
+    /** 可提前签到分钟（相对 start_time） */
+    private Integer checkinAdvanceMinutes;
+    /** 可延后签到分钟（相对 start_time） */
+    private Integer checkinDelayMinutes;
+    /** 可提前签退分钟（相对 end_time） */
+    private Integer checkoutAdvanceMinutes;
+    /** 可延后签退分钟（相对 end_time） */
+    private Integer checkoutDelayMinutes;
+
     /** 逻辑删除：0正常 1已删除 */
     private Integer deleted;
 }

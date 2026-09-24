@@ -126,14 +126,6 @@ const MAIN_ITEMS: NavItem[] = [
     module: 'M8',
   },
   {
-    key: 'award',
-    label: () => '评奖评优',
-    to: () => '/award',
-    icon: 'award',
-    perm: 'award:item:list',
-    module: 'M7',
-  },
-  {
     key: 'crisis',
     label: () => '危机处理',
     to: () => '/crisis',

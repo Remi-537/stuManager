@@ -33,6 +33,20 @@ public class ActSignup {
     /** 取消时间（未取消为 null） */
     private LocalDateTime cancelTime;
 
+    /** 报名时选择的 PU 角色档位（→act_pu_role.id；第 60 课起报名必选） */
+    private Long puRoleId;
+
+    /** 签到时间 / 方式（1扫码 2教师补签） */
+    private LocalDateTime checkinTime;
+    private Integer checkinType;
+
+    /** 签退时间 / 方式（需签退的活动：签退成功才产生 PU 待发放） */
+    private LocalDateTime checkoutTime;
+    private Integer checkoutType;
+
+    /** 计分快照（按所选档位定格；NULL=未计分） */
+    private java.math.BigDecimal puScore;
+
     /** 逻辑删除：0正常 1已删除 */
     private Integer deleted;
 }

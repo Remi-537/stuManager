@@ -25,7 +25,9 @@ sa-token:
   is-log: true
   is-lasting-cookie: true
   is-read-cookie: true
-  is-read-header: false
+  # 第 60 课：小程序没有 Cookie，Sa-Token 需同时支持从请求头读取（satoken: <token>）；
+  # 与 is-read-cookie 并存：Web 端继续走 HttpOnly Cookie，两端互不影响。
+  is-read-header: true
   is-read-body: false
   is-write-header: false
   cookie:
@@ -62,9 +64,18 @@ logging:
   file:
     path: logs/stuManagerLogs
 
+# ===== 业务前端地址（第 60 课）=====
+app:
+  # 签到二维码里编的内容 = {checkin-base-url}/#/checkin?t={token}
+  # 本地默认 Vite dev 地址；生产用环境变量 APP_CHECKIN_BASE_URL 覆盖成真实前端域名。
+  # 之所以编成链接而不是裸 token：手机自带相机/微信扫一扫也能直接跳到 H5 签到页，
+  # 小程序侧 extractToken() 同时支持"裸 token"与"带 t= 参数的链接"两种内容。
+  checkin-base-url: ${APP_CHECKIN_BASE_URL:http://localhost:5173}
+
 # ===== MyBatis-Plus 全局默认 =====
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
-  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.award.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.activity.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity,com.kk.stumanager.modules.notice.entity,com.kk.stumanager.modules.apartment.entity
+  # 第 60 课：award.entity 已随旧评奖评优代码一并删除，别留在别名扫描列表里（会每次启动报"包不存在"）
+  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.activity.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity,com.kk.stumanager.modules.notice.entity,com.kk.stumanager.modules.apartment.entity
   configuration:
     map-underscore-to-camel-case: true

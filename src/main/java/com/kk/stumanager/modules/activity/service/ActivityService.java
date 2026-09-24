@@ -75,8 +75,9 @@ public interface ActivityService {
      * 学生报名（含名额占用与重复报名校验）。
      *
      * @param activityId 活动 ID
+     * @param puRoleId   参加身份档位（第 60 课；活动开放了档位时必填，否则 code=400）
      */
-    void signup(Long activityId);
+    void signup(Long activityId, Long puRoleId);
 
     /**
      * 学生取消报名（释放名额，活动开始后不可取消）。

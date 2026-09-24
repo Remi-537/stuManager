@@ -134,19 +134,19 @@ class ActivityServiceTest {
         Long id = createAndPublishActivity(1);
         String noA = createStudentAccount();
         loginByUsername(noA);
-        activityService.signup(id);
+        activityService.signup(id, null);
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
         assertThat(actSignupMapper.findByActivityAndStudent(id, studentIdOf(noA)).getStatus())
                 .isEqualTo(ActSignupStatus.SIGNED.getCode());
 
-        BusinessException dup = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        BusinessException dup = assertThrows(BusinessException.class, () -> activityService.signup(id, null));
         assertThat(dup.getMessage()).contains("报名");
         // 重复报名不能改变计数，也不能多出一条记录
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
 
         String noB = createStudentAccount();
         loginByUsername(noB);
-        BusinessException full = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        BusinessException full = assertThrows(BusinessException.class, () -> activityService.signup(id, null));
         assertThat(full.getMessage()).contains("名额已满");
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
     }
@@ -157,7 +157,7 @@ class ActivityServiceTest {
         Long id = createAndPublishActivity(1);
         String noA = createStudentAccount();
         loginByUsername(noA);
-        activityService.signup(id);
+        activityService.signup(id, null);
 
         activityService.cancelSignup(id);
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isZero();
@@ -172,7 +172,7 @@ class ActivityServiceTest {
 
         String noB = createStudentAccount();
         loginByUsername(noB);
-        activityService.signup(id);
+        activityService.signup(id, null);
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
     }
 
@@ -212,7 +212,7 @@ class ActivityServiceTest {
         String foreignNo = createStudentAccount(4L);   // 种子班级 4 = EN2401（外国语学院）
         loginByUsername(foreignNo);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> activityService.signup(id));
+        BusinessException ex = assertThrows(BusinessException.class, () -> activityService.signup(id, null));
         assertThat(ex.getMessage()).contains("活动不存在");
 
         // 列表/详情同口径：这场活动对该学生整体不可见

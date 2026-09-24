@@ -11,8 +11,8 @@
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO act_signup (activity_id, student_id, status, remark, signup_time, cancel_time, deleted)
-        VALUES (#{activityId}, #{studentId}, #{status}, #{remark}, #{signupTime}, #{cancelTime}, 0)
+        INSERT INTO act_signup (activity_id, student_id, status, remark, signup_time, cancel_time, pu_role_id, deleted)
+        VALUES (#{activityId}, #{studentId}, #{status}, #{remark}, #{signupTime}, #{cancelTime}, #{puRoleId}, 0)
     </insert>
 
     <select id="findByActivityAndStudent" resultType="ActSignup">
@@ -66,7 +66,7 @@
         SELECT s.user_id FROM act_signup sg
         JOIN stu_student s ON s.id = sg.student_id
         WHERE sg.activity_id = #{activityId} AND sg.deleted = 0
-          AND sg.status IN (1, 3) AND s.deleted = 0 AND s.user_id IS NOT NULL
+          AND sg.status IN (1, 3, 4) AND s.deleted = 0 AND s.user_id IS NOT NULL
     </select>
 
     <select id="findCountByActivity" resultType="long">
@@ -82,6 +82,96 @@
                      OR u.user_no LIKE CONCAT('%', #{keyword}, '%'))
             </if>
         </where>
+    </select>
+
+    <!-- ===== 第 60 课：签到 / 签退 / PU 快照 =====
+         CAS 口径：签到仅从"已报名(1)"转"已签到(3)"，签退仅从"已签到(3)"转"已签退(4)"；
+         影响行数 0 = 状态已变（重复扫码/并发）→ Service 据此给"已签到/已签退"的幂等文案。 -->
+    <update id="updateCheckin">
+        UPDATE act_signup
+        SET status = 3, checkin_time = #{checkinTime}, checkin_type = #{checkinType}
+        WHERE id = #{id} AND status = 1 AND deleted = 0
+    </update>
+
+    <update id="updateCheckout">
+        UPDATE act_signup
+        SET status = 4, checkout_time = #{checkoutTime}, checkout_type = #{checkoutType}
+        WHERE id = #{id} AND status = 3 AND deleted = 0
+    </update>
+
+    <update id="updatePuSnapshot">
+        UPDATE act_signup SET pu_score = #{puScore} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updatePuRole">
+        UPDATE act_signup SET pu_role_id = #{puRoleId} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateRemark">
+        UPDATE act_signup SET remark = #{remark} WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- ===== 第 60 课：PU 发放名单 =====
+         驱动表是 act_signup（不是流水表）：签到了但没签退的行必须出现且标明"不可发放"。
+         流水按 uk_source(source_type=1, source_id=活动ID, student_id) 一对一挂上
+         （冲正行的 source_id 为 NULL，因此不会被误挂到别人身上）。
+         分值：有流水取流水快照（已定格），没流水就按"当前生效分值"预估值展示，
+         好让组织者提前看到"他签退后能拿多少分"，而不是空着一列。 -->
+    <select id="findPuPendingByActivity" resultType="com.kk.stumanager.modules.activity.vo.PuPendingVO">
+        SELECT sg.id                AS signup_id,
+               sg.student_id        AS student_id,
+               u.user_no            AS student_no,
+               s.name               AS student_name,
+               c.class_name         AS class_name,
+               sg.pu_role_id        AS pu_role_id,
+               r.role_name          AS role_name,
+               COALESCE(l.pu_score, apr.pu_score, r.default_pu, a.pu_score) AS pu_score,
+               sg.status            AS signup_status,
+               sg.checkin_time      AS checkin_time,
+               sg.checkin_type      AS checkin_type,
+               sg.checkout_time     AS checkout_time,
+               sg.checkout_type     AS checkout_type,
+               l.id                 AS ledger_id,
+               l.status             AS pu_status,
+               l.issue_time         AS issue_time,
+               iu.real_name         AS issue_by_name
+        FROM act_signup sg
+        JOIN stu_student s ON s.id = sg.student_id
+        JOIN act_activity a ON a.id = sg.activity_id
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN act_pu_role r ON r.id = sg.pu_role_id
+        LEFT JOIN act_activity_pu_role apr
+               ON apr.activity_id = sg.activity_id AND apr.pu_role_id = sg.pu_role_id
+        LEFT JOIN act_pu_ledger l
+               ON l.source_type = 1 AND l.source_id = sg.activity_id AND l.student_id = sg.student_id
+        LEFT JOIN sys_user iu ON iu.id = l.issue_by
+        WHERE sg.deleted = 0 AND sg.activity_id = #{activityId}
+          AND sg.status IN (3, 4)
+        ORDER BY sg.checkin_time ASC, sg.id ASC
+    </select>
+
+    <select id="findActiveByActivityAndStudent" resultType="ActSignup">
+        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted,
+               pu_role_id, checkin_time, checkin_type, checkout_time, checkout_type, pu_score
+        FROM act_signup
+        WHERE activity_id = #{activityId} AND student_id = #{studentId}
+          AND deleted = 0 AND status IN (1, 3, 4)
+    </select>
+
+    <select id="findByIdAny" resultType="ActSignup">
+        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted,
+               pu_role_id, checkin_time, checkin_type, checkout_time, checkout_type, pu_score
+        FROM act_signup WHERE id = #{id}
+    </select>
+
+    <!-- 生效分值：活动覆盖 → 档位默认 → 活动兜底单值 -->
+    <select id="findEffectivePuScore" resultType="java.math.BigDecimal">
+        SELECT COALESCE(apr.pu_score, r.default_pu, a.pu_score, 0)
+        FROM act_activity a
+        LEFT JOIN act_activity_pu_role apr ON apr.activity_id = a.id AND apr.pu_role_id = #{puRoleId}
+        LEFT JOIN act_pu_role r ON r.id = #{puRoleId}
+        WHERE a.id = #{activityId}
     </select>
 
 </mapper>

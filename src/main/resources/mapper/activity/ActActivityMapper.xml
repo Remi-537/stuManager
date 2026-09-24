@@ -10,7 +10,10 @@
         a.capacity, a.signup_count, a.status,
         a.publisher_id, u.real_name AS publisher_name,
         a.college_id, col.college_name,
-        a.remark, a.create_time
+        a.remark, a.create_time,
+        a.org_unit_id, a.pu_score, a.need_checkout,
+        a.checkin_advance_minutes, a.checkin_delay_minutes,
+        a.checkout_advance_minutes, a.checkout_delay_minutes
     </sql>
 
     <!-- 联表：发布人 + 主办学院。列表/详情/"我的报名"共用这份 JOIN，
@@ -43,11 +46,17 @@
         INSERT INTO act_activity (title, category, content, location,
                                   start_time, end_time, signup_deadline,
                                   college_id,
-                                  capacity, signup_count, status, publisher_id, remark, deleted, create_time)
+                                  capacity, signup_count, status, publisher_id, remark, deleted, create_time,
+                                  org_unit_id, pu_score, need_checkout,
+                                  checkin_advance_minutes, checkin_delay_minutes,
+                                  checkout_advance_minutes, checkout_delay_minutes)
         VALUES (#{title}, #{category}, #{content}, #{location},
                 #{startTime}, #{endTime}, #{signupDeadline},
                 #{collegeId},
-                #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime})
+                #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime},
+                #{orgUnitId}, #{puScore}, #{needCheckout},
+                #{checkinAdvanceMinutes}, #{checkinDelayMinutes},
+                #{checkoutAdvanceMinutes}, #{checkoutDelayMinutes})
     </insert>
 
     <select id="findByQuery" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
@@ -80,7 +89,10 @@
         SELECT id, title, category, content, location,
                start_time, end_time, signup_deadline,
                capacity, signup_count, status, college_id, publisher_id, remark,
-               create_time, update_time, deleted
+               create_time, update_time, deleted,
+               org_unit_id, pu_score, need_checkout,
+               checkin_advance_minutes, checkin_delay_minutes,
+               checkout_advance_minutes, checkout_delay_minutes
         FROM act_activity WHERE id = #{id}
     </select>
 
@@ -93,7 +105,10 @@
         UPDATE act_activity
         SET title = #{title}, category = #{category}, content = #{content}, location = #{location},
             start_time = #{startTime}, end_time = #{endTime}, signup_deadline = #{signupDeadline},
-            remark = #{remark}
+            remark = #{remark},
+            org_unit_id = #{orgUnitId}, pu_score = #{puScore}, need_checkout = #{needCheckout},
+            checkin_advance_minutes = #{checkinAdvanceMinutes}, checkin_delay_minutes = #{checkinDelayMinutes},
+            checkout_advance_minutes = #{checkoutAdvanceMinutes}, checkout_delay_minutes = #{checkoutDelayMinutes}
         WHERE id = #{id} AND deleted = 0
     </update>
 

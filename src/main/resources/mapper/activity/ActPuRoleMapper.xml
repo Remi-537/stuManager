@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.activity.mapper.ActPuRoleMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO act_pu_role (role_code, role_name, default_pu, sort, status, remark)
+        VALUES (#{roleCode}, #{roleName}, #{defaultPu}, #{sort}, #{status}, #{remark})
+    </insert>
+
+    <!-- 编码不改：role_code 是入库口径，历史 activity_pu_role / signup 都按 id 关联，改编码只会让日志对不上 -->
+    <update id="update">
+        UPDATE act_pu_role
+        SET role_name = #{roleName}, default_pu = #{defaultPu},
+            sort = #{sort}, status = #{status}, remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <select id="findById" resultType="ActPuRole">
+        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
+        FROM act_pu_role WHERE id = #{id}
+    </select>
+
+    <select id="findByCode" resultType="ActPuRole">
+        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
+        FROM act_pu_role WHERE role_code = #{roleCode}
+    </select>
+
+    <select id="findAll" resultType="ActPuRole">
+        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
+        FROM act_pu_role
+        <where>
+            <if test="status != null"> AND status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (role_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR role_code LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        <!-- 排序稳定：先按 sort 再按 id，避免同 sort 时刷新顺序漂移 -->
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="countByIds" resultType="int">
+        SELECT COUNT(*) FROM act_pu_role
+        WHERE id IN <foreach collection="ids" item="it" open="(" separator="," close=")">#{it}</foreach>
+    </select>
+
+    <!-- 引用检查：已被报名选过的档位不能删（否则历史报名的 role_name 变空） -->
+    <select id="countSignupRefs" resultType="int">
+        SELECT COUNT(*) FROM act_signup WHERE pu_role_id = #{id}
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM act_pu_role WHERE id = #{id}
+    </delete>
+
+</mapper>
