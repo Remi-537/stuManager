@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 教师管理：管理岗维护范围内教师；普通教师只查看和编辑自己的联系方式。 */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -31,6 +32,7 @@ import { useUserStore } from '@/stores/user'
 import { formatDateTime } from '@/utils/format'
 
 const userStore = useUserStore()
+const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 const isManager = computed(() => ['admin', 'dean', 'secretary'].some((role) => userStore.hasRole(role)))
@@ -223,6 +225,7 @@ function teacherDetails(row: TeacherVO): Array<{ label: string; value: string }>
   return [
     { label: '登录账号', value: row.username || '—' }, { label: '工号', value: row.userNo || '—' },
     { label: '教师角色', value: row.roleText || '—' }, { label: '归属学院', value: row.collegeName || '未分配' },
+    { label: '所教班级', value: row.classNames || '未分配' },
     { label: '性别', value: genderText(row.gender) }, { label: '出生日期', value: row.birthDate || '—' },
     { label: '身份证号', value: row.idCard || '—' }, { label: '系部 / 教研室', value: row.department || '—' },
     { label: '职称', value: row.jobTitle || '—' }, { label: '入职日期', value: row.hireDate || '—' },
@@ -355,11 +358,12 @@ onMounted(async () => {
       <AppEmptyState v-else-if="!rows.length" compact icon="inbox" title="暂无教师数据" description="当前筛选条件下没有可查看的教师。" />
       <div v-else class="table-wrap">
         <table>
-          <thead><tr><th>教师</th><th>角色</th><th>归属学院</th><th>联系方式</th><th>状态</th><th>创建时间</th><th class="table__actions">操作</th></tr></thead>
+          <thead><tr><th>教师</th><th>角色</th><th>归属学院</th><th>所教班级</th><th>联系方式</th><th>状态</th><th>创建时间</th><th class="table__actions">操作</th></tr></thead>
           <tbody>
             <tr v-for="row in rows" :key="row.id">
               <td><strong>{{ row.realName }}</strong><small>{{ row.userNo }}</small></td>
               <td>{{ row.roleText || '—' }}</td><td>{{ row.collegeName || '未分配' }}</td>
+              <td>{{ row.classNames || '未分配' }}</td>
               <td><span>{{ row.phone || '—' }}</span><small>{{ row.email || '—' }}</small></td>
               <td><span class="status" :class="row.status === 0 ? 'status--ok' : 'status--off'">{{ row.statusText }}</span></td>
               <td>{{ formatDateTime(row.createTime) }}</td>
@@ -383,7 +387,7 @@ onMounted(async () => {
       <form method="dialog" class="teacher-dialog__shell" @submit.prevent="save">
         <header><div><h2>{{ editingId ? '编辑教师' : '新增教师' }}</h2><p>{{ isManager ? '工号创建后不可修改。' : '人事信息由管理岗维护，你可更新联系方式。' }}</p></div><button type="button" aria-label="关闭" @click="dialog?.close()">×</button></header>
         <div class="teacher-dialog__body">
-          <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+          <p v-if="formError" class="form-error" role="alert">{{ formError }} <AppButton v-if="formError.includes('回收站')" size="s" variant="secondary" @click="router.push({ name: 'recycle', query: { tab: 'user', keyword: form.userNo.trim() } })">前往回收站搜索并恢复</AppButton></p>
           <div class="form-grid">
             <AppInput v-if="isManager" v-model="form.userNo" label="工号" required :maxlength="50" />
             <AppInput v-if="isManager" v-model="form.username" label="登录账号" required :maxlength="50" />

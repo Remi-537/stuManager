@@ -105,15 +105,17 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         // ② dry-run 校验模式（第 10.5 课）：只体检不建档——
         //    班级编码能查到且未软删就算通过；真正的建档交给正式导入
         if (dryRun) {
-            EduClass c = eduClassMapper.findByCode(row.getClassCode().trim());
+            EduClass c = eduClassMapper.findActiveByCode(row.getClassCode().trim());
             if (c == null || c.getDeleted() == 1) {
                 fail(excelRowNum, row, "班级不存在: " + row.getClassCode().trim());
                 return;
             }
             // 学号查重（整改 #12：dry-run 与正式导入同一套规则——已存在的学号必须出现在校验报告里，
             // 否则"校验通过、导入失败"会让用户改两遍文件）
-            if (sysUserService.findByUsername(no) != null) {
-                fail(excelRowNum, row, "学号已存在: " + no);
+            try {
+                sysUserService.assertIdentifiersAvailable(no, no);
+            } catch (BusinessException e) {
+                fail(excelRowNum, row, e.getMessage());
                 return;
             }
             result.setSuccess(result.getSuccess() + 1);   // 校验通过行数

@@ -16,18 +16,23 @@ import java.util.List;
 public class PartyProfileQuery {
 
     /** 关键字（可空，空 = 不限）：模糊匹配学生或教师姓名 */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 档案类型：1入党流程 3团员（可空，空 = 全部；党员管理页传 1、团员管理页传 3） */
+    /** 业务字段：profileType */
     private Integer profileType;
 
     /** 人员类型：1教师 2学生（可空，空 = 全部） */
+    /** 业务字段：personType */
     private Integer personType;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     // ===== 以下为 Service 内部字段（数据权限范围条件） =====
@@ -37,6 +42,7 @@ public class PartyProfileQuery {
      *
      * @ignore
      */
+    /** 业务字段：userId */
     private Long userId;
 
     /**
@@ -44,6 +50,7 @@ public class PartyProfileQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /**
@@ -51,6 +58,7 @@ public class PartyProfileQuery {
      *
      * @ignore
      */
+    /** 业务字段：classIds */
     private List<Long> classIds;
 
     /**
@@ -58,21 +66,26 @@ public class PartyProfileQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 
     // ===== 前端筛选条件（与数据范围字段分开命名，避免被覆盖） =====
 
     /** 学院筛选（可空，空 = 全部）；学生按班级学院、教师按账号学院 */
+    /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 
     /** 班级筛选（可空，空 = 全部） */
+    /** 业务字段：filterClassId */
     private Long filterClassId;
 
     // ===== 前端流程筛选（第 49 课，前端写死参数名） =====
 
     /** 当前阶段筛选：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备教育考察转正 6正式党员（可空，空 = 全部） */
+    /** 业务字段：currentStage */
     private Integer currentStage;
 
     /** 阶段状态筛选：0进行中 1已提交待审 2已通过已推进（可空，空 = 停留中(0/1)全部；与 currentStage 组合定位流程行） */
+    /** 业务字段：currentStageStatus */
     private Integer currentStageStatus;
 }

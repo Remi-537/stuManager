@@ -116,6 +116,7 @@ public interface AssessService {
 
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restoreAssessScheme(Long id);
+    void hardDeleteRecycledScheme(Long id);
 
 
     /** 回收站分页（管理员）：查询已软删（deleted=1）的测评指标记录 */

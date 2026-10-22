@@ -8,6 +8,7 @@ import com.kk.stumanager.modules.system.mapper.SysRoleMapper;
 import com.kk.stumanager.modules.system.service.SysMenuService;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -57,8 +58,9 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Override
     @Transactional    // 第 44 课：角色行 + sys_role_menu 关联行，两步写操作必须同生共死
     public Long create(SysRoleCreate dto) {
-        if (sysRoleMapper.countByCode(dto.getRoleCode()) > 0) {
-            throw new BusinessException("角色编码已存在: " + dto.getRoleCode());
+        SysRole conflict = sysRoleMapper.findActiveByCode(dto.getRoleCode());
+        if (conflict != null) {
+            throw roleCodeConflict(dto.getRoleCode(), conflict);
         }
         SysRole role = new SysRole();
         role.setRoleCode(dto.getRoleCode());
@@ -66,7 +68,11 @@ public class SysRoleServiceImpl implements SysRoleService {
         role.setSort(dto.getSort() == null ? 0 : dto.getSort());
         role.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         role.setRemark(dto.getRemark());
-        sysRoleMapper.insert(role);
+        try {
+            sysRoleMapper.insert(role);
+        } catch (DuplicateKeyException e) {
+            throw roleCodeConflict(dto.getRoleCode(), sysRoleMapper.findActiveByCodeForShare(dto.getRoleCode()));
+        }
         // 新增时直接带权限：menuIds 非空才授权（空表示只建角色，不改菜单关联）
         assignMenusIfPresent(role.getId(), dto.getMenuIds());
         return role.getId();
@@ -158,9 +164,22 @@ public class SysRoleServiceImpl implements SysRoleService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
         // 恢复 = 一条带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (sysRoleMapper.restoreById(id) == 0) {
+        SysRole deleted = sysRoleMapper.findByIdAny(id);
+        if (deleted == null || deleted.getDeleted() != 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        SysRole conflict = sysRoleMapper.findActiveByCode(deleted.getRoleCode());
+        if (conflict != null) throw roleCodeConflict(deleted.getRoleCode(), conflict);
+        try {
+            if (sysRoleMapper.restoreById(id) == 0) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        } catch (DuplicateKeyException e) {
+            throw roleCodeConflict(deleted.getRoleCode(), sysRoleMapper.findActiveByCodeForShare(deleted.getRoleCode()));
+        }
+    }
+
+    private BusinessException roleCodeConflict(String code, SysRole owner) {
+        String text = owner == null ? "其他角色" : "角色「" + owner.getRoleName() + "」(id=" + owner.getId() + ")";
+        return new BusinessException(ErrorCode.BAD_REQUEST, "编码 " + code + " 已存在，已被" + text + "占用，请更换编码或先删除占用记录再恢复");
     }
 
 }

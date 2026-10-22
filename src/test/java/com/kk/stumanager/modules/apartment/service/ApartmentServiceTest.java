@@ -2,6 +2,8 @@ package com.kk.stumanager.modules.apartment.service;
 
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
 import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
+import com.kk.stumanager.modules.apartment.dto.ApartmentRoomSave;
 import com.kk.stumanager.modules.apartment.mapper.ApartmentMapper;
 import com.kk.stumanager.modules.apartment.vo.ApartmentOverviewVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
@@ -51,5 +53,31 @@ class ApartmentServiceTest {
         assertThat(overview.getFloors().get(0).getRooms().get(0).getBeds())
                 .anyMatch(bed -> bed.getResident() != null
                         && student.getId().equals(bed.getResident().getStudentId()));
+    }
+
+    @Test
+    @DisplayName("删除空房间后同房号复用原房间和床位记录")
+    void createRoomAfterSoftDelete_reusesRoomAndBeds() {
+        ApartmentBuildingSave building = new ApartmentBuildingSave();
+        String suffix = Long.toString(System.nanoTime());
+        building.setBuildingCode("RT" + suffix.substring(suffix.length() - 10));
+        building.setBuildingName("复用验证楼栋" + suffix);
+        building.setGenderLimit(0);
+        building.setFloorCount(3);
+        Long buildingId = apartmentService.createBuilding(building);
+
+        ApartmentRoomSave room = new ApartmentRoomSave();
+        room.setBuildingId(buildingId);
+        room.setRoomNo("R-" + suffix.substring(suffix.length() - 8));
+        room.setFloorNo(1);
+        room.setCapacity(2);
+        room.setRoomType("标准间");
+        Long firstId = apartmentService.createRoom(room);
+        var bedNumbers = apartmentMapper.findBedNumbers(firstId);
+        apartmentService.deleteRoom(firstId);
+
+        Long reusedId = apartmentService.createRoom(room);
+        assertThat(reusedId).isEqualTo(firstId);
+        assertThat(apartmentMapper.findBedNumbers(reusedId)).containsExactlyInAnyOrderElementsOf(bedNumbers);
     }
 }

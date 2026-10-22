@@ -16,23 +16,32 @@ import java.util.List;
 public class SysMenuVO {
 
     /** 主键 ID */
+    /** 记录ID */
     private Long id;
     /** 父菜单 ID（0 表示根节点） */
+    /** 业务字段：parentId */
     private Long parentId;
     /** 菜单名称（如 系统管理 / 用户新增） */
+    /** 业务字段：menuName */
     private String menuName;
     /** 菜单类型：D目录 / C菜单 / F按钮（前端渲染标签与权限粒度判断用） */
+    /** 业务字段：menuType */
     private String menuType;
     /** 前端路由路径（如 /system/user；F 按钮为 null） */
+    /** 业务字段：path */
     private String path;
     /** 权限标识（如 system:user:list；F 按钮为空，前端按钮级显隐与后端鉴权用） */
+    /** 业务字段：perms */
     private String perms;
     /** 显示排序（同层按此升序） */
+    /** 显示顺序 */
     private Integer sort;
     /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 
     /** 子菜单（树形递归转换；叶子节点为空数组 []） */
+    /** 业务字段：children */
     private List<SysMenuVO> children;
 
     public static SysMenuVO from(SysMenu menu) {

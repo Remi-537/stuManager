@@ -57,6 +57,7 @@ public interface SysUserMapper {
 
     /** 登录按账号查（只查未删除） */
     SysUser findByUsername(String username);
+    SysUser findByUserNoActive(@Param("userNo") String userNo);
 
     /**
      * 登录账号双通道（第 44 课）：用户名 或 学号/工号（user_no）都命中；只查未删除。
@@ -70,6 +71,10 @@ public interface SysUserMapper {
 
     /** 统计工号占用（含已删：user_no 唯一键不含 deleted，软删行仍占键，教师建档前必须查） */
     int countByUserNo(@Param("userNo") String userNo);
+
+    /** 身份占用检查，包含已删；排除本人并使用当前读定位并发冲突。 */
+    SysUser findIdentityOwner(@Param("username") String username, @Param("userNo") String userNo,
+                              @Param("excludeId") Long excludeId);
 
     // ===== 教师管理（第 51 课）：同表不同视角，SQL 里固定"教师角色池 + user_type=1" =====
 
@@ -139,10 +144,11 @@ public interface SysUserMapper {
                                    @Param("collegeId") Long collegeId);
 
     /** 回收站分页：只查已软删（deleted=1）记录 */
-    List<SysUser> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize);
+    List<SysUser> findRecycle(@Param("offset") long offset, @Param("pageSize") int pageSize,
+                              @Param("keyword") String keyword);
 
     /** 回收站总数 */
-    long countRecycle();
+    long countRecycle(@Param("keyword") String keyword);
 
     /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
     int restoreById(@Param("id") Long id);

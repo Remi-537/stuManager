@@ -16,12 +16,15 @@ import java.util.List;
 public class AssessImportResult {
 
     /** 总行数 */
+    /** 总记录数 */
     private int total;
 
     /** 成功行数 */
+    /** 成功条数 */
     private int success;
 
     /** 失败行数 */
+    /** 失败条数 */
     private int fail;
 
     /** 错误明细（行号 + 原因） */

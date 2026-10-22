@@ -55,19 +55,28 @@ public class SysUserUpdate {
     @Size(max = 500, message = "头像地址过长")
     private String avatarUrl;
 
+    /** 性别：0未知、1男、2女 */
     private Integer gender;
+    /** 出生日期 */
     private LocalDate birthDate;
     @Size(max = 18, message = "身份证号最长18位")
+    /** 身份证号，响应时脱敏 */
     private String idCard;
+    /** 入职日期 */
     @Size(max = 100) private String department;
     @Size(max = 50) private String jobTitle;
     private LocalDate hireDate;
+    /** 紧急联系电话 */
+    /** 联系地址 */
     @Size(max = 50) private String education;
     @Size(max = 100) private String specialty;
     @Size(max = 100) private String officeLocation;
-    @Size(max = 200) private String address;
+    @Size(max = 200)
+    private String address;
     @Size(max = 50) private String emergencyContact;
-    @Size(max = 20) private String emergencyPhone;
+    @Size(max = 20)
+    /** 紧急联系电话 */
+    private String emergencyPhone;
 
     /** 状态：0正常 1停用（可空，不传则不修改） */
     @Min(value = 0, message = "状态只能为 0 或 1")

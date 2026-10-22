@@ -75,7 +75,7 @@ public class EduMajorController {
     /**
      * 新增专业
      *
-     * @param dto 专业入参（JSON，字段详见 `EduMajorCreate`）：majorCode 编码（必填，2~20 位，全局唯一）；
+     * @param dto 专业入参（JSON，字段详见 `EduMajorCreate`）：majorCode 编码（必填，2~20 位，未删除记录内唯一，软删后可复用）；
      *            majorName 名称（必填，≤50 字）；collegeId 所属学院 ID（必填，学院必须存在）；
      *            sort 排序（可空，默认 0）；status 状态（0正常 1停用，默认 0）
      * @return 统一返回体，data 为新专业 ID；编码重复或学院不存在时 code=400
@@ -170,7 +170,7 @@ public class EduMajorController {
      * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
      *
      * @param id 记录 ID（路径参数，必填，须为已软删记录）
-     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404；编码已被未删除记录占用时 code=400，msg 含占用者名称及 ID
      */
     @SaCheckRole("admin")
     @OperationLog(module = "专业管理", action = "回收站恢复")

@@ -19,6 +19,9 @@
     <select id="findBuildingById" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
         SELECT * FROM apt_building WHERE id = #{id} AND deleted = 0
     </select>
+    <select id="findBuildingByIdAny" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building WHERE id = #{id}
+    </select>
 
     <select id="findBuildingByCodeOrName" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
         SELECT * FROM apt_building
@@ -30,6 +33,13 @@
     <select id="countBuildingCode" resultType="int">
         SELECT COUNT(*) FROM apt_building WHERE building_code = #{code}
         <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="findBuildingByCodeActive" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building WHERE building_code = #{code} AND deleted = 0 LIMIT 1
+    </select>
+    <select id="findBuildingByCodeActiveForShare" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building WHERE building_code = #{code} AND deleted = 0 LIMIT 1 FOR SHARE
     </select>
 
     <insert id="insertBuilding" useGeneratedKeys="true" keyProperty="id">
@@ -55,6 +65,13 @@
     <update id="softDeleteBuilding">
         UPDATE apt_building SET deleted = 1 WHERE id = #{id} AND deleted = 0
     </update>
+    <select id="findRecycleBuildings" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+    <select id="countRecycleBuildings" resultType="long">SELECT COUNT(*) FROM apt_building WHERE deleted = 1</select>
+    <update id="restoreBuilding">UPDATE apt_building SET deleted = 0 WHERE id = #{id} AND deleted = 1</update>
+    <delete id="hardDeleteBuilding">DELETE FROM apt_building WHERE id = #{id} AND deleted = 1</delete>
+    <select id="countAnyRoomsByBuilding" resultType="long">SELECT COUNT(*) FROM apt_room WHERE building_id = #{buildingId}</select>
 
     <select id="countAllBuildings" resultType="long">SELECT COUNT(*) FROM apt_building WHERE deleted = 0</select>
     <select id="countAllRooms" resultType="long">SELECT COUNT(*) FROM apt_room WHERE deleted = 0</select>
@@ -94,6 +111,12 @@
     <select id="findRoomById" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
         SELECT * FROM apt_room WHERE id = #{id} AND deleted = 0
     </select>
+    <select id="findRoomByIdAny" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room WHERE id = #{id}
+    </select>
+    <select id="findRoomByBuildingAndNoActive" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room WHERE building_id = #{buildingId} AND room_no = #{roomNo} AND deleted = 0 LIMIT 1
+    </select>
 
     <select id="findRoomByBuildingAndNo" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
         SELECT * FROM apt_room
@@ -103,8 +126,13 @@
 
     <select id="countRoomNo" resultType="int">
         SELECT COUNT(*) FROM apt_room
-        WHERE building_id = #{buildingId} AND room_no = #{roomNo}
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo} AND deleted = 0
         <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="findRoomByBuildingAndNoAny" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room WHERE building_id = #{buildingId} AND room_no = #{roomNo}
+        ORDER BY deleted ASC, id DESC LIMIT 1
     </select>
 
     <insert id="insertRoom" useGeneratedKeys="true" keyProperty="id">
@@ -120,6 +148,14 @@
     </update>
 
     <update id="softDeleteRoom">UPDATE apt_room SET deleted = 1 WHERE id = #{id} AND deleted = 0</update>
+    <select id="findRecycleRooms" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+    </select>
+    <select id="countRecycleRooms" resultType="long">SELECT COUNT(*) FROM apt_room WHERE deleted = 1</select>
+    <update id="restoreRoom">UPDATE apt_room SET deleted = 0 WHERE id = #{id} AND deleted = 1</update>
+    <select id="findBedNumbers" resultType="string">SELECT bed_no FROM apt_bed WHERE room_id = #{roomId}</select>
+    <delete id="hardDeleteBedsByRoom">DELETE FROM apt_bed WHERE room_id = #{roomId}</delete>
+    <delete id="hardDeleteRoom">DELETE FROM apt_room WHERE id = #{id} AND deleted = 1</delete>
     <select id="countRoomsByBuilding" resultType="long">
         SELECT COUNT(*) FROM apt_room WHERE building_id = #{buildingId} AND deleted = 0
     </select>
@@ -225,7 +261,6 @@
         UPDATE apt_bed SET student_id = NULL WHERE id = #{bedId} AND student_id = #{studentId}
     </update>
 
-    <delete id="softDeleteBedsByRoom">DELETE FROM apt_bed WHERE room_id = #{roomId}</delete>
 
     <select id="findStudentOptions" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO">
         SELECT s.id, u.user_no AS student_no, s.name, s.gender, c.college_name, cl.class_name

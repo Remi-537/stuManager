@@ -65,7 +65,14 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'leave-approve' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
-      item.key === 'my-party'
+      item.key === 'my-party' ||
+      item.key === 'sys-college' ||
+      item.key === 'sys-major' ||
+      item.key === 'sys-class' ||
+      item.key === 'sys-user' ||
+      item.key === 'sys-role' ||
+      item.key === 'sys-menu' ||
+      item.key === 'message'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
@@ -246,6 +253,120 @@ export const routes: RouteRecordRaw[] = [
             { label: '仪表盘', to: '/dashboard' },
             { label: '人员管理' },
             { label: '教师管理' },
+          ],
+        },
+      },
+      {
+        // 学院管理：学院编码/名称维护（学院下存在专业时不可删除）
+        path: 'college',
+        name: 'college',
+        component: () => import('@/views/CollegeManageView.vue'),
+        meta: {
+          title: '学院管理',
+          perm: 'system:college:list',
+          module: 'M3',
+          navKey: 'sys-college',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '学院管理' },
+          ],
+        },
+      },
+      {
+        // 专业管理：专业必须归属于一个学院（专业下存在班级时不可删除）
+        path: 'major',
+        name: 'major',
+        component: () => import('@/views/MajorManageView.vue'),
+        meta: {
+          title: '专业管理',
+          perm: 'system:major:list',
+          module: 'M3',
+          navKey: 'sys-major',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '专业管理' },
+          ],
+        },
+      },
+      {
+        // 班级管理：班级归属"学院 + 专业"，可绑定辅导员（班级下存在学生时不可删除）
+        path: 'class',
+        name: 'class',
+        component: () => import('@/views/ClassManageView.vue'),
+        meta: {
+          title: '班级管理',
+          perm: 'system:class:list',
+          module: 'M3',
+          navKey: 'sys-class',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '班级管理' },
+          ],
+        },
+      },
+      {
+        // 消息中心：本人站内信（未读/已读筛选、标记已读），登录即可访问
+        path: 'message',
+        name: 'message',
+        component: () => import('@/views/MessageCenterView.vue'),
+        meta: {
+          title: '我的消息',
+          module: 'M2',
+          navKey: 'message',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的消息' }],
+        },
+      },
+      {
+        // 用户管理：账号、身份、归属学院与角色分配
+        path: 'user',
+        name: 'user',
+        component: () => import('@/views/UserManageView.vue'),
+        meta: {
+          title: '用户管理',
+          perm: 'system:user:list',
+          module: 'M2',
+          navKey: 'sys-user',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '用户管理' },
+          ],
+        },
+      },
+      {
+        // 角色管理：角色编码/名称维护；分配菜单权限在「菜单权限」页
+        path: 'role',
+        name: 'role',
+        component: () => import('@/views/RoleManageView.vue'),
+        meta: {
+          title: '角色管理',
+          perm: 'system:role:list',
+          module: 'M2',
+          navKey: 'sys-role',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '角色管理' },
+          ],
+        },
+      },
+      {
+        // 菜单权限：选角色 → 勾选菜单树 → 覆盖式授权
+        path: 'menu',
+        name: 'menu',
+        component: () => import('@/views/MenuPermissionView.vue'),
+        meta: {
+          title: '菜单权限',
+          perm: 'system:role:assign',
+          module: 'M2',
+          navKey: 'sys-menu',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '菜单权限' },
           ],
         },
       },

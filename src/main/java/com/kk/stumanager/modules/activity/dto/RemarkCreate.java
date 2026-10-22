@@ -8,6 +8,7 @@ import lombok.Data;
 public class RemarkCreate {
 
     /** 备注/原因（可空，≤255 字；会写进报名备注或 PU 流水，便于事后复盘） */
+    /** 备注 */
     @Size(max = 255, message = "备注最长 255 字")
     private String remark;
 }

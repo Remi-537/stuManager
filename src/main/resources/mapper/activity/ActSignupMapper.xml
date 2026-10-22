@@ -21,6 +21,18 @@
         WHERE activity_id = #{activityId} AND student_id = #{studentId} AND deleted = 0
     </select>
 
+    <select id="findHistoryForUpdate" resultType="ActSignup">
+        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted, pu_role_id
+        FROM act_signup WHERE activity_id = #{activityId} AND student_id = #{studentId} FOR UPDATE
+    </select>
+    <update id="revive">
+        UPDATE act_signup SET deleted = 0, status = 1, cancel_time = NULL, remark = NULL,
+            signup_time = CURRENT_TIMESTAMP, pu_role_id = #{puRoleId}, checkin_time = NULL,
+            checkin_type = NULL, checkout_time = NULL, checkout_type = NULL, pu_score = NULL
+        WHERE id = #{id} AND (deleted = 1 OR (deleted = 0 AND status = 2))
+    </update>
+    <delete id="hardDeleteByActivity">DELETE FROM act_signup WHERE activity_id = #{activityId}</delete>
+
     <!-- 改状态：取消时写 cancel_time，恢复/签到时清空 cancel_time（保持"字段语义 = 当前状态"一致） -->
     <update id="updateStatus">
         UPDATE act_signup

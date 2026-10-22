@@ -15,4 +15,5 @@ public interface ActCheckinTokenMapper {
 
     /** 作废同活动同用途的旧码（生成新码时调用，保证只有最新一张可用） */
     int invalidatePrevious(@Param("activityId") Long activityId, @Param("purpose") Integer purpose);
+    int hardDeleteByActivity(@Param("activityId") Long activityId);
 }

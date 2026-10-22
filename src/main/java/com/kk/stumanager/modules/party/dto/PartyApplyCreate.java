@@ -15,11 +15,13 @@ import lombok.Data;
 public class PartyApplyCreate {
 
     /** 入党申请书图片地址（必填；必须是系统上传接口返回的图片地址） */
+    /** 业务字段：imageUrl */
     @NotBlank(message = "请上传入党申请书图片")
     @Size(max = 500, message = "图片地址最长 500 个字符")
     private String imageUrl;
 
     /** 材料标题（可空，默认取步骤名「入党申请书」；最长 100 个字符） */
+    /** 业务字段：title */
     @Size(max = 100, message = "材料标题最长 100 个字符")
     private String title;
 }

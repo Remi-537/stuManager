@@ -16,18 +16,22 @@ import java.time.LocalDateTime;
 public class DiscCaseCreate {
 
     /** 违纪学生档案 ID（必填，取值 ≥1） */
+    /** 学生档案ID */
     @NotNull(message = "违纪学生不能为空")
     private Long studentId;
 
     /** 违纪发生时间（必填，ISO-8601，不能晚于当前时间） */
+    /** 业务字段：occurTime */
     @NotNull(message = "违纪发生时间不能为空")
     private LocalDateTime occurTime;
 
     /** 违纪地点（可空，≤100 字符） */
+    /** 业务字段：location */
     @Size(max = 100, message = "违纪地点最长 100 个字符")
     private String location;
 
     /** 违纪事实描述（必填，≤1000 字符） */
+    /** 业务字段：description */
     @NotBlank(message = "违纪事实描述不能为空")
     @Size(max = 1000, message = "违纪事实描述最长 1000 个字符")
     private String description;

@@ -52,6 +52,11 @@
         FROM assess_scheme WHERE id = #{id} AND deleted = 0
     </select>
 
+    <select id="findByIdAny" resultType="AssessScheme">
+        SELECT id, name, academic_year, term, status, start_date, end_date, college_id, deleted, create_time
+        FROM assess_scheme WHERE id = #{id}
+    </select>
+
     <!-- 仅草稿可编辑（Service 校验）；编辑不碰状态；第 43 课：归属学院也不可改（不 SET college_id） -->
     <update id="update">
         UPDATE assess_scheme
@@ -74,6 +79,8 @@
     <update id="softDeleteById">
         UPDATE assess_scheme SET deleted = 1 WHERE id = #{id}
     </update>
+
+    <delete id="hardDeleteById">DELETE FROM assess_scheme WHERE id = #{id} AND deleted = 1</delete>
 
 
     <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->

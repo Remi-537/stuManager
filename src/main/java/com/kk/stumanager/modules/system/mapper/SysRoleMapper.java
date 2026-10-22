@@ -22,6 +22,8 @@ public interface SysRoleMapper {
     SysRole findByIdAny(Long id);
 
     int countByCode(String roleCode);
+    SysRole findActiveByCode(String roleCode);
+    SysRole findActiveByCodeForShare(String roleCode);
 
     int insert(SysRole role);
 

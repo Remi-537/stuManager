@@ -15,34 +15,41 @@ import java.util.List;
 public class LeaveApplyQuery {
 
     /** 学生姓名模糊匹配（可空，不传不参与过滤） */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 请假状态筛选（可空，0草稿 1审批中 3已批准 4已驳回 7已撤销） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 审批级别筛选（可空，1..N：只看停在第 N 级的单） */
+    /** 业务字段：level */
     private Integer level;
 
     /**
-     * 只看"该我批"的单（可空）：状态=审批中 且 本级角色包含我的角色（院长/管理员兜底可批）。
+     * 只看当前用户可审批的申请。
      *
-     * 顶栏「请假待办」与审批页「待办」页签用它 —— 层级可配后"待我处理"不是固定的一级/二级。
-     * 前端只传 true/false，Service 负责按配置翻译成级别集合。
+     * 可空；Service 按当前流程配置与角色判断可审批级别。
      */
+    /** 业务字段：mine */
     private Boolean mine;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     // ===== 前端筛选条件（与数据范围字段分开命名） =====
 
     /** 学院筛选（可空，null=不限） */
+    /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 
     /** 班级筛选（可空，null=不限） */
+    /** 业务字段：filterClassId */
     private Long filterClassId;
 
     // ===== 以下为 Service 内部字段（数据权限范围条件，前端勿传） =====
@@ -52,6 +59,7 @@ public class LeaveApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /**
@@ -59,6 +67,7 @@ public class LeaveApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：classIds */
     private List<Long> classIds;
 
     /**
@@ -66,6 +75,7 @@ public class LeaveApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：deleted */
     private Integer deleted;
 
     /**
@@ -73,6 +83,7 @@ public class LeaveApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 
     /**
@@ -80,5 +91,6 @@ public class LeaveApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：currentLevels */
     private List<Integer> currentLevels;
 }

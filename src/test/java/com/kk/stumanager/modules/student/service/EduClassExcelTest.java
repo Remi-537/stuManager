@@ -154,7 +154,7 @@ class EduClassExcelTest {
         // 再用同文件做 dry-run：必须报"已存在"，而不是"校验通过"
         EduClassImportResult r = eduClassService.checkImport(new ByteArrayInputStream(buildExcel(List.of(row(code, "测试班2", "CS", "SE")))));
         assertThat(r.getFail()).isEqualTo(1);
-        assertThat(r.getErrors().get(0).getReason()).contains("班级编码已存在");
+        assertThat(r.getErrors().get(0).getReason()).contains(code, "测试班1", "占用", "id=");
     }
 
     @Test

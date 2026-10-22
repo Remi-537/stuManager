@@ -89,7 +89,7 @@
         UPDATE org_member
         SET member_role = #{memberRole}, join_date = #{joinDate}, quit_date = NULL,
             status = 1, remark = #{remark}, deleted = 0
-        WHERE id = #{id}
+        WHERE id = #{id} AND (deleted = 1 OR (deleted = 0 AND status = 2))
     </update>
 
     <!-- 我的组织：以成员表为驱动表，只看正常状态的组织（已解散的不出现） -->

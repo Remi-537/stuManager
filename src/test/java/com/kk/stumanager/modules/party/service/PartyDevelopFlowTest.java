@@ -401,9 +401,9 @@ class PartyDevelopFlowTest {
                 () -> partyService.deleteMaterial(passedMat));
         assertThat(lockedDel.getMessage()).contains("已通过审核");
 
-        // 非当前阶段步骤：阶段2步骤 110 对停在阶段1的 A → 400
+        // 非当前阶段步骤：阶段2的第一个现存步骤 111 对停在阶段1的 A → 400
         BusinessException wrongStage = assertThrows(BusinessException.class,
-                () -> partyService.addMaterial(addDto(aProfile, 110, matUrl("stage2"))));
+                () -> partyService.addMaterial(addDto(aProfile, 111, matUrl("stage2"))));
         assertThat(wrongStage.getMessage()).contains("当前阶段不包含该步骤");
     }
 

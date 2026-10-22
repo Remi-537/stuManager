@@ -36,6 +36,9 @@ public interface ActPuLedgerMapper {
                              @Param("sourceId") Long sourceId,
                              @Param("studentId") Long studentId);
 
+    /** 审计流水数；活动存在流水时禁止从回收站彻底删除活动。 */
+    long countActivitySource(@Param("activityId") Long activityId);
+
     /** 已到账学年合计（评奖口径：只累加 status=1） */
     BigDecimal sumIssued(@Param("studentId") Long studentId, @Param("academicYear") String academicYear);
 

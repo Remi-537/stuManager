@@ -16,8 +16,12 @@ public interface EduCollegeService {
     /** 按 ID 查询（不存在抛 404） */
     EduCollege findById(Long id);
 
-    /** 按学院编码查询（导入解析用；不存在返回 null，由调用方决定报错话术） */
+    /** 历史兼容查询：含已删除，返回最近一条记录；业务解析应使用 findActiveByCode。 */
+    @Deprecated
     EduCollege findByCode(String collegeCode);
+
+    /** 按编码查询未删除学院，导入父级解析用；不存在返回 null。 */
+    EduCollege findActiveByCode(String collegeCode);
 
     /** 新增（编码查重），返回新学院 ID */
     Long create(EduCollegeCreate dto);

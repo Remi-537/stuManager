@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 学院服务测试（手写 SQL 单表样板 + 引用保护链）。
  *
  * 覆盖学院模块的四个核心契约：
- * ① 编码查重：findByCode 不过滤 deleted——软删后也不能同码重建（防编码混淆）；
+ * ① 编码查重：仅未删除记录占码，软删后可同码重建，历史引用保留原 ID；
  * ② 编辑契约：collegeCode 是业务引用键，动态 UPDATE 根本不含这一列；
  *    null 字段被 XML &lt;set&gt; 跳过，保持数据库原值（不传排序 ≠ 清零排序）；
  * ③ 引用保护链（学院→专业）：学院下有未删专业时软删/彻底删都拒绝 400，防孤儿数据；
@@ -139,7 +139,7 @@ class EduCollegeServiceTest {
         assertBiz(() -> eduCollegeService.create(collegeDto("CS", "冒名学院")),
                 ErrorCode.BAD_REQUEST);
 
-        // 同一新码插两次：第二次被 findByCode 查重拦截
+        // 同一新码插两次：第二次被活跃编码查重拦截
         String code = uniqueCode();
         eduCollegeService.create(collegeDto(code, "测试学院"));
         assertBiz(() -> eduCollegeService.create(collegeDto(code, "测试学院二号")),
@@ -147,15 +147,16 @@ class EduCollegeServiceTest {
     }
 
     @Test
-    @DisplayName("新增-软删后同编码仍 400（findByCode 不过滤 deleted，防同码混淆）")
-    void create_afterSoftDelete_sameCodeStill400() {
+    @DisplayName("新增-软删后可复用编码，旧记录仍在回收站")
+    void create_afterSoftDelete_sameCodeCanBeReused() {
         String code = uniqueCode();
         Long id = eduCollegeService.create(collegeDto(code, "短命学院"));
         eduCollegeService.delete(id);   // 无专业 → 软删成功
 
-        // 查重故意包含已软删的行：同码重建会让"历史数据引用的编码"指向新学院，必须拒绝
-        assertBiz(() -> eduCollegeService.create(collegeDto(code, "原码重建学院")),
-                ErrorCode.BAD_REQUEST);
+        Long replacementId = eduCollegeService.create(collegeDto(code, "原码重建学院"));
+        assertThat(replacementId).isNotEqualTo(id);
+        assertThat(eduCollegeMapper.findByIdAny(id).getDeleted()).isEqualTo(1);
+        assertThat(eduCollegeMapper.findActiveByCode(code).getId()).isEqualTo(replacementId);
     }
 
     // ===== 二、详情（404 兜底 + 软删语义） =====

@@ -91,6 +91,17 @@
         <if test="excludeId != null"> AND id != #{excludeId}</if>
     </select>
 
+    <select id="findActiveByCode" resultType="com.kk.stumanager.modules.org.entity.OrgUnit">
+        SELECT id, unit_code, unit_name, unit_type, parent_id, college_id, advisor, description,
+               founded_date, status, sort, create_time, update_time, deleted
+        FROM org_unit WHERE unit_code = #{unitCode} AND deleted = 0 LIMIT 1
+    </select>
+    <select id="findActiveByCodeForShare" resultType="com.kk.stumanager.modules.org.entity.OrgUnit">
+        SELECT id, unit_code, unit_name, unit_type, parent_id, college_id, advisor, description,
+               founded_date, status, sort, create_time, update_time, deleted
+        FROM org_unit WHERE unit_code = #{unitCode} AND deleted = 0 LIMIT 1 FOR SHARE
+    </select>
+
     <select id="countSameName" resultType="int">
         SELECT COUNT(*) FROM org_unit
         WHERE unit_name = #{unitName} AND college_id = #{collegeId} AND deleted = 0

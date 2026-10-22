@@ -10,6 +10,7 @@ import java.util.List;
 @Data
 public class LeaveFlowLevelSaveRequest {
 
+    /** 请假流程层级配置列表 */
     @NotEmpty(message = "审批流程至少要有一个层级")
     @Valid
     private List<LeaveFlowLevelSave> levels;

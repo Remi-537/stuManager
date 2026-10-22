@@ -12,11 +12,14 @@ import lombok.Data;
 public class TodoCountVO {
 
     /** 请假待办数（按登录人角色口径） */
+    /** 业务字段：leaveTodo */
     private Long leaveTodo;
 
     /** 组织待办数（成立/解散 + 入社/任职；仅院长/书记/admin 统计，其余恒为 0） */
+    /** 业务字段：orgTodo */
     private Long orgTodo;
 
     /** 角标展示总数 = leaveTodo + orgTodo（前端不做加法，避免两处口径算出两个数） */
+    /** 总记录数 */
     private Long total;
 }

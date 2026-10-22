@@ -22,8 +22,15 @@ public interface EduCollegeMapper {
     /** 按主键查询（只查未删除） */
     EduCollege findById(Long id);
 
-    /** 按编码查询（新增查重/编辑校验；查全部含已删，防软删后同码重建） */
+    /** 按编码查最近一条记录，包含已删除；业务解析与查重应使用 findActiveByCode。 */
+    @Deprecated
     EduCollege findByCode(String collegeCode);
+
+    /** 按编码查未删除记录，停用记录仍然占用编码。 */
+    EduCollege findActiveByCode(String collegeCode);
+
+    /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
+    EduCollege findActiveByCodeForShare(String collegeCode);
 
     /** 某学院下未删除的专业名列表（删除学院前提示关联名单用；只统计未删除的） */
     List<String> findMajorNamesByCollegeId(Long collegeId);

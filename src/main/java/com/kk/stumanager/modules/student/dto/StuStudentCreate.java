@@ -56,31 +56,56 @@ public class StuStudentCreate {
 
     @Email(message = "邮箱格式不正确")
     @Size(max = 100, message = "邮箱最长100个字符")
+    /** 电子邮箱 */
     private String email;
 
+    /** 曾用名 */
     @Size(max = 50) private String formerName;
+    /** 英文名 */
     @Size(max = 100) private String englishName;
+    /** 民族 */
     @Size(max = 30) private String nationality;
+    /** 政治面貌 */
     @Size(max = 50) private String politicalStatus;
+    /** 加入党团日期 */
     private LocalDate politicalJoinDate;
+    /** 户籍地址 */
     @Size(max = 200) private String householdAddress;
+    /** 血型 */
     @Size(max = 10) private String bloodType;
+    /** 学生类别 */
     @Size(max = 50) private String studentCategory;
+    /** 入学日期 */
     private LocalDate enrollmentDate;
+    /** 学历层次 */
     @Size(max = 30) private String educationLevel;
+    /** 学制 */
     @Size(max = 20) private String studyLength;
+    /** 入学方式 */
     @Size(max = 50) private String enrollmentType;
+    /** 通讯地址 */
     @Size(max = 200) private String contactAddress;
+    /** 家庭电话 */
     @Size(max = 20) private String homePhone;
+    /** 邮政编码 */
     @Size(max = 10) private String postalCode;
+    /** QQ号码 */
     @Size(max = 20) private String qq;
+    /** 婚姻状况 */
     @Size(max = 20) private String maritalStatus;
+    /** 身高，单位厘米 */
     private BigDecimal heightCm;
+    /** 体重，单位千克 */
     private BigDecimal weightKg;
+    /** 健康状况 */
     @Size(max = 50) private String healthStatus;
+    /** 宗教信仰 */
     @Size(max = 50) private String religion;
+    /** 生源省份 */
     @Size(max = 50) private String sourceProvince;
+    /** 毕业中学 */
     @Size(max = 100) private String highSchool;
+    /** 考生号 */
     @Size(max = 50) private String candidateNo;
 
     /** 所在班级 ID：可空（空=未分班）；与 classCode 二选一，本字段优先 */

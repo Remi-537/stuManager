@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS sys_role (
     remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_role_code (role_code)
+    uk_role_code_active VARCHAR(100) GENERATED ALWAYS AS (IF(deleted = 0, role_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_role_code_active (uk_role_code_active)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色表';
 
 -- 3. 用户-角色关联表
@@ -218,7 +219,8 @@ CREATE TABLE IF NOT EXISTS edu_college (
     deleted       TINYINT     NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_college_code (college_code)
+    uk_college_code_active VARCHAR(20) GENERATED ALWAYS AS (IF(deleted = 0, college_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_college_code_active (uk_college_code_active)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学院表';
 
 -- 12. 专业表（挂学院）
@@ -232,7 +234,8 @@ CREATE TABLE IF NOT EXISTS edu_major (
     deleted      TINYINT     NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     create_time  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_major_code (major_code),
+    uk_major_code_active VARCHAR(20) GENERATED ALWAYS AS (IF(deleted = 0, major_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_major_code_active (uk_major_code_active),
     KEY idx_college (college_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='专业表';
 
@@ -250,7 +253,8 @@ CREATE TABLE IF NOT EXISTS edu_class (
     deleted      TINYINT     NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     create_time  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_class_code (class_code),
+    uk_class_code_active VARCHAR(20) GENERATED ALWAYS AS (IF(deleted = 0, class_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_class_code_active (uk_class_code_active),
     KEY idx_college (college_id),
     KEY idx_major (major_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='班级表';
@@ -1640,7 +1644,8 @@ CREATE TABLE IF NOT EXISTS org_unit (
     update_time       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted           TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_unit_code (unit_code),
+    uk_unit_code_active VARCHAR(100) GENERATED ALWAYS AS (IF(deleted = 0, unit_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_unit_code_active (uk_unit_code_active),
     KEY idx_parent (parent_id),
     KEY idx_college (college_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生组织（社团/学生会）';
@@ -2768,7 +2773,8 @@ CREATE TABLE IF NOT EXISTS media_platform (
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time  DATETIME     NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_name (name)
+    uk_name_active VARCHAR(100) GENERATED ALWAYS AS (IF(deleted = 0, name, NULL)) VIRTUAL,
+    UNIQUE KEY uk_name_active (uk_name_active)
     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '媒体平台字典表（第 48 课，替代旧 MediaPlatform 枚举）';
 
 INSERT IGNORE INTO media_platform (name, sort_order) VALUES
@@ -2940,13 +2946,13 @@ CREATE TABLE IF NOT EXISTS party_dev_step (
 INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
-(101, 1, '入党申请书',           1, 1, 0, NULL),
+(101, 1, '入党申请书',           1, 1, NULL),
 
 
-(102, 1, '谈话',                 2, 1, 0, '递交入党申请书后一个月内完成谈话'),
+(102, 1, '谈话',                 2, 1, '递交入党申请书后一个月内完成谈话'),
 
 
-(103, 1, '入党申请人公示',       3, 1, 0, NULL);
+(103, 1, '入党申请人公示',       3, 1, NULL);
 
 
 
@@ -2960,28 +2966,28 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, t
 
 
 
-(111, 2, '双推会（党员推荐+群众推优）',   2, 1, 0, NULL),
+(111, 2, '双推会（党员推荐+群众推优）', 2, 1, NULL),
 
 
-(112, 2, '群众推优报告单',               3, 1, 0, NULL),
+(112, 2, '群众推优报告单', 3, 1, NULL),
 
 
-(113, 2, '拟吸收入党积极分子公示',       4, 1, 0, NULL),
+(113, 2, '拟吸收入党积极分子公示', 4, 1, NULL),
 
 
-(114, 2, '支委会研究确定入党积极分子',   5, 1, 0, '支委会召开时间即确定积极分子时间'),
+(114, 2, '支委会研究确定入党积极分子', 5, 1, '支委会召开时间即确定积极分子时间'),
 
 
-(115, 2, '积极分子备案报告',             6, 1, 0, NULL),
+(115, 2, '积极分子备案报告', 6, 1, NULL),
 
 
-(116, 2, '积极分子备案批复',             7, 1, 0, NULL),
+(116, 2, '积极分子备案批复', 7, 1, NULL),
 
 
-(117, 2, '指定培养联系人',               8, 1, 0, NULL),
+(117, 2, '指定培养联系人', 8, 1, NULL),
 
 
-(118, 2, '入党积极分子的培养考察',       9, 1, 0, '含参加基层党校培训等；培养考察满1年后方可确定发展对象');
+(118, 2, '入党积极分子的培养考察',       9, 1, '含参加基层党校培训等；培养考察满1年后方可确定发展对象');
 
 
 
@@ -2993,34 +2999,34 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, t
 INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
-(120, 3, '发展对象座谈会',         1, 1, 0, NULL),
+(120, 3, '发展对象座谈会', 1, 1, NULL),
 
 
-(121, 3, '支委会讨论确定发展对象', 2, 1, 0, NULL),
+(121, 3, '支委会讨论确定发展对象', 2, 1, NULL),
 
 
-(122, 3, '发展对象备案',           3, 1, 0, NULL),
+(122, 3, '发展对象备案', 3, 1, NULL),
 
 
-(123, 3, '发展对象党委批复',       4, 1, 0, '批复时间即确定发展对象时间'),
+(123, 3, '发展对象党委批复', 4, 1, '批复时间即确定发展对象时间'),
 
 
-(124, 3, '确定入党介绍人',         5, 1, 0, NULL),
+(124, 3, '确定入党介绍人', 5, 1, NULL),
 
 
-(125, 3, '写自传',                 6, 1, 0, '确定发展对象之后、政审之前'),
+(125, 3, '写自传', 6, 1, '确定发展对象之后、政审之前'),
 
 
-(126, 3, '函调政审',               7, 1, 0, NULL),
+(126, 3, '函调政审', 7, 1, NULL),
 
 
-(127, 3, '发展对象公示',           8, 1, 0, NULL),
+(127, 3, '发展对象公示', 8, 1, NULL),
 
 
-(128, 3, '政审综合报告',           9, 1, 0, NULL),
+(128, 3, '政审综合报告', 9, 1, NULL),
 
 
-(129, 3, '集中培训',              10, 1, 0, NULL);
+(129, 3, '集中培训',              10, 1, NULL);
 
 
 
@@ -3032,28 +3038,28 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, t
 INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
-(130, 4, '支委会审查',             1, 1, 0, NULL),
+(130, 4, '支委会审查', 1, 1, NULL),
 
 
-(131, 4, '拟吸收预备党员的公示',   2, 1, 0, NULL),
+(131, 4, '拟吸收预备党员的公示', 2, 1, NULL),
 
 
-(132, 4, '公示结果报告单',         3, 1, 0, NULL),
+(132, 4, '公示结果报告单', 3, 1, NULL),
 
 
-(133, 4, '预备预审请示',           4, 1, 0, NULL),
+(133, 4, '预备预审请示', 4, 1, NULL),
 
 
-(134, 4, '预备预审意见',           5, 1, 0, NULL),
+(134, 4, '预备预审意见', 5, 1, NULL),
 
 
-(135, 4, '写入党志愿书',           6, 1, 0, NULL),
+(135, 4, '写入党志愿书', 6, 1, NULL),
 
 
-(136, 4, '吸收预备党员支部党员大会', 7, 1, 0, NULL),
+(136, 4, '吸收预备党员支部党员大会', 7, 1, NULL),
 
 
-(137, 4, '宣誓',                   8, 1, 0, NULL);
+(137, 4, '宣誓',                   8, 1, NULL);
 
 
 
@@ -3065,31 +3071,31 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, t
 INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
 
 
-(140, 5, '预备期',                       1, 0, 0, '预备期一年，期满方可申请转正'),
+(140, 5, '预备期', 1, 0, '预备期一年，期满方可申请转正'),
 
 
-(141, 5, '延长预备期',                   2, 0, 0, '可选：发生延长情况时上传决议材料'),
+(141, 5, '延长预备期', 2, 0, '可选：发生延长情况时上传决议材料'),
 
 
-(142, 5, '继续教育考察',                 3, 0, 0, '可选：有继续考察安排时上传'),
+(142, 5, '继续教育考察', 3, 0, '可选：有继续考察安排时上传'),
 
 
-(143, 5, '转正申请书',                   4, 1, 0, NULL),
+(143, 5, '转正申请书', 4, 1, NULL),
 
 
-(144, 5, '政审考察期内预备党员的情况',   5, 1, 0, NULL),
+(144, 5, '政审考察期内预备党员的情况', 5, 1, NULL),
 
 
-(145, 5, '支委会提前讨论党员转正情况',   6, 1, 0, NULL),
+(145, 5, '支委会提前讨论党员转正情况', 6, 1, NULL),
 
 
-(146, 5, '转正公示',                     7, 1, 0, NULL),
+(146, 5, '转正公示', 7, 1, NULL),
 
 
-(147, 5, '预备党员转正支部党员大会',     8, 1, 0, NULL),
+(147, 5, '预备党员转正支部党员大会', 8, 1, NULL),
 
 
-(148, 5, '党委审批',                     9, 1, 0, '批复日期即转正为正式党员日期');
+(148, 5, '党委审批',                     9, 1, '批复日期即转正为正式党员日期');
 
 
 
@@ -3516,7 +3522,8 @@ CREATE TABLE IF NOT EXISTS apt_building (
     deleted TINYINT NOT NULL DEFAULT 0,
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_apt_building_code (building_code),
+    uk_building_code_active VARCHAR(100) GENERATED ALWAYS AS (IF(deleted = 0, building_code, NULL)) VIRTUAL,
+    UNIQUE KEY uk_building_code_active (uk_building_code_active),
     KEY idx_apt_building_status (status, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生公寓楼栋';
 
@@ -3532,7 +3539,8 @@ CREATE TABLE IF NOT EXISTS apt_room (
     deleted TINYINT NOT NULL DEFAULT 0,
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_apt_room (building_id, room_no),
+    uk_apt_room_active VARCHAR(100) GENERATED ALWAYS AS (IF(deleted = 0, CONCAT(building_id, ':', room_no), NULL)) VIRTUAL,
+    UNIQUE KEY uk_apt_room_active (uk_apt_room_active),
     KEY idx_apt_room_floor (building_id, floor_no, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生公寓房间';
 

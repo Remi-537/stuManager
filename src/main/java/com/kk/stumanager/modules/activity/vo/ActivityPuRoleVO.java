@@ -16,23 +16,30 @@ import java.math.BigDecimal;
 public class ActivityPuRoleVO {
 
     /** 档位 ID（act_pu_role.id） */
+    /** 业务字段：puRoleId */
     private Long puRoleId;
 
     /** 角色编码 */
+    /** 业务字段：roleCode */
     private String roleCode;
 
     /** 角色名称（观众/参赛者/志愿者/组织者） */
+    /** 业务字段：roleName */
     private String roleName;
 
     /** 档位默认分值（管理员配置值） */
+    /** 业务字段：defaultPu */
     private BigDecimal defaultPu;
 
     /** 本活动生效分值（活动覆盖值优先，未覆盖取默认值） */
+    /** 业务字段：puScore */
     private BigDecimal puScore;
 
     /** 是否被本活动覆盖过分值（true=发布者单独设过，前端可加"已自定义"标记） */
+    /** 业务字段：overridden */
     private Boolean overridden;
 
     /** 显示排序 */
+    /** 显示顺序 */
     private Integer sort;
 }

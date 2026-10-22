@@ -15,12 +15,14 @@ import lombok.Data;
 public class DiscRemoveApproveCreate {
 
     /** 审批结果（必填，取值：1批准 / 0驳回） */
+    /** 业务字段：result */
     @NotNull(message = "审批结果不能为空")
     @Min(value = 0, message = "审批结果只能为 0 或 1")
     @Max(value = 1, message = "审批结果只能为 0 或 1")
     private Integer result;
 
     /** 审批意见（可空，≤500 字符） */
+    /** 备注 */
     @Size(max = 500, message = "审批意见最长 500 个字符")
     private String remark;
 }

@@ -17,6 +17,7 @@ import com.kk.stumanager.modules.system.service.SysUserService;
 import com.kk.stumanager.modules.system.vo.RoleUserVO;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -92,15 +93,14 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @Transactional
     public void update(Long id, SysUserUpdate dto) {
         // 基于"查出来的完整实体"修改：只覆盖提交的字段，
         // 未提交的字段保留原值（避免把 NOT NULL 列误写成 null）
         SysUser user = findById(id); // 不存在直接抛 404
         if (dto.getUsername() != null && !dto.getUsername().isBlank()
                 && !dto.getUsername().equals(user.getUsername())) {
-            if (sysUserMapper.countByUsername(dto.getUsername().trim()) > 0) {
-                throw new BusinessException("登录账号已存在: " + dto.getUsername().trim());
-            }
+            assertIdentityAvailable(dto.getUsername().trim(), null, id);
             user.setUsername(dto.getUsername().trim());
         }
         if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
@@ -110,9 +110,7 @@ public class SysUserServiceImpl implements SysUserService {
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
         if (dto.getUserNo() != null && !dto.getUserNo().isBlank()
                 && !dto.getUserNo().trim().equals(user.getUserNo())) {
-            if (sysUserMapper.countByUserNo(dto.getUserNo().trim()) > 0) {
-                throw new BusinessException("学号或工号已存在: " + dto.getUserNo().trim());
-            }
+            assertIdentityAvailable(null, dto.getUserNo().trim(), id);
             user.setUserNo(dto.getUserNo().trim());
         }
         if (dto.getCollegeId() != null) user.setCollegeId(dto.getCollegeId());
@@ -134,7 +132,12 @@ public class SysUserServiceImpl implements SysUserService {
         if (dto.getEmergencyContact() != null) user.setEmergencyContact(dto.getEmergencyContact());
         if (dto.getEmergencyPhone() != null && !MaskUtils.isMasked(dto.getEmergencyPhone())) user.setEmergencyPhone(dto.getEmergencyPhone());
         if (dto.getStatus() != null) user.setStatus(dto.getStatus());
-        sysUserMapper.update(user);
+        try {
+            sysUserMapper.update(user);
+        } catch (DuplicateKeyException e) {
+            assertIdentityAvailable(user.getUsername(), user.getUserNo(), id);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学工号已被占用，请刷新后重试");
+        }
     }
 
     @Override
@@ -190,10 +193,9 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @Transactional
     public Long register(SysUserRegister dto) {
-        if (sysUserMapper.countByUsername(dto.getUsername()) > 0) {
-            throw new BusinessException("登录账号已存在: " + dto.getUsername());
-        }
+        assertIdentifiersAvailable(dto.getUsername(), null);
         SysUser user = new SysUser();
         user.setUsername(dto.getUsername());
         user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
@@ -203,7 +205,12 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPhone(blankToNull(dto.getPhone()));
         user.setEmail(blankToNull(dto.getEmail()));
         user.setCreateTime(LocalDateTime.now());
-        sysUserMapper.insert(user);
+        try {
+            sysUserMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            assertIdentityAvailable(user.getUsername(), user.getUserNo(), null);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学工号已被占用，请刷新后重试");
+        }
         return user.getId();
     }
 
@@ -223,9 +230,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public Long create(SysUserCreate dto) {
         // ① 账号查重（数据库唯一键是最后防线，这里先给友好提示）
-        if (sysUserMapper.countByUsername(dto.getUsername()) > 0) {
-            throw new BusinessException("登录账号已存在: " + dto.getUsername());
-        }
+        assertIdentifiersAvailable(dto.getUsername(), null);
         // ② 组装并落库（密码必须 BCrypt 加密，明文永不入库）
         SysUser user = new SysUser();
         user.setUsername(dto.getUsername());
@@ -235,13 +240,19 @@ public class SysUserServiceImpl implements SysUserService {
         // ⚠️ 可选字段必须把「空串」归一成 null：user_no 上有唯一键 uk_user_no，
         // 前端不填工号时传的是 ''（不是 null），第一次插入存进 ''，
         // 第二个不填工号的用户就会撞唯一键 → 500 系统异常（第 34 课 E2E 挖出）
+        assertIdentifiersAvailable(dto.getUsername(), blankToNull(dto.getUserNo()));
         user.setUserNo(blankToNull(dto.getUserNo()));
         user.setCollegeId(dto.getCollegeId());
         user.setPhone(blankToNull(dto.getPhone()));
         user.setEmail(blankToNull(dto.getEmail()));
         user.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         user.setCreateTime(LocalDateTime.now());
-        sysUserMapper.insert(user);
+        try {
+            sysUserMapper.insert(user);
+        } catch (DuplicateKeyException e) {
+            assertIdentityAvailable(user.getUsername(), user.getUserNo(), null);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学工号已被占用，请刷新后重试");
+        }
         // ③ 可选初始角色（覆盖式绑定；不传则建一个无角色账号，稍后手动分配）
         if (dto.getRoleIds() != null && !dto.getRoleIds().isEmpty()) {
             assignRoles(user.getId(), dto.getRoleIds());
@@ -354,12 +365,18 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public PageResult<SysUser> recyclePage(int pageNum, int pageSize) {
+        return recyclePage(pageNum, pageSize, null);
+    }
+
+    @Override
+    public PageResult<SysUser> recyclePage(int pageNum, int pageSize, String keyword) {
         if (pageNum < 1) pageNum = 1;
         if (pageSize < 1) pageSize = 10;
         if (pageSize > 100) pageSize = 100;
         long offset = (long) (pageNum - 1) * pageSize;
-        long total = sysUserMapper.countRecycle();
-        List<SysUser> records = sysUserMapper.findRecycle(offset, pageSize);
+        String filter = blankToNull(keyword);
+        long total = sysUserMapper.countRecycle(filter);
+        List<SysUser> records = sysUserMapper.findRecycle(offset, pageSize, filter);
         // 用户实体含 BCrypt 密码摘要：回收站出参一律抹掉，绝不外泄
         records.forEach(u -> u.setPassword(null));
         return new PageResult<>(total, records);
@@ -371,10 +388,49 @@ public class SysUserServiceImpl implements SysUserService {
         if (id == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
-        // 恢复 = 一条带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (sysUserMapper.restoreById(id) == 0) {
+        SysUser deleted = sysUserMapper.findByIdAny(id);
+        if (deleted == null || deleted.getDeleted() != 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        SysUser usernameOwner = sysUserMapper.findByUsername(deleted.getUsername());
+        if (usernameOwner != null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "登录账号已被在用账号占用，请先处理占用账号或恢复原账号");
+        }
+        if (deleted.getUserNo() != null && sysUserMapper.findByUserNoActive(deleted.getUserNo()) != null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学号或工号已被在用账号占用，请先处理占用账号或恢复原账号");
+        }
+        try {
+            if (sysUserMapper.restoreById(id) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+            }
+        } catch (DuplicateKeyException e) {
+            SysUser owner = sysUserMapper.findIdentityOwner(deleted.getUsername(), deleted.getUserNo(), id);
+            if (owner != null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学号/工号已被占用，无法恢复；请联系管理员处理");
+            }
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学号/工号已被占用，无法恢复；请刷新后重试");
+        }
+    }
+
+
+    @Override
+    public void assertIdentifiersAvailable(String username, String userNo) {
+        assertIdentityAvailable(username, userNo, null);
+    }
+
+    /** 仅返回占用状态，不向调用方泄露其他账号姓名、ID或凭据。 */
+    private void assertIdentityAvailable(String username, String userNo, Long excludeId) {
+        SysUser owner = sysUserMapper.findIdentityOwner(blankToNull(username), blankToNull(userNo), excludeId);
+        if (owner == null) return;
+        if (Integer.valueOf(1).equals(owner.getDeleted())) {
+            String identity = userNo != null && userNo.equals(username) ? "学号/工号" : "账号/学号/工号";
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "该" + identity + "属于已删除的账号，可在回收站恢复；请联系管理员，不能重复创建");
+        }
+        if (userNo != null && userNo.equals(username)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学号已存在，不能重复创建");
+        }
+        throw new BusinessException(ErrorCode.BAD_REQUEST, "该账号或学号/工号已存在，不能重复创建");
     }
 
 }

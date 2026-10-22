@@ -75,10 +75,25 @@
         FROM edu_class WHERE id = #{id}
     </select>
 
-    <!-- 按编码查询（查重用，含已删——防软删后同码重建） -->
+    <!-- 历史兼容查询：含已删，复用编码后以最新 ID 确定单条结果，避免 selectOne 多行异常。 -->
     <select id="findByCode" resultType="EduClass">
         SELECT id, class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time
-        FROM edu_class WHERE class_code = #{classCode}
+        FROM edu_class WHERE class_code = #{classCode} ORDER BY id DESC LIMIT 1
+    </select>
+
+    <sql id="activeByCodeSql">
+        SELECT id, class_code, class_name, grade, college_id, major_id, counselor_id, sort, status, deleted, create_time
+        FROM edu_class WHERE class_code = #{classCode} AND deleted = 0
+    </sql>
+
+    <!-- 未删除记录唯一；比较沿用源编码列的数据库排序规则。 -->
+    <select id="findActiveByCode" resultType="EduClass">
+        <include refid="activeByCodeSql"/>
+    </select>
+
+    <!-- 当前读只用于撞键后的定位，不给正常查重加间隙锁。 -->
+    <select id="findActiveByCodeForShare" resultType="EduClass">
+        <include refid="activeByCodeSql"/> FOR SHARE
     </select>
 
     <!-- 数据权限「本班」：某辅导员带的未删班级 ID -->

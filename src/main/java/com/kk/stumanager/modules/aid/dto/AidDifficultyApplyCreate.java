@@ -15,11 +15,13 @@ import lombok.Data;
 public class AidDifficultyApplyCreate {
 
     /** 申请理由（必填，≤1000 字符） */
+    /** 失败原因 */
     @NotBlank(message = "申请理由不能为空")
     @Size(max = 1000, message = "申请理由最长 1000 个字符")
     private String reason;
 
     /** 学生档案 ID（可空，教师代申请时必传且 ≥1；学生本人申请不传，由登录态推导） */
+    /** 学生档案ID */
     @Min(value = 1, message = "学生ID不合法")
     private Long studentId;
 }

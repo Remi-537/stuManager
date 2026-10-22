@@ -16,14 +16,18 @@ import java.util.List;
 public class CrisisStatsVO {
 
     /** 事件总数（当前筛选条件与数据范围内），≥0；无数据时为 0 */
+    /** 总记录数 */
     private long total;
 
     /** 按类型分组，元素为 CrisisStatsItemVO；无数据时为空数组 */
+    /** 业务字段：byType */
     private List<CrisisStatsItemVO> byType;
 
     /** 按等级分组，元素为 CrisisStatsItemVO；无数据时为空数组 */
+    /** 业务字段：byLevel */
     private List<CrisisStatsItemVO> byLevel;
 
     /** 按学院分组，元素为 CrisisStatsItemVO；无数据时为空数组 */
+    /** 业务字段：byCollege */
     private List<CrisisStatsItemVO> byCollege;
 }

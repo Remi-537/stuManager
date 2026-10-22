@@ -13,6 +13,7 @@ import lombok.Data;
 public class OrgApplyReject {
 
     /** 驳回意见（必填，≤255 字） */
+    /** 业务字段：opinion */
     @NotBlank(message = "驳回意见不能为空")
     @Size(max = 255, message = "驳回意见最长 255 字")
     private String opinion;

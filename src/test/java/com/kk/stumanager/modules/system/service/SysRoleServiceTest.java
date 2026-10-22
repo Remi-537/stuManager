@@ -54,7 +54,7 @@ class SysRoleServiceTest {
         // Assert：重复编码抛业务异常
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> sysRoleService.create(dto));
-        assertThat(ex.getMessage()).contains("已存在");
+        assertThat(ex.getMessage()).contains("已存在", code, "测试角色", "id=");
     }
 
     @Test

@@ -141,9 +141,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     @Transactional
     public Long create(StuStudentCreate dto) {
         // ① 学号查重（学号=登录账号 username，sys_user 全局唯一）
-        if (sysUserService.findByUsername(dto.getStudentNo()) != null) {
-            throw new BusinessException("学号已存在: " + dto.getStudentNo());
-        }
+        sysUserService.assertIdentifiersAvailable(dto.getStudentNo(), dto.getStudentNo());
         // ② 跨模块建登录账号（复用 system 模块的注册逻辑；事务传播 REQUIRED → 与档案写入同一事务）
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername(dto.getStudentNo());
@@ -170,9 +168,9 @@ public class StuStudentServiceImpl implements StuStudentService {
                 .orElseThrow(() -> new BusinessException("学生角色未初始化，无法建档"));
         sysUserService.assignRoles(userId, List.of(studentRoleId));
         // ④.5 班级解析（第 10 课骨架已代建）：Excel 导入按「班级编码」找班，前端建档按「班级 id」找班，两种入参都支持。
-        //      findByCode 不过滤 deleted——软删的班级也不能作为目标（下面的 ⑤ 会再验一次，双保险）
+        //      只解析未删除班级；历史班级保留原 ID，不作为新业务目标。
         if (dto.getClassId() == null && dto.getClassCode() != null) {
-            EduClass byCode = eduClassMapper.findByCode(dto.getClassCode().trim());
+            EduClass byCode = eduClassMapper.findActiveByCode(dto.getClassCode().trim());
             if (byCode == null || byCode.getDeleted() == 1) {
                 throw new BusinessException("班级不存在: " + dto.getClassCode());
             }

@@ -16,6 +16,7 @@ import java.util.List;
 public interface AssessRecordMapper {
 
     int insert(AssessRecord record);
+    int hardDeleteBySchemeId(@Param("schemeId") Long schemeId);
 
     /** 唯一键查询（scheme+student+indicator+scorerType）——upsert 判重 */
     AssessRecord findByUnique(@Param("schemeId") Long schemeId,

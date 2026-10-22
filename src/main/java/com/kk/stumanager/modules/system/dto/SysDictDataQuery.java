@@ -11,15 +11,19 @@ import lombok.Data;
 public class SysDictDataQuery {
 
     /** 所属字典类型编码筛选（可空=全部；如 gender / leave_type） */
+    /** 业务字段：dictCode */
     private String dictCode;
 
     /** 关键字（可空=不限制）：展示标签 / 存储值模糊匹配 */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -27,6 +31,7 @@ public class SysDictDataQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 
 }

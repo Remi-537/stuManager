@@ -11,15 +11,19 @@ import lombok.Data;
 public class OrgApplyQuery {
 
     /** 申请类型筛选（可空，1成立 2解散） */
+    /** 业务字段：applyType */
     private Integer applyType;
 
     /** 状态筛选（可空，0待审批 1通过 2驳回 3撤回；不传=全部） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -27,6 +31,7 @@ public class OrgApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：applicantStudentId */
     private Long applicantStudentId;
 
     /**
@@ -34,6 +39,7 @@ public class OrgApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /**
@@ -41,5 +47,6 @@ public class OrgApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 }

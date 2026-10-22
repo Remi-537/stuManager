@@ -20,12 +20,20 @@ import java.util.List;
 public interface ApartmentMapper {
     List<ApartmentBuildingVO> findBuildings();
     ApartmentBuilding findBuildingById(@Param("id") Long id);
+    ApartmentBuilding findBuildingByIdAny(@Param("id") Long id);
     ApartmentBuilding findBuildingByCodeOrName(@Param("value") String value);
     int countBuildingCode(@Param("code") String code, @Param("excludeId") Long excludeId);
+    ApartmentBuilding findBuildingByCodeActive(@Param("code") String code);
+    ApartmentBuilding findBuildingByCodeActiveForShare(@Param("code") String code);
     int insertBuilding(ApartmentBuilding building);
     int updateBuilding(ApartmentBuilding building);
     int raiseBuildingFloorCount(@Param("id") Long id, @Param("floorCount") Integer floorCount);
     int softDeleteBuilding(@Param("id") Long id);
+    List<ApartmentBuilding> findRecycleBuildings(@Param("offset") long offset, @Param("pageSize") int pageSize);
+    long countRecycleBuildings();
+    int restoreBuilding(@Param("id") Long id);
+    int hardDeleteBuilding(@Param("id") Long id);
+    long countAnyRoomsByBuilding(@Param("buildingId") Long buildingId);
     long countAllBuildings();
     long countAllRooms();
     long countAllBeds();
@@ -36,12 +44,21 @@ public interface ApartmentMapper {
                                     @Param("floorNo") Integer floorNo,
                                     @Param("occupancy") String occupancy);
     ApartmentRoom findRoomById(@Param("id") Long id);
+    ApartmentRoom findRoomByIdAny(@Param("id") Long id);
+    ApartmentRoom findRoomByBuildingAndNoActive(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     ApartmentRoom findRoomByBuildingAndNo(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     int countRoomNo(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo,
                     @Param("excludeId") Long excludeId);
+    ApartmentRoom findRoomByBuildingAndNoAny(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     int insertRoom(ApartmentRoom room);
     int updateRoom(ApartmentRoom room);
     int softDeleteRoom(@Param("id") Long id);
+    List<ApartmentRoom> findRecycleRooms(@Param("offset") long offset, @Param("pageSize") int pageSize);
+    long countRecycleRooms();
+    int restoreRoom(@Param("id") Long id);
+    List<String> findBedNumbers(@Param("roomId") Long roomId);
+    int hardDeleteBedsByRoom(@Param("roomId") Long roomId);
+    int hardDeleteRoom(@Param("id") Long id);
     long countRoomsByBuilding(@Param("buildingId") Long buildingId);
     long countOccupiedByRoom(@Param("roomId") Long roomId);
 
@@ -54,7 +71,6 @@ public interface ApartmentMapper {
                                               @Param("keyword") String keyword);
     int assignBed(@Param("bedId") Long bedId, @Param("studentId") Long studentId);
     int unassignBed(@Param("bedId") Long bedId, @Param("studentId") Long studentId);
-    int softDeleteBedsByRoom(@Param("roomId") Long roomId);
 
     List<ApartmentStudentOptionVO> findStudentOptions(@Param("keyword") String keyword);
     ApartmentStudentOptionVO findStudentOptionById(@Param("studentId") Long studentId);

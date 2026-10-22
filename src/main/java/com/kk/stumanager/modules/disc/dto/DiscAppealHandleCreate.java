@@ -15,12 +15,14 @@ import lombok.Data;
 public class DiscAppealHandleCreate {
 
     /** 处理结果（必填，取值：1维持原决定 / 0撤销处分） */
+    /** 业务字段：result */
     @NotNull(message = "处理结果不能为空")
     @Min(value = 0, message = "处理结果只能为 0 或 1")
     @Max(value = 1, message = "处理结果只能为 0 或 1")
     private Integer result;
 
     /** 处理意见（可空，≤500 字符） */
+    /** 备注 */
     @Size(max = 500, message = "处理意见最长 500 个字符")
     private String remark;
 }

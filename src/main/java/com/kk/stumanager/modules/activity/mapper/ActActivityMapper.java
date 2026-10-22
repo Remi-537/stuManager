@@ -69,6 +69,7 @@ public interface ActActivityMapper {
 
     /** 软删除（仅草稿活动允许，由 Service 校验） */
     int softDeleteById(Long id);
+    int hardDeleteById(@Param("id") Long id);
 
     /** "我的报名"分页：按学生档案 ID 关联 act_signup 过滤；学院范围条件与总数查询成对维护（第 43 课） */
     List<ActivityVO> findBySignupStudent(ActivityQuery query);

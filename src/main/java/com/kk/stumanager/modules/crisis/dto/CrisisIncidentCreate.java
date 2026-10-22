@@ -18,39 +18,47 @@ import java.time.LocalDateTime;
 public class CrisisIncidentCreate {
 
     /** 事件类型（必填）：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+    /** 业务字段：incidentType */
     @NotNull(message = "事件类型不能为空")
     @Min(value = 1, message = "事件类型不合法")
     @Max(value = 6, message = "事件类型不合法")   // 整改 M-13：枚举域 1~6，越界直接 400 而不是 of() 抛异常落 500
     private Integer incidentType;
 
     /** 事件等级（必填）：1一般 2较大 3重大 4特别重大；等级 ≥3 时即时通知书记/管理员 */
+    /** 业务字段：incidentLevel */
     @NotNull(message = "事件等级不能为空")
     @Min(value = 1, message = "事件等级不合法")
     @Max(value = 4, message = "事件等级不合法")   // 整改 M-13：1一般/2较大/3重大/4特别重大
     private Integer incidentLevel;
 
     /** 事件标题（必填，最长 100 个字符） */
+    /** 业务字段：title */
     @NotBlank(message = "事件标题不能为空")
     @Size(max = 100, message = "事件标题最长 100 个字符")
     private String title;
 
     /** 发生时间（必填，格式 yyyy-MM-dd HH:mm:ss） */
+    /** 业务字段：occurTime */
     @NotNull(message = "发生时间不能为空")
     private LocalDateTime occurTime;
 
     /** 发生地点（可空，最长 200 个字符） */
+    /** 业务字段：location */
     @Size(max = 200, message = "发生地点最长 200 个字符")
     private String location;
 
     /** 事件描述（必填，最长 2000 个字符） */
+    /** 业务字段：description */
     @NotBlank(message = "事件描述不能为空")
     @Size(max = 2000, message = "事件描述最长 2000 个字符")
     private String description;
 
     /** 主责学生档案ID（可空；无单一主责学生的事件不传） */
+    /** 学生档案ID */
     private Long studentId;
 
     /** 涉及学生档案ID列表（可空；英文逗号分隔，最长 500 个字符） */
+    /** 业务字段：involveStudentIds */
     @Size(max = 500, message = "涉及学生列表最长 500 个字符")
     private String involveStudentIds;
 }

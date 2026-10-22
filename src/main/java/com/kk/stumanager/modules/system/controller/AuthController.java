@@ -46,7 +46,12 @@ public class AuthController {
         this.fileService = fileService;
     }
 
-    /** 当前登录用户上传头像。头像只允许上传图片，地址写入用户档案。 */
+    /**
+     * 上传当前用户头像
+     *
+     * @param file 头像图片文件，必填
+     * @return 更新后的当前用户信息
+     */
     @SaCheckLogin
     @OperationLog(module = "认证", action = "上传头像")
     @PostMapping("/avatar")

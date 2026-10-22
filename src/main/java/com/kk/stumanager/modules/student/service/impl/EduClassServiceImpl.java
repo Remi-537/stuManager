@@ -22,6 +22,7 @@ import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -116,26 +117,28 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    @Transactional
     public Long create(EduClassCreate dto) {
         // ④.5 编码解析（第 10 课作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。
-        //      findByCode 不过滤 deleted——软删的也不能作为目标（下面的存在性校验会再验一次，双保险）
+        //      只解析未删除记录，避免同码历史记录干扰父级定位。
         if (dto.getCollegeId() == null && dto.getCollegeCode() != null) {
-            EduCollege byCode = eduCollegeMapper.findByCode(dto.getCollegeCode().trim());
+            EduCollege byCode = eduCollegeMapper.findActiveByCode(dto.getCollegeCode().trim());
             if (byCode == null || byCode.getDeleted() == 1) {
                 throw new BusinessException("学院不存在: " + dto.getCollegeCode());
             }
             dto.setCollegeId(byCode.getId());
         }
         if (dto.getMajorId() == null && dto.getMajorCode() != null) {
-            EduMajor byCode = eduMajorMapper.findByCode(dto.getMajorCode().trim());
+            EduMajor byCode = eduMajorMapper.findActiveByCode(dto.getMajorCode().trim());
             if (byCode == null || byCode.getDeleted() == 1) {
                 throw new BusinessException("专业不存在: " + dto.getMajorCode());
             }
             dto.setMajorId(byCode.getId());
         }
-        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建造成混淆）
-        if (eduClassMapper.findByCode(dto.getClassCode()) != null) {
-            throw new BusinessException("班级编码已存在: " + dto.getClassCode());
+        // 仅未删除记录占码；数据库唯一键兜住预检与插入之间的竞态。
+        EduClass conflict = eduClassMapper.findActiveByCode(dto.getClassCode());
+        if (conflict != null) {
+            throw codeConflict(dto.getClassCode(), conflict, false);
         }
         // ② 学院存在性校验（逻辑外键的应用层校验：数据库没建物理外键，靠代码保证引用有效）
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
@@ -167,7 +170,12 @@ public class EduClassServiceImpl implements EduClassService {
         eduClass.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         eduClass.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成，不信任前端
         // ⑦ 落库：XML 里 useGeneratedKeys 会把自增主键回填到 eduClass.id
-        eduClassMapper.insert(eduClass);
+        try {
+            eduClassMapper.insert(eduClass);
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(dto.getClassCode(),
+                    eduClassMapper.findActiveByCodeForShare(dto.getClassCode()), false);
+        }
         return eduClass.getId();
     }
 
@@ -376,10 +384,33 @@ public class EduClassServiceImpl implements EduClassService {
         if (id == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
-        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (eduClassMapper.restoreById(id) == 0) {
+        EduClass record = eduClassMapper.findByIdAny(id);
+        if (record == null || !Integer.valueOf(1).equals(record.getDeleted())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        EduClass conflict = eduClassMapper.findActiveByCode(record.getClassCode());
+        if (conflict != null) {
+            throw codeConflict(record.getClassCode(), conflict, true);
+        }
+        // CAS 与唯一键都必须成功；并发新建或恢复占码也返回业务 400。
+        try {
+            if (eduClassMapper.restoreById(id) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+            }
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(record.getClassCode(),
+                    eduClassMapper.findActiveByCodeForShare(record.getClassCode()), true);
+        }
+    }
+
+
+    /** 冲突提示包含占用者；极端并发下占用者已消失时提示刷新重试。 */
+    private BusinessException codeConflict(String code, EduClass conflict, boolean restoring) {
+        String owner = conflict == null ? "其他班级" : "班级「" + conflict.getClassName()
+                + "」(id=" + conflict.getId() + ")";
+        String message = "编码 " + code + " 已被" + owner + "占用";
+        message += restoring ? "，请先删除占用记录再恢复，或保留新记录" : "，请更换编码或刷新后重试";
+        return new BusinessException(ErrorCode.BAD_REQUEST, message);
     }
 
 }

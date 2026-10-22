@@ -17,51 +17,67 @@ import java.time.LocalDateTime;
 public class PuLedgerVO {
 
     /** 流水 ID */
+    /** 记录ID */
     private Long id;
 
     /** 来源：1活动 2组织任职 3其他 */
+    /** 业务字段：sourceType */
     private Integer sourceType;
 
     /** 来源类型文案（如"活动"） */
+    /** 业务字段：sourceTypeText */
     private String sourceTypeText;
 
     /** 来源业务 ID（活动时为活动 ID；冲正行为 null） */
+    /** 业务字段：sourceId */
     private Long sourceId;
 
     /** 来源名称（活动标题；取不到时为"活动#id"） */
+    /** 业务字段：sourceName */
     private String sourceName;
 
     /** 角色档位名称（活动来源有档位时填充） */
+    /** 业务字段：roleName */
     private String roleName;
 
     /** 分值（冲正行为负数） */
+    /** 业务字段：puScore */
     private BigDecimal puScore;
 
     /** 发放状态：0待发放 1已到账 2已撤销 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 发放状态文案 */
+    /** 状态文案 */
     private String statusText;
 
     /** 发生日期 */
+    /** 业务字段：occurDate */
     private LocalDate occurDate;
 
     /** 学年（如 2026-2027） */
+    /** 业务字段：academicYear */
     private String academicYear;
 
     /** 冲正指向的原流水 ID（非冲正行为 null） */
+    /** 业务字段：reverseOf */
     private Long reverseOf;
 
     /** 发放时间 */
+    /** 业务字段：issueTime */
     private LocalDateTime issueTime;
 
     /** 发放人姓名 */
+    /** 业务字段：issueByName */
     private String issueByName;
 
     /** 发放备注 / 一般备注 */
+    /** 备注 */
     private String remark;
 
     /** 待发放时的提示："等待<组织名>发放" */
+    /** 业务字段：pendingNote */
     private String pendingNote;
 
     /**

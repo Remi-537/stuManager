@@ -18,6 +18,8 @@
         DELETE FROM assess_result WHERE scheme_id = #{schemeId} AND status = #{draftStatus} AND deleted = 0
     </delete>
 
+    <delete id="hardDeleteAllBySchemeId">DELETE FROM assess_result WHERE scheme_id = #{schemeId}</delete>
+
     <!-- 三表 JOIN 带出姓名/班级；数据范围条件 Service 拼好传入
          publishedOnly=true 时只查已发布以上（学生本人视图只见定稿） -->
     <select id="findByQuery" resultType="com.kk.stumanager.modules.assess.vo.AssessResultVO">

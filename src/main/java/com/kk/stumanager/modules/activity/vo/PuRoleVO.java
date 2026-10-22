@@ -15,29 +15,38 @@ import java.time.LocalDateTime;
 public class PuRoleVO {
 
     /** 主键 */
+    /** 记录ID */
     private Long id;
 
     /** 角色编码（如 audience） */
+    /** 业务字段：roleCode */
     private String roleCode;
 
     /** 角色名称（如 观众） */
+    /** 业务字段：roleName */
     private String roleName;
 
     /** 默认 PU 分值 */
+    /** 业务字段：defaultPu */
     private BigDecimal defaultPu;
 
     /** 显示排序 */
+    /** 显示顺序 */
     private Integer sort;
 
     /** 状态：0启用 1停用 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 状态文案（如"启用"/"停用"） */
+    /** 状态文案 */
     private String statusText;
 
+    /** 备注 */
     /** 备注 */
     private String remark;
 
     /** 创建时间 */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 }

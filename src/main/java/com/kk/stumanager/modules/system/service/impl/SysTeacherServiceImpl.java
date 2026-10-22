@@ -114,9 +114,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         String roleCode = requireTeacherRole(dto.getRoleCode());
         String userNo = dto.getUserNo().trim();
         // 工号查重（含已删记录：user_no 上有唯一键，软删行仍占键，不先查就会 500）
-        if (sysUserMapper.countByUserNo(userNo) > 0) {
-            throw new BusinessException("工号已存在: " + userNo);
-        }
+        sysUserService.assertIdentifiersAvailable(userNo, userNo);
         Long collegeId = resolveCollege(dto.getCollegeId(), roleCode);
         enforceTargetCollege(collegeId);
 
@@ -296,7 +294,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         if (code == null) {
             return null;
         }
-        EduCollege college = eduCollegeService.findByCode(code);
+        EduCollege college = eduCollegeService.findActiveByCode(code);
         if (college == null || Integer.valueOf(1).equals(college.getDeleted())) {
             throw new BusinessException("学院不存在: " + code);
         }

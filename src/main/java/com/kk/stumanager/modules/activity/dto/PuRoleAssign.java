@@ -17,6 +17,7 @@ import java.util.List;
 public class PuRoleAssign {
 
     /** 开放的档位列表（可空/空列表 = 本活动不开放任何档位，报名时不选角色） */
+    /** 业务字段：roles */
     @Valid
     private List<Item> roles;
 
@@ -25,6 +26,7 @@ public class PuRoleAssign {
     public static class Item {
 
         /** 档位 ID（→act_pu_role.id） */
+        /** 业务字段：puRoleId */
         @NotNull(message = "请选择 PU 档位")
         private Long puRoleId;
 
@@ -33,6 +35,7 @@ public class PuRoleAssign {
          *
          * 范围与步进由 Service 校验（0~20，0.5 步进）；0 = 该档在本活动不计分。
          */
+        /** 业务字段：puScore */
         private BigDecimal puScore;
     }
 }

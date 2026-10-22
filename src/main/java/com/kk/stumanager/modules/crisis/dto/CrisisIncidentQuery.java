@@ -19,21 +19,27 @@ import java.util.List;
 public class CrisisIncidentQuery {
 
     /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他；null=全部 */
+    /** 业务字段：incidentType */
     private Integer incidentType;
 
     /** 事件等级：1一般 2较大 3重大 4特别重大；null=全部 */
+    /** 业务字段：incidentLevel */
     private Integer incidentLevel;
 
     /** 状态：0待处置 1处置中 2已处置 3已复盘；null=全部 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 关键字模糊匹配：事件标题/事件编号/主责学生姓名；null=不限 */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 发生时间起（含当天），格式 yyyy-MM-dd；null=不限 */
+    /** 业务字段：dateFrom */
     private LocalDate dateFrom;
 
     /** 发生时间止（含当天全天），格式 yyyy-MM-dd；null=不限 */
+    /** 业务字段：dateTo */
     private LocalDate dateTo;
 
     // ===== 以下为 Service 内部字段（数据权限范围条件） =====
@@ -43,6 +49,7 @@ public class CrisisIncidentQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /**
@@ -50,12 +57,15 @@ public class CrisisIncidentQuery {
      *
      * @ignore
      */
+    /** 业务字段：classIds */
     private List<Long> classIds;
 
     /** 页码，默认 1；小于 1 时按 1 处理 */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数，默认 10，上限 100；统计接口不使用 */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -63,13 +73,16 @@ public class CrisisIncidentQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 
     // ===== 前端筛选条件（与数据范围字段分开命名，避免被数据权限覆盖） =====
 
     /** 学院筛选；null=全部（不受数据权限影响） */
+    /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 
     /** 班级筛选；null=全部（不受数据权限影响） */
+    /** 业务字段：filterClassId */
     private Long filterClassId;
 }

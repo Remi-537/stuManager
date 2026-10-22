@@ -14,11 +14,14 @@ import lombok.Data;
 public class CrisisStatsItemVO {
 
     /** 维度值（字符串）：类型/等级分组为枚举码，学院分组为学院ID；学院为空时为 null */
+    /** 业务字段：code */
     private String code;
 
     /** 维度名称：类型名/等级名/学院名；学院无匹配时为「未知学院」 */
+    /** 姓名 */
     private String name;
 
     /** 分组计数，≥1 */
+    /** 业务字段：count */
     private Long count;
 }

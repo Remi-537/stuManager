@@ -38,8 +38,15 @@ public interface EduClassMapper {
     /** 不限删除状态查询（编辑/删除前校验用） */
     EduClass findByIdAny(Long id);
 
-    /** 按编码查询（查重用，查全部含已删） */
+    /** 按编码查最近一条记录，包含已删除；业务解析与查重应使用 findActiveByCode。 */
+    @Deprecated
     EduClass findByCode(String classCode);
+
+    /** 按编码查未删除记录，停用记录仍然占用编码。 */
+    EduClass findActiveByCode(String classCode);
+
+    /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
+    EduClass findActiveByCodeForShare(String classCode);
 
     /** 某辅导员带的班级 ID 列表（数据权限「本班」：edu_class.counselor_id = 当前用户） */
     List<Long> findIdsByCounselorId(Long counselorId);

@@ -15,10 +15,12 @@ import lombok.Data;
 public class PartyMaterialAuditCreate {
 
     /** 是否通过（必填）：true 通过 false 打回 */
+    /** 业务字段：pass */
     @NotNull(message = "请选择审核结果")
     private Boolean pass;
 
     /** 审核意见（打回时必填；最长 200 个字符） */
+    /** 业务字段：opinion */
     @Size(max = 200, message = "审核意见最长 200 个字符")
     private String opinion;
 }

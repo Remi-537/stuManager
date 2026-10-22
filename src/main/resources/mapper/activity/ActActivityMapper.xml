@@ -154,6 +154,7 @@
     <update id="softDeleteById">
         UPDATE act_activity SET deleted = 1 WHERE id = #{id}
     </update>
+    <delete id="hardDeleteById">DELETE FROM act_activity WHERE id = #{id} AND deleted = 1</delete>
 
     <!-- "我的报名"：以报名表为驱动表，只查该学生报过的活动（含已取消的报名，前端按 mySignupStatus 展示）
          额外带出 sg.status → my_signup_status，前端一眼看到"我这条报名是什么状态"，避免逐行回查（N+1）。 -->

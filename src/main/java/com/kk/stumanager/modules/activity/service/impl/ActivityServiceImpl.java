@@ -14,6 +14,8 @@ import com.kk.stumanager.modules.activity.entity.ActSignup;
 import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
 import com.kk.stumanager.modules.activity.entity.PuScoreRule;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
+import com.kk.stumanager.modules.activity.mapper.ActCheckinTokenMapper;
+import com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper;
 import com.kk.stumanager.modules.activity.mapper.ActActivityPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.activity.service.ActivityService;
@@ -82,6 +84,8 @@ public class ActivityServiceImpl implements ActivityService {
     private final ActActivityMapper actActivityMapper;
     private final ActSignupMapper actSignupMapper;
     private final ActActivityPuRoleMapper actActivityPuRoleMapper;
+    private final ActCheckinTokenMapper actCheckinTokenMapper;
+    private final ActPuLedgerMapper actPuLedgerMapper;
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
@@ -91,6 +95,8 @@ public class ActivityServiceImpl implements ActivityService {
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
                                ActActivityPuRoleMapper actActivityPuRoleMapper,
+                               ActCheckinTokenMapper actCheckinTokenMapper,
+                               ActPuLedgerMapper actPuLedgerMapper,
                                SysUserService sysUserService,
                                StuStudentService stuStudentService,
                                EduClassService eduClassService,
@@ -99,6 +105,8 @@ public class ActivityServiceImpl implements ActivityService {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
         this.actActivityPuRoleMapper = actActivityPuRoleMapper;
+        this.actCheckinTokenMapper = actCheckinTokenMapper;
+        this.actPuLedgerMapper = actPuLedgerMapper;
         this.sysUserService = sysUserService;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
@@ -450,20 +458,19 @@ public class ActivityServiceImpl implements ActivityService {
         //          活动开放了档位就**必选一个**，不选不给报名；没开放档位时忽略入参，
         //          计分回落到活动兜底单值。
         Long roleToUse = resolveSignupPuRole(activityId, puRoleId);
-        ActSignup old = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
-        if (old != null && ActSignupStatus.of(old.getStatus()).isActive()) {
+        ActSignup old = actSignupMapper.findHistoryForUpdate(activityId, stu.getId());
+        if (old != null && old.getDeleted() == 0 && ActSignupStatus.of(old.getStatus()).isActive()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
-        } else if (old != null && ActSignupStatus.of(old.getStatus()) == ActSignupStatus.CANCELED) {
+        } else if (old != null && (old.getDeleted() == 1 || ActSignupStatus.of(old.getStatus()) == ActSignupStatus.CANCELED)) {
             // 第 36 课：恢复报名走 CAS（只有"当前仍是已取消"才改得动）。
             // 两个并发的恢复请求只有一方拿到 1 行；拿到 0 行说明已被别人恢复 → 按"重复报名"拒绝，
             // 这样后面第 6 步的"占名额"只会执行一次（否则一个座位会被计成两人）。
-            if (actSignupMapper.updateStatusCas(old.getId(),
-                    List.of(ActSignupStatus.CANCELED.getCode()),
-                    ActSignupStatus.SIGNED.getCode(), null) == 0) {
+            if (actSignupMapper.revive(old.getId(), roleToUse) == 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "你已经报名该活动，不能重复报名！");
             }
             // 复报允许换身份（先报"观众"后改"参赛者"）：档位是这一行的属性，跟着复报一起更新
-            actSignupMapper.updatePuRole(old.getId(), roleToUse);
+        } else if (old != null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该活动报名已完成，不能重复报名");
         }
         // 第 6 步｜★ 原子占名额（本课最关键的工程点，顺序不能颠倒）：
         //          int got = actActivityMapper.increaseSignupCountIfAvailable(activityId);
@@ -914,6 +921,22 @@ public class ActivityServiceImpl implements ActivityService {
         if (actActivityMapper.restoreById(id) == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+    }
+
+    @Override
+    @Transactional
+    public void hardDeleteRecycledActivity(Long id) {
+        ActActivity activity = actActivityMapper.findByIdAny(id);
+        if (activity == null || activity.getDeleted() != 1) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "已删除活动不存在: id=" + id);
+        }
+        if (actPuLedgerMapper.countActivitySource(id) > 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "活动已有 PU 审计流水，不能彻底删除；请保留活动并使用取消流程");
+        }
+        actSignupMapper.hardDeleteByActivity(id);
+        actActivityPuRoleMapper.deleteByActivity(id);
+        actCheckinTokenMapper.hardDeleteByActivity(id);
+        actActivityMapper.hardDeleteById(id);
     }
 
 }

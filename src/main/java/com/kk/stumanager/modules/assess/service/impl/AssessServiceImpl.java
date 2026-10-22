@@ -1462,6 +1462,19 @@ public class AssessServiceImpl implements AssessService {
         }
     }
 
+    @Override
+    @Transactional
+    public void hardDeleteRecycledScheme(Long id) {
+        AssessScheme scheme = assessSchemeMapper.findByIdAny(id);
+        if (scheme == null || !Integer.valueOf(1).equals(scheme.getDeleted())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "已删除测评方案不存在: id=" + id);
+        }
+        assessResultMapper.hardDeleteAllBySchemeId(id);
+        assessRecordMapper.hardDeleteBySchemeId(id);
+        assessSchemeIndicatorMapper.deleteBySchemeId(id);
+        assessSchemeMapper.hardDeleteById(id);
+    }
+
 
     // ============================================================
     // 管理员回收站：已软删数据查看与恢复

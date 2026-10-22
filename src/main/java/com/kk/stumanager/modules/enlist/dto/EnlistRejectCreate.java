@@ -13,6 +13,7 @@ import lombok.Data;
 public class EnlistRejectCreate {
 
     /** 驳回原因（必填，最长 500 个字符） */
+    /** 业务字段：rejectReason */
     @NotBlank(message = "驳回原因不能为空")
     @Size(max = 500, message = "驳回原因最长 500 个字符")
     private String rejectReason;

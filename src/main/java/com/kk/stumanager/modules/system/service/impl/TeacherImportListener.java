@@ -1,5 +1,7 @@
 package com.kk.stumanager.modules.system.service.impl;
 
+import com.kk.stumanager.modules.system.entity.SysUser;
+
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
@@ -96,8 +98,10 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
         }
 
         // ⑤ 账号查重（dry-run 与正式导入同一套规则：已存在的工号必须出现在校验报告里）
-        if (sysUserMapper.countByUsername(userNo) > 0 || sysUserMapper.countByUserNo(userNo) > 0) {
-            fail(excelRowNum, userNo, "工号已存在: " + userNo);
+        SysUser owner = sysUserMapper.findIdentityOwner(userNo, userNo, null);
+        if (owner != null) {
+            fail(excelRowNum, userNo, Integer.valueOf(1).equals(owner.getDeleted())
+                    ? "该工号属于已删除的账号，可在回收站恢复" : "该工号已存在");
             return;
         }
 

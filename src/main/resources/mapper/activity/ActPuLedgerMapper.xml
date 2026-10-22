@@ -17,6 +17,10 @@
         LIMIT 1
     </select>
 
+    <select id="countActivitySource" resultType="long">
+        SELECT COUNT(*) FROM act_pu_ledger WHERE source_type = 1 AND source_id = #{activityId}
+    </select>
+
     <!-- 评奖口径：只算已到账（1）；待发放不计入 -->
     <select id="sumIssued" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger

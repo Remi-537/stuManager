@@ -3,7 +3,11 @@ package com.kk.stumanager.modules.apartment.dto;
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
-/** 与用户提供的“床位安排入住模板”逐列对应。 */
+/**
+ * 与床位安排导入模板逐列对应的 Excel 行模型。
+ *
+ * @ignore
+ */
 @Data
 public class ApartmentBedImport {
     @ExcelProperty(value = "学工号", index = 0)

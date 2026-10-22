@@ -8,6 +8,7 @@ import com.kk.stumanager.modules.student.dto.EduCollegeQuery;
 import com.kk.stumanager.modules.student.entity.EduCollege;
 import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.service.EduCollegeService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,16 +60,24 @@ public class EduCollegeServiceImpl implements EduCollegeService {
     }
 
     @Override
+    @Deprecated
     public EduCollege findByCode(String collegeCode) {
-        // 导入解析用：不过滤 deleted（软删学院仍占编码），是否放行由调用方判定
+        // 仅保留历史兼容；同码历史记录以最新 ID 确定单条结果。
         return eduCollegeMapper.findByCode(collegeCode);
     }
 
     @Override
+    public EduCollege findActiveByCode(String collegeCode) {
+        return eduCollegeMapper.findActiveByCode(collegeCode);
+    }
+
+    @Override
+    @Transactional
     public Long create(EduCollegeCreate dto) {
-        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建）
-        if (eduCollegeMapper.findByCode(dto.getCollegeCode()) != null) {
-            throw new BusinessException("学院编码已存在: " + dto.getCollegeCode());
+        // 仅未删除记录占码；数据库唯一键兜住预检与插入之间的竞态。
+        EduCollege conflict = eduCollegeMapper.findActiveByCode(dto.getCollegeCode());
+        if (conflict != null) {
+            throw codeConflict(dto.getCollegeCode(), conflict, false);
         }
         // ② 组装实体：new 一个空对象逐个 set
         EduCollege college = new EduCollege();
@@ -84,7 +93,12 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         college.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成
         college.setDeleted(0);                        // 新数据恒为未删除
         // ③ 落库：useGeneratedKeys 回填自增主键后返回给前端
-        eduCollegeMapper.insert(college);
+        try {
+            eduCollegeMapper.insert(college);
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(dto.getCollegeCode(),
+                    eduCollegeMapper.findActiveByCodeForShare(dto.getCollegeCode()), false);
+        }
         return college.getId();
     }
 
@@ -160,10 +174,33 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         if (id == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
-        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (eduCollegeMapper.restoreById(id) == 0) {
+        EduCollege record = eduCollegeMapper.findByIdAny(id);
+        if (record == null || !Integer.valueOf(1).equals(record.getDeleted())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        EduCollege conflict = eduCollegeMapper.findActiveByCode(record.getCollegeCode());
+        if (conflict != null) {
+            throw codeConflict(record.getCollegeCode(), conflict, true);
+        }
+        // CAS 与唯一键都必须成功；并发新建或恢复占码也返回业务 400。
+        try {
+            if (eduCollegeMapper.restoreById(id) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+            }
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(record.getCollegeCode(),
+                    eduCollegeMapper.findActiveByCodeForShare(record.getCollegeCode()), true);
+        }
+    }
+
+
+    /** 冲突提示包含占用者；极端并发下占用者已消失时提示刷新重试。 */
+    private BusinessException codeConflict(String code, EduCollege conflict, boolean restoring) {
+        String owner = conflict == null ? "其他学院" : "学院「" + conflict.getCollegeName()
+                + "」(id=" + conflict.getId() + ")";
+        String message = "编码 " + code + " 已被" + owner + "占用";
+        message += restoring ? "，请先删除占用记录再恢复，或保留新记录" : "，请更换编码或刷新后重试";
+        return new BusinessException(ErrorCode.BAD_REQUEST, message);
     }
 
 }

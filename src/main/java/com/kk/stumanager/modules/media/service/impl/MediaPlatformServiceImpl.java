@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.media.mapper.MediaPlatformMapper;
 import com.kk.stumanager.modules.media.service.MediaPlatformService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -54,14 +55,19 @@ public class MediaPlatformServiceImpl implements MediaPlatformService {
     @Transactional
     public Long create(MediaPlatformCreate dto) {
         String name = dto.getName().trim();
-        if (mediaPlatformMapper.countByName(name) > 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "平台名称已存在: " + name);
+        MediaPlatform conflict = mediaPlatformMapper.findActiveByName(name);
+        if (conflict != null) {
+            throw platformConflict(name, conflict);
         }
         MediaPlatform platform = new MediaPlatform();
         platform.setName(name);
         platform.setSortOrder(dto.getSortOrder() == null ? 0 : dto.getSortOrder());
         platform.setStatus(1);   // 新平台默认启用
-        mediaPlatformMapper.insert(platform);
+        try {
+            mediaPlatformMapper.insert(platform);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "平台名称 " + name + " 已被占用，请刷新后重试");
+        }
         return platform.getId();
     }
 
@@ -71,13 +77,18 @@ public class MediaPlatformServiceImpl implements MediaPlatformService {
         MediaPlatform platform = requireExists(id);
         String name = dto.getName().trim();
         // 改名撞了别的平台同样要拦（同名校验排除自己）
-        if (!name.equals(platform.getName()) && mediaPlatformMapper.countByName(name) > 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "平台名称已存在: " + name);
+        MediaPlatform owner = mediaPlatformMapper.findActiveByName(name);
+        if (owner != null && !owner.getId().equals(id)) {
+            throw platformConflict(name, owner);
         }
         platform.setName(name);
         platform.setSortOrder(dto.getSortOrder() == null ? 0 : dto.getSortOrder());
         platform.setStatus(dto.getStatus());
-        mediaPlatformMapper.update(platform);
+        try {
+            mediaPlatformMapper.update(platform);
+        } catch (DuplicateKeyException e) {
+            throw platformConflict(name, mediaPlatformMapper.findActiveByNameForShare(name));
+        }
     }
 
     @Override
@@ -122,9 +133,24 @@ public class MediaPlatformServiceImpl implements MediaPlatformService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
         // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (mediaPlatformMapper.restoreById(id) == 0) {
+        MediaPlatform deleted = mediaPlatformMapper.findByIdAny(id);
+        if (deleted == null || deleted.getDeleted() != 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        MediaPlatform conflict = mediaPlatformMapper.findActiveByName(deleted.getName());
+        if (conflict != null) throw new BusinessException(ErrorCode.BAD_REQUEST, "平台名称已被平台「" + conflict.getName() + "」(id=" + conflict.getId() + ")占用");
+        try {
+            if (mediaPlatformMapper.restoreById(id) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+            }
+        } catch (DuplicateKeyException e) {
+            throw platformConflict(deleted.getName(), mediaPlatformMapper.findActiveByNameForShare(deleted.getName()));
+        }
+    }
+
+    private BusinessException platformConflict(String name, MediaPlatform owner) {
+        String target = owner == null ? "其他平台" : "平台「" + owner.getName() + "」(id=" + owner.getId() + ")";
+        return new BusinessException(ErrorCode.BAD_REQUEST, "平台名称已存在：" + name + "，已被" + target + "占用，请更换名称或先删除占用记录再恢复");
     }
 
 }

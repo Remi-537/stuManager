@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDateTime;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,6 +61,7 @@ class ActivityServiceTest {
     @Autowired private ActSignupMapper actSignupMapper;
     @Autowired private StuStudentService stuStudentService;
     @Autowired private SysUserService sysUserService;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private static final AtomicInteger SEQ = new AtomicInteger();
 
@@ -174,6 +176,28 @@ class ActivityServiceTest {
         loginByUsername(noB);
         activityService.signup(id, null);
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isEqualTo(1);
+        assertThat(actSignupMapper.findByActivityAndStudent(id, studentIdOf(noA)).getId()).isEqualTo(sg.getId());
+    }
+
+    @Test
+    @DisplayName("软删历史报名复报时复用原关系并清理上一轮状态")
+    void signupAfterSoftDelete_revivesSameRow() {
+        Long activityId = createAndPublishActivity(5);
+        String studentNo = createStudentAccount();
+        loginByUsername(studentNo);
+        activityService.signup(activityId, null);
+        Long studentId = studentIdOf(studentNo);
+        ActSignup first = actSignupMapper.findByActivityAndStudent(activityId, studentId);
+        activityService.cancelSignup(activityId);
+        jdbcTemplate.update("UPDATE act_signup SET deleted = 1 WHERE id = ?", first.getId());
+
+        activityService.signup(activityId, null);
+        ActSignup revived = actSignupMapper.findByActivityAndStudent(activityId, studentId);
+        assertThat(revived.getId()).isEqualTo(first.getId());
+        assertThat(revived.getDeleted()).isZero();
+        assertThat(revived.getStatus()).isEqualTo(ActSignupStatus.SIGNED.getCode());
+        assertThat(revived.getCancelTime()).isNull();
+        assertThat(actActivityMapper.findByIdAny(activityId).getSignupCount()).isEqualTo(1);
     }
 
     // ===== 第 43 课：院级收口（全校活动池 → 本院活动池） =====

@@ -15,22 +15,30 @@ import java.time.LocalDateTime;
 public class EduMajorVO {
 
     /** 专业 ID */
+    /** 记录ID */
     private Long id;
     /** 专业编码，全局唯一，如 SE */
+    /** 业务字段：majorCode */
     private String majorCode;
     /** 专业名称，如 软件工程 */
+    /** 专业名称 */
     private String majorName;
     /** 所属学院 ID */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /** 学院名称。联表带出，未关联时为 null */
+    /** 学院名称 */
     private String collegeName;
 
     /** 显示排序：越小越靠前，默认 0 */
+    /** 显示顺序 */
     private Integer sort;
     /** 状态：0正常 1停用 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
     /** 创建时间：格式 yyyy-MM-dd HH:mm:ss */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 
     /**

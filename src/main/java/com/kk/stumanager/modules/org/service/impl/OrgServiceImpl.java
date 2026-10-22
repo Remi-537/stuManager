@@ -158,8 +158,9 @@ public class OrgServiceImpl implements OrgService {
             unitCode = "ORG" + System.currentTimeMillis();
         }
         unitCode = unitCode.trim();
-        if (orgUnitMapper.countByCode(unitCode, null) > 0) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织编号已存在: " + unitCode);
+        OrgUnit conflict = orgUnitMapper.findActiveByCode(unitCode);
+        if (conflict != null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织编号 " + unitCode + " 已被组织「" + conflict.getUnitName() + "」(id=" + conflict.getId() + ")占用");
         }
         if (orgUnitMapper.countSameName(dto.getUnitName().trim(), collegeId, null) > 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "同学院已存在同名组织: " + dto.getUnitName());
@@ -178,7 +179,12 @@ public class OrgServiceImpl implements OrgService {
         unit.setStatus(OrgUnitStatus.NORMAL.getCode());
         unit.setSort(dto.getSort() == null ? 0 : dto.getSort());
         unit.setCreateTime(LocalDateTime.now());
-        orgUnitMapper.insert(unit);
+        try {
+            orgUnitMapper.insert(unit);
+        } catch (DuplicateKeyException e) {
+            OrgUnit owner = orgUnitMapper.findActiveByCodeForShare(unitCode);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织编号 " + unitCode + " 已被组织「" + (owner == null ? "其他组织" : owner.getUnitName()) + "」占用");
+        }
         log.info("组织[{}]已创建 college={}", unit.getUnitCode(), collegeId);
         return unit.getId();
     }
@@ -296,7 +302,9 @@ public class OrgServiceImpl implements OrgService {
                 // 复籍：uk_unit_student 是无条件唯一键，已退出/已软删的历史行仍占着它——
                 // 直接 insert 会 DuplicateKeyException → 500（第 35 课审查发现的真 bug）
                 member.setId(existing.getId());
-                orgMemberMapper.revive(member);
+                if (orgMemberMapper.revive(member) == 0) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已在本组织在册");
+                }
             } else {
                 orgMemberMapper.insert(member);
             }
@@ -687,7 +695,9 @@ public class OrgServiceImpl implements OrgService {
             OrgMember old = orgMemberMapper.findByUnitAndStudent(unit.getId(), apply.getStudentId());
             if (old != null) {
                 member.setId(old.getId());
-                orgMemberMapper.revive(member);
+                if (orgMemberMapper.revive(member) == 0) {
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已在本组织在册");
+                }
             } else {
                 orgMemberMapper.insert(member);
             }
@@ -924,7 +934,13 @@ public class OrgServiceImpl implements OrgService {
         unit.setStatus(OrgUnitStatus.NORMAL.getCode());
         unit.setSort(0);
         unit.setCreateTime(LocalDateTime.now());
-        orgUnitMapper.insert(unit);
+        try {
+            orgUnitMapper.insert(unit);
+        } catch (DuplicateKeyException e) {
+            OrgUnit owner = orgUnitMapper.findActiveByCodeForShare(code);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织编号 " + code + " 已被"
+                    + (owner == null ? "其他组织" : "组织「" + owner.getUnitName() + "」(id=" + owner.getId() + ")") + "占用");
+        }
 
         OrgMember member = new OrgMember();
         member.setUnitId(unit.getId());
@@ -1096,9 +1112,16 @@ public class OrgServiceImpl implements OrgService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
         // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (orgUnitMapper.restoreById(id) == 0) {
+        OrgUnit deleted = orgUnitMapper.findByIdAny(id);
+        if (deleted == null || deleted.getDeleted() != 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        OrgUnit conflict = orgUnitMapper.findActiveByCode(deleted.getUnitCode());
+        if (conflict != null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织编号 " + deleted.getUnitCode()
+                    + " 已被组织「" + conflict.getUnitName() + "」(id=" + conflict.getId() + ")占用，请先删除占用记录再恢复");
+        }
+        if (orgUnitMapper.restoreById(id) == 0) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
     }
 
 

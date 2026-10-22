@@ -45,6 +45,8 @@ public interface OrgUnitMapper {
 
     /** 编号是否已存在（excludeId 为编辑时排除自身，可空） */
     int countByCode(@Param("unitCode") String unitCode, @Param("excludeId") Long excludeId);
+    OrgUnit findActiveByCode(@Param("unitCode") String unitCode);
+    OrgUnit findActiveByCodeForShare(@Param("unitCode") String unitCode);
 
     /** 同学院同名组织数（excludeId 同上） */
     int countSameName(@Param("unitName") String unitName, @Param("collegeId") Long collegeId,

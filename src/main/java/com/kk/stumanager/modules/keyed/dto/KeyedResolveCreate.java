@@ -14,6 +14,7 @@ import lombok.Data;
 public class KeyedResolveCreate {
 
     /** 解除原因（必填，最长 500 个字符） */
+    /** 业务字段：resolveReason */
     @NotBlank(message = "解除原因不能为空")
     @Size(max = 500, message = "解除原因最长 500 个字符")
     private String resolveReason;

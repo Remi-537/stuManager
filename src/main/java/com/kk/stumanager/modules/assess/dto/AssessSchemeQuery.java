@@ -15,15 +15,19 @@ import lombok.Data;
 public class AssessSchemeQuery {
 
     /** 方案名称模糊（可空，空 = 不限） */
+    /** 姓名 */
     private String name;
 
     /** 学年，如「2025-2026」（可空，空 = 不限） */
+    /** 业务字段：academicYear */
     private String academicYear;
 
     /** 学期：1上 2下（可空，空 = 不限） */
+    /** 业务字段：term */
     private Integer term;
 
     /** 状态：0草稿 1启用 2锁定（可空，空 = 不限） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /**
@@ -32,12 +36,15 @@ public class AssessSchemeQuery {
      *
      * @ignore
      */
+    /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -45,5 +52,6 @@ public class AssessSchemeQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 }

@@ -8,6 +8,8 @@
         VALUES (#{schemeId}, #{studentId}, #{indicatorId}, #{scorerType}, #{scorerId}, #{score}, #{remark}, #{createTime})
     </insert>
 
+    <delete id="hardDeleteBySchemeId">DELETE FROM assess_record WHERE scheme_id = #{schemeId}</delete>
+
     <!-- upsert 的"查"半边：唯一键四元组定位 -->
     <select id="findByUnique" resultType="AssessRecord">
         SELECT id, scheme_id, student_id, indicator_id, scorer_type, scorer_id, score, remark, create_time, update_time

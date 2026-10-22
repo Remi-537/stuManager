@@ -18,5 +18,6 @@
         UPDATE act_checkin_token SET status = 2
         WHERE activity_id = #{activityId} AND purpose = #{purpose} AND status = 1
     </update>
+    <delete id="hardDeleteByActivity">DELETE FROM act_checkin_token WHERE activity_id = #{activityId}</delete>
 
 </mapper>

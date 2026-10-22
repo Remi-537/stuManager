@@ -301,4 +301,21 @@ public class ActivityController {
         return Result.success();
     }
 
+    // 权限：仅 admin 角色可以永久删除回收站活动。
+    /**
+     * 彻底删除回收站活动
+     *
+     * @param id 活动 ID
+     * @param request HTTP 请求，用于记录客户端地址
+     * @return 删除结果；存在 PU 审计流水时返回 400
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "活动管理", action = "彻底删除活动")
+    @DeleteMapping("/{id}/recycle/hard")
+    public Result<Void> hardDeleteRecycledActivity(@PathVariable Long id, HttpServletRequest request) {
+        activityService.hardDeleteRecycledActivity(id);
+        log.info("用户[{}]彻底删除回收站活动 id={}, IP={}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success();
+    }
+
 }

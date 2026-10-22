@@ -19,26 +19,34 @@ import lombok.Data;
 public class LeaveApproverVO {
 
     /** 审批级别：1 一级（辅导员审批）2 二级（学工书记审批） */
+    /** 业务字段：level */
     private Integer level;
 
     /** 级别文案（如 辅导员审批 / 学工书记审批；由 Java 侧的级别定义翻译） */
+    /** 业务字段：levelText */
     private String levelText;
 
     /** 该人在本级别的角色编码（如 counselor） */
+    /** 业务字段：roleCode */
     private String roleCode;
 
     /** 角色名称（来自 sys_role.role_name，如 辅导员） */
+    /** 业务字段：roleText */
     private String roleText;
 
     /** 用户ID */
+    /** 业务字段：userId */
     private Long userId;
 
     /** 用户姓名 */
+    /** 业务字段：realName */
     private String realName;
 
     /** 权限来源说明（如 本班辅导员 / 本院院长 / 系统管理员） */
+    /** 业务字段：sourceText */
     private String sourceText;
 
     /** 0 = 配置角色对应的责任人；1 = 角色闸兜底（院长/管理员） */
+    /** 业务字段：fallback */
     private Integer fallback;
 }

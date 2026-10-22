@@ -15,28 +15,40 @@ import java.time.LocalDateTime;
 public class SysOperLogVO {
 
     /** 主键 ID */
+    /** 记录ID */
     private Long id;
     /** 操作人 ID（未登录动作如登录时为 null） */
+    /** 业务字段：userId */
     private Long userId;
     /** 操作人账号（冗余存储便于检索，可空） */
+    /** 业务字段：username */
     private String username;
     /** 模块名（如 用户管理） */
+    /** 业务字段：module */
     private String module;
     /** 动作名（如 新增用户） */
+    /** 业务字段：action */
     private String action;
     /** 被调用方法：类名.方法名（可空） */
+    /** 业务字段：method */
     private String method;
     /** 参数摘要（JSON 文本，截断 2000 字符；密码等敏感字段已脱敏） */
+    /** 业务字段：params */
     private String params;
     /** 来源 IP（可空） */
+    /** 业务字段：ip */
     private String ip;
     /** 操作结果：1成功 0失败 */
+    /** 业务字段：result */
     private Integer result;
     /** 失败原因（成功时为 null） */
+    /** 业务字段：errorMsg */
     private String errorMsg;
     /** 耗时（毫秒） */
+    /** 业务字段：costTime */
     private Long costTime;
     /** 发生时间（格式 yyyy-MM-dd HH:mm:ss） */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 
     public static SysOperLogVO from(SysOperLog log) {

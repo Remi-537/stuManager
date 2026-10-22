@@ -19,35 +19,46 @@ import java.time.LocalDateTime;
 public class AssessResultVO {
 
     /** 结果ID */
+    /** 记录ID */
     private Long id;
 
     /** 方案ID */
+    /** 业务字段：schemeId */
     private Long schemeId;
 
+    /** 学生档案ID */
     /** 学生档案ID */
     private Long studentId;
 
     /** 学生姓名；联表带出，未关联时为 null */
+    /** 学生姓名 */
     private String studentName;
 
     /** 班级名称；联表带出，学生未分班时为 null */
+    /** 班级名称 */
     private String className;
 
     /** 总分（加权求和，计算时快照）；口径 = Σ(三类评分算术平均 × 权重/100)，保留 2 位小数 */
+    /** 业务字段：totalScore */
     private BigDecimal totalScore;
 
     /** 班级排名（同分并列，如 1,1,3）；学生缺班级归属时为 null */
+    /** 业务字段：classRank */
     private Integer classRank;
 
     /** 学院排名（同分并列，如 1,1,3）；班级未归属学院时为 null */
+    /** 业务字段：collegeRank */
     private Integer collegeRank;
 
     /** 状态：0草稿 1已发布 2已公示 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 状态文案（草稿/已发布/已公示）；未回填时为 null */
+    /** 状态文案 */
     private String statusText;
 
     /** 创建时间 */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 }

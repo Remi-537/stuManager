@@ -27,12 +27,14 @@ import java.util.Map;
 public class StuProfileController {
     private final StuProfileService profileService;
 
+    // 权限：需登录；学生仅能访问本人配置。
     @SaCheckLogin
     @GetMapping("/edit-config")
     public Result<Map<String, Boolean>> editConfig() {
         return Result.success(Map.of("enabled", profileService.editEnabled()));
     }
 
+    // 权限：需登录；仅管理员角色可以修改开关，Service 二次验证。
     @SaCheckLogin
     @OperationLog(module = "学生档案", action = "配置学生自助编辑")
     @PutMapping("/edit-config/{enabled}")
@@ -41,12 +43,14 @@ public class StuProfileController {
         return Result.success();
     }
 
+    // 权限：需登录；仅返回当前用户的变更申请。
     @SaCheckLogin
     @GetMapping("/change/my")
     public Result<StuProfileChangeVO> myLatest() {
         return Result.success(profileService.myLatest());
     }
 
+    // 权限：需登录；学生仅可提交本人档案变更。
     @SaCheckLogin
     @OperationLog(module = "学生档案", action = "提交个人信息变更")
     @PostMapping("/change")
@@ -54,12 +58,14 @@ public class StuProfileController {
         return Result.success(profileService.submit(dto));
     }
 
+    // 权限：需登录；审核范围在 Service 按学院和班级校验。
     @SaCheckLogin
     @GetMapping("/change/pending")
     public Result<List<StuProfileChangeVO>> pending() {
         return Result.success(profileService.pendingReviews());
     }
 
+    // 权限：需登录；审核范围在 Service 按学院和班级校验。
     @SaCheckLogin
     @OperationLog(module = "学生档案", action = "审核个人信息变更")
     @PostMapping("/change/{id}/review")

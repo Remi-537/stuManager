@@ -14,24 +14,28 @@ import lombok.Data;
 public class SysUserLogin {
 
     /** 登录账号（必填）：支持 用户名 或 学号/工号 双通道 */
+    /** 业务字段：username */
     @NotBlank(message = "登录账号不能为空")
     private String username;
 
     /** 登录密码（必填）：RSA-OAEP 密文（Base64）；加密开关关闭时为明文（仅本地调试） */
+    /** 业务字段：password */
     @NotBlank(message = "密码不能为空")
     private String password;
 
     /**
      * 密钥标识（取凭证接口返回的 keyId，原样回传）
      *
-     * 不标 @NotBlank：加密开关关闭时前端不会传；开关打开而缺失时，
-     * 由 LoginSecurityService 统一抛 1001「登录凭证已失效」，比 400「不能为空」更难被探测出字段结构。
+     * 加密登录时填写凭证接口返回的密钥标识；关闭加密时可空。
      */
+    /** 业务字段：keyId */
     private String keyId;
 
     /** 一次性登录凭证（取凭证接口返回的 nonce）；缺失/过期/已用过都会被判为凭证失效 */
+    /** 业务字段：nonce */
     private String nonce;
 
     /** 是否记住我：true 写持久 Cookie，false 写浏览器会话 Cookie。 */
+    /** 业务字段：rememberMe */
     private Boolean rememberMe;
 }

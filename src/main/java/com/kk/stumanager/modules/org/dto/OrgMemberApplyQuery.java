@@ -13,15 +13,19 @@ import java.util.List;
 public class OrgMemberApplyQuery {
 
     /** 申请类型筛选（可空，1入社 2任职） */
+    /** 业务字段：applyType */
     private Integer applyType;
 
     /** 状态筛选（可空，0待审批 1通过 2驳回；不传=全部） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -29,6 +33,7 @@ public class OrgMemberApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：applicantStudentId */
     private Long applicantStudentId;
 
     /**
@@ -36,6 +41,7 @@ public class OrgMemberApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：unitIds */
     private List<Long> unitIds;
 
     /**
@@ -43,6 +49,7 @@ public class OrgMemberApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 
     /**
@@ -50,5 +57,6 @@ public class OrgMemberApplyQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 }

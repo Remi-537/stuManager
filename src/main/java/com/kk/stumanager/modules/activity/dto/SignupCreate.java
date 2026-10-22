@@ -13,5 +13,6 @@ import lombok.Data;
 public class SignupCreate {
 
     /** 报名身份档位（→act_pu_role.id；活动开放了档位时必填） */
+    /** 业务字段：puRoleId */
     private Long puRoleId;
 }

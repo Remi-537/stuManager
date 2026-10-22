@@ -23,6 +23,8 @@ public interface AssessSchemeMapper {
     long findCountByQuery(AssessSchemeQuery query);
 
     AssessScheme findById(Long id);
+    AssessScheme findByIdAny(@Param("id") Long id);
+    int hardDeleteById(@Param("id") Long id);
 
     int update(AssessScheme scheme);
 

@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.apartment.service.impl;
 
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
@@ -28,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
@@ -110,12 +112,18 @@ public class ApartmentServiceImpl implements ApartmentService {
     @Transactional
     public Long createBuilding(ApartmentBuildingSave dto) {
         String code = dto.getBuildingCode().trim();
-        if (apartmentMapper.countBuildingCode(code, null) > 0) {
-            throw new BusinessException("楼栋编码已存在: " + code);
+        ApartmentBuilding conflict = apartmentMapper.findBuildingByCodeActive(code);
+        if (conflict != null) {
+            throw new BusinessException("楼栋编码 " + code + " 已被楼栋「" + conflict.getBuildingName() + "」(id=" + conflict.getId() + ")占用");
         }
         ApartmentBuilding building = toBuilding(dto);
         building.setBuildingCode(code);
-        apartmentMapper.insertBuilding(building);
+        try {
+            apartmentMapper.insertBuilding(building);
+        } catch (DuplicateKeyException e) {
+            ApartmentBuilding owner = apartmentMapper.findBuildingByCodeActiveForShare(code);
+            throw new BusinessException("楼栋编码 " + code + " 已被占用: " + (owner == null ? "其他楼栋" : owner.getBuildingName()));
+        }
         return building.getId();
     }
 
@@ -145,16 +153,58 @@ public class ApartmentServiceImpl implements ApartmentService {
     }
 
     @Override
+    public PageResult<ApartmentBuilding> recycleBuildings(int pageNum, int pageSize) {
+        int size = Math.min(100, Math.max(1, pageSize));
+        int page = Math.max(1, pageNum);
+        long offset = (long) (page - 1) * size;
+        return new PageResult<>(apartmentMapper.countRecycleBuildings(), apartmentMapper.findRecycleBuildings(offset, size));
+    }
+
+    @Override
+    @Transactional
+    public void restoreBuilding(Long id) {
+        ApartmentBuilding old = apartmentMapper.findBuildingByIdAny(id);
+        if (old == null || old.getDeleted() != 1) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        ApartmentBuilding owner = apartmentMapper.findBuildingByCodeActive(old.getBuildingCode());
+        if (owner != null) throw new BusinessException(ErrorCode.BAD_REQUEST, "楼栋编码已被楼栋「" + owner.getBuildingName() + "」(id=" + owner.getId() + ")占用");
+        try {
+            if (apartmentMapper.restoreBuilding(id) == 0) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        } catch (DuplicateKeyException e) {
+            ApartmentBuilding current = apartmentMapper.findBuildingByCodeActiveForShare(old.getBuildingCode());
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "楼栋编码已被占用: " + (current == null ? "其他楼栋" : current.getBuildingName()));
+        }
+    }
+
+    @Override
+    @Transactional
+    public void hardDeleteBuilding(Long id) {
+        ApartmentBuilding building = apartmentMapper.findBuildingByIdAny(id);
+        if (building == null || building.getDeleted() != 1) throw new BusinessException(ErrorCode.NOT_FOUND, "已删除楼栋不存在: id=" + id);
+        if (apartmentMapper.countAnyRoomsByBuilding(id) > 0) throw new BusinessException(ErrorCode.BAD_REQUEST, "楼栋下仍有房间记录，请先彻底删除这些房间");
+        apartmentMapper.hardDeleteBuilding(id);
+    }
+
+    @Override
     @Transactional
     public Long createRoom(ApartmentRoomSave dto) {
         ApartmentBuilding building = requireBuilding(dto.getBuildingId());
         validateFloor(building, dto.getFloorNo());
         String roomNo = dto.getRoomNo().trim();
-        if (apartmentMapper.countRoomNo(dto.getBuildingId(), roomNo, null) > 0) {
-            throw new BusinessException("该楼栋房间号已存在: " + roomNo);
+        ApartmentRoom conflict = apartmentMapper.findRoomByBuildingAndNoAny(dto.getBuildingId(), roomNo);
+        if (conflict != null && conflict.getDeleted() == 0) {
+            throw new BusinessException("该楼栋房间号 " + roomNo + " 已被房间(id=" + conflict.getId() + ")占用");
+        }
+        if (conflict != null) {
+            restoreRoom(conflict.getId());
+            updateRoom(conflict.getId(), dto);
+            return conflict.getId();
         }
         ApartmentRoom room = toRoom(dto);
-        apartmentMapper.insertRoom(room);
+        try {
+            apartmentMapper.insertRoom(room);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException("该楼栋房间号 " + roomNo + " 已被占用，请刷新后重试");
+        }
         for (int index = 1; index <= room.getCapacity(); index++) {
             apartmentMapper.insertBed(room.getId(), String.valueOf(index));
         }
@@ -192,8 +242,44 @@ public class ApartmentServiceImpl implements ApartmentService {
         if (apartmentMapper.countOccupiedByRoom(id) > 0) {
             throw new BusinessException("房间仍有入住学生，不能删除");
         }
-        apartmentMapper.softDeleteBedsByRoom(id);
         apartmentMapper.softDeleteRoom(id);
+    }
+
+    @Override
+    public PageResult<ApartmentRoom> recycleRooms(int pageNum, int pageSize) {
+        int size = Math.min(100, Math.max(1, pageSize));
+        int page = Math.max(1, pageNum);
+        long offset = (long) (page - 1) * size;
+        return new PageResult<>(apartmentMapper.countRecycleRooms(), apartmentMapper.findRecycleRooms(offset, size));
+    }
+
+    @Override
+    @Transactional
+    public void restoreRoom(Long id) {
+        ApartmentRoom old = apartmentMapper.findRoomByIdAny(id);
+        if (old == null || old.getDeleted() != 1) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        ApartmentRoom owner = apartmentMapper.findRoomByBuildingAndNoActive(old.getBuildingId(), old.getRoomNo());
+        if (owner != null) throw new BusinessException(ErrorCode.BAD_REQUEST, "房间号已被在用房间(id=" + owner.getId() + ")占用");
+        try {
+            if (apartmentMapper.restoreRoom(id) == 0) throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        } catch (DuplicateKeyException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "房间号已被占用，请刷新后重试");
+        }
+        List<String> existing = apartmentMapper.findBedNumbers(id);
+        for (int bed = 1; bed <= old.getCapacity(); bed++) {
+            String number = String.valueOf(bed);
+            if (!existing.contains(number)) apartmentMapper.insertBed(id, number);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void hardDeleteRoom(Long id) {
+        ApartmentRoom room = apartmentMapper.findRoomByIdAny(id);
+        if (room == null || room.getDeleted() != 1) throw new BusinessException(ErrorCode.NOT_FOUND, "已删除房间不存在: id=" + id);
+        if (apartmentMapper.countOccupiedByRoom(id) > 0) throw new BusinessException(ErrorCode.BAD_REQUEST, "房间仍有关联入住记录，不能彻底删除");
+        apartmentMapper.hardDeleteBedsByRoom(id);
+        apartmentMapper.hardDeleteRoom(id);
     }
 
     @Override

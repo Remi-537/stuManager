@@ -25,6 +25,7 @@ public interface AssessResultMapper {
      * 少了说明有行已被发布/公示（TOCTOU），必须拒绝重算而不是静默抹掉。
      */
     int deleteBySchemeId(@Param("schemeId") Long schemeId, @Param("draftStatus") Integer draftStatus);
+    int hardDeleteAllBySchemeId(@Param("schemeId") Long schemeId);
 
     /** 分页查询：JOIN 学生/班级带出姓名班级（数据范围条件 Service 拼好再传） */
     List<AssessResultVO> findByQuery(AssessResultQuery query);

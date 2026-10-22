@@ -13,8 +13,10 @@ import lombok.Data;
 public class AuthTokenVO {
 
     /** Sa-Token 会话凭证（客户端存 storage，后续请求头 `satoken: <token>`） */
+    /** 业务字段：token */
     private String token;
 
     /** 当前用户（含 roles/perms，供前端做菜单与按钮显隐） */
+    /** 业务字段：user */
     private SysUserVO user;
 }

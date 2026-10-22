@@ -13,6 +13,7 @@ import lombok.Data;
 public class CheckinSubmit {
 
     /** 二维码里的随机 token（必填；60 秒有效，生成新码即作废旧码） */
+    /** 业务字段：token */
     @NotBlank(message = "缺少二维码凭证，请重新扫码")
     private String token;
 }

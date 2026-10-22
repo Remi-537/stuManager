@@ -38,29 +38,89 @@ public class StuStudent {
 
     /** 籍贯 */
     private String nativePlace;
+    /** 曾用名 */
+    /** 曾用名 *
+    /
+    /** 英文名 */
     private String formerName;
+    /** 民族 */
+    /** 英文名 *
+    /
+    /** 政治面貌 */
     private String englishName;
+    /** 加入党团日期 */
+    /** 民族 *
+    /
+    /** 户籍地址 */
     private String nationality;
+    /** 血型 */
+    /** 政治面貌 *
+    /
+    /** 学生类别 */
     private String politicalStatus;
+    /** 入学日期 */
+    /** 加入党团日期 *
+    /
+    /** 学历层次 */
     private java.time.LocalDate politicalJoinDate;
+    /** 学制 */
+    /** 户籍地址 *
+    /
+    /** 入学方式 */
     private String householdAddress;
+    /** 联系地址 */
+    /** 血型 *
+    /
+    /** 家庭电话 */
     private String bloodType;
+    /** 邮政编码 */
+    /** 学生类别 *
+    /
+    /** QQ号码 */
     private String studentCategory;
+    /** 婚姻状况 */
+    /** 入学日期 *
+    /
+    /** 身高，单位厘米 */
     private java.time.LocalDate enrollmentDate;
+    /** 体重，单位千克 */
+    /** 学历层次 *
+    /
+    /** 健康状况 */
     private String educationLevel;
+    /** 宗教信仰 */
+    /** 学制 *
+    /
+    /** 生源省份 */
     private String studyLength;
+    /** 毕业中学 */
+    /** 入学方式 *
+    /
+    /** 考生号 */
     private String enrollmentType;
+    /** 联系地址 */
     private String contactAddress;
+    /** 家庭电话 */
     private String homePhone;
+    /** 邮政编码 */
     private String postalCode;
+    /** QQ号码 */
     private String qq;
+    /** 婚姻状况 */
     private String maritalStatus;
+    /** 身高，单位厘米 */
     private java.math.BigDecimal heightCm;
+    /** 体重，单位千克 */
     private java.math.BigDecimal weightKg;
+    /** 健康状况 */
     private String healthStatus;
+    /** 宗教信仰 */
     private String religion;
+    /** 生源省份 */
     private String sourceProvince;
+    /** 毕业中学 */
     private String highSchool;
+    /** 考生号 */
     private String candidateNo;
 
     /** 所在班级 ID（→edu_class.id；NULL=未分班） */

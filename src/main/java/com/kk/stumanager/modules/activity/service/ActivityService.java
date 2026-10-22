@@ -108,4 +108,7 @@ public interface ActivityService {
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restoreActActivity(Long id);
 
+    /** 彻底删除回收站中的草稿活动及其报名/签到配置；有 PU 审计流水时拒绝清除。 */
+    void hardDeleteRecycledActivity(Long id);
+
 }

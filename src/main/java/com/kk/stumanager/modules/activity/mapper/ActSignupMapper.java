@@ -25,6 +25,13 @@ public interface ActSignupMapper {
     /** 按"活动 + 学生"查报名记录（含已取消，用 status 区分；无记录返回 null） */
     ActSignup findByActivityAndStudent(@Param("activityId") Long activityId, @Param("studentId") Long studentId);
 
+    /** 报名复籍专用：包含软删历史，锁定同一活动同一学生的唯一关系。 */
+    ActSignup findHistoryForUpdate(@Param("activityId") Long activityId, @Param("studentId") Long studentId);
+
+    /** 复用已删除或已取消的报名行，清理当前报名轮次的签到快照。 */
+    int revive(@Param("id") Long id, @Param("puRoleId") Long puRoleId);
+    int hardDeleteByActivity(@Param("activityId") Long activityId);
+
     /** 改报名状态（取消/恢复/签到）：同时维护 cancel_time（取消时写当前时间，否则置 null） */
     int updateStatus(ActSignup signup);
 

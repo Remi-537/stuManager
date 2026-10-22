@@ -11,18 +11,23 @@ import lombok.Data;
 public class ActivityQuery {
 
     /** 标题模糊匹配（可空，不传不参与过滤） */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 活动类别筛选（可空，1文体 2学术 3志愿 4社团 5其他） */
+    /** 业务字段：category */
     private Integer category;
 
     /** 状态筛选（可空，0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /** 页码（可空，默认 1，取值 ≥1） */
+    /** 业务字段：pageNum */
     private Integer pageNum;
 
     /** 每页条数（可空，默认 10，取值 1~100） */
+    /** 业务字段：pageSize */
     private Integer pageSize;
 
     /**
@@ -30,6 +35,7 @@ public class ActivityQuery {
      *
      * @ignore
      */
+    /** 业务字段：studentVisibleOnly */
     private Boolean studentVisibleOnly;
 
     /**
@@ -37,6 +43,7 @@ public class ActivityQuery {
      *
      * @ignore
      */
+    /** 学生档案ID */
     private Long studentId;
 
     /**
@@ -44,6 +51,7 @@ public class ActivityQuery {
      *
      * @ignore
      */
+    /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 
     /**
@@ -51,5 +59,6 @@ public class ActivityQuery {
      *
      * @ignore
      */
+    /** 业务字段：offset */
     private Long offset;
 }

@@ -12,6 +12,7 @@ export interface TeacherVO {
   roleText: string
   collegeId: number | null
   collegeName: string | null
+  classNames: string | null
   phone: string | null
   email: string | null
   gender: number | null

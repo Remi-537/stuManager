@@ -69,6 +69,9 @@ public interface SysUserService {
 
     SysUser findByUsername(String username);
 
+    /** 核验账号和学工号的永久占用，含软删账号；用于创建/导入预检。 */
+    void assertIdentifiersAvailable(String username, String userNo);
+
     SysUser login(SysUserLogin dto);   // 整改 C-01：登录双通道（用户名 或 学号/工号）后返回认证实体，供 Controller 直接使用
 
     SysUser getCurrentUser();
@@ -104,6 +107,9 @@ public interface SysUserService {
 
     /** 回收站分页（管理员）：查询已软删（deleted=1）的记录 */
     PageResult<SysUser> recyclePage(int pageNum, int pageSize);
+
+    /** 按登录账号、姓名或学号/工号过滤回收站用户记录。 */
+    PageResult<SysUser> recyclePage(int pageNum, int pageSize, String keyword);
 
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restore(Long id);

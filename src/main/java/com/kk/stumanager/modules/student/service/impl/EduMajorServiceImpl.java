@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
 import com.kk.stumanager.modules.student.service.EduMajorService;
 import com.kk.stumanager.modules.student.vo.EduMajorVO;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,10 +70,12 @@ public class EduMajorServiceImpl implements EduMajorService {
     }
 
     @Override
+    @Transactional
     public Long create(EduMajorCreate dto) {
-        // ① 编码查重：findByCode 不过滤 deleted（防软删后用同编码重建）
-        if (eduMajorMapper.findByCode(dto.getMajorCode()) != null) {
-            throw new BusinessException("专业已存在: " + dto.getMajorCode());
+        // 仅未删除记录占码；数据库唯一键兜住预检与插入之间的竞态。
+        EduMajor conflict = eduMajorMapper.findActiveByCode(dto.getMajorCode());
+        if (conflict != null) {
+            throw codeConflict(dto.getMajorCode(), conflict, false);
         }
         // ② 学院存在性校验（逻辑外键的应用层校验）
         if (eduCollegeMapper.findById(dto.getCollegeId()) == null) {
@@ -88,7 +91,12 @@ public class EduMajorServiceImpl implements EduMajorService {
         major.setMajorName(dto.getMajorName());
         major.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成
         // ④ 落库：useGeneratedKeys 回填自增主键后返回给前端
-        eduMajorMapper.insert(major);
+        try {
+            eduMajorMapper.insert(major);
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(dto.getMajorCode(),
+                    eduMajorMapper.findActiveByCodeForShare(dto.getMajorCode()), false);
+        }
         return major.getId();
     }
 
@@ -183,10 +191,33 @@ public class EduMajorServiceImpl implements EduMajorService {
         if (id == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
         }
-        // 恢复 = 带「必须仍处于已删」前置的 CAS UPDATE：影响 0 行说明记录不存在或已被恢复
-        if (eduMajorMapper.restoreById(id) == 0) {
+        EduMajor record = eduMajorMapper.findByIdAny(id);
+        if (record == null || !Integer.valueOf(1).equals(record.getDeleted())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+        EduMajor conflict = eduMajorMapper.findActiveByCode(record.getMajorCode());
+        if (conflict != null) {
+            throw codeConflict(record.getMajorCode(), conflict, true);
+        }
+        // CAS 与唯一键都必须成功；并发新建或恢复占码也返回业务 400。
+        try {
+            if (eduMajorMapper.restoreById(id) == 0) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+            }
+        } catch (DuplicateKeyException e) {
+            throw codeConflict(record.getMajorCode(),
+                    eduMajorMapper.findActiveByCodeForShare(record.getMajorCode()), true);
+        }
+    }
+
+
+    /** 冲突提示包含占用者；极端并发下占用者已消失时提示刷新重试。 */
+    private BusinessException codeConflict(String code, EduMajor conflict, boolean restoring) {
+        String owner = conflict == null ? "其他专业" : "专业「" + conflict.getMajorName()
+                + "」(id=" + conflict.getId() + ")";
+        String message = "编码 " + code + " 已被" + owner + "占用";
+        message += restoring ? "，请先删除占用记录再恢复，或保留新记录" : "，请更换编码或刷新后重试";
+        return new BusinessException(ErrorCode.BAD_REQUEST, message);
     }
 
 }

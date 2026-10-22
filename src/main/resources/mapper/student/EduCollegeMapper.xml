@@ -38,9 +38,23 @@
         SELECT <include refid="collegeColumns"/> FROM edu_college WHERE id = #{id} AND deleted = 0
     </select>
 
-    <!-- 按编码查询（查重用：不过滤 deleted，防软删后同码重建） -->
+    <!-- 历史兼容查询：含已删，复用编码后以最新 ID 确定单条结果，避免 selectOne 多行异常。 -->
     <select id="findByCode" resultType="EduCollege">
-        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode}
+        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode} ORDER BY id DESC LIMIT 1
+    </select>
+
+    <sql id="activeByCodeSql">
+        SELECT <include refid="collegeColumns"/> FROM edu_college WHERE college_code = #{collegeCode} AND deleted = 0
+    </sql>
+
+    <!-- 未删除记录唯一；比较沿用源编码列的数据库排序规则。 -->
+    <select id="findActiveByCode" resultType="EduCollege">
+        <include refid="activeByCodeSql"/>
+    </select>
+
+    <!-- 当前读只用于撞键后的定位，不给正常查重加间隙锁。 -->
+    <select id="findActiveByCodeForShare" resultType="EduCollege">
+        <include refid="activeByCodeSql"/> FOR SHARE
     </select>
 
     <!-- 删除学院前的引用检查：该学院下未删除的专业名（阻止删除并提示名单；已软删的不算业务关联） -->

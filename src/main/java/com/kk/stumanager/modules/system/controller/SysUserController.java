@@ -251,15 +251,18 @@ public class SysUserController {
      *
      * @param pageNum  页码（查询参数，可空，默认 1；小于 1 按 1 处理）
      * @param pageSize 每页条数（查询参数，可空，默认 10；上限 100）
+     * @param keyword 登录账号、姓名或学号/工号关键字，可空
      * @return 统一返回体；成功时 code=200 且 data 为 {total, records}，records 为已软删记录列表
      */
     @SaCheckRole("admin")
     @GetMapping("/user/recycle/page")
     public Result<PageResult<SysUser>> recyclePage(@RequestParam(required = false) Integer pageNum,
                                                        @RequestParam(required = false) Integer pageSize,
+                                                       @RequestParam(required = false) String keyword,
                                                        HttpServletRequest request) {
         log.info("用户[{}] 请求[用户管理回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        return Result.success(sysUserService.recyclePage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
+        return Result.success(sysUserService.recyclePage(pageNum == null ? 1 : pageNum,
+                pageSize == null ? 10 : pageSize, keyword));
     }
 
     // 权限：仅超级管理员（admin 角色）可访问。

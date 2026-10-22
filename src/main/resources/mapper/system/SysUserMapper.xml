@@ -87,6 +87,9 @@
     <select id="findByUsername" resultType="SysUser">
         SELECT <include refid="userColumns"/> FROM sys_user WHERE username = #{username} AND deleted = 0
     </select>
+    <select id="findByUserNoActive" resultType="SysUser">
+        SELECT <include refid="userColumns"/> FROM sys_user WHERE user_no = #{userNo} AND deleted = 0 LIMIT 1
+    </select>
 
     <!-- 登录账号双通道（第 44 课）：学生用学号、教师用工号（都存 user_no），
          username 通道保留——admin 不变 + 兼容旧习惯。
@@ -100,6 +103,14 @@
 
     <select id="countByUsername" resultType="int">
         SELECT COUNT(*) FROM sys_user WHERE username = #{username}
+    </select>
+
+    <select id="findIdentityOwner" resultType="SysUser">
+        SELECT <include refid="userColumns"/> FROM sys_user
+        WHERE ((#{username} IS NOT NULL AND username = #{username})
+            OR (#{userNo} IS NOT NULL AND user_no = #{userNo}))
+        <if test="excludeId != null">AND id != #{excludeId}</if>
+        LIMIT 1 FOR SHARE
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
@@ -175,7 +186,9 @@
                (SELECT GROUP_CONCAT(r.role_name ORDER BY FIELD(r.role_code, 'dean', 'secretary', 'counselor') SEPARATOR '、')
                   FROM sys_user_role ur JOIN sys_role r ON r.id = ur.role_id
                  WHERE ur.user_id = u.id AND r.deleted = 0 AND r.status = 0
-                   AND r.role_code IN ('dean', 'secretary', 'counselor')) AS role_text
+                   AND r.role_code IN ('dean', 'secretary', 'counselor')) AS role_text,
+               (SELECT GROUP_CONCAT(c2.class_name ORDER BY c2.grade, c2.class_code SEPARATOR '、')
+                  FROM edu_class c2 WHERE c2.counselor_id = u.id AND c2.deleted = 0) AS class_names
         FROM sys_user u
         LEFT JOIN edu_college c ON c.id = u.college_id AND c.deleted = 0
     </sql>
@@ -283,11 +296,24 @@
 
     <!-- ===== 管理员回收站：已软删数据查看与恢复 ===== -->
     <select id="findRecycle" resultType="SysUser">
-        SELECT * FROM sys_user WHERE deleted = 1 ORDER BY id DESC LIMIT #{offset}, #{pageSize}
+        SELECT * FROM sys_user
+        WHERE deleted = 1
+        <if test="keyword != null and keyword != ''">
+            AND (username LIKE CONCAT('%', #{keyword}, '%')
+              OR real_name LIKE CONCAT('%', #{keyword}, '%')
+              OR user_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY id DESC LIMIT #{offset}, #{pageSize}
     </select>
 
     <select id="countRecycle" resultType="long">
-        SELECT COUNT(*) FROM sys_user WHERE deleted = 1
+        SELECT COUNT(*) FROM sys_user
+        WHERE deleted = 1
+        <if test="keyword != null and keyword != ''">
+            AND (username LIKE CONCAT('%', #{keyword}, '%')
+              OR real_name LIKE CONCAT('%', #{keyword}, '%')
+              OR user_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
     </select>
 
     <update id="restoreById">

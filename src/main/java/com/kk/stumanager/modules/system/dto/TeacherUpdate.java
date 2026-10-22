@@ -41,19 +41,28 @@ public class TeacherUpdate {
     @Size(max = 100, message = "邮箱长度不能超过 100 个字符")
     private String email;
 
+    /** 工号 */
     private String userNo;
+    /** 性别：0未知、1男、2女 */
     private Integer gender;
+    /** 出生日期 */
     private LocalDate birthDate;
+    /** 入职日期 */
     @Size(max = 18) private String idCard;
     @Size(max = 100) private String department;
     @Size(max = 50) private String jobTitle;
     private LocalDate hireDate;
+    /** 紧急联系电话 */
+    /** 联系地址 */
     @Size(max = 50) private String education;
     @Size(max = 100) private String specialty;
     @Size(max = 100) private String officeLocation;
-    @Size(max = 200) private String address;
+    @Size(max = 200)
+    private String address;
     @Size(max = 50) private String emergencyContact;
-    @Size(max = 20) private String emergencyPhone;
+    @Size(max = 20)
+    /** 紧急联系电话 */
+    private String emergencyPhone;
 
     /** 账号状态（可空）：0正常 1停用 */
     private Integer status;

@@ -83,7 +83,7 @@ class EduClassServiceTest {
         EduClassCreate d = dto("UT" + System.currentTimeMillis());
         eduClassService.create(d);
         BusinessException ex = assertThrows(BusinessException.class, () -> eduClassService.create(d));
-        assertThat(ex.getMessage()).contains("已存在");
+        assertThat(ex.getMessage()).contains(d.getClassCode(), d.getClassName(), "占用", "id=");
     }
 
     @Test

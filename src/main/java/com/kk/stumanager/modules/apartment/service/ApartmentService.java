@@ -11,6 +11,9 @@ import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
+import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
+import com.kk.stumanager.modules.apartment.entity.ApartmentRoom;
 
 import java.io.InputStream;
 import java.util.List;
@@ -21,9 +24,15 @@ public interface ApartmentService {
     Long createBuilding(ApartmentBuildingSave dto);
     void updateBuilding(Long id, ApartmentBuildingSave dto);
     void deleteBuilding(Long id);
+    PageResult<ApartmentBuilding> recycleBuildings(int pageNum, int pageSize);
+    void restoreBuilding(Long id);
+    void hardDeleteBuilding(Long id);
     Long createRoom(ApartmentRoomSave dto);
     void updateRoom(Long id, ApartmentRoomSave dto);
     void deleteRoom(Long id);
+    PageResult<ApartmentRoom> recycleRooms(int pageNum, int pageSize);
+    void restoreRoom(Long id);
+    void hardDeleteRoom(Long id);
     List<ApartmentStudentOptionVO> studentOptions(String keyword);
     void assign(Long bedId, ApartmentBedAssign dto);
     void unassign(Long bedId);

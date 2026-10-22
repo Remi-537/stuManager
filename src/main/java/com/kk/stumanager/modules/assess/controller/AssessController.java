@@ -445,6 +445,23 @@ public class AssessController {
         return Result.success();
     }
 
+    // 权限：仅 admin 可以彻底删除回收站测评方案。
+    /**
+     * 彻底删除回收站测评方案
+     *
+     * @param id 测评方案 ID
+     * @param request HTTP 请求，用于记录客户端地址
+     * @return 删除结果；方案及其测评记录会一并永久清除
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "测评方案", action = "彻底删除")
+    @DeleteMapping("/scheme/{id}/recycle/hard")
+    public Result<Void> hardDeleteRecycledScheme(@PathVariable Long id, HttpServletRequest request) {
+        assessService.hardDeleteRecycledScheme(id);
+        log.info("用户[{}]彻底删除回收站测评方案 id={}, IP={}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success();
+    }
+
 
     // 权限：仅超级管理员（admin 角色）可访问。
     /**

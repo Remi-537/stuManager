@@ -109,7 +109,7 @@ public class EduClassController {
     /**
      * 新增班级
      *
-     * @param dto 班级入参（JSON，字段详见 `EduClassCreate`）：classCode 编码（必填，2~20 位，全局唯一）；
+     * @param dto 班级入参（JSON，字段详见 `EduClassCreate`）：classCode 编码（必填，2~20 位，未删除记录内唯一，软删后可复用）；
      *            className 名称（必填，≤50 字）；grade 年级（必填，4~10 字符，如 2024）；
      *            collegeId 学院 ID（必填）；majorId 专业 ID（必填，必须属于该学院）；
      *            counselorId 辅导员用户 ID（可空）；sort 排序（可空，默认 0）；status 状态（0正常 1停用，默认 0）
@@ -143,7 +143,13 @@ public class EduClassController {
         return Result.success();
     }
 
-    /** 解除班级当前绑定的辅导员。 */
+    /**
+     * 解除班级辅导员绑定
+     *
+     * @param id 班级 ID
+     * @param request HTTP 请求，用于记录客户端地址
+     * @return 操作成功时 data 为空；班级不存在时返回 404
+     */
     @SaCheckPermission("system:class:update")
     @OperationLog(module = "班级管理", action = "解除辅导员")
     @PutMapping("/{id}/counselor/unbind")
@@ -322,7 +328,7 @@ public class EduClassController {
      * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
      *
      * @param id 记录 ID（路径参数，必填，须为已软删记录）
-     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404；编码已被未删除记录占用时 code=400，msg 含占用者名称及 ID
      */
     @SaCheckRole("admin")
     @OperationLog(module = "班级管理", action = "回收站恢复")

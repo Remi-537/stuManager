@@ -13,17 +13,22 @@ import lombok.Data;
 public class AssessImportStudent {
 
     /** 学生档案 ID（stu_student.id） */
+    /** 记录ID */
     private Long id;
 
     /** 学号（sys_user.username，导入表的匹配键） */
+    /** 学号 */
     private String studentNo;
 
     /** 登录账号 ID（数据范围复核 + 发通知用） */
+    /** 业务字段：userId */
     private Long userId;
 
     /** 所在班级 ID（数据范围复核用；未分班为 null） */
+    /** 业务字段：classId */
     private Long classId;
 
     /** 班级所属学院 ID（第 43 课：学院一致性校验用——学生学院须等于方案学院；未分班为 null） */
+    /** 业务字段：collegeId */
     private Long collegeId;
 }

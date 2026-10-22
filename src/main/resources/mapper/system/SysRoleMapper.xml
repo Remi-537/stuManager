@@ -19,7 +19,17 @@
     </select>
 
     <select id="countByCode" resultType="int">
-        SELECT COUNT(*) FROM sys_role WHERE role_code = #{roleCode}
+        SELECT COUNT(*) FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0
+    </select>
+
+    <select id="findActiveByCode" resultType="SysRole">
+        SELECT id, role_code, role_name, sort, status, deleted, remark, create_time
+        FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0
+    </select>
+
+    <select id="findActiveByCodeForShare" resultType="SysRole">
+        SELECT id, role_code, role_name, sort, status, deleted, remark, create_time
+        FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0 FOR SHARE
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

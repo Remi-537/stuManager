@@ -152,7 +152,7 @@ class EduMajorServiceTest {
         assertBiz(() -> eduMajorService.create(majorDto("SE", "冒名专业", 1L)),
                 ErrorCode.BAD_REQUEST);
 
-        // 同一新码插两次：第二次被 findByCode 查重拦截（查重含软删行，防同码混淆）
+        // 同一新码插两次：第二次被未删除编码查重拦截
         String code = "UTM" + System.currentTimeMillis() + seq();
         eduMajorService.create(majorDto(code, "测试专业", 1L));
         assertBiz(() -> eduMajorService.create(majorDto(code, "测试专业二号", 1L)),

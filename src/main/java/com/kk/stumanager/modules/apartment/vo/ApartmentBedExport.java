@@ -3,7 +3,11 @@ package com.kk.stumanager.modules.apartment.vo;
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
-/** 公寓床位导出行，列顺序与用户提供的模板一致。 */
+/**
+ * 公寓床位导出 Excel 行模型，列顺序与导入模板一致。
+ *
+ * @ignore
+ */
 @Data
 public class ApartmentBedExport {
     @ExcelProperty(value = "学工号", index = 0)

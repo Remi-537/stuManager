@@ -14,12 +14,15 @@ import lombok.Data;
 public class PartyStageVO {
 
     /** 阶段码：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备党员教育考察转正 6正式党员 */
+    /** 业务字段：code */
     private Integer code;
 
     /** 阶段文案（PartyStage.getText()） */
+    /** 业务字段：text */
     private String text;
 
     /** 是否为可选的"起始阶段"（1~5 可建档补录；6 正式党员是终态，只能由流程推进到达） */
+    /** 业务字段：selectable */
     private Boolean selectable;
 
     public static PartyStageVO from(PartyStage stage) {

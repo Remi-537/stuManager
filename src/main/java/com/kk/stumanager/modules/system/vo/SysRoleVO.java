@@ -15,18 +15,25 @@ import java.time.LocalDateTime;
 public class SysRoleVO {
 
     /** 主键 ID */
+    /** 记录ID */
     private Long id;
     /** 角色编码：admin管理员/dean院长/secretary学工书记/counselor辅导员/student_admin学生管理员/student学生 */
+    /** 业务字段：roleCode */
     private String roleCode;
     /** 角色名称 */
+    /** 业务字段：roleName */
     private String roleName;
     /** 显示排序（列表按此升序） */
+    /** 显示顺序 */
     private Integer sort;
     /** 状态：0正常 1停用 */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
     /** 备注（可空） */
+    /** 备注 */
     private String remark;
     /** 创建时间（格式 yyyy-MM-dd HH:mm:ss） */
+    /** 业务字段：createTime */
     private LocalDateTime createTime;
 
     /**

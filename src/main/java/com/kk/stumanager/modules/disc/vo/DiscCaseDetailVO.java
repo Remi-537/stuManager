@@ -20,14 +20,18 @@ import java.util.List;
 public class DiscCaseDetailVO extends DiscCaseVO {
 
     /** 处分决定日期（取最新决定；无决定时为 null） */
+    /** 业务字段：decisionDate */
     private LocalDate decisionDate;
 
     /** 处分期限（月）（取最新决定；开除学籍无期限=NULL） */
+    /** 业务字段：validPeriod */
     private Integer validPeriod;
 
     /** 该事件的全部申诉记录（最新在前）；无申诉时为空数组 */
+    /** 业务字段：appeals */
     private List<DiscAppealVO> appeals;
 
     /** 该事件的全部解除申请记录（最新在前）；无申请时为空数组 */
+    /** 业务字段：removes */
     private List<DiscRemoveVO> removes;
 }

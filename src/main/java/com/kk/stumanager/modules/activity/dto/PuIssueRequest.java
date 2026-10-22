@@ -16,11 +16,13 @@ import java.util.List;
 public class PuIssueRequest {
 
     /** 要发放的报名记录 ID 列表（必填，非空；接口上限 500 条防超大请求） */
+    /** 业务字段：signupIds */
     @NotEmpty(message = "请选择要发放的成员")
     @Size(max = 500, message = "单次最多发放 500 人，请分批操作")
     private List<Long> signupIds;
 
     /** 发放备注（可空，≤255 字，写入流水留痕） */
+    /** 备注 */
     @Size(max = 255, message = "发放备注最长 255 字")
     private String remark;
 }

@@ -89,19 +89,21 @@ public class EduClassImportListener extends AnalysisEventListener<EduClassImport
 
         // ③ dry-run 校验模式：解析两个编码 + 一致性校验，不建档
         if (dryRun) {
-            EduCollege college = eduCollegeMapper.findByCode(row.getCollegeCode().trim());
+            EduCollege college = eduCollegeMapper.findActiveByCode(row.getCollegeCode().trim());
             if (college == null || college.getDeleted() == 1) {
                 fail(excelRowNum, row, "学院不存在: " + row.getCollegeCode().trim());
                 return;
             }
-            EduMajor major = eduMajorMapper.findByCode(row.getMajorCode().trim());
+            EduMajor major = eduMajorMapper.findActiveByCode(row.getMajorCode().trim());
             if (major == null || major.getDeleted() == 1) {
                 fail(excelRowNum, row, "专业不存在: " + row.getMajorCode().trim());
                 return;
             }
             // 班级编码查重（整改 #12：dry-run 与正式导入同一套规则——已存在的编码必须出现在校验报告里）
-            if (eduClassMapper.findByCode(code) != null) {
-                fail(excelRowNum, row, "班级编码已存在: " + code);
+            var conflict = eduClassMapper.findActiveByCode(code);
+            if (conflict != null) {
+                fail(excelRowNum, row, "编码 " + code + " 已被班级「" + conflict.getClassName()
+                        + "」(id=" + conflict.getId() + ")占用，请更换编码");
                 return;
             }
             // ★一致性：专业必须属于所选学院（Long 比较值必须用 equals，不能用 ==）

@@ -12,12 +12,15 @@ import lombok.Data;
 public class OrgUnitQuery {
 
     /** 名称/编号模糊匹配（可空，不传不参与过滤） */
+    /** 业务字段：keyword */
     private String keyword;
 
     /** 类型筛选（可空，1社团 2学生会） */
+    /** 业务字段：unitType */
     private Integer unitType;
 
     /** 状态筛选（可空，1正常 2已解散） */
+    /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
     /**
@@ -25,5 +28,6 @@ public class OrgUnitQuery {
      *
      * @ignore
      */
+    /** 业务字段：collegeId */
     private Long collegeId;
 }

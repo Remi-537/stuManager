@@ -27,3 +27,13 @@ export function fetchMyMessages(
     signal: options?.signal,
   })
 }
+
+/** 标记单条消息为已读：PUT /system/message/{id}/read。只能标本人消息，非本人 403。 */
+export function markMessageRead(id: number): Promise<null> {
+  return http.put<null>(`/system/message/${id}/read`)
+}
+
+/** 标记全部消息为已读：PUT /system/message/read-all。无未读时也返回成功。 */
+export function markAllMessagesRead(): Promise<null> {
+  return http.put<null>('/system/message/read-all')
+}
