@@ -100,7 +100,7 @@ export interface PartyDevelopDetailVO {
 export interface PartyStageVO {
   code: number
   text: string
-  /** false = 正式党员（终态，不能作为建档起始阶段） */
+  /** true = 可作为建档起始阶段（1~6；6 表示直接补录为正式党员） */
   selectable: boolean
 }
 
@@ -115,6 +115,8 @@ export interface PartyProfileQuery {
   currentStageStatus?: number
   filterCollegeId?: number
   filterClassId?: number
+  /** 党支部名称（精确匹配；空 = 全部） */
+  branchName?: string
   pageNum?: number
   pageSize?: number
 }
@@ -209,7 +211,7 @@ export function applyParty(data: { imageUrl: string; title?: string }): Promise<
   return http.post<number>('/party/apply', { data })
 }
 
-/** 上传发展材料：POST /party/material（需 party:material:add）。仅当前阶段、每步≤9张、同图去重。 */
+/** 上传发展材料：POST /party/material（需 party:material:add）。可补传当前及以前阶段，每步≤9张、同图去重。 */
 export function addPartyMaterial(data: {
   profileId: number
   stepId: number

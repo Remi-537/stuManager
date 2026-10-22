@@ -65,4 +65,17 @@ public class StuStudentImport {
     /** 学籍状态：在读/休学/退学/毕业/入伍保留学籍；可空，默认在读 */
     @ExcelProperty(value = "学籍状态", index = 10)
     private String statusText;
+
+    /**
+     * 学院编码：建议填写，与班级编码配合做三级一致性校验。
+     *
+     * <p>放在末尾而不是插在班级编码后，是为了兼容旧模板：旧文件的列顺序不变，
+     * 新模板只是多了两列；旧模板导入时这两列为空，仍按班级编码解析。</p>
+     */
+    @ExcelProperty(value = "学院编码", index = 11)
+    private String collegeCode;
+
+    /** 专业编码：建议填写，与学院/班级编码配合校验。 */
+    @ExcelProperty(value = "专业编码", index = 12)
+    private String majorCode;
 }

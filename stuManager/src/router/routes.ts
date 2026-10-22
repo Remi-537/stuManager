@@ -77,7 +77,9 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'message' ||
       item.key === 'activity' ||
       item.key === 'my-activity' ||
-      item.key === 'org'
+      item.key === 'org' ||
+      item.key === 'my-org' ||
+      item.key === 'sys-org-import'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
@@ -270,11 +272,11 @@ export const routes: RouteRecordRaw[] = [
         name: 'party',
         component: () => import('@/views/PartyMemberManageView.vue'),
         meta: {
-          title: '党员管理',
+          title: '党支部管理',
           perm: 'party:profile:list',
           module: 'M9',
           navKey: 'party-member',
-          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '党员管理' }],
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '党支部管理' }],
         },
       },
       {
@@ -370,6 +372,23 @@ export const routes: RouteRecordRaw[] = [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
             { label: '班级管理' },
+          ],
+        },
+      },
+      {
+        // 三合一组织架构导入：学院 / 专业 / 班级
+        path: 'org-import',
+        name: 'org-import',
+        component: () => import('@/views/student/OrgImportView.vue'),
+        meta: {
+          title: '组织架构导入',
+          perm: 'system:college:add',
+          module: 'M3',
+          navKey: 'sys-org-import',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '组织架构导入' },
           ],
         },
       },

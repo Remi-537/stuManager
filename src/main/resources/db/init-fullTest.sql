@@ -511,6 +511,7 @@ CREATE TABLE IF NOT EXISTS party_profile (
                                              id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
                                              student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id，唯一）',
                                              profile_type TINYINT      NOT NULL DEFAULT 1      COMMENT '档案类型：1入党流程（第 58 课起唯一；2预备党员为存量废弃值）',
+                                             current_stage TINYINT     DEFAULT NULL            COMMENT '教师档案起始/当前阶段（1~6；学生走 party_process）',
                                              branch_name  VARCHAR(100) DEFAULT NULL            COMMENT '所在支部，如 计算机学院学生第一党支部',
     join_date    DATE         DEFAULT NULL            COMMENT '入团/入党日期',
     remark       VARCHAR(500) DEFAULT NULL            COMMENT '备注',
@@ -2825,3 +2826,47 @@ UNION ALL SELECT '菜单最大id', MAX(id) FROM sys_menu
 UNION ALL SELECT '角色数', COUNT(*) FROM sys_role WHERE deleted = 0
 UNION ALL SELECT 'admin账号数', COUNT(*) FROM sys_user WHERE username = 'admin' AND deleted = 0
 UNION ALL SELECT 'admin已授菜单数', COUNT(*) FROM sys_role_menu rm JOIN sys_role r ON r.id = rm.role_id WHERE r.role_code = 'admin';
+
+-- ===== 入党发展步骤字典补齐（第 49 课 38 步）=====
+-- 旧版 init-fullTest 只建了 party_dev_step 表、漏了字典数据，导致：
+-- 主流程五个阶段仍在（阶段来自 PartyStage 枚举），但每个阶段下没有步骤/材料清单。
+-- 与 init-full.sql / 代码实体保持一致：不含 only_league 列（当前实体未落该字段）。
+INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, time_hint) VALUES
+(101, 1, '入党申请书', 1, 1, NULL),
+(102, 1, '谈话', 2, 1, '递交入党申请书后一个月内完成谈话'),
+(103, 1, '入党申请人公示', 3, 1, NULL),
+(111, 2, '双推会（党员推荐+群众推优）', 2, 1, NULL),
+(112, 2, '群众推优报告单', 3, 1, NULL),
+(113, 2, '拟吸收入党积极分子公示', 4, 1, NULL),
+(114, 2, '支委会研究确定入党积极分子', 5, 1, '支委会召开时间即确定积极分子时间'),
+(115, 2, '积极分子备案报告', 6, 1, NULL),
+(116, 2, '积极分子备案批复', 7, 1, NULL),
+(117, 2, '指定培养联系人', 8, 1, NULL),
+(118, 2, '入党积极分子的培养考察', 9, 1, '含参加基层党校培训等；培养考察满1年后方可确定发展对象'),
+(120, 3, '发展对象座谈会', 1, 1, NULL),
+(121, 3, '支委会讨论确定发展对象', 2, 1, NULL),
+(122, 3, '发展对象备案', 3, 1, NULL),
+(123, 3, '发展对象党委批复', 4, 1, '批复时间即确定发展对象时间'),
+(124, 3, '确定入党介绍人', 5, 1, NULL),
+(125, 3, '写自传', 6, 1, '确定发展对象之后、政审之前'),
+(126, 3, '函调政审', 7, 1, NULL),
+(127, 3, '发展对象公示', 8, 1, NULL),
+(128, 3, '政审综合报告', 9, 1, NULL),
+(129, 3, '集中培训', 10, 1, NULL),
+(130, 4, '支委会审查', 1, 1, NULL),
+(131, 4, '拟吸收预备党员的公示', 2, 1, NULL),
+(132, 4, '公示结果报告单', 3, 1, NULL),
+(133, 4, '预备预审请示', 4, 1, NULL),
+(134, 4, '预备预审意见', 5, 1, NULL),
+(135, 4, '写入党志愿书', 6, 1, NULL),
+(136, 4, '吸收预备党员支部党员大会', 7, 1, NULL),
+(137, 4, '宣誓', 8, 1, NULL),
+(140, 5, '预备期', 1, 0, '预备期一年，期满方可申请转正'),
+(141, 5, '延长预备期', 2, 0, '可选：发生延长情况时上传决议材料'),
+(142, 5, '继续教育考察', 3, 0, '有继续考察安排时上传'),
+(143, 5, '转正申请书', 4, 1, NULL),
+(144, 5, '政审考察期内预备党员的情况', 5, 1, NULL),
+(145, 5, '支委会提前讨论党员转正情况', 6, 1, NULL),
+(146, 5, '转正公示', 7, 1, NULL),
+(147, 5, '预备党员转正支部党员大会', 8, 1, NULL),
+(148, 5, '党委审批', 9, 1, '批复日期即转正为正式党员日期');

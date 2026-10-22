@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -11,6 +12,7 @@ import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
@@ -44,9 +46,12 @@ import com.kk.stumanager.modules.student.entity.StuStudent;
 public class StuStudentController {
 
     private final StuStudentService stuStudentService;
+    private final ImportReferenceService importReferenceService;
 
-    public StuStudentController(StuStudentService stuStudentService) {
+    public StuStudentController(StuStudentService stuStudentService,
+                                ImportReferenceService importReferenceService) {
         this.stuStudentService = stuStudentService;
+        this.importReferenceService = importReferenceService;
     }
 
     // 权限：需登录且拥有 system:student:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
@@ -233,7 +238,7 @@ public class StuStudentController {
         sample.setStudentNo("20240001");
         sample.setName("张三");
         sample.setGender("男");
-        sample.setClassCode("SE2401");
+        sample.setClassCode("02532401");
         sample.setEnrollYear("2024");
         sample.setPhone("13800000000");
         sample.setIdCard("370102200601011234");
@@ -241,11 +246,10 @@ public class StuStudentController {
         sample.setDormBuilding("1号楼");
         sample.setDormRoom("302");
         sample.setStatusText("在读");
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setCharacterEncoding("utf-8");
-        String fileName = URLEncoder.encode("学生导入模板.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
-        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
-        EasyExcel.write(response.getOutputStream(), StuStudentImport.class).sheet("学生导入").doWrite(List.of(sample));
+        sample.setCollegeCode("GSIT");
+        sample.setMajorCode("310203");
+        ExcelTemplateUtils.writeSingleSheet(response, "学生导入模板.xlsx", "学生导入",
+                StuStudentImport.class, List.of(sample), importReferenceService.list());
     }
 
     // 权限：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。

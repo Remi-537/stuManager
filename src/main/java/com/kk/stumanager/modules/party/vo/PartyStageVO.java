@@ -21,7 +21,7 @@ public class PartyStageVO {
     /** 业务字段：text */
     private String text;
 
-    /** 是否为可选的"起始阶段"（1~5 可建档补录；6 正式党员是终态，只能由流程推进到达） */
+    /** 是否为可选的"起始阶段"：1~6 均可建档补录；6 表示直接补录为正式党员（终态，不生成流程行） */
     /** 业务字段：selectable */
     private Boolean selectable;
 
@@ -29,7 +29,9 @@ public class PartyStageVO {
         PartyStageVO vo = new PartyStageVO();
         vo.setCode(stage.getCode());
         vo.setText(stage.getText());
-        vo.setSelectable(stage != PartyStage.FULL_MEMBER);
+        // 第 59 课：建档案允许直接补录到终态「正式党员」；后端 createProfile 对 stage=6
+        // 只落档案、不开流程行，列表/详情按"无停留行 = 正式党员"推导，不会产生半成品流程。
+        vo.setSelectable(true);
         return vo;
     }
 }

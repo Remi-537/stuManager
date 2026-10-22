@@ -32,7 +32,9 @@ import com.kk.stumanager.modules.party.vo.PartyMaterialVO;
 import com.kk.stumanager.modules.party.vo.PartyProfileVO;
 import com.kk.stumanager.modules.party.vo.PartyStepDictVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
+import com.kk.stumanager.modules.student.entity.EduCollege;
 import com.kk.stumanager.modules.student.service.EduClassService;
+import com.kk.stumanager.modules.student.service.EduCollegeService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.system.entity.SysUser;
@@ -96,6 +98,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     private final PartyDevMaterialMapper partyDevMaterialMapper;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
+    private final EduCollegeService eduCollegeService;
     private final SysUserService sysUserService;
     private final SysMenuService sysMenuService;
     private final SysMessageService sysMessageService;
@@ -107,6 +110,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
                             PartyDevMaterialMapper partyDevMaterialMapper,
                             StuStudentService stuStudentService,
                             EduClassService eduClassService,
+                            EduCollegeService eduCollegeService,
                             SysUserService sysUserService,
                             SysMenuService sysMenuService,
                             SysMessageService sysMessageService,
@@ -117,6 +121,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         this.partyDevMaterialMapper = partyDevMaterialMapper;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
+        this.eduCollegeService = eduCollegeService;
         this.sysUserService = sysUserService;
         this.sysMenuService = sysMenuService;
         this.sysMessageService = sysMessageService;
@@ -191,6 +196,14 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         }
 
         profile.setProfileType(profileType);
+        // 教师没有 student_id，无法走 party_process；起始阶段直接落在档案上。
+        // 学生仍以 party_process 为唯一事实源，档案上的 current_stage 保持 null。
+        if (personType == 1 && profileType == PartyProfileType.MEMBER.getCode()) {
+            int teacherStage = dto.getCurrentStage() == null
+                    ? PartyStage.APPLICANT.getCode() : dto.getCurrentStage();
+            PartyStage.of(teacherStage);   // 非法阶段码防御
+            profile.setCurrentStage(teacherStage);
+        }
         profile.setBranchName(dto.getBranchName());
         profile.setJoinDate(dto.getJoinDate());
         profile.setRemark(dto.getRemark());
@@ -447,31 +460,50 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
     /** 组装发展详情：五阶段全量矩阵 + 推导身份 + 停留阶段状态（教师/学生两端共用一个装配口） */
     private PartyDevelopDetailVO buildDevelopDetail(PartyProfile profile) {
-        StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
-        if (student == null) {
+        StuStudent student = profile.getStudentId() == null
+                ? null : stuStudentService.findByIdAny(profile.getStudentId());
+        if (profile.getStudentId() != null && student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profile.getId());
+        }
+        SysUser teacher = student == null ? sysUserService.findById(profile.getUserId()) : null;
+        if (student == null && teacher == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profile.getId());
         }
         PartyDevelopDetailVO vo = new PartyDevelopDetailVO();
         vo.setProfileId(profile.getId());
-        vo.setStudentName(student.getName());
-        vo.setStudentNo(userNoOf(student.getUserId()));
-        vo.setCollegeName(collegeNameOf(student.getClassId()));
+        vo.setStudentName(student != null ? student.getName() : teacher.getRealName());
+        vo.setStudentNo(student != null ? userNoOf(student.getUserId()) : teacher.getUserNo());
+        vo.setCollegeName(student != null
+                ? collegeNameOf(student.getClassId()) : collegeNameOfCollege(teacher.getCollegeId()));
 
         List<PartyDevStep> steps = partyDevStepMapper.findAllNotDeleted();
-        List<PartyProcess> rows = partyProcessMapper.findByStudent(profile.getStudentId());
+        List<PartyProcess> rows = student == null ? List.of() : partyProcessMapper.findByStudent(student.getId());
         PartyProcess current = latestActiveRow(rows);
-        PartyDerivedIdentity identity = deriveIdentity(rows, current);
+        PartyDerivedIdentity identity;
+        if (student == null) {
+            // 教师档案没有 party_process：阶段来自 party_profile.current_stage。
+            int teacherStage = profile.getCurrentStage() == null
+                    ? PartyStage.FULL_MEMBER.getCode() : profile.getCurrentStage();
+            identity = PartyDerivedIdentity.fromStage(teacherStage);
+            vo.setCurrentStage(teacherStage);
+            vo.setCurrentStageText(PartyStage.textOf(teacherStage));
+            if (teacherStage < PartyStage.FULL_MEMBER.getCode()) {
+                vo.setCurrentStageStatus(PartyStageStatus.IN_PROGRESS.getCode());
+            }
+        } else {
+            identity = deriveIdentity(rows, current);
+            if (current != null) {
+                vo.setCurrentStage(current.getStage());
+                vo.setCurrentStageText(PartyStage.textOf(current.getStage()));
+                vo.setCurrentStageStatus(current.getStageStatus());
+            } else if (!rows.isEmpty()) {
+                // 全部推进完成（或存量终态行已不可见）：当前阶段收口在 6=正式党员，无停留行故状态 null
+                vo.setCurrentStage(PartyStage.FULL_MEMBER.getCode());
+                vo.setCurrentStageText(PartyStage.FULL_MEMBER.getText());
+            }
+        }
         vo.setDerivedIdentityText(identity.getText());
         vo.setFinished(identity == PartyDerivedIdentity.FULL_MEMBER);
-        if (current != null) {
-            vo.setCurrentStage(current.getStage());
-            vo.setCurrentStageText(PartyStage.textOf(current.getStage()));
-            vo.setCurrentStageStatus(current.getStageStatus());
-        } else if (!rows.isEmpty()) {
-            // 全部推进完成（或存量终态行已不可见）：当前阶段收口在 6=正式党员，无停留行故状态 null
-            vo.setCurrentStage(PartyStage.FULL_MEMBER.getCode());
-            vo.setCurrentStageText(PartyStage.FULL_MEMBER.getText());
-        }
 
         // 材料按步骤归组（未到阶段的"历史纠正"材料照常带出）
         Map<Integer, List<PartyMaterialVO>> matsByStep = partyDevMaterialMapper
@@ -486,8 +518,17 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             PartyDevelopStageVO stageVO = new PartyDevelopStageVO();
             stageVO.setStage(stage);
             stageVO.setStageText(PartyStage.textOf(stage));
-            stageVO.setStatus(rows.stream().filter(r -> r.getStage() == stageNo)
-                    .map(PartyProcess::getStageStatus).reduce((a, b) -> b).orElse(null));
+            Integer stageStatus = rows.stream().filter(r -> r.getStage() == stageNo)
+                    .map(PartyProcess::getStageStatus).reduce((a, b) -> b).orElse(null);
+            // 教师没有流程行：当前阶段之前=已通过，当前阶段=进行中；终态则五个阶段全部=已通过
+            if (student == null && vo.getCurrentStage() != null) {
+                if (vo.isFinished() || stageNo < vo.getCurrentStage()) {
+                    stageStatus = PartyStageStatus.ADVANCED.getCode();
+                } else if (stageNo == vo.getCurrentStage()) {
+                    stageStatus = PartyStageStatus.IN_PROGRESS.getCode();
+                }
+            }
+            stageVO.setStatus(stageStatus);
             List<PartyDevelopStepVO> stepVOs = new ArrayList<>();
             for (PartyDevStep step : steps) {
                 if (step.getStage() != stageNo) {
@@ -629,11 +670,14 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         Long userId = StpUtil.getLoginIdAsLong();
         PartyDevStep step = requireStep(dto.getStepId());
         PartyProfile profile = requireDevelopProfile(dto.getProfileId(), userId);
-        StuStudent student = requireStudentOf(profile);
+        StuStudent student = profile.getStudentId() == null ? null : requireStudentOf(profile);
         boolean teacher = isTeacherActor(userId);
 
-        if (!teacher) {
-            // 学生：只能传本人档案、只能传当前停留阶段（待审阶段材料已被教师接手，禁止追加）
+        if (profile.getStudentId() == null) {
+            // 教师本人档案：按 current_stage 开放当前阶段及以前的历史补传
+            assertTeacherStageAllowed(profile, step.getStage(), "当前阶段不包含该步骤，不能上传");
+        } else if (!teacher) {
+            // 学生：可补传当前阶段及以前（中间/终态补录），不能传未来阶段；当前阶段待审时冻结当前阶段
             PartyProcess current = partyProcessMapper.findCurrentByStudent(student.getId());
             assertStudentStageAllowed(current, step.getStage(), "当前阶段不包含该步骤，不能上传");
         }
@@ -672,7 +716,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         }
         PartyDevMaterial material = requireActiveMaterial(id);
         PartyProfile profile = requireDevelopProfile(material.getProfileId(), userId);
-        StuStudent student = requireStudentOf(profile);
+        StuStudent student = profile.getStudentId() == null ? null : requireStudentOf(profile);
         boolean teacher = isTeacherActor(userId);
 
         String imageUrl = null;
@@ -683,9 +727,11 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该图片已上传，请勿重复");
             }
         }
-        if (!teacher) {
-            // 学生改材料：限当前停留阶段；已过审先锁（比"整阶段已提交"更具体，报错要指到材料上）；
-            // 再过阶段闸（本阶段已提交待审时，整阶段冻结）
+        if (profile.getStudentId() == null) {
+            PartyDevStep step = requireStep(material.getStepId());
+            assertTeacherStageAllowed(profile, step.getStage(), "当前阶段不包含该步骤，不能修改");
+        } else if (!teacher) {
+            // 学生改材料：限当前及以前阶段；已过审先锁（比"整阶段已提交"更具体，报错要指到材料上）
             PartyDevStep step = requireStep(material.getStepId());
             if (Integer.valueOf(MaterialAuditStatus.PASSED.getCode()).equals(material.getAuditStatus())) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "已通过审核的材料不能修改，请联系老师");
@@ -709,9 +755,12 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         Long userId = StpUtil.getLoginIdAsLong();
         PartyDevMaterial material = requireActiveMaterial(id);
         PartyProfile profile = requireDevelopProfile(material.getProfileId(), userId);
-        StuStudent student = requireStudentOf(profile);
+        StuStudent student = profile.getStudentId() == null ? null : requireStudentOf(profile);
 
-        if (!isTeacherActor(userId)) {
+        if (profile.getStudentId() == null) {
+            PartyDevStep step = requireStep(material.getStepId());
+            assertTeacherStageAllowed(profile, step.getStage(), "当前阶段不包含该步骤，不能删除");
+        } else if (!isTeacherActor(userId)) {
             // 同编辑口径：已过审材料先锁，再过阶段/提交态闸
             PartyDevStep step = requireStep(material.getStepId());
             if (Integer.valueOf(MaterialAuditStatus.PASSED.getCode()).equals(material.getAuditStatus())) {
@@ -736,7 +785,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         }
         PartyDevMaterial material = requireActiveMaterial(id);
         PartyProfile profile = requireDevelopProfile(material.getProfileId(), userId);
-        StuStudent student = requireStudentOf(profile);
+        StuStudent student = profile.getStudentId() == null ? null : requireStudentOf(profile);
 
         int auditStatus = dto.getPass() ? MaterialAuditStatus.PASSED.getCode() : MaterialAuditStatus.REJECTED.getCode();
         // H-07 版本 CAS：以"读到的 image_url"为期望值——教师审读期间学生换图则 0 行，直接 400，
@@ -751,9 +800,10 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             // 【打回联动】M-08：按停留行 id 做单行 CAS（1待审→0进行中），不再按 (student_id,stage) 批量改。
             // 命中才发通知；0 行 = 阶段已被推进/不在待审态（教师改历史阶段材料也算），此时"材料打回"
             // 与"阶段推进"已经错位——不发通知，杜绝"材料已打回但阶段已推进"的矛盾话术。
+            // 教师本人档案没有 party_process，只有材料审核，不做阶段回退/站内信。
             PartyDevStep step = partyDevStepMapper.findByIdAny(material.getStepId());
             boolean reverted = false;
-            if (step != null) {
+            if (student != null && step != null) {
                 PartyProcess stay = partyProcessMapper.findCurrentByStudent(student.getId());
                 if (stay != null && step.getStage().equals(stay.getStage())) {
                     reverted = partyProcessMapper.revertToInProgress(stay.getId()) > 0;
@@ -795,6 +845,12 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             vo.setPersonTypeText(vo.getPersonType() != null && vo.getPersonType() == 1 ? "教师" : "学生");
             if (vo.getCurrentStage() != null) {
                 vo.setCurrentStageText(PartyStage.textOf(vo.getCurrentStage()));
+                // 教师档案没有 party_process，不存在"已提交待审"状态；补录阶段 1~5
+                // 统一按"进行中"显示，避免前端把 null 翻译成"未到"。
+                if (vo.getPersonType() != null && vo.getPersonType() == 1
+                        && vo.getCurrentStage() < PartyStage.FULL_MEMBER.getCode()) {
+                    vo.setCurrentStageStatus(PartyStageStatus.IN_PROGRESS.getCode());
+                }
             }
         });
         decorateVos(records);
@@ -840,6 +896,11 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
                 List<PartyProcess> rows = vo.getStudentId() == null ? List.of()
                         : rowsByStudent.getOrDefault(vo.getStudentId(), List.of());
                 identity = deriveIdentity(rows, latestActiveRow(rows));
+                // 教师档案没有流程行，身份由档案上的 current_stage 推导；不能落入
+                // deriveIdentity(空行)=正式党员的兜底。
+                if (vo.getStudentId() == null && vo.getCurrentStage() != null) {
+                    identity = PartyDerivedIdentity.fromStage(vo.getCurrentStage());
+                }
             }
             vo.setDerivedIdentity(identity.getCode());
             vo.setDerivedIdentityText(identity.getText());
@@ -931,23 +992,35 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     private PartyProfile requireDevelopProfile(Long profileId, Long operatorUserId) {
         PartyProfile profile = profileId == null ? null : partyProfileMapper.findByIdAny(profileId);
         if (profile == null || profile.getDeleted() == 1
-                || !Integer.valueOf(PartyProfileType.MEMBER.getCode()).equals(profile.getProfileType())
-                || profile.getStudentId() == null) {
+                || !Integer.valueOf(PartyProfileType.MEMBER.getCode()).equals(profile.getProfileType())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
+        }
+        boolean teacherProfile = profile.getStudentId() == null;
+        if (teacherProfile && (!Integer.valueOf(1).equals(profile.getPersonType()) || profile.getUserId() == null)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
         }
         if (isTeacherActor(operatorUserId)) {
             if (!isAdminNow(operatorUserId)) {
-                StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
-                if (student == null) {
-                    throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
-                }
                 try {
-                    assertStudentInScope(operatorUserId, student.getClassId());
+                    if (teacherProfile) {
+                        // 教师档案按账号学院收口：dean/书记本院；辅导员不在教师档案范围
+                        assertCollegeInScope(operatorUserId, profile.getUserId());
+                    } else {
+                        StuStudent student = stuStudentService.findByIdAny(profile.getStudentId());
+                        if (student == null) {
+                            throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
+                        }
+                        assertStudentInScope(operatorUserId, student.getClassId());
+                    }
                 } catch (BusinessException e) {
                     throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
                 }
             }
         } else {
+            // 学生只能看本人学生档案，不能借 ID 探测教师档案
+            if (teacherProfile) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
+            }
             StuStudent mine = stuStudentService.findByUserId(operatorUserId);
             if (mine == null || !mine.getId().equals(profile.getStudentId())) {
                 throw new BusinessException(ErrorCode.NOT_FOUND, "党团档案不存在: id=" + profileId);
@@ -982,13 +1055,30 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return step;
     }
 
-    /** 学生侧阶段闸：材料步骤必须落在本人当前停留阶段，否则 400（403 都不给，避免阶段信息探测） */
+    /**
+     * 材料步骤闸：允许补传"当前阶段及以前"的步骤，禁止上传未来阶段；
+     * 当前阶段已提交待审时只冻结当前阶段，历史阶段补充材料仍可上传。
+     * current=null 表示学生已到终态（无停留行），此时 1~5 阶段全部开放补传。
+     */
     private void assertStudentStageAllowed(PartyProcess current, Integer stepStage, String message) {
-        if (current == null || stepStage == null || !current.getStage().equals(stepStage)) {
+        if (stepStage == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, message);
         }
-        if (PartyStageStatus.of(current.getStageStatus()) == PartyStageStatus.SUBMITTED) {
+        if (current != null && stepStage > current.getStage()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, message);
+        }
+        if (current != null && stepStage.equals(current.getStage())
+                && PartyStageStatus.of(current.getStageStatus()) == PartyStageStatus.SUBMITTED) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前阶段已提交待审，如需修改请联系老师");
+        }
+    }
+
+    /** 教师档案阶段闸：只能补传当前阶段及以前，不能提前上传未来阶段 */
+    private void assertTeacherStageAllowed(PartyProfile profile, Integer stepStage, String message) {
+        int limit = profile.getCurrentStage() == null
+                ? PartyStage.FULL_MEMBER.getCode() : profile.getCurrentStage();
+        if (stepStage == null || stepStage > limit) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, message);
         }
     }
 
@@ -1067,6 +1157,17 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         try {
             EduClassVO clazz = eduClassService.findById(classId);
             return clazz == null ? null : clazz.getCollegeName();
+        } catch (BusinessException e) {
+            return null;
+        }
+    }
+
+    /** 教师档案学院名：sys_user.college_id → edu_college；缺失一律 null */
+    private String collegeNameOfCollege(Long collegeId) {
+        if (collegeId == null) return null;
+        try {
+            EduCollege college = eduCollegeService.findById(collegeId);
+            return college == null ? null : college.getCollegeName();
         } catch (BusinessException e) {
             return null;
         }

@@ -5,6 +5,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -13,6 +14,7 @@ import com.kk.stumanager.modules.student.dto.EduClassImport;
 import com.kk.stumanager.modules.student.dto.EduClassImportResult;
 import com.kk.stumanager.modules.student.dto.EduClassQuery;
 import com.kk.stumanager.modules.student.service.EduClassService;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.student.vo.EduClassExport;
 import com.kk.stumanager.modules.student.vo.EduClassVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,9 +47,12 @@ import com.kk.stumanager.modules.student.entity.EduClass;
 public class EduClassController {
 
     private final EduClassService eduClassService;
+    private final ImportReferenceService importReferenceService;
 
-    public EduClassController(EduClassService eduClassService) {
+    public EduClassController(EduClassService eduClassService,
+                              ImportReferenceService importReferenceService) {
         this.eduClassService = eduClassService;
+        this.importReferenceService = importReferenceService;
     }
 
     // 权限：仅需登录。**不要用 system:class:list 替代**——业务角色没有该菜单权限， 业务页调分页接口会弹"无权限"（学生/辅导员/书记/院长打开学生管理报错即此因）。
@@ -267,16 +272,13 @@ public class EduClassController {
         log.info("用户[{}] 请求[下载班级导入模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
         // 一行示例数据：用户照着这行的格式填（学院编码 CS=计算机学院、专业编码 SE=软件工程）
         EduClassImport sample = new EduClassImport();
-        sample.setClassCode("SE2401");
-        sample.setClassName("2024级软件工程1班");
+        sample.setClassCode("02532401");
+        sample.setClassName("24软件工程技术（本科）1班");
         sample.setGrade("2024");
-        sample.setCollegeCode("CS");
-        sample.setMajorCode("SE");
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setCharacterEncoding("utf-8");
-        String fileName = URLEncoder.encode("班级导入模板.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
-        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + fileName);
-        EasyExcel.write(response.getOutputStream(), EduClassImport.class).sheet("班级导入").doWrite(List.of(sample));
+        sample.setCollegeCode("GSIT");
+        sample.setMajorCode("310203");
+        ExcelTemplateUtils.writeSingleSheet(response, "班级导入模板.xlsx", "班级导入",
+                EduClassImport.class, List.of(sample), importReferenceService.list());
     }
 
     // 权限：需登录且拥有 system:class:list 权限。班级无数据权限（不做范围过滤）。

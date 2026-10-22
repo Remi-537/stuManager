@@ -2,8 +2,8 @@ package com.kk.stumanager.modules.assess.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
-import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
@@ -37,12 +37,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.kk.stumanager.modules.assess.entity.AssessScheme;
 import com.kk.stumanager.modules.assess.entity.AssessIndicator;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 
 /** 测评方案 */
 @Slf4j
@@ -52,9 +51,12 @@ import com.kk.stumanager.modules.assess.entity.AssessIndicator;
 public class AssessController {
 
     private final AssessService assessService;
+    private final ImportReferenceService importReferenceService;
 
-    public AssessController(AssessService assessService) {
+    public AssessController(AssessService assessService,
+                            ImportReferenceService importReferenceService) {
         this.assessService = assessService;
+        this.importReferenceService = importReferenceService;
     }
 
     // ===== 指标库 =====
@@ -273,11 +275,8 @@ public class AssessController {
     @SaCheckPermission("assess:record:add")
     @GetMapping("/record/import-template")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setCharacterEncoding("utf-8");
-        String fileName = URLEncoder.encode("综测打分导入模板", StandardCharsets.UTF_8);
-        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
-        EasyExcel.write(response.getOutputStream(), AssessRecordImport.class).sheet("打分导入").doWrite(List.of());
+        ExcelTemplateUtils.writeSingleSheet(response, "综测打分导入模板.xlsx", "打分导入",
+                AssessRecordImport.class, List.of(), importReferenceService.list());
     }
 
     // 权限：需登录且拥有 assess:record:add 权限（辅导员/学生管理员；院长/管理员兜底）。

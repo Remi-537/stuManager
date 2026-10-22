@@ -101,7 +101,7 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'party-member',
-    label: () => '党员管理',
+    label: () => '党支部管理',
     to: () => '/party',
     icon: 'party',
     perm: 'party:profile:list',
@@ -320,6 +320,14 @@ const SYSTEM_ITEMS: NavItem[] = [
     to: () => '/class',
     icon: 'class',
     perm: 'system:class:list',
+    module: 'M3',
+  },
+  {
+    key: 'sys-org-import',
+    label: () => '组织架构导入',
+    to: () => '/org-import',
+    icon: 'inbox',
+    perm: 'system:college:add',
     module: 'M3',
   },
   {

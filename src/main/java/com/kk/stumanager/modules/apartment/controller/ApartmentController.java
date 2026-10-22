@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
@@ -19,6 +20,7 @@ import com.kk.stumanager.modules.apartment.vo.ApartmentOverviewVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
 import com.kk.stumanager.modules.apartment.entity.ApartmentRoom;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +52,7 @@ import java.util.List;
 public class ApartmentController {
 
     private final ApartmentService apartmentService;
+    private final ImportReferenceService importReferenceService;
 
         // 权限：需 apartment:list，楼栋/房间数据范围由 Service 统一校验。
     /**
@@ -162,7 +165,8 @@ public class ApartmentController {
         sample.setFloor("2");
         sample.setRoom("205");
         sample.setBed("2号床");
-        writeExcel(response, "床位安排入住模板.xlsx", ApartmentBedImport.class, List.of(sample));
+        ExcelTemplateUtils.writeSingleSheet(response, "床位安排入住模板.xlsx", "床位安排",
+                ApartmentBedImport.class, List.of(sample), importReferenceService.list());
     }
 
         // 权限：需 apartment:list，导出范围由 Service 校验。

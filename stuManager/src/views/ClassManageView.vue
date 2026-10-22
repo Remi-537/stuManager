@@ -8,6 +8,7 @@
  * 【依赖】选专业必须先选学院（学院 → 专业 是父子关系），切换学院会清空已选专业。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -41,8 +42,10 @@ import { useUserStore } from '@/stores/user'
 const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
+const router = useRouter()
 
 const canAdd = computed(() => userStore.hasPerm('system:class:add'))
+const canImportOrg = computed(() => userStore.hasPerm('system:college:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:class:update'))
 const canDelete = computed(() => userStore.hasPerm('system:class:delete'))
 const canExport = computed(() => userStore.hasPerm('system:class:list'))
@@ -348,6 +351,7 @@ onMounted(() => {
   <div class="crud-page">
     <AppPageHeader title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
       <template #actions>
+        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">组织架构导入</AppButton>
         <AppButton v-if="canAdd" @click="downloadTemplate">下载模板</AppButton>
         <AppButton v-if="canAdd" @click="fileInput?.click()">导入</AppButton>
         <AppButton v-if="canExport" @click="exportList">导出</AppButton>

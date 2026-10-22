@@ -79,6 +79,10 @@ public class PartyProfileQuery {
     /** 业务字段：filterClassId */
     private Long filterClassId;
 
+    /** 党支部筛选（可空，空 = 全部）；按 party_profile.branch_name 精确匹配 */
+    /** 业务字段：branchName */
+    private String branchName;
+
     // ===== 前端流程筛选（第 49 课，前端写死参数名） =====
 
     /** 当前阶段筛选：1入党申请 2积极分子确定培养 3发展对象确定考察 4预备党员接收 5预备教育考察转正 6正式党员（可空，空 = 全部） */

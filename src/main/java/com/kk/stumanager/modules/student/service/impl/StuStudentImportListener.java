@@ -7,7 +7,11 @@ import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.entity.EduClass;
+import com.kk.stumanager.modules.student.entity.EduCollege;
+import com.kk.stumanager.modules.student.entity.EduMajor;
 import com.kk.stumanager.modules.student.mapper.EduClassMapper;
+import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
+import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.Getter;
@@ -41,6 +45,8 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     private final StuStudentService stuStudentService;   // 逐行建档（持有的是代理对象，事务生效）
     private final SysUserService sysUserService;         // dry-run 学号查重（整改 #12：跨模块走 Service 接口）
     private final EduClassMapper eduClassMapper;         // dry-run 校验班级编码用
+    private final EduCollegeMapper eduCollegeMapper;     // 学院编码校验
+    private final EduMajorMapper eduMajorMapper;         // 专业编码校验
     private final boolean dryRun;                        // true = 只校验不建档（导入前体检）
     private final Set<String> seenStudentNos = new HashSet<>();   // 文件内学号去重
     /**
@@ -51,10 +57,13 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     private final StuStudentImportResult result = new StuStudentImportResult();   // 本次导入的结果集
 
     public StuStudentImportListener(StuStudentService stuStudentService, SysUserService sysUserService,
-                                    EduClassMapper eduClassMapper, boolean dryRun) {
+                                    EduClassMapper eduClassMapper, EduCollegeMapper eduCollegeMapper,
+                                    EduMajorMapper eduMajorMapper, boolean dryRun) {
         this.stuStudentService = stuStudentService;
         this.sysUserService = sysUserService;
         this.eduClassMapper = eduClassMapper;
+        this.eduCollegeMapper = eduCollegeMapper;
+        this.eduMajorMapper = eduMajorMapper;
         this.dryRun = dryRun;
     }
 
@@ -102,14 +111,19 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             return;
         }
 
-        // ② dry-run 校验模式（第 10.5 课）：只体检不建档——
-        //    班级编码能查到且未软删就算通过；真正的建档交给正式导入
+        // ② 班级/学院/专业三级校验（正式与 dry-run 同一套规则）
+        //    学院、专业编码是新增列，允许为空（兼容旧模板）；填了就必须与班级归属一致。
+        try {
+            validateHierarchy(row);
+        } catch (BusinessException e) {
+            fail(excelRowNum, row, e.getMessage());
+            return;
+        }
+
+        // ③ dry-run 校验模式（第 10.5 课）：只体检不建档——
+        //    班级/学院/专业能对上且未软删、学号未占用，就算通过；
+        //    真正的建档交给正式导入
         if (dryRun) {
-            EduClass c = eduClassMapper.findActiveByCode(row.getClassCode().trim());
-            if (c == null || c.getDeleted() == 1) {
-                fail(excelRowNum, row, "班级不存在: " + row.getClassCode().trim());
-                return;
-            }
             // 学号查重（整改 #12：dry-run 与正式导入同一套规则——已存在的学号必须出现在校验报告里，
             // 否则"校验通过、导入失败"会让用户改两遍文件）
             try {
@@ -145,6 +159,49 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         } catch (BusinessException e) {
             // e.getMessage() 就是业务校验的话术（"学号已存在"、"班级不存在"…），直接进错误明细
             fail(excelRowNum, row, e.getMessage());
+        }
+    }
+
+    /**
+     * 三级编码校验：班级必须存在；学院/专业编码填了就必须与班级归属一致。
+     *
+     * <p>学院/专业两列是后加的，允许为空以兼容旧模板；一旦填写，就不再允许“专业属于别的学院”
+     * 或“班级属于别的专业”这类错行进入档案。</p>
+     */
+    private void validateHierarchy(StuStudentImport row) {
+        String classCode = row.getClassCode().trim();
+        EduClass clazz = eduClassMapper.findActiveByCode(classCode);
+        if (clazz == null) {
+            throw new BusinessException("班级不存在: " + classCode);
+        }
+
+        String collegeCode = trimToNull(row.getCollegeCode());
+        String majorCode = trimToNull(row.getMajorCode());
+
+        EduCollege college = null;
+        if (collegeCode != null) {
+            college = eduCollegeMapper.findActiveByCode(collegeCode);
+            if (college == null) {
+                throw new BusinessException("学院不存在: " + collegeCode);
+            }
+        }
+
+        EduMajor major = null;
+        if (majorCode != null) {
+            major = eduMajorMapper.findActiveByCode(majorCode);
+            if (major == null) {
+                throw new BusinessException("专业不存在: " + majorCode);
+            }
+        }
+
+        if (college != null && !college.getId().equals(clazz.getCollegeId())) {
+            throw new BusinessException("班级 " + classCode + " 不属于学院 " + collegeCode);
+        }
+        if (major != null && !major.getId().equals(clazz.getMajorId())) {
+            throw new BusinessException("班级 " + classCode + " 不属于专业 " + majorCode);
+        }
+        if (college != null && major != null && !major.getCollegeId().equals(college.getId())) {
+            throw new BusinessException("专业 " + majorCode + " 不属于学院 " + collegeCode);
         }
     }
 

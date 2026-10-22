@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 党员管理（/party）—— 入党流程档案（profileType=1）的教师端工作台。
+ * 党支部管理（/party）—— 按支部查看入党流程档案的教师端工作台。
  *
  * 【第 49 课后的业务形状】五阶段三十九步、材料图片审核制：
  *   学生上传材料 → 辅导员/书记逐张审核（通过/打回）→ 学生提交阶段 →
@@ -29,6 +29,7 @@ import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
 import {
+  addPartyMaterial,
   advancePartyProcess,
   auditMaterial,
   branchOptions,
@@ -46,6 +47,7 @@ import {
   type PartyProfileVO,
   type PartyStageVO,
 } from '@/api/endpoints/party'
+import { uploadFile } from '@/api/endpoints/file'
 import { fetchStudents, type StudentVO } from '@/api/endpoints/student'
 import { fetchUserOptions, type UserOption } from '@/api/endpoints/user'
 import { useAsync } from '@/composables/useAsync'
@@ -73,6 +75,7 @@ const stage = ref('')
 const stageStatus = ref('')
 const collegeId = ref('')
 const classId = ref('')
+const branch = ref('')
 const pageNum = ref(1)
 const pageSize = ref(10)
 
@@ -80,6 +83,7 @@ const stages = ref<PartyStageVO[]>([])
 const colleges = ref<CollegeOption[]>([])
 const classes = ref<ClassOption[]>([])
 const branches = ref<string[]>([])
+const branchesLoading = ref(true)
 
 function queryParams(): Record<string, unknown> {
   return {
@@ -89,6 +93,7 @@ function queryParams(): Record<string, unknown> {
     currentStageStatus: stageStatus.value === '' ? undefined : Number(stageStatus.value),
     filterCollegeId: collegeId.value ? Number(collegeId.value) : undefined,
     filterClassId: classId.value ? Number(classId.value) : undefined,
+    branchName: branch.value || undefined,
     pageNum: pageNum.value,
     pageSize: pageSize.value,
   }
@@ -107,12 +112,20 @@ function search(): void {
   void reload()
 }
 
+/** 点击支部卡片：切换当前支部并回到第一页。 */
+function selectBranch(name: string): void {
+  branch.value = name
+  pageNum.value = 1
+  void reload()
+}
+
 function resetFilters(): void {
   keyword.value = ''
   stage.value = ''
   stageStatus.value = ''
   collegeId.value = ''
   classId.value = ''
+  branch.value = ''
   search()
 }
 
@@ -196,7 +209,8 @@ async function openCreate(): Promise<void> {
     userId: '',
     profileType: 1,
     currentStage: '1',
-    branchName: '',
+    // 从某个支部进入时，新建档案默认落到这个支部；避免保存后被当前支部筛选"藏"起来。
+    branchName: branch.value,
     joinDate: '',
     remark: '',
   })
@@ -243,13 +257,14 @@ async function submitForm(): Promise<void> {
   }
   if (!editingId.value) {
     payload.personType = form.personType
+    // 学生、教师都支持起始阶段；学生写 party_process，教师写 party_profile.current_stage
+    payload.currentStage = Number(form.currentStage)
     if (form.personType === 2) {
       if (!form.studentId) {
         formError.value = '请选择学生'
         return
       }
       payload.studentId = Number(form.studentId)
-      payload.currentStage = Number(form.currentStage)
     } else {
       if (!form.userId) {
         formError.value = '请选择教师账号'
@@ -269,6 +284,12 @@ async function submitForm(): Promise<void> {
         toast.success('档案已建立')
       }
       closeForm()
+      // 保存后的档案必须可见：如果当前正筛着某个支部，而新档案落到别的支部（或没填支部），
+      // 自动把筛选切到新档案所属支部；没填支部时退回"全部支部"。
+      const savedBranch = payload.branchName ?? ''
+      if (branch.value && savedBranch !== branch.value) {
+        branch.value = savedBranch
+      }
       await Promise.all([reload(), loadBranches()])
     } catch (caught) {
       formError.value = caught instanceof Error ? caught.message : '保存失败，请稍后重试'
@@ -277,10 +298,13 @@ async function submitForm(): Promise<void> {
 }
 
 async function loadBranches(): Promise<void> {
+  branchesLoading.value = true
   try {
     branches.value = await branchOptions()
   } catch {
     branches.value = []
+  } finally {
+    branchesLoading.value = false
   }
 }
 
@@ -299,6 +323,8 @@ async function remove(row: PartyProfileVO): Promise<void> {
   try {
     await deletePartyProfile(row.id)
     toast.success('档案已删除')
+    await loadBranches()
+    if (branch.value && !branches.value.includes(branch.value)) branch.value = ''
     await reload()
   } catch {
     // 统一请求层已展示后端文案
@@ -333,6 +359,72 @@ const detailError = ref<Error | null>(null)
 const rejectingId = ref<number | null>(null)
 const rejectOpinion = ref('')
 const auditPendingId = ref<number | null>(null)
+
+// 详情弹窗两个页签：默认个人信息，党员材料在第二个
+const detailTab = ref<'profile' | 'materials'>('profile')
+
+// 材料上传（教师/书记代传，或学生补传历史阶段）
+const MAX_MATERIALS_PER_STEP = 9
+const canUpload = computed(() => userStore.hasPerm('party:material:add'))
+const uploadInput = ref<HTMLInputElement | null>(null)
+const uploadStepId = ref<number | null>(null)
+const uploadingStepId = ref<number | null>(null)
+
+const uploadStep = computed<PartyDevelopStepVO | null>(() => {
+  if (uploadStepId.value === null) return null
+  for (const stage of detail.value?.stages ?? []) {
+    const hit = stage.steps.find((step) => step.stepId === uploadStepId.value)
+    if (hit) return hit
+  }
+  return null
+})
+
+/** 材料可补传的最高阶段：终态=6；否则取详情当前阶段 */
+const detailMaxStage = computed<number>(() => {
+  if (!detail.value) return 0
+  if (detail.value.finished) return 6
+  return detail.value.currentStage ?? 6
+})
+
+function canUploadStep(stage: number): boolean {
+  return canUpload.value && stage <= detailMaxStage.value
+}
+
+function pickUpload(step: PartyDevelopStepVO): void {
+  uploadStepId.value = step.stepId
+  uploadInput.value?.click()
+}
+
+async function onUploadSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  input.value = ''
+  const step = uploadStep.value
+  const profileId = detail.value?.profileId
+  if (!files.length || !step || !profileId || uploadingStepId.value !== null) return
+  if (step.materials.length + files.length > MAX_MATERIALS_PER_STEP) {
+    toast.warning(`「${step.stepName}」最多上传 ${MAX_MATERIALS_PER_STEP} 张，当前已有 ${step.materials.length} 张`)
+    return
+  }
+  uploadingStepId.value = step.stepId
+  try {
+    for (const file of files) {
+      const uploaded = await uploadFile(file)
+      await addPartyMaterial({
+        profileId,
+        stepId: step.stepId,
+        imageUrl: uploaded.url,
+        title: step.stepName,
+      })
+    }
+    toast.success(`「${step.stepName}」已上传 ${files.length} 张材料`)
+    await Promise.all([loadDetail(profileId), reload()])
+  } catch {
+    // 统一请求层已展示后端文案
+  } finally {
+    uploadingStepId.value = null
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 两级浏览（按需求）：大阶段是一级，点开才出现小步骤；步骤行**不直接显示图片**，
@@ -419,6 +511,7 @@ async function loadDetail(profileId: number): Promise<void> {
 }
 
 async function openDetail(row: PartyProfileVO): Promise<void> {
+  detailTab.value = 'profile'
   detailProfile.value = row
   detail.value = null
   rejectingId.value = null
@@ -489,14 +582,47 @@ onMounted(async () => {
 <template>
   <div class="party-page">
     <AppPageHeader
-      title="党员管理"
-      description="入党流程档案：查看五阶段进度、审核学生上传的材料、推进阶段。"
+      title="党支部管理"
+      description="先选择党支部，再查看该支部人员档案、审核材料、推进阶段。"
     >
       <template #actions>
         <AppButton icon="refresh" :loading="refreshing" @click="reload">刷新</AppButton>
         <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">建档案</AppButton>
       </template>
     </AppPageHeader>
+
+    <AppCard class="branches" compact>
+      <template #title>选择党支部</template>
+      <template #description>点击支部进入对应人员管理；不选支部则查看全部人员。</template>
+      <div class="branch-grid" role="group" aria-label="党支部选择">
+        <button
+          type="button"
+          class="branch-card"
+          :class="{ 'is-active': branch === '' }"
+          :aria-pressed="branch === ''"
+          @click="selectBranch('')"
+        >
+          <strong>全部支部</strong>
+          <small>查看所有支部人员</small>
+        </button>
+        <button
+          v-for="item in branches"
+          :key="item"
+          type="button"
+          class="branch-card"
+          :class="{ 'is-active': branch === item }"
+          :aria-pressed="branch === item"
+          @click="selectBranch(item)"
+        >
+          <strong>{{ item }}</strong>
+          <small>进入支部人员管理</small>
+        </button>
+      </div>
+      <p v-if="branchesLoading" class="branch-empty">正在加载支部…</p>
+      <p v-else-if="!branches.length" class="branch-empty">
+        暂无支部。先点右上角「建档案」，在表单中填写支部名称；保存后这里会出现支部入口。
+      </p>
+    </AppCard>
 
     <AppCard class="filters" compact>
       <form class="filters__grid" @submit.prevent="search">
@@ -559,11 +685,11 @@ onMounted(async () => {
     </AppCard>
 
     <AppCard class="party-list" divided>
-      <template #title>入党流程档案</template>
+      <template #title>支部人员</template>
       <template #description>
         <span v-if="list.loading.value && !list.settled.value">正在加载…</span>
         <span v-else-if="refreshing">正在更新数据…</span>
-        <span v-else>共 {{ total }} 人</span>
+        <span v-else>{{ branch || '全部支部' }} · 共 {{ total }} 人</span>
       </template>
 
       <AppSkeleton v-if="list.loading.value && !list.settled.value" :lines="5" height="3rem" />
@@ -716,20 +842,23 @@ onMounted(async () => {
               </div>
             </template>
 
-            <div v-if="!editingId && form.personType === 2" class="form-field">
+            <div v-if="!editingId" class="form-field">
               <label class="select-field select-field--plain" for="form-stage">
                 <span>起始阶段</span>
                 <select id="form-stage" v-model="form.currentStage" name="currentStage">
                   <option
-                    v-for="item in stages.filter((s) => s.selectable)"
+                    v-for="item in stages.filter((s) => s.selectable || s.code === 6)"
                     :key="item.code"
                     :value="String(item.code)"
                   >
-                    {{ item.text }}
+                    {{ item.code === 6 ? `${item.text}（终态）` : item.text }}
                   </option>
                 </select>
               </label>
-              <span class="form-hint">补录历史档案时选已处于的阶段；默认「入党申请」</span>
+              <span class="form-hint">
+                学生、教师均可补录起始阶段；选「正式党员（终态）」表示该人已是正式党员，
+                学生不会再生成五阶段流程行。默认「入党申请」。
+              </span>
             </div>
 
             <div class="form-field">
@@ -793,7 +922,27 @@ onMounted(async () => {
       <div class="party-dialog__shell">
         <header>
           <div>
-            <h2>材料审查</h2>
+            <h2>入党流程详情</h2>
+            <div class="detail-tabs" role="tablist" aria-label="详情页签">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="detailTab === 'profile'"
+                :class="{ 'is-active': detailTab === 'profile' }"
+                @click="detailTab = 'profile'"
+              >
+                个人信息
+              </button>
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="detailTab === 'materials'"
+                :class="{ 'is-active': detailTab === 'materials' }"
+                @click="detailTab = 'materials'"
+              >
+                党员材料
+              </button>
+            </div>
             <p v-if="detail">
               {{ detail.studentName ?? '—' }}（{{ detail.studentNo ?? '—' }}）· {{ detail.collegeName ?? '—' }}
               · 身份：{{ detail.derivedIdentityText ?? '—' }} · 当前阶段：
@@ -813,49 +962,112 @@ onMounted(async () => {
             @retry="detailProfile && loadDetail(detailProfile.id)"
           />
 
-          <template v-else-if="detail">
-            <section v-for="item in detail.stages" :key="item.stage" class="stage">
-              <!-- 一级：大阶段（点击展开/收起） -->
-              <button
-                type="button"
-                class="stage__toggle"
-                :aria-expanded="isStageOpen(item.stage, item.status) ? 'true' : 'false'"
-                @click="toggleStageOpen(item.stage, item.status)"
-              >
-                <AppIcon
-                  name="chevronRight"
-                  :size="16"
-                  class="stage__chevron"
-                  :class="{ 'is-open': isStageOpen(item.stage, item.status) }"
-                />
-                <span class="stage__dot" :class="`stage__dot--${item.status ?? 'none'}`" aria-hidden="true" />
-                <span class="stage__name">{{ item.stageText }}</span>
-                <span class="tag" :class="stageTone(item.status)">{{ stageStatusText(item.status) }}</span>
-                <span class="stage__summary">{{ stageSummary(item) }}</span>
-              </button>
-
-              <!-- 二级：小阶段（步骤）——默认不显示图片 -->
-              <ul v-if="isStageOpen(item.stage, item.status)" class="steps">
-                <li v-for="step in item.steps" :key="step.stepId" class="step">
-                  <div class="step__row">
-                    <strong class="step__name">{{ step.stepName }}</strong>
-                    <span class="tag" :class="step.required === 1 ? 'tag--danger' : 'tag--off'">
-                      {{ step.required === 1 ? '必答' : '可选' }}
-                    </span>
-                    <span v-if="step.timeHint" class="step__hint">{{ step.timeHint }}</span>
-                    <span class="step__audit">{{ stepAuditSummary(step.materials) }}</span>
-                    <AppButton
-                      size="s"
-                      class="step__open"
-                      :disabled="!step.materials.length"
-                      @click="openMaterials(step.stepId)"
-                    >
-                      查看材料（{{ step.materials.length }}）
-                    </AppButton>
-                  </div>
-                </li>
-              </ul>
+          <template v-else>
+            <section v-if="detailTab === 'profile'" class="profile-panel">
+              <dl class="profile-grid">
+                <div>
+                  <dt>姓名</dt>
+                  <dd>{{ detail?.studentName ?? detailProfile?.personName ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>人员类型</dt>
+                  <dd>{{ detailProfile?.personType === 1 ? '教师' : '学生' }}</dd>
+                </div>
+                <div>
+                  <dt>学号 / 工号</dt>
+                  <dd>{{ detail?.studentNo ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>班级</dt>
+                  <dd>{{ detailProfile?.className ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>学院</dt>
+                  <dd>{{ detail?.collegeName ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>所在支部</dt>
+                  <dd>{{ detailProfile?.branchName ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>入党日期</dt>
+                  <dd>{{ detailProfile?.joinDate ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>身份</dt>
+                  <dd>{{ detail?.derivedIdentityText ?? detailProfile?.derivedIdentityText ?? '—' }}</dd>
+                </div>
+                <div>
+                  <dt>当前阶段</dt>
+                  <dd>
+                    {{ detail?.finished
+                      ? '流程已完成（正式党员）'
+                      : (detail?.currentStageText ?? detailProfile?.currentStageText ?? '—') }}
+                  </dd>
+                </div>
+                <div class="profile-grid__full">
+                  <dt>备注</dt>
+                  <dd>{{ detailProfile?.remark || '—' }}</dd>
+                </div>
+              </dl>
             </section>
+
+            <template v-else-if="detail">
+              <p class="material-hint">
+                可补传当前阶段及以前阶段的材料；已过审材料仍可查看。上传后由有审核权限的老师审核。
+              </p>
+              <section v-for="item in detail.stages" :key="item.stage" class="stage">
+                <!-- 一级：大阶段（点击展开/收起） -->
+                <button
+                  type="button"
+                  class="stage__toggle"
+                  :aria-expanded="isStageOpen(item.stage, item.status) ? 'true' : 'false'"
+                  @click="toggleStageOpen(item.stage, item.status)"
+                >
+                  <AppIcon
+                    name="chevronRight"
+                    :size="16"
+                    class="stage__chevron"
+                    :class="{ 'is-open': isStageOpen(item.stage, item.status) }"
+                  />
+                  <span class="stage__dot" :class="`stage__dot--${item.status ?? 'none'}`" aria-hidden="true" />
+                  <span class="stage__name">{{ item.stageText }}</span>
+                  <span class="tag" :class="stageTone(item.status)">{{ stageStatusText(item.status) }}</span>
+                  <span class="stage__summary">{{ stageSummary(item) }}</span>
+                </button>
+
+                <!-- 二级：小阶段（步骤）——默认不显示图片 -->
+                <ul v-if="isStageOpen(item.stage, item.status)" class="steps">
+                  <li v-for="step in item.steps" :key="step.stepId" class="step">
+                    <div class="step__row">
+                      <strong class="step__name">{{ step.stepName }}</strong>
+                      <span class="tag" :class="step.required === 1 ? 'tag--danger' : 'tag--off'">
+                        {{ step.required === 1 ? '必答' : '可选' }}
+                      </span>
+                      <span v-if="step.timeHint" class="step__hint">{{ step.timeHint }}</span>
+                      <span class="step__audit">{{ stepAuditSummary(step.materials) }}</span>
+                      <AppButton
+                        v-if="canUploadStep(item.stage)"
+                        size="s"
+                        :loading="uploadingStepId === step.stepId"
+                        :disabled="step.materials.length >= MAX_MATERIALS_PER_STEP"
+                        @click="pickUpload(step)"
+                      >
+                        上传材料
+                      </AppButton>
+                      <AppButton
+                        size="s"
+                        class="step__open"
+                        :disabled="!step.materials.length"
+                        @click="openMaterials(step.stepId)"
+                      >
+                        查看材料（{{ step.materials.length }}）
+                      </AppButton>
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </template>
           </template>
         </div>
 
@@ -864,6 +1076,15 @@ onMounted(async () => {
         </footer>
       </div>
     </dialog>
+
+    <input
+      ref="uploadInput"
+      class="visually-hidden"
+      type="file"
+      accept="image/*"
+      multiple
+      @change="onUploadSelected"
+    >
 
     <!-- 材料图片预览 -->
     <dialog ref="previewDialog" class="preview-dialog" @close="previewUrl = ''">
@@ -968,6 +1189,141 @@ onMounted(async () => {
 <style scoped>
 .party-page {
   max-width: 1600px;
+}
+
+.branches {
+  margin-bottom: var(--space-4);
+}
+
+.branch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+
+.branch-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 4.5rem;
+  padding: var(--space-3);
+  color: var(--color-text-secondary);
+  text-align: left;
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-instant) var(--curve-standard),
+    background-color var(--duration-instant) var(--curve-standard);
+}
+
+.branch-card strong {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-m);
+  overflow-wrap: anywhere;
+}
+
+.branch-card small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.branch-card:hover {
+  border-color: var(--color-border-control);
+  background: var(--color-bg-hover);
+}
+
+.branch-card.is-active {
+  color: var(--color-brand);
+  background: var(--color-bg-selected);
+  border-color: var(--color-brand);
+}
+
+.branch-card.is-active strong {
+  color: var(--color-brand);
+}
+
+.branch-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.branch-empty {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
+  line-height: var(--line-height-normal);
+}
+
+.detail-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.detail-tabs button {
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.detail-tabs button:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+}
+
+.detail-tabs button.is-active {
+  color: var(--color-brand);
+  background: var(--color-bg-selected);
+  border-color: var(--color-brand);
+}
+
+.profile-panel {
+  padding: var(--space-2) 0;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.profile-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.profile-grid dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.profile-grid dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.profile-grid__full {
+  grid-column: 1 / -1;
+}
+
+.material-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  line-height: var(--line-height-normal);
 }
 
 .filters {

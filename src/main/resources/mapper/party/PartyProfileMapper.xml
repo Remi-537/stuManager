@@ -5,8 +5,8 @@
     <!-- 第 17 课：档案 Mapper（SQL 已代建——语句 id 就是接口方法名） -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO party_profile (student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time)
-        VALUES (#{studentId}, #{personType}, #{userId}, #{profileType}, #{branchName}, #{joinDate}, #{remark}, 0, #{createTime})
+        INSERT INTO party_profile (student_id, person_type, user_id, profile_type, current_stage, branch_name, join_date, remark, deleted, create_time)
+        VALUES (#{studentId}, #{personType}, #{userId}, #{profileType}, #{currentStage}, #{branchName}, #{joinDate}, #{remark}, 0, #{createTime})
     </insert>
 
     <!-- 第 49 课流程筛选：cur = 按 currentStage/currentStageStatus 定位的那条流程行。
@@ -32,7 +32,7 @@
                COALESCE(s.name, u.real_name) AS person_name,
                s.name AS student_name, su.user_no AS student_no, cl.class_name,
                p.profile_type, p.branch_name, p.join_date, p.remark, p.create_time,
-               cur.stage AS current_stage, cur.stage_status AS current_stage_status
+               COALESCE(cur.stage, p.current_stage) AS current_stage, cur.stage_status AS current_stage_status
         FROM party_profile p
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id
@@ -51,6 +51,7 @@
             <if test="userId != null"> AND p.student_id = #{userId}</if>
             <if test="filterCollegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{filterCollegeId}</if>
             <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
+            <if test="branchName != null and branchName != ''"> AND p.branch_name = #{branchName}</if>
             <if test="collegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN
@@ -80,6 +81,7 @@
             <if test="userId != null"> AND p.student_id = #{userId}</if>
             <if test="filterCollegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{filterCollegeId}</if>
             <if test="filterClassId != null"> AND s.class_id = #{filterClassId}</if>
+            <if test="branchName != null and branchName != ''"> AND p.branch_name = #{branchName}</if>
             <if test="collegeId != null"> AND COALESCE(cl.college_id, u.college_id) = #{collegeId}</if>
             <if test="classIds != null and classIds.size() > 0">
                 AND s.class_id IN
@@ -89,7 +91,7 @@
     </select>
 
     <select id="findByIdAny" resultType="PartyProfile">
-        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
+        SELECT id, student_id, person_type, user_id, profile_type, current_stage, branch_name, join_date, remark, deleted, create_time
         FROM party_profile WHERE id = #{id}
     </select>
 
@@ -126,7 +128,7 @@
                COALESCE(s.name, u.real_name) AS person_name,
                s.name AS student_name, su.user_no AS student_no, cl.class_name,
                p.profile_type, p.branch_name, p.join_date, p.remark, p.create_time,
-               cur.stage AS current_stage, cur.stage_status AS current_stage_status
+               COALESCE(cur.stage, p.current_stage) AS current_stage, cur.stage_status AS current_stage_status
         FROM party_profile p
         LEFT JOIN stu_student s ON s.id = p.student_id
         LEFT JOIN edu_class cl ON cl.id = s.class_id

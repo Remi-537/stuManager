@@ -4,9 +4,11 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.system.dto.TeacherCreate;
 import com.kk.stumanager.modules.system.dto.TeacherImport;
 import com.kk.stumanager.modules.system.dto.TeacherImportResult;
@@ -46,9 +48,12 @@ import java.util.List;
 public class TeacherController {
 
     private final SysTeacherService sysTeacherService;
+    private final ImportReferenceService importReferenceService;
 
-    public TeacherController(SysTeacherService sysTeacherService) {
+    public TeacherController(SysTeacherService sysTeacherService,
+                             ImportReferenceService importReferenceService) {
         this.sysTeacherService = sysTeacherService;
+        this.importReferenceService = importReferenceService;
     }
 
     // 权限：需登录且拥有 system:teacher:list 权限。数据范围：admin 全部 / 院长与书记本院 / 其他教师仅本人。
@@ -204,13 +209,13 @@ public class TeacherController {
         sample.setUserNo("T1001");
         sample.setRealName("李老师");
         sample.setRoleText("辅导员");
-        sample.setCollegeCode("CS");
-        sample.setClassCode("SE2401");
+        sample.setCollegeCode("GSIT");
+        sample.setClassCode("02532401");
         sample.setPhone("13800000000");
         sample.setEmail("teacher@example.edu.cn");
         sample.setStatusText("正常");
-        writeExcelHeader(response, "教师导入模板.xlsx");
-        EasyExcel.write(response.getOutputStream(), TeacherImport.class).sheet("教师导入").doWrite(List.of(sample));
+        ExcelTemplateUtils.writeSingleSheet(response, "教师导入模板.xlsx", "教师导入",
+                TeacherImport.class, List.of(sample), importReferenceService.list());
     }
 
     // 权限：需登录且拥有 system:teacher:export 权限。导出范围与分页查询一致（数据权限过滤），手机号为明文。

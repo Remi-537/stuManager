@@ -27,6 +27,15 @@ public class PartyProfile {
     /** 档案类型码：1入党流程 3团员（PartyProfileType 枚举；2 已废弃仅供存量翻译，身份由流程推导） */
     private Integer profileType;
 
+    /**
+     * 教师档案的起始/当前阶段（1~6）。
+     *
+     * <p>教师没有 stu_student.id，不能复用按学生挂载的 party_process；
+     * 因此教师阶段直接落在档案上，只用于建档补录与列表/详情展示。
+     * 学生档案该字段为 null，阶段始终以 party_process 为准。</p>
+     */
+    private Integer currentStage;
+
     /** 所在支部，如 计算机学院学生第一党支部 */
     private String branchName;
 

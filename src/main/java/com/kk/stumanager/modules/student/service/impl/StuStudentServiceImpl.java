@@ -14,6 +14,8 @@ import com.kk.stumanager.modules.student.dto.StuStudentQuery;
 import com.kk.stumanager.modules.student.entity.EduClass;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.mapper.EduClassMapper;
+import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
+import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
 import com.kk.stumanager.modules.student.mapper.StuStudentMapper;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
@@ -50,6 +52,8 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     private final StuStudentMapper stuStudentMapper;
     private final EduClassMapper eduClassMapper;       // 班级存在性校验 + 辅导员「本班」范围
+    private final EduCollegeMapper eduCollegeMapper;   // 学生导入的学院编码校验
+    private final EduMajorMapper eduMajorMapper;       // 学生导入的专业编码校验
     private final SysUserService sysUserService;       // 跨模块只走 Service 接口（模块边界规则）
     private final SysRoleService sysRoleService;       // 建档时找「学生」角色
     private final ApartmentService apartmentService;   // 导入/建档带宿舍文本时自动绑定床位
@@ -63,10 +67,13 @@ public class StuStudentServiceImpl implements StuStudentService {
     private StuStudentService stuStudentService;
 
     public StuStudentServiceImpl(StuStudentMapper stuStudentMapper, EduClassMapper eduClassMapper,
+                                 EduCollegeMapper eduCollegeMapper, EduMajorMapper eduMajorMapper,
                                  SysUserService sysUserService, SysRoleService sysRoleService,
                                  ApartmentService apartmentService) {
         this.stuStudentMapper = stuStudentMapper;
         this.eduClassMapper = eduClassMapper;
+        this.eduCollegeMapper = eduCollegeMapper;
+        this.eduMajorMapper = eduMajorMapper;
         this.sysUserService = sysUserService;
         this.sysRoleService = sysRoleService;
         this.apartmentService = apartmentService;
@@ -428,7 +435,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
         // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
         // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
-        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, false);
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper, false);
         try {
             // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
             EasyExcel.read(inputStream, StuStudentImport.class, listener)
@@ -454,7 +461,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // dry-run 校验（第 10.5 课）：与正式导入同一套监听器、同一套校验规则，只是不落库。
         // 用途：导入前先"体检"——把错误行回写成 Excel 报告（Controller 负责写文件），
         // 用户照着报告改完再正式导入，避免"导完才发现一堆错误"。
-        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, true);
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper, true);
         try {
             EasyExcel.read(inputStream, StuStudentImport.class, listener)
                     .sheet()

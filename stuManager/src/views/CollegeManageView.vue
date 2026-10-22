@@ -9,6 +9,7 @@
  *   后端补 statusText 后应改为直接取字段（已在该行标注 TODO）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -33,6 +34,7 @@ import { useUserStore } from '@/stores/user'
 const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
+const router = useRouter()
 
 const canAdd = computed(() => userStore.hasPerm('system:college:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:college:update'))
@@ -191,6 +193,7 @@ onMounted(load)
   <div class="crud-page">
     <AppPageHeader title="学院管理" description="维护学院编码、名称、排序与状态；学院下存在专业时不可删除。">
       <template #actions>
+        <AppButton v-if="canAdd" @click="router.push('/org-import')">组织架构导入</AppButton>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增学院</AppButton>
       </template>
     </AppPageHeader>
