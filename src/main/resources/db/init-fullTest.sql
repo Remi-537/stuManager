@@ -2692,6 +2692,126 @@ CREATE TABLE IF NOT EXISTS stu_profile_change (
     KEY idx_profile_change_status (status, submit_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生个人信息变更申请';
 
+-- =============================================================================
+-- 增量：lesson60-activity-pu-checkin.sql（活动 PU 档位 + 二维码签到/签退）
+-- =============================================================================
+DROP PROCEDURE IF EXISTS add_col_if_absent60;
+DELIMITER $$
+CREATE PROCEDURE add_col_if_absent60(IN tbl VARCHAR(64), IN col VARCHAR(64), IN def TEXT)
+BEGIN
+    IF (SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = tbl AND column_name = col) = 0 THEN
+        SET @ddl := CONCAT('ALTER TABLE `', tbl, '` ADD COLUMN `', col, '` ', def);
+PREPARE s FROM @ddl; EXECUTE s; DEALLOCATE PREPARE s;
+END IF;
+END$$
+DELIMITER ;
+
+CALL add_col_if_absent60('act_activity', 'org_unit_id',
+    'BIGINT DEFAULT NULL COMMENT ''主办组织（→org_unit.id；NULL=学院/校级活动）''');
+CALL add_col_if_absent60('act_activity', 'pu_score',
+    'DECIMAL(4,1) NOT NULL DEFAULT 0 COMMENT ''兜底 PU 单值（未启用角色档位时使用；0=不计分）''');
+CALL add_col_if_absent60('act_activity', 'need_checkout',
+    'TINYINT NOT NULL DEFAULT 0 COMMENT ''是否需要签退：0否 1是（开签退的活动签退成功才计分）''');
+CALL add_col_if_absent60('act_activity', 'checkin_advance_minutes',
+    'INT NOT NULL DEFAULT 30 COMMENT ''可提前签到分钟（相对 start_time）''');
+CALL add_col_if_absent60('act_activity', 'checkin_delay_minutes',
+    'INT NOT NULL DEFAULT 30 COMMENT ''可延后签到分钟（相对 end_time）''');
+CALL add_col_if_absent60('act_activity', 'checkout_advance_minutes',
+    'INT NOT NULL DEFAULT 0 COMMENT ''可提前签退分钟（相对 end_time）''');
+CALL add_col_if_absent60('act_activity', 'checkout_delay_minutes',
+    'INT NOT NULL DEFAULT 30 COMMENT ''可延后签退分钟（相对 end_time）''');
+
+CALL add_col_if_absent60('act_signup', 'pu_role_id',
+    'BIGINT DEFAULT NULL COMMENT ''报名时选择的 PU 角色档位（→act_pu_role.id）''');
+CALL add_col_if_absent60('act_signup', 'checkin_time',
+    'DATETIME DEFAULT NULL COMMENT ''签到时间''');
+CALL add_col_if_absent60('act_signup', 'checkin_type',
+    'TINYINT DEFAULT NULL COMMENT ''签到方式：1扫码 2教师补签''');
+CALL add_col_if_absent60('act_signup', 'checkout_time',
+    'DATETIME DEFAULT NULL COMMENT ''签退时间''');
+CALL add_col_if_absent60('act_signup', 'checkout_type',
+    'TINYINT DEFAULT NULL COMMENT ''签退方式：1扫码 2教师补签''');
+CALL add_col_if_absent60('act_signup', 'pu_score',
+    'DECIMAL(4,1) DEFAULT NULL COMMENT ''计分快照（按所选档位定格；NULL=未计分）''');
+
+DROP PROCEDURE IF EXISTS add_col_if_absent60;
+
+CREATE TABLE IF NOT EXISTS act_pu_role (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    role_code   VARCHAR(30)  NOT NULL                COMMENT '角色编码，如 audience/player/organizer',
+    role_name   VARCHAR(30)  NOT NULL                COMMENT '角色名称：观众/参赛者/组织者',
+    default_pu  DECIMAL(4,1) NOT NULL DEFAULT 0      COMMENT '默认 PU（活动未覆盖时用它）',
+    sort        INT          NOT NULL DEFAULT 0      COMMENT '显示排序',
+    status      TINYINT      NOT NULL DEFAULT 0      COMMENT '0启用 1停用',
+    remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_role_code (role_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动 PU 角色档位（管理员配置）';
+
+INSERT IGNORE INTO act_pu_role (role_code, role_name, default_pu, sort, status, remark) VALUES
+    ('audience',    '观众',   0.5, 1, 0, '到场观赛/旁听'),
+    ('player',      '参赛者', 1.0, 2, 0, '上场参赛/登台演出'),
+    ('volunteer',   '志愿者', 1.0, 3, 0, '现场服务与保障'),
+    ('organizer',   '组织者', 2.0, 4, 0, '策划与执行（含社团干事）');
+
+CREATE TABLE IF NOT EXISTS act_activity_pu_role (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    activity_id BIGINT       NOT NULL                COMMENT '活动 ID（→act_activity.id）',
+    pu_role_id  BIGINT       NOT NULL                COMMENT '档位 ID（→act_pu_role.id）',
+    pu_score    DECIMAL(4,1) DEFAULT NULL            COMMENT '本活动该档位分值（NULL=取档位默认值）',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_activity_role (activity_id, pu_role_id),
+    KEY idx_activity (activity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动开放的 PU 角色档位';
+
+CREATE TABLE IF NOT EXISTS act_pu_ledger (
+    id           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    student_id   BIGINT       NOT NULL                COMMENT '学生档案ID（→stu_student.id）',
+    source_type  TINYINT      NOT NULL                COMMENT '来源：1活动 2组织任职 3其他',
+    source_id    BIGINT       DEFAULT NULL            COMMENT '来源业务ID（活动ID / org_member.id…）',
+    pu_role_id   BIGINT       DEFAULT NULL            COMMENT '活动来源时的角色档位（→act_pu_role.id）',
+    pu_score     DECIMAL(4,1) NOT NULL                COMMENT '分值，可正可负（负=冲正）',
+    status       TINYINT      NOT NULL DEFAULT 0      COMMENT '发放状态：0待发放 1已到账 2已撤销',
+    occur_date   DATE         NOT NULL                COMMENT '发生日期（学年窗口按它过滤）',
+    academic_year VARCHAR(20) NOT NULL                COMMENT '学年，如 2026-2027（入库定格）',
+    reverse_of   BIGINT       DEFAULT NULL            COMMENT '冲正指向的原流水ID',
+    issue_by     BIGINT       DEFAULT NULL            COMMENT '确认发放人（组织管理员/教师兜底）',
+    issue_time   DATETIME     DEFAULT NULL            COMMENT '发放时间',
+    issue_remark VARCHAR(255) DEFAULT NULL            COMMENT '发放备注',
+    remark       VARCHAR(255) DEFAULT NULL            COMMENT '备注',
+    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_source (source_type, source_id, student_id),
+    KEY idx_student_year (student_id, academic_year, status),
+    KEY idx_source_status (source_type, source_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='PU 流水（待发放→已到账；撤销用负值冲正）';
+
+CREATE TABLE IF NOT EXISTS act_checkin_token (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
+    activity_id BIGINT      NOT NULL                COMMENT '活动 ID',
+    token       VARCHAR(64) NOT NULL                COMMENT '随机 token（二维码内容，非鉴权凭证）',
+    purpose     TINYINT     NOT NULL DEFAULT 1      COMMENT '用途：1签到 2签退',
+    expire_time DATETIME    NOT NULL                COMMENT '过期时间',
+    status      TINYINT     NOT NULL DEFAULT 1      COMMENT '1有效 2已失效（刷新/手动作废）',
+    created_by  BIGINT      NOT NULL                COMMENT '生成人（sys_user.id）',
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_token (token),
+    KEY idx_activity_status (activity_id, purpose, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动签到/签退二维码 token';
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.role_code = 'club_leader' AND m.perms = 'activity:manage';
+
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (136, 1, '活动PU档位', 'C', '/pu-role', 'activity:pu:role', 20);
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r, sys_menu m
+WHERE r.role_code = 'admin' AND m.perms = 'activity:pu:role';
 
 -- ===== 收尾：admin 全量授权 + 完整性自检 =====
 INSERT INTO sys_role_menu (role_id, menu_id)
