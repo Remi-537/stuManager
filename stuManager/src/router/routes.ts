@@ -41,6 +41,8 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-recycle',
 ])
 
+const ORG_GROUP_KEYS = new Set(['org', 'activity'])
+
 const PEOPLE_GROUP_KEYS = new Set(['apartment', 'student', 'teacher'])
 
 /**
@@ -72,7 +74,10 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'sys-user' ||
       item.key === 'sys-role' ||
       item.key === 'sys-menu' ||
-      item.key === 'message'
+      item.key === 'message' ||
+      item.key === 'activity' ||
+      item.key === 'my-activity' ||
+      item.key === 'org'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
       const path = item.to(ctx)
@@ -86,6 +91,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
     ]
     if (SYSTEM_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '系统管理' })
     if (PEOPLE_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '人员管理' })
+    if (ORG_GROUP_KEYS.has(item.key)) breadcrumb.push({ label: '社团学生会管理' })
     breadcrumb.push({ label })
 
     return {
@@ -111,6 +117,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '登录', public: true, breadcrumb: [] },
   },
   {
+    // 手机扫码落地的 H5 页：不挂管理外壳；未登录时守卫会先送登录并带回 ?t=
+    path: '/checkin',
+    name: 'checkin',
+    component: () => import('@/views/activity/CheckinView.vue'),
+    meta: { title: '活动签到', breadcrumb: [] },
+  },
+  {
     path: '/',
     component: () => import('@/layouts/AppLayout.vue'),
     children: [
@@ -125,6 +138,59 @@ export const routes: RouteRecordRaw[] = [
           navKey: 'dashboard',
           // 一级页面：单节点，不伪造层级
           breadcrumb: [{ label: '仪表盘' }],
+        },
+      },
+      {
+        // 活动管理：列表 / 发布 / 报名名单 / 签到码 / PU 发放
+        path: 'activity',
+        name: 'activity',
+        component: () => import('@/views/activity/ActivityManageView.vue'),
+        meta: {
+          title: '活动管理',
+          perm: 'activity:list',
+          module: 'M11',
+          navKey: 'activity',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '社团学生会管理' },
+            { label: '活动管理' },
+          ],
+        },
+      },
+      {
+        // 社团 / 学生会：组织架构、成员、成立/解散与入社/任职申请审批
+        path: 'org',
+        name: 'org',
+        component: () => import('@/views/org/OrgManageView.vue'),
+        meta: {
+          title: '社团与学生会',
+          perm: 'org:list',
+          module: 'M10',
+          navKey: 'org',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '社团学生会管理' },
+            { label: '社团与学生会' },
+          ],
+        },
+      },
+      {
+        // 旧入口兼容：我的组织已并入 /org 的「我的组织」页签
+        path: 'my-org',
+        name: 'my-org',
+        redirect: { path: '/org', query: { tab: 'my' } },
+      },
+      {
+        // 学生端：浏览本院活动、选择 PU 档位报名、查看/取消我的报名
+        path: 'my-activity',
+        name: 'my-activity',
+        component: () => import('@/views/activity/MyActivityView.vue'),
+        meta: {
+          title: '我的活动',
+          perm: 'activity:signup',
+          module: 'M11',
+          navKey: 'my-activity',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的活动' }],
         },
       },
       {

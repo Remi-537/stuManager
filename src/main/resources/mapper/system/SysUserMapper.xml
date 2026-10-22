@@ -118,7 +118,8 @@
         VALUES (#{username}, #{password}, #{realName}, #{status}, #{userType}, #{userNo}, #{collegeId}, #{phone}, #{email}, #{createTime})
     </insert>
 
-    <!-- 编辑：动态 SET（<set> 自动处理逗号；字符串判 != null and != ''，数值只判 != null） -->
+    <!-- 编辑：动态 SET（<set> 自动处理逗号；字符串判 != null and != ''，数值只判 != null）
+         phone/email 例外：null = 未提交（含脱敏回显，保持原值），'' = 显式清空 → NULLIF 落 NULL -->
     <update id="update">
         UPDATE sys_user
         <set>
@@ -128,8 +129,8 @@
             <if test="userType != null">user_type = #{userType},</if>
             <if test="userNo != null and userNo != ''">user_no = #{userNo},</if>
             <if test="collegeId != null">college_id = #{collegeId},</if>
-            <if test="phone != null and phone != ''">phone = #{phone},</if>
-            <if test="email != null and email != ''">email = #{email},</if>
+            <if test="phone != null">phone = NULLIF(#{phone}, ''),</if>
+            <if test="email != null">email = NULLIF(#{email}, ''),</if>
             <if test="avatarUrl != null and avatarUrl != ''">avatar_url = #{avatarUrl},</if>
             <if test="gender != null">gender = #{gender},</if>
             <if test="birthDate != null">birth_date = #{birthDate},</if>

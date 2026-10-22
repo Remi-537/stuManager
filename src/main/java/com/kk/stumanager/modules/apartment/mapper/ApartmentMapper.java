@@ -22,6 +22,7 @@ public interface ApartmentMapper {
     ApartmentBuilding findBuildingById(@Param("id") Long id);
     ApartmentBuilding findBuildingByIdAny(@Param("id") Long id);
     ApartmentBuilding findBuildingByCodeOrName(@Param("value") String value);
+    ApartmentBuilding findBuildingByCodeOrNameForShare(@Param("value") String value);
     int countBuildingCode(@Param("code") String code, @Param("excludeId") Long excludeId);
     ApartmentBuilding findBuildingByCodeActive(@Param("code") String code);
     ApartmentBuilding findBuildingByCodeActiveForShare(@Param("code") String code);
@@ -47,6 +48,7 @@ public interface ApartmentMapper {
     ApartmentRoom findRoomByIdAny(@Param("id") Long id);
     ApartmentRoom findRoomByBuildingAndNoActive(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     ApartmentRoom findRoomByBuildingAndNo(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
+    ApartmentRoom findRoomByBuildingAndNoForShare(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
     int countRoomNo(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo,
                     @Param("excludeId") Long excludeId);
     ApartmentRoom findRoomByBuildingAndNoAny(@Param("buildingId") Long buildingId, @Param("roomNo") String roomNo);
@@ -63,6 +65,7 @@ public interface ApartmentMapper {
     long countOccupiedByRoom(@Param("roomId") Long roomId);
 
     int insertBed(@Param("roomId") Long roomId, @Param("bedNo") String bedNo);
+    Long findFirstVacantBedId(@Param("roomId") Long roomId);
     List<ApartmentBedVO> findBedsByRoomIds(@Param("roomIds") List<Long> roomIds);
     ApartmentBedDetailVO findBedDetail(@Param("bedId") Long bedId);
     ApartmentBedDetailVO findBedByStudent(@Param("studentId") Long studentId);

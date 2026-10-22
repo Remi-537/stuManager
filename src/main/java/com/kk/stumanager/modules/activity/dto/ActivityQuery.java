@@ -47,6 +47,14 @@ public class ActivityQuery {
     private Long studentId;
 
     /**
+     * 内部字段（前端勿传，Service 填充）：按发布人过滤（club_leader 只能看到自己发布的草稿）。
+     *
+     * @ignore
+     */
+    /** 业务字段：publisherId */
+    private Long publisherId;
+
+    /**
      * 内部字段（前端勿传，Service 填充）：本院活动池数据范围（第43课院级收口；admin 不填=全量，拿不到学院时落 -1 恒不匹配）
      *
      * @ignore

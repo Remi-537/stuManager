@@ -7,7 +7,9 @@ import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.student.entity.EduCollege;
+import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.EduCollegeService;
+import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.system.dto.SysUserCreate;
 import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.dto.TeacherCreate;
@@ -59,13 +61,16 @@ public class SysTeacherServiceImpl implements SysTeacherService {
     private final SysUserService sysUserService;
     private final SysRoleService sysRoleService;
     private final EduCollegeService eduCollegeService;
+    private final EduClassService eduClassService;
 
     public SysTeacherServiceImpl(SysUserMapper sysUserMapper, SysUserService sysUserService,
-                                 SysRoleService sysRoleService, EduCollegeService eduCollegeService) {
+                                 SysRoleService sysRoleService, EduCollegeService eduCollegeService,
+                                 EduClassService eduClassService) {
         this.sysUserMapper = sysUserMapper;
         this.sysUserService = sysUserService;
         this.sysRoleService = sysRoleService;
         this.eduCollegeService = eduCollegeService;
+        this.eduClassService = eduClassService;
     }
     /**
      * 自注入的【代理对象】：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
@@ -116,6 +121,24 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         // 工号查重（含已删记录：user_no 上有唯一键，软删行仍占键，不先查就会 500）
         sysUserService.assertIdentifiersAvailable(userNo, userNo);
         Long collegeId = resolveCollege(dto.getCollegeId(), roleCode);
+
+        // 班级为可选关联：填写时把该班级的辅导员设为新教师；留空不设置任何班级
+        EduClassVO targetClass = null;
+        if (dto.getClassId() != null) {
+            if (!"counselor".equals(roleCode)) {
+                throw new BusinessException("只有辅导员可以设置班级");
+            }
+            targetClass = eduClassService.findById(dto.getClassId());
+            if (targetClass.getCounselorId() != null) {
+                throw new BusinessException("班级「" + targetClass.getClassName()
+                        + "」已绑定辅导员，请先在班级管理中解除");
+            }
+            if (collegeId == null) {
+                collegeId = targetClass.getCollegeId();
+            } else if (!collegeId.equals(targetClass.getCollegeId())) {
+                throw new BusinessException("班级不属于所选学院");
+            }
+        }
         enforceTargetCollege(collegeId);
 
         SysUserCreate create = new SysUserCreate();
@@ -134,6 +157,9 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         sysUserService.update(userId, profile);
 
         rebindTeacherRole(userId, roleCode);
+        if (targetClass != null) {
+            eduClassService.assignCounselor(targetClass.getId(), userId);
+        }
         return userId;
     }
 
@@ -333,7 +359,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
 
     private TeacherImportListener newTeacherListener(boolean dryRun) {
         // 传代理对象而不是 this：让监听器里每行 create() 都真的走事务
-        return new TeacherImportListener(sysTeacherService, sysUserMapper, dryRun);
+        return new TeacherImportListener(sysTeacherService, sysUserMapper, eduClassService, dryRun);
     }
 
     private void readExcel(InputStream inputStream, TeacherImportListener listener) {

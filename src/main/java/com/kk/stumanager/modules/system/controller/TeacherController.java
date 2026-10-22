@@ -205,6 +205,7 @@ public class TeacherController {
         sample.setRealName("李老师");
         sample.setRoleText("辅导员");
         sample.setCollegeCode("CS");
+        sample.setClassCode("SE2401");
         sample.setPhone("13800000000");
         sample.setEmail("teacher@example.edu.cn");
         sample.setStatusText("正常");

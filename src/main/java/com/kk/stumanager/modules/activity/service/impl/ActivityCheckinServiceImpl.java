@@ -33,7 +33,7 @@ import java.util.UUID;
  * 签到 / 签退实现（第 60 课）。
  *
  * 【三道校验，缺一不可】
- *   ① 二维码 token 有效且未过期（60 秒，生成新码即作废旧码）；
+ *   ① 二维码 token 有效且未过期（10 秒，生成新码即作废旧码）；
  *   ② 活动未取消 + 当前时间落在签到/签退时间窗内；
  *   ③ 本人有未取消的报名 —— 身份一律由 **Sa-Token 登录态**认定，不接受任何"帮我签一下"的参数，
  *      因此二维码被拍照外传也替不了别人签到。
@@ -50,7 +50,7 @@ import java.util.UUID;
 public class ActivityCheckinServiceImpl implements ActivityCheckinService {
 
     /** 签到码有效期（秒）：按用户要求 1 分钟自动刷新 */
-    private static final long CODE_TTL_SECONDS = 60;
+    private static final long CODE_TTL_SECONDS = 10;
 
     /** 二维码用途：签到 */
     private static final int PURPOSE_CHECKIN = 1;

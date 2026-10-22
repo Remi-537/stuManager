@@ -19,12 +19,16 @@ import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
   createClass,
+  downloadClassTemplate,
+  exportClasses,
   fetchClassPage,
   fetchCollegeOptions,
   fetchMajorPage,
+  importClasses,
   removeClass,
   updateClass,
   type CollegeOption,
+  type EduClassImportResult,
   type EduClassVO,
   type EduMajorVO,
 } from '@/api/endpoints/edu'
@@ -41,6 +45,7 @@ const userStore = useUserStore()
 const canAdd = computed(() => userStore.hasPerm('system:class:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:class:update'))
 const canDelete = computed(() => userStore.hasPerm('system:class:delete'))
+const canExport = computed(() => userStore.hasPerm('system:class:list'))
 
 // --- 下拉数据 ---------------------------------------------------------------
 const collegeOptions = ref<CollegeOption[]>([])
@@ -124,6 +129,58 @@ function statusText(status: number | null): string {
 /** 年级下拉：以今年为基准生成近 6 届，避免自由输入造成 "20245" 这类脏值。 */
 const currentYear = new Date().getFullYear()
 const gradeOptions = Array.from({ length: 6 }, (_, index) => String(currentYear - index))
+
+// --- 导入 / 导出 -------------------------------------------------------------
+const importReport = ref<EduClassImportResult | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function downloadTemplate(): Promise<void> {
+  try {
+    saveBlob(await downloadClassTemplate(), '班级导入模板.xlsx')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '模板下载失败')
+  }
+}
+
+async function exportList(): Promise<void> {
+  try {
+    saveBlob(await exportClasses({
+      keyword: appliedKeyword.value || undefined,
+      collegeId: collegeFilter.value ?? undefined,
+      grade: gradeFilter.value.trim() || undefined,
+    }), '班级信息.xlsx')
+    toast.success('班级信息已导出')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导出失败')
+  }
+}
+
+async function onFileSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!/\.xlsx?$/i.test(file.name)) {
+    toast.warning('请选择 .xlsx 或 .xls 文件')
+    return
+  }
+  try {
+    importReport.value = await importClasses(file)
+    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    await load()
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导入失败')
+  }
+}
 
 // --- 新增 / 编辑 -------------------------------------------------------------
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -291,9 +348,23 @@ onMounted(() => {
   <div class="crud-page">
     <AppPageHeader title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
       <template #actions>
+        <AppButton v-if="canAdd" @click="downloadTemplate">下载模板</AppButton>
+        <AppButton v-if="canAdd" @click="fileInput?.click()">导入</AppButton>
+        <AppButton v-if="canExport" @click="exportList">导出</AppButton>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增班级</AppButton>
+        <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
       </template>
     </AppPageHeader>
+
+    <section v-if="importReport" class="import-report" aria-live="polite">
+      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败
+          {{ importReport.fail }} 条</span></div>
+      <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
+      <ul v-if="importReport.errors.length">
+        <li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.classCode}`">第 {{ item.rowNum }}
+          行 · {{ item.classCode || '无编码' }}：{{ item.reason }}</li>
+      </ul>
+    </section>
 
     <AppCard divided>
       <template #title>班级列表</template>
@@ -433,3 +504,36 @@ onMounted(() => {
     </dialog>
   </div>
 </template>
+
+<style scoped>
+.import-report {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-success-text);
+  background: var(--color-success-weak);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-m)
+}
+
+.import-report>div {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap
+}
+
+.import-report>button {
+  float: right;
+  margin-top: -1.5rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: var(--font-size-xl)
+}
+
+.import-report ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-s)
+}
+</style>

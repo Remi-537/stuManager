@@ -13,7 +13,7 @@ import com.kk.stumanager.modules.activity.vo.CheckinResultVO;
  */
 public interface ActivityCheckinService {
 
-    /** 生成签到/签退二维码（60 秒有效；生成即作废同活动同用途的旧码） */
+    /** 生成签到/签退二维码（10 秒有效；生成即作废同活动同用途的旧码） */
     CheckinCodeVO generateCode(Long activityId, Integer purpose);
 
     /** 扫码预览：活动信息 + 我的报名/签到状态（只读，不改变状态） */

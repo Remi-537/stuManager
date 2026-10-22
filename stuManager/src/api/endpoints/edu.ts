@@ -7,7 +7,7 @@
  *  - 分页 / 详情 / 增删改属于"系统管理"，各自要求 `system:college:*` / `system:major:*` / `system:class:*` 权限点。
  *  - 后端业务错误时 HTTP 仍为 200，由 http 层按 body.code 抛 BizError（非 silent 时会自动弹 Toast）。
  */
-import { http, normalizePageQuery, type RequestOptions } from '../http'
+import { downloadFile, http, normalizePageQuery, type RequestOptions } from '../http'
 import type { PageQuery, PageResult } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -266,4 +266,34 @@ export function removeClass(id: number): Promise<null> {
 /** 彻底删除班级：DELETE /edu/class/{id}/hard。 */
 export function removeClassHard(id: number): Promise<null> {
   return http.del<null>(`/edu/class/${id}/hard`)
+}
+
+/** 班级导入结果（EduClassImportResult）。 */
+export interface EduClassImportResult {
+  total: number
+  success: number
+  fail: number
+  errors: Array<{ rowNum: number; classCode: string | null; reason: string }>
+}
+
+/** 一键导入班级：POST /edu/class/import（需 system:class:add）。 */
+export function importClasses(file: File): Promise<EduClassImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<EduClassImportResult>('/edu/class/import', { formData })
+}
+
+/** 下载班级导入模板：GET /edu/class/import-template（需 system:class:add）。 */
+export function downloadClassTemplate(): Promise<Blob> {
+  return downloadFile('/edu/class/import-template')
+}
+
+/** 导出班级：GET /edu/class/export（需 system:class:list），导出条件与列表筛选一致。 */
+export function exportClasses(query: EduClassQuery = {}): Promise<Blob> {
+  return downloadFile('/edu/class/export', {
+    keyword: query.keyword,
+    collegeId: query.collegeId,
+    majorId: query.majorId,
+    grade: query.grade,
+  })
 }

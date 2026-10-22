@@ -133,6 +133,10 @@
     </update>
 
     <!-- 单独提供解绑语义，避免普通编辑接口中的 null 被动态 SQL 忽略。 -->
+    <update id="updateCounselorById">
+        UPDATE edu_class SET counselor_id = #{counselorId} WHERE id = #{id} AND deleted = 0
+    </update>
+
     <update id="clearCounselorById">
         UPDATE edu_class SET counselor_id = NULL WHERE id = #{id} AND deleted = 0
     </update>

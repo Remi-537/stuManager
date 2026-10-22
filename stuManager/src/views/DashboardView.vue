@@ -24,6 +24,11 @@ const noticeFallback = useAsync((signal) =>
   fetchNotices({ pageNum: 1, pageSize: 5, status: 1 }, { signal }),
 )
 const summaryData = computed(() => summary.data.value)
+const scopeDesc = computed(() =>
+  userStore.hasRole('admin')
+    ? '数据为全校口径'
+    : '数据为所在学院口径，本院所有成员均可查看',
+)
 
 const notices = computed<NoticeVO[]>(() => {
   if (summaryData.value) return summaryData.value.latestNotices ?? []
@@ -73,7 +78,7 @@ onMounted(async () => {
       <div class="dashboard__section-head">
         <div>
           <h2 id="stats-heading" class="dashboard__section-title">人员结构总览</h2>
-          <p class="dashboard__section-desc">数据为全校口径，不随当前登录角色变化</p>
+          <p class="dashboard__section-desc">{{ scopeDesc }}</p>
         </div>
         <span class="dashboard__live">实时汇总</span>
       </div>

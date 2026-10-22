@@ -5,6 +5,8 @@ import com.kk.stumanager.modules.system.entity.SysUser;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.modules.student.entity.EduClass;
+import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.system.dto.TeacherCreate;
 import com.kk.stumanager.modules.system.dto.TeacherImport;
 import com.kk.stumanager.modules.system.dto.TeacherImportResult;
@@ -30,8 +32,10 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
 
     private final SysTeacherService sysTeacherService;   // 代理对象：逐行建档（@Transactional 生效）
     private final SysUserMapper sysUserMapper;           // dry-run 查重（与正式导入同一套规则）
+    private final EduClassService eduClassService;       // 班级编码解析（可选绑定）
     private final boolean dryRun;                        // true = 只校验不落库
     private final Set<String> seenUserNos = new HashSet<>();   // 文件内工号去重
+    private final Set<String> seenClassCodes = new HashSet<>(); // 文件内班级去重（一个班只能绑定一位辅导员）
 
     /**
      * -- GETTER --
@@ -40,9 +44,11 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
     @Getter
     private final TeacherImportResult result = new TeacherImportResult();
 
-    public TeacherImportListener(SysTeacherService sysTeacherService, SysUserMapper sysUserMapper, boolean dryRun) {
+    public TeacherImportListener(SysTeacherService sysTeacherService, SysUserMapper sysUserMapper,
+                                 EduClassService eduClassService, boolean dryRun) {
         this.sysTeacherService = sysTeacherService;
         this.sysUserMapper = sysUserMapper;
+        this.eduClassService = eduClassService;
         this.dryRun = dryRun;
     }
 
@@ -97,7 +103,38 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
             return;
         }
 
-        // ⑤ 账号查重（dry-run 与正式导入同一套规则：已存在的工号必须出现在校验报告里）
+        // ⑤ 班级编码解析（可选）：留空 = 不设置班级；填写则把该班辅导员绑定为这位教师
+        Long classId = null;
+        String classCode = trim(row.getClassCode());
+        if (classCode != null) {
+            if (!"counselor".equals(roleCode)) {
+                fail(excelRowNum, userNo, "只有辅导员可以设置班级");
+                return;
+            }
+            if (seenClassCodes.contains(classCode)) {
+                fail(excelRowNum, userNo, "文件内班级重复: " + classCode);
+                return;
+            }
+            EduClass targetClass = eduClassService.findActiveByCode(classCode);
+            if (targetClass == null) {
+                fail(excelRowNum, userNo, "班级不存在: " + classCode);
+                return;
+            }
+            if (targetClass.getCounselorId() != null) {
+                fail(excelRowNum, userNo, "班级已绑定辅导员，请先在班级管理中解除");
+                return;
+            }
+            if (collegeId == null) {
+                collegeId = targetClass.getCollegeId();
+            } else if (!collegeId.equals(targetClass.getCollegeId())) {
+                fail(excelRowNum, userNo, "班级不属于所选学院");
+                return;
+            }
+            seenClassCodes.add(classCode);
+            classId = targetClass.getId();
+        }
+
+        // ⑥ 账号查重（dry-run 与正式导入同一套规则：已存在的工号必须出现在校验报告里）
         SysUser owner = sysUserMapper.findIdentityOwner(userNo, userNo, null);
         if (owner != null) {
             fail(excelRowNum, userNo, Integer.valueOf(1).equals(owner.getDeleted())
@@ -110,12 +147,13 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
             return;
         }
 
-        // ⑥ 正式模式：交给 Service 建档（一行一个事务），业务话术直接进错误明细
+        // ⑦ 正式模式：交给 Service 建档（一行一个事务），业务话术直接进错误明细
         TeacherCreate dto = new TeacherCreate();
         dto.setUserNo(userNo);
         dto.setRealName(realName);
         dto.setRoleCode(roleCode);
         dto.setCollegeId(collegeId);
+        dto.setClassId(classId);
         dto.setPhone(trim(row.getPhone()));
         dto.setEmail(trim(row.getEmail()));
         dto.setStatus("停用".equals(trim(row.getStatusText())) ? 1 : 0);

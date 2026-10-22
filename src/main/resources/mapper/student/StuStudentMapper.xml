@@ -128,44 +128,50 @@
     </insert>
 
     <!-- 编辑：动态 SET 不含 user_id（引用键不可变）；class_id 可改（转班） -->
+    <!--
+      PUT 语义 = 整表单替换：可空列必须能写回 NULL，否则前端清空后不会落库。
+      - 文本列：null = 未提交（含脱敏回显，保持原值），'' = 显式清空 → NULLIF 落 NULL
+      - 日期/数值列：Jackson 把 '' 反序列化成 null，这里直接写入（null 即清空）
+      - gender/status 为 NOT NULL，保留 null 跳过
+    -->
     <update id="update">
         UPDATE stu_student
         <set>
             <if test="name != null and name != ''">name = #{name},</if>
             <if test="gender != null">gender = #{gender},</if>
-            <if test="birthDate != null">birth_date = #{birthDate},</if>
-            <if test="idCard != null and idCard != ''">id_card = #{idCard},</if>
-            <if test="phone != null and phone != ''">phone = #{phone},</if>
-            <if test="nativePlace != null and nativePlace != ''">native_place = #{nativePlace},</if>
-            <if test="formerName != null">former_name = #{formerName},</if>
-            <if test="englishName != null">english_name = #{englishName},</if>
-            <if test="nationality != null">nationality = #{nationality},</if>
-            <if test="politicalStatus != null">political_status = #{politicalStatus},</if>
-            <if test="politicalJoinDate != null">political_join_date = #{politicalJoinDate},</if>
-            <if test="householdAddress != null">household_address = #{householdAddress},</if>
-            <if test="bloodType != null">blood_type = #{bloodType},</if>
-            <if test="studentCategory != null">student_category = #{studentCategory},</if>
-            <if test="enrollmentDate != null">enrollment_date = #{enrollmentDate},</if>
-            <if test="educationLevel != null">education_level = #{educationLevel},</if>
-            <if test="studyLength != null">study_length = #{studyLength},</if>
-            <if test="enrollmentType != null">enrollment_type = #{enrollmentType},</if>
-            <if test="contactAddress != null">contact_address = #{contactAddress},</if>
-            <if test="homePhone != null">home_phone = #{homePhone},</if>
-            <if test="postalCode != null">postal_code = #{postalCode},</if>
-            <if test="qq != null">qq = #{qq},</if>
-            <if test="maritalStatus != null">marital_status = #{maritalStatus},</if>
-            <if test="heightCm != null">height_cm = #{heightCm},</if>
-            <if test="weightKg != null">weight_kg = #{weightKg},</if>
-            <if test="healthStatus != null">health_status = #{healthStatus},</if>
-            <if test="religion != null">religion = #{religion},</if>
-            <if test="sourceProvince != null">source_province = #{sourceProvince},</if>
-            <if test="highSchool != null">high_school = #{highSchool},</if>
-            <if test="candidateNo != null">candidate_no = #{candidateNo},</if>
-            <if test="classId != null">class_id = #{classId},</if>
-            <if test="enrollYear != null and enrollYear != ''">enroll_year = #{enrollYear},</if>
+            birth_date = #{birthDate},
+            <if test="idCard != null">id_card = NULLIF(#{idCard}, ''),</if>
+            <if test="phone != null">phone = NULLIF(#{phone}, ''),</if>
+            <if test="nativePlace != null">native_place = NULLIF(#{nativePlace}, ''),</if>
+            <if test="formerName != null">former_name = NULLIF(#{formerName}, ''),</if>
+            <if test="englishName != null">english_name = NULLIF(#{englishName}, ''),</if>
+            <if test="nationality != null">nationality = NULLIF(#{nationality}, ''),</if>
+            <if test="politicalStatus != null">political_status = NULLIF(#{politicalStatus}, ''),</if>
+            political_join_date = #{politicalJoinDate},
+            <if test="householdAddress != null">household_address = NULLIF(#{householdAddress}, ''),</if>
+            <if test="bloodType != null">blood_type = NULLIF(#{bloodType}, ''),</if>
+            <if test="studentCategory != null">student_category = NULLIF(#{studentCategory}, ''),</if>
+            enrollment_date = #{enrollmentDate},
+            <if test="educationLevel != null">education_level = NULLIF(#{educationLevel}, ''),</if>
+            <if test="studyLength != null">study_length = NULLIF(#{studyLength}, ''),</if>
+            <if test="enrollmentType != null">enrollment_type = NULLIF(#{enrollmentType}, ''),</if>
+            <if test="contactAddress != null">contact_address = NULLIF(#{contactAddress}, ''),</if>
+            <if test="homePhone != null">home_phone = NULLIF(#{homePhone}, ''),</if>
+            <if test="postalCode != null">postal_code = NULLIF(#{postalCode}, ''),</if>
+            <if test="qq != null">qq = NULLIF(#{qq}, ''),</if>
+            <if test="maritalStatus != null">marital_status = NULLIF(#{maritalStatus}, ''),</if>
+            height_cm = #{heightCm},
+            weight_kg = #{weightKg},
+            <if test="healthStatus != null">health_status = NULLIF(#{healthStatus}, ''),</if>
+            <if test="religion != null">religion = NULLIF(#{religion}, ''),</if>
+            <if test="sourceProvince != null">source_province = NULLIF(#{sourceProvince}, ''),</if>
+            <if test="highSchool != null">high_school = NULLIF(#{highSchool}, ''),</if>
+            <if test="candidateNo != null">candidate_no = NULLIF(#{candidateNo}, ''),</if>
+            class_id = #{classId},
+            <if test="enrollYear != null">enroll_year = NULLIF(#{enrollYear}, ''),</if>
             <if test="status != null">status = #{status},</if>
-            <if test="dormBuilding != null and dormBuilding != ''">dorm_building = #{dormBuilding},</if>
-            <if test="dormRoom != null and dormRoom != ''">dorm_room = #{dormRoom},</if>
+            <if test="dormBuilding != null">dorm_building = NULLIF(#{dormBuilding}, ''),</if>
+            <if test="dormRoom != null">dorm_room = NULLIF(#{dormRoom}, ''),</if>
         </set>
         WHERE id = #{id} AND deleted = 0
     </update>

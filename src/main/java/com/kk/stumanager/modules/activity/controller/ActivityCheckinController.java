@@ -48,7 +48,7 @@ public class ActivityCheckinController {
      * @param id   活动 ID（路径参数，≥1）
      * @param dto  可空：`{purpose: 1签到|2签退}`，不传默认签到
      * @param request HTTP 请求（取客户端 IP 记日志）
-     * @return data 为 `{token, expireTime, qrContent, qrImageUrl}`；**有效期 60 秒，生成即作废旧码**
+     * @return data 为 `{token, expireTime, qrContent, qrImageUrl}`；**有效期 10 秒，生成即作废旧码**
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "生成签到码")

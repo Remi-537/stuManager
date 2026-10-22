@@ -134,16 +134,6 @@ const MAIN_ITEMS: NavItem[] = [
     module: 'M12',
   },
   {
-    key: 'activity',
-    label: () => '活动管理',
-    to: () => '/activity',
-    icon: 'activity',
-    perm: 'activity:list',
-    // 纯学生走"我的活动"；持 activity:manage 的学生管理员也要管理页
-    when: (ctx) => ctx.hasPerm('activity:manage') || !ctx.isStudent,
-    module: 'M11',
-  },
-  {
     key: 'my-activity',
     label: () => '我的活动',
     to: () => '/my-activity',
@@ -151,22 +141,6 @@ const MAIN_ITEMS: NavItem[] = [
     perm: 'activity:signup',
     when: (ctx) => ctx.isStudent,
     module: 'M11',
-  },
-  {
-    key: 'org',
-    label: (ctx) => (ctx.isOrgManager ? '社团学生会管理' : '社团学生会'),
-    to: () => '/org',
-    icon: 'org',
-    perm: 'org:list',
-    module: 'M10',
-  },
-  {
-    key: 'my-org',
-    label: () => '我的组织',
-    to: () => '/my-org',
-    icon: 'myOrg',
-    perm: 'org:my',
-    module: 'M10',
   },
   {
     key: 'keyed',
@@ -235,6 +209,28 @@ const MAIN_ITEMS: NavItem[] = [
     to: () => '/message',
     icon: 'message',
     module: 'M2',
+  },
+]
+
+/** 社团学生会管理分组：组织架构 + 活动管理（"我的组织"已并入组织页签，不再单独占入口）。 */
+const ORG_ITEMS: NavItem[] = [
+  {
+    key: 'org',
+    label: (ctx) => (ctx.isOrgManager ? '组织架构' : '社团与学生会'),
+    to: () => '/org',
+    icon: 'org',
+    perm: 'org:list',
+    module: 'M10',
+  },
+  {
+    key: 'activity',
+    label: () => '活动管理',
+    to: () => '/activity',
+    icon: 'activity',
+    perm: 'activity:list',
+    // 纯学生走"我的活动"；持 activity:manage 的学生管理员也要管理页
+    when: (ctx) => ctx.hasPerm('activity:manage') || !ctx.isStudent,
+    module: 'M11',
   },
 ]
 
@@ -349,6 +345,16 @@ export function resolveNavSections(ctx: NavContext): NavSection[] {
   const sections: NavSection[] = []
   if (main.length) sections.push({ key: 'main', items: main })
 
+  const org = ORG_ITEMS.filter((item) => isItemVisible(item, ctx))
+  if (org.length) {
+    sections.push({
+      key: 'org',
+      title: ctx.isStudent && !ctx.isOrgManager ? '社团学生会' : '社团学生会管理',
+      icon: 'org',
+      items: org,
+    })
+  }
+
   const people = PEOPLE_ITEMS.filter((item) => isItemVisible(item, ctx))
   if (people.length) {
     sections.push({ key: 'people', title: '人员管理', icon: 'user', items: people })
@@ -373,7 +379,7 @@ export function flattenNavItems(ctx: NavContext): NavItem[] {
 
 /** 不受权限过滤的全部条目（供路由表生成：路由必须对所有角色都存在，只是侧栏不显示）。 */
 export function allNavItems(): NavItem[] {
-  return [...MAIN_ITEMS, ...PEOPLE_ITEMS, ...SYSTEM_ITEMS]
+  return [...MAIN_ITEMS, ...ORG_ITEMS, ...PEOPLE_ITEMS, ...SYSTEM_ITEMS]
 }
 
 /** 底部导航（窄屏高频入口）：全员可见的三条。 */

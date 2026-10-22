@@ -6,6 +6,7 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.utils.MaskUtils;
+import com.kk.stumanager.modules.apartment.service.ApartmentService;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
@@ -51,6 +52,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private final EduClassMapper eduClassMapper;       // 班级存在性校验 + 辅导员「本班」范围
     private final SysUserService sysUserService;       // 跨模块只走 Service 接口（模块边界规则）
     private final SysRoleService sysRoleService;       // 建档时找「学生」角色
+    private final ApartmentService apartmentService;   // 导入/建档带宿舍文本时自动绑定床位
 
     /**
      * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
@@ -61,11 +63,13 @@ public class StuStudentServiceImpl implements StuStudentService {
     private StuStudentService stuStudentService;
 
     public StuStudentServiceImpl(StuStudentMapper stuStudentMapper, EduClassMapper eduClassMapper,
-                                 SysUserService sysUserService, SysRoleService sysRoleService) {
+                                 SysUserService sysUserService, SysRoleService sysRoleService,
+                                 ApartmentService apartmentService) {
         this.stuStudentMapper = stuStudentMapper;
         this.eduClassMapper = eduClassMapper;
         this.sysUserService = sysUserService;
         this.sysRoleService = sysRoleService;
+        this.apartmentService = apartmentService;
     }
 
     @Override
@@ -208,6 +212,8 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setDormRoom(dto.getDormRoom());
         s.setCreateTime(LocalDateTime.now());
         stuStudentMapper.insert(s);
+        // ⑦ 宿舍文本自动落到公寓模块：楼栋/房间不存在则创建，并分配首个空床位（同一事务，失败整行回滚）
+        apartmentService.autoBindDorm(s.getId(), dto.getDormBuilding(), dto.getDormRoom());
         return s.getId();
     }
 
@@ -248,8 +254,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 这里必须和下面的 phone 一样走 isMasked 兜底（不能依赖前端自觉把字段置空）
         s.setIdCard(MaskUtils.isMasked(dto.getIdCard()) ? null : dto.getIdCard());
         // 手机号可能是「列表/详情脱敏后原样提交回来」的占位值（138****0001）——
-        // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null and phone != ''"> 跳过该列），
-        // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）
+        // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null"> 跳过该列），
+        // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）；
+        // 用户主动清空时前端传 ''，XML 用 NULLIF 落 NULL
         s.setPhone(MaskUtils.isMasked(dto.getPhone()) ? null : dto.getPhone());
         s.setNativePlace(dto.getNativePlace());
         applyExtendedFields(s, dto);
@@ -258,7 +265,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setStatus(dto.getStatus());
         s.setDormBuilding(dto.getDormBuilding());
         s.setDormRoom(dto.getDormRoom());
-        // ④ 动态 UPDATE：XML 的 <set> 跳过 null 字段，保持原值
+        // ④ 动态 UPDATE：文本列 null=保持原值、''=清空；日期/数值列 null=清空（整表单 PUT 语义）
         stuStudentMapper.update(s);
         // ⑤ 姓名同步（评审修复）：档案改名时联动登录账号 real_name，防两处姓名漂移
         if (!vo.getName().equals(dto.getName())) {

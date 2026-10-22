@@ -63,6 +63,9 @@ public interface EduClassMapper {
     /** 编辑（classCode 不可改；collegeId/majorId 可改=转专业/转学院） */
     int update(EduClass eduClass);
 
+    /** 给班级绑定/更换辅导员。 */
+    int updateCounselorById(@Param("id") Long id, @Param("counselorId") Long counselorId);
+
     /** 显式解除班级与辅导员的关联。 */
     int clearCounselorById(Long id);
 

@@ -11,10 +11,17 @@
         JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
         WHERE u.deleted = 0 AND u.status = 0
           AND r.role_code IN ('dean', 'secretary', 'counselor')
+          <if test="collegeId != null">AND u.college_id = #{collegeId}</if>
     </select>
 
     <select id="countStudents" resultType="long">
-        SELECT COUNT(*) FROM stu_student WHERE deleted = 0 AND status = 0
+        SELECT COUNT(*)
+        FROM stu_student s
+        <if test="collegeId != null">
+            JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        </if>
+        WHERE s.deleted = 0 AND s.status = 0
+        <if test="collegeId != null">AND c.college_id = #{collegeId}</if>
     </select>
 
     <!-- 党员数（第 51 课）：口径 = PartyServiceImpl.deriveIdentity 的 SQL 化，两者必须同结论：
@@ -34,16 +41,31 @@
                              WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1)
                                AND pp.stage &gt;= 5)
               )
+          <if test="collegeId != null">
+              AND (
+                    (p.person_type = 2 AND EXISTS (
+                        SELECT 1 FROM stu_student s
+                        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+                        WHERE s.id = p.student_id AND s.deleted = 0 AND c.college_id = #{collegeId}))
+                 OR (p.person_type = 1 AND EXISTS (
+                        SELECT 1 FROM sys_user u
+                        WHERE u.id = p.user_id AND u.deleted = 0 AND u.college_id = #{collegeId}))
+              )
+          </if>
     </select>
 
     <!-- 学生男女比例：只统计未删除且在读学生；保留“未知”避免用总数减男女数造成口径不透明。 -->
     <select id="countStudentsByGender" resultType="com.kk.stumanager.modules.dashboard.vo.DashboardChartItemVO">
-        SELECT CASE gender WHEN 1 THEN '男生' WHEN 2 THEN '女生' ELSE '未知' END AS name,
+        SELECT CASE s.gender WHEN 1 THEN '男生' WHEN 2 THEN '女生' ELSE '未知' END AS name,
                COUNT(*) AS value
-        FROM stu_student
-        WHERE deleted = 0 AND status = 0
-        GROUP BY gender
-        ORDER BY FIELD(gender, 1, 2, 0)
+        FROM stu_student s
+        <if test="collegeId != null">
+            JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        </if>
+        WHERE s.deleted = 0 AND s.status = 0
+        <if test="collegeId != null">AND c.college_id = #{collegeId}</if>
+        GROUP BY s.gender
+        ORDER BY FIELD(s.gender, 1, 2, 0)
     </select>
 
     <!-- 支部党员人数：筛选条件与 countPartyMembers 一字不差，只额外按支部名称分组。 -->
@@ -60,8 +82,27 @@
                         WHERE pp.student_id = p.student_id AND pp.stage_status IN (0, 1)
                           AND pp.stage &gt;= 5)
               )
+          <if test="collegeId != null">
+              AND (
+                    (p.person_type = 2 AND EXISTS (
+                        SELECT 1 FROM stu_student s
+                        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+                        WHERE s.id = p.student_id AND s.deleted = 0 AND c.college_id = #{collegeId}))
+                 OR (p.person_type = 1 AND EXISTS (
+                        SELECT 1 FROM sys_user u
+                        WHERE u.id = p.user_id AND u.deleted = 0 AND u.college_id = #{collegeId}))
+              )
+          </if>
         GROUP BY COALESCE(NULLIF(TRIM(p.branch_name), ''), '未分配支部')
         ORDER BY value DESC, name ASC
+    </select>
+
+    <select id="findCollegeIdByStudentUserId" resultType="long">
+        SELECT c.college_id
+        FROM stu_student s
+        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        WHERE s.user_id = #{userId} AND s.deleted = 0
+        LIMIT 1
     </select>
 
     <select id="countLeaveTodo" resultType="long">

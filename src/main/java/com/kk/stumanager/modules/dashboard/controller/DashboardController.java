@@ -26,12 +26,12 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
 
-    // 权限：仅需登录（所有角色都有首页；数字为全校口径，不随角色变化）。
+    // 权限：仅需登录（本院所有成员都有首页；数字为本人学院口径，admin 为全校）。
     /**
      * 查首页汇总
      *
      * @param request 当前 HTTP 请求（用于记录访问日志，非业务参数）
-     * @return 统一返回体，data 含党员/团员/学生/教师数量与最新 5 条公告
+     * @return 统一返回体，data 含本院党员/学生/教师数量、图表与最新 5 条公告
      */
     @SaCheckLogin
     @GetMapping("/summary")

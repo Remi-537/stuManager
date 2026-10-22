@@ -37,6 +37,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** 公寓管理业务实现。 */
 @Service
@@ -44,6 +46,8 @@ import java.util.Map;
 public class ApartmentServiceImpl implements ApartmentService {
 
     private static final List<String> OCCUPANCY_VALUES = List.of("all", "vacant", "partial", "full");
+    /** 房间号数字前缀 → 楼层（302 → 3 层、1201 → 12 层），与 lesson52 历史迁移同口径。 */
+    private static final Pattern ROOM_FLOOR_PREFIX = Pattern.compile("^(\\d+)");
 
     private final ApartmentMapper apartmentMapper;
 
@@ -463,6 +467,46 @@ public class ApartmentServiceImpl implements ApartmentService {
     }
 
     @Override
+    @Transactional
+    public void autoBindDorm(Long studentId, String dormBuilding, String dormRoom) {
+        String buildingName = blankToNull(dormBuilding);
+        String roomNo = blankToNull(dormRoom);
+        if (studentId == null || buildingName == null || roomNo == null) return;
+        // 非在读学生不占床位；宿舍文本仍保留在学生档案里
+        ApartmentStudentOptionVO student = apartmentMapper.findStudentOptionById(studentId);
+        if (student == null) return;
+
+        int floorNo = inferFloor(roomNo);
+        ApartmentBuilding building = findOrCreateBuilding(buildingName, floorNo);
+        if (Integer.valueOf(1).equals(building.getStatus())) {
+            throw new BusinessException("楼栋「" + building.getBuildingName() + "」已停用，无法自动分配宿舍");
+        }
+        if (!genderAllowed(building.getGenderLimit(), student.getGender())) {
+            throw new BusinessException("学生性别与楼栋「" + building.getBuildingName() + "」的入住限制不符");
+        }
+        ApartmentRoom room = findOrCreateDormRoom(building, roomNo, floorNo);
+        if (Integer.valueOf(1).equals(room.getStatus())) {
+            throw new BusinessException("房间「" + room.getRoomNo() + "」已停用，无法自动分配宿舍");
+        }
+
+        ApartmentBedDetailVO current = apartmentMapper.findBedByStudent(studentId);
+        if (current != null) {
+            // 已在公寓模块办理过入住：以床位安排为准，不自动搬迁
+            if (current.getRoomId().equals(room.getId())) {
+                apartmentMapper.updateStudentDorm(studentId, building.getBuildingName(), room.getRoomNo());
+            }
+            return;
+        }
+
+        Long bedId = apartmentMapper.findFirstVacantBedId(room.getId());
+        if (bedId == null) bedId = appendBed(room);
+        if (bedId == null || apartmentMapper.assignBed(bedId, studentId) == 0) {
+            throw new BusinessException("床位分配失败，请刷新后重试");
+        }
+        apartmentMapper.updateStudentDorm(studentId, building.getBuildingName(), room.getRoomNo());
+    }
+
+    @Override
     public List<ApartmentBedExport> buildExportRows(Long buildingId) {
         if (buildingId != null) requireBuilding(buildingId);
         return apartmentMapper.buildExportRows(buildingId);
@@ -500,39 +544,40 @@ public class ApartmentServiceImpl implements ApartmentService {
 
     private ApartmentBuilding findOrCreateBuilding(String name, int floorNo) {
         ApartmentBuilding building = apartmentMapper.findBuildingByCodeOrName(name);
-        if (building != null) {
-            apartmentMapper.raiseBuildingFloorCount(building.getId(), floorNo);
-            building.setFloorCount(Math.max(building.getFloorCount(), floorNo));
-            return building;
+        if (building == null) {
+            ApartmentBuilding created = new ApartmentBuilding();
+            // 长名称用稳定哈希生成编码，避免直接截断导致不同楼栋前 20 字相同而撞唯一键。
+            created.setBuildingCode(name.length() <= 20 ? name : "AUTO-" + Integer.toHexString(name.hashCode()));
+            created.setBuildingName(name);
+            created.setGenderLimit(0);
+            created.setFloorCount(Math.max(1, floorNo));
+            created.setStatus(0);
+            created.setSort(0);
+            try {
+                apartmentMapper.insertBuilding(created);
+                return created;
+            } catch (DuplicateKeyException e) {
+                // 并发导入同时创建同名楼栋：改为复用先提交的那一条，不重复生成
+                building = apartmentMapper.findBuildingByCodeOrNameForShare(name);
+                if (building == null) throw new BusinessException("楼栋创建冲突，请重试: " + name);
+            }
         }
-        ApartmentBuilding created = new ApartmentBuilding();
-        // 长名称用稳定哈希生成编码，避免直接截断导致不同楼栋前 20 字相同而撞唯一键。
-        created.setBuildingCode(name.length() <= 20 ? name : "AUTO-" + Integer.toHexString(name.hashCode()));
-        created.setBuildingName(name);
-        created.setGenderLimit(0);
-        created.setFloorCount(Math.max(1, floorNo));
-        created.setStatus(0);
-        created.setSort(0);
-        apartmentMapper.insertBuilding(created);
-        return created;
+        apartmentMapper.raiseBuildingFloorCount(building.getId(), floorNo);
+        building.setFloorCount(Math.max(building.getFloorCount(), floorNo));
+        return building;
     }
 
     private ApartmentRoom findOrCreateRoom(ApartmentBuilding building, ImportLocation location) {
         ApartmentRoom room = apartmentMapper.findRoomByBuildingAndNo(building.getId(), location.roomNo());
         int desiredCapacity = Math.max(4, parsePositiveInt(location.bedNo(), 4));
         if (room == null) {
-            room = new ApartmentRoom();
-            room.setBuildingId(building.getId());
-            room.setRoomNo(location.roomNo());
-            room.setFloorNo(location.floorNo());
-            room.setCapacity(desiredCapacity);
-            room.setRoomType("标准间");
-            room.setStatus(0);
-            apartmentMapper.insertRoom(room);
-            for (int index = 1; index <= desiredCapacity; index++) {
-                apartmentMapper.insertBed(room.getId(), String.valueOf(index));
+            try {
+                return createRoomWithBeds(building.getId(), location.roomNo(), location.floorNo(), desiredCapacity);
+            } catch (DuplicateKeyException e) {
+                // 并发导入同时创建同一房间：改为复用先提交的那一条，不重复生成
+                room = apartmentMapper.findRoomByBuildingAndNoForShare(building.getId(), location.roomNo());
+                if (room == null) throw new BusinessException("房间创建冲突，请重试: " + location.roomNo());
             }
-            return room;
         }
         if (!room.getFloorNo().equals(location.floorNo())) {
             throw new BusinessException("房间已存在，但模板楼层与系统记录不一致");
@@ -546,6 +591,55 @@ public class ApartmentServiceImpl implements ApartmentService {
             }
         }
         return room;
+    }
+
+    /** 学生宿舍文本绑定用：房间不存在时按默认 4 人间创建，存在则直接复用。 */
+    private ApartmentRoom findOrCreateDormRoom(ApartmentBuilding building, String roomNo, int floorNo) {
+        ApartmentRoom room = apartmentMapper.findRoomByBuildingAndNo(building.getId(), roomNo);
+        if (room != null) return room;
+        try {
+            return createRoomWithBeds(building.getId(), roomNo, floorNo, 4);
+        } catch (DuplicateKeyException e) {
+            // 并发导入同时创建同一房间：改为复用先提交的那一条，不重复生成
+            room = apartmentMapper.findRoomByBuildingAndNoForShare(building.getId(), roomNo);
+            if (room == null) throw new BusinessException("房间创建冲突，请重试: " + roomNo);
+            return room;
+        }
+    }
+
+    private ApartmentRoom createRoomWithBeds(Long buildingId, String roomNo, int floorNo, int capacity) {
+        ApartmentRoom room = new ApartmentRoom();
+        room.setBuildingId(buildingId);
+        room.setRoomNo(roomNo);
+        room.setFloorNo(floorNo);
+        room.setCapacity(capacity);
+        room.setRoomType("标准间");
+        room.setStatus(0);
+        apartmentMapper.insertRoom(room);
+        for (int index = 1; index <= capacity; index++) {
+            apartmentMapper.insertBed(room.getId(), String.valueOf(index));
+        }
+        return room;
+    }
+
+    /** 房间床位已满时按顺序补一张床，保证导入不缺床位。 */
+    private Long appendBed(ApartmentRoom room) {
+        List<String> existing = apartmentMapper.findBedNumbers(room.getId());
+        int next = room.getCapacity() + 1;
+        while (existing.contains(String.valueOf(next))) next++;
+        apartmentMapper.insertBed(room.getId(), String.valueOf(next));
+        room.setCapacity(next);
+        apartmentMapper.updateRoom(room);
+        return apartmentMapper.findFirstVacantBedId(room.getId());
+    }
+
+    private int inferFloor(String roomNo) {
+        Matcher matcher = ROOM_FLOOR_PREFIX.matcher(roomNo);
+        if (!matcher.find()) return 1;
+        String digits = matcher.group(1);
+        long number = Long.parseLong(digits.length() > 6 ? digits.substring(0, 6) : digits);
+        long floor = number / 100;
+        return floor >= 1 && floor <= 50 ? (int) floor : 1;
     }
 
     private ImportLocation parseLocation(ApartmentBedImport row) {

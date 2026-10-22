@@ -7,12 +7,15 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
+/** 默认展开的导航分组：社团学生会管理是日常高频入口，收起会让用户以为入口消失。 */
+const DEFAULT_EXPANDED_GROUPS = new Set(['org'])
+
 export const useUiStore = defineStore('ui', () => {
   /** 宽屏下用户主动收起的侧栏（窄屏走抽屉，不使用此值） */
   const sidebarCollapsedByUser = ref(false)
   /** 窄屏抽屉开关 */
   const drawerOpen = ref(false)
-  /** 分组展开态，键为分组 key（如 'system'）；默认折叠 */
+  /** 分组展开态，键为分组 key（如 'system'）；默认折叠（社团学生会管理除外，见 DEFAULT_EXPANDED_GROUPS） */
   const expandedGroups = ref<Record<string, boolean>>({})
 
   function toggleSidebar(): void {
@@ -28,7 +31,7 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   function isGroupExpanded(key: string): boolean {
-    return expandedGroups.value[key] === true
+    return expandedGroups.value[key] ?? DEFAULT_EXPANDED_GROUPS.has(key)
   }
 
   function toggleGroup(key: string): void {

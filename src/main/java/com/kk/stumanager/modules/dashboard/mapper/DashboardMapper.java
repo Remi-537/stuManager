@@ -16,24 +16,30 @@ import java.util.List;
  * 【第 51 课】下线社团/学生会两项统计（首页改版为党团 + 师生四张数字卡）；
  * 新增党员/团员两项，口径与党团模块"身份推导"完全一致（见 XML 内注释），
  * 不在这里再实现一套身份判断——单一事实源仍在 PartyServiceImpl。
+ *
+ * 【统计口径】collegeId 有值 = 只统计该学院；null = 全校（admin）。
+ * 空范围传 -1 而不是 null（空范围 ≠ 全范围，踩坑 #22）。
  */
 @Mapper
 public interface DashboardMapper {
 
     /** 在职教师数：持有 dean/secretary/counselor 任一角色、未删除未停用的去重用户 */
-    long countTeachers();
+    long countTeachers(@Param("collegeId") Long collegeId);
 
     /** 在读学生数：stu_student 未删除且 status=0（在读） */
-    long countStudents();
+    long countStudents(@Param("collegeId") Long collegeId);
 
     /** 党员数：身份推导为预备党员/正式党员的党团档案数（口径见 XML） */
-    long countPartyMembers();
+    long countPartyMembers(@Param("collegeId") Long collegeId);
 
     /** 在读学生按性别统计（0未知/1男/2女）。 */
-    List<DashboardChartItemVO> countStudentsByGender();
+    List<DashboardChartItemVO> countStudentsByGender(@Param("collegeId") Long collegeId);
 
     /** 按党支部统计党员数，党员身份口径与 countPartyMembers 完全一致。 */
-    List<DashboardChartItemVO> countPartyMembersByBranch();
+    List<DashboardChartItemVO> countPartyMembersByBranch(@Param("collegeId") Long collegeId);
+
+    /** 学生账号 → 学生档案 → 班级 → 学院；无档案/无班级/班级已删除返回 null */
+    Long findCollegeIdByStudentUserId(@Param("userId") Long userId);
 
     /**
      * 待审批请假数（按角色口径）：

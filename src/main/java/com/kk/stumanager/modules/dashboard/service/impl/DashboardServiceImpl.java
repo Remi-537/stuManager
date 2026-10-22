@@ -19,7 +19,8 @@ import java.util.List;
 /**
  * 仪表盘业务层实现（第 44 课⑦，第 51 课改版）。
  *
- * 【口径】数字卡是**全校全局口径**：同一时刻任何角色看到的都是同一组数字，
+ * 【口径】数字卡与图表按**登录人所属学院**统计，本院所有成员（学生/教师/管理员）看到的都是同一组本院数字；
+ * admin 不设学院限制，看全校口径。学生账号的 sys_user.college_id 为空时回退到"档案→班级→学院"。
  * 因此前端必须把口径写清楚，不能让人误读成"我能管的范围"。
  * "待办"按登录人角色切换：辅导员=本班中由辅导员级别负责的单、书记/院长=本院中由院级级别负责的单、
  * 学生/学生管理员=我进行中的申请、admin=全部进行中。
@@ -44,12 +45,13 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     public DashboardVO summary() {
+        Long collegeId = summaryCollegeScope(StpUtil.getLoginIdAsLong());
         DashboardVO vo = new DashboardVO();
-        vo.setPartyMemberCount(dashboardMapper.countPartyMembers());
-        vo.setStudentCount(dashboardMapper.countStudents());
-        vo.setTeacherCount(dashboardMapper.countTeachers());
-        vo.setStudentGenderStats(dashboardMapper.countStudentsByGender());
-        vo.setPartyBranchStats(dashboardMapper.countPartyMembersByBranch());
+        vo.setPartyMemberCount(dashboardMapper.countPartyMembers(collegeId));
+        vo.setStudentCount(dashboardMapper.countStudents(collegeId));
+        vo.setTeacherCount(dashboardMapper.countTeachers(collegeId));
+        vo.setStudentGenderStats(dashboardMapper.countStudentsByGender(collegeId));
+        vo.setPartyBranchStats(dashboardMapper.countPartyMembersByBranch(collegeId));
 
         // 最新公告：复用公告服务的可见性口径（学院过滤、只看已发布），取前 5 条
         NoticeQuery nq = new NoticeQuery();
@@ -58,6 +60,22 @@ public class DashboardServiceImpl implements DashboardService {
         nq.setPageSize(5);
         vo.setLatestNotices(noticeService.page(nq).getRecords());
         return vo;
+    }
+
+    /**
+     * 汇总统计范围：admin 全校（null）；其他账号限本人学院。
+     * 学生账号的 sys_user.college_id 缺失时回退到"档案→班级→学院"；
+     * 仍拿不到落 -1（空范围恒不匹配，踩坑 #22）。
+     */
+    private Long summaryCollegeScope(Long userId) {
+        if (sysUserService.findRoleCodes(userId).contains(KIND_ADMIN)) {
+            return null;
+        }
+        Long collegeId = sysUserService.findById(userId).getCollegeId();
+        if (collegeId == null) {
+            collegeId = dashboardMapper.findCollegeIdByStudentUserId(userId);
+        }
+        return collegeId == null ? -1L : collegeId;
     }
 
     @Override

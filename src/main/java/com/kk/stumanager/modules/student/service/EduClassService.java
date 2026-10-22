@@ -34,6 +34,12 @@ public interface EduClassService {
     /** 按 ID 查询（不存在抛 404；带学院名+专业名） */
     EduClassVO findById(Long id);
 
+    /** 按编码查未删除班级（教师导入解析用）；不存在返回 null */
+    EduClass findActiveByCode(String classCode);
+
+    /** 绑定班级辅导员（教师导入建档用）；班级不存在或教师不是辅导员角色时抛业务异常 */
+    void assignCounselor(Long id, Long counselorId);
+
     /** 新增（编码查重 + 学院/专业存在性 + 一致性校验），返回新班级 ID */
     Long create(EduClassCreate dto);
 

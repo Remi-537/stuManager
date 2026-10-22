@@ -82,12 +82,8 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         // ② 组装实体：new 一个空对象逐个 set
         EduCollege college = new EduCollege();
         // sort/status 可选字段：空→默认 0
-        if (dto.getSort() == null) {
-            college.setSort(0);
-        }
-        if (dto.getStatus() == null) {
-            college.setStatus(0);
-        }
+        college.setSort(dto.getSort() == null ? 0 : dto.getSort());
+        college.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         college.setCollegeCode(dto.getCollegeCode());
         college.setCollegeName(dto.getCollegeName());
         college.setCreateTime(LocalDateTime.now());   // 创建时间由后端生成

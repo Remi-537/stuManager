@@ -104,6 +104,22 @@ public class EduClassServiceImpl implements EduClassService {
     }
 
     @Override
+    public EduClass findActiveByCode(String classCode) {
+        return eduClassMapper.findActiveByCode(classCode);
+    }
+
+    @Override
+    @Transactional
+    public void assignCounselor(Long id, Long counselorId) {
+        EduClass eduClass = eduClassMapper.findByIdAny(id);
+        if (eduClass == null || Integer.valueOf(1).equals(eduClass.getDeleted())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
+        }
+        validateCounselor(counselorId);
+        eduClassMapper.updateCounselorById(id, counselorId);
+    }
+
+    @Override
     public List<Long> findClassIdsByCounselorId(Long counselorId) {
         // 跨模块面门（第 12 课加）：leave 审批模块按"辅导员 → 所带班级"拼数据范围。只做转发。
         return eduClassMapper.findIdsByCounselorId(counselorId);

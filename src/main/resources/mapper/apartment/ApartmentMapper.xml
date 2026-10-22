@@ -29,6 +29,13 @@
         ORDER BY CASE WHEN building_code = #{value} THEN 0 ELSE 1 END
         LIMIT 1
     </select>
+    <!-- 并发建档撞唯一键后的兜底查询：当前读，能看到其他事务刚提交的楼栋 -->
+    <select id="findBuildingByCodeOrNameForShare" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
+        SELECT * FROM apt_building
+        WHERE deleted = 0 AND (building_code = #{value} OR building_name = #{value})
+        ORDER BY CASE WHEN building_code = #{value} THEN 0 ELSE 1 END
+        LIMIT 1 FOR SHARE
+    </select>
 
     <select id="countBuildingCode" resultType="int">
         SELECT COUNT(*) FROM apt_building WHERE building_code = #{code}
@@ -123,6 +130,12 @@
         WHERE building_id = #{buildingId} AND room_no = #{roomNo} AND deleted = 0
         LIMIT 1
     </select>
+    <!-- 并发建档撞唯一键后的兜底查询：当前读，能看到其他事务刚提交的房间 -->
+    <select id="findRoomByBuildingAndNoForShare" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentRoom">
+        SELECT * FROM apt_room
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo} AND deleted = 0
+        LIMIT 1 FOR SHARE
+    </select>
 
     <select id="countRoomNo" resultType="int">
         SELECT COUNT(*) FROM apt_room
@@ -166,6 +179,13 @@
     <insert id="insertBed">
         INSERT INTO apt_bed (room_id, bed_no, status) VALUES (#{roomId}, #{bedNo}, 0)
     </insert>
+
+    <select id="findFirstVacantBedId" resultType="long">
+        SELECT id FROM apt_bed
+        WHERE room_id = #{roomId} AND student_id IS NULL AND status = 0
+        ORDER BY CAST(bed_no AS UNSIGNED) ASC, bed_no ASC
+        LIMIT 1
+    </select>
 
     <select id="findBedsByRoomIds" resultMap="bedMap">
         SELECT bed.id, bed.room_id, bed.bed_no, bed.status,

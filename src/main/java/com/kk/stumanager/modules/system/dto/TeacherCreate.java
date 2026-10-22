@@ -31,6 +31,9 @@ public class TeacherCreate {
     /** 归属学院 ID（可空；院长/书记必须填，否则本院数据范围无依据） */
     private Long collegeId;
 
+    /** 所带班级 ID（可空，仅辅导员可用）：填写后把该班级的辅导员设为这位教师；留空则不设置 */
+    private Long classId;
+
     /** 联系电话（可空，最长 20 字符） */
     @Size(max = 20, message = "联系电话长度不能超过 20 个字符")
     private String phone;

@@ -89,8 +89,25 @@ export function deleteStudent(id: number): Promise<null> {
   return http.del<null>(`/student/${id}`)
 }
 
-export function downloadStudentExport(query: StudentQuery): Promise<Blob> {
+export function exportStudents(query: StudentQuery): Promise<Blob> {
   return downloadFile('/student/export', { ...query })
+}
+
+export interface StudentImportResult {
+  total: number
+  success: number
+  fail: number
+  errors: Array<{ rowNum: number; studentNo: string; reason: string }>
+}
+
+export function importStudents(file: File): Promise<StudentImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<StudentImportResult>('/student/import', { formData })
+}
+
+export function downloadStudentTemplate(): Promise<Blob> {
+  return downloadFile('/student/import-template')
 }
 
 export interface ProfileChange extends Partial<StudentVO> {

@@ -41,5 +41,10 @@ public interface ApartmentService {
     void relocate(Long studentId, ApartmentRelocate dto);
     ApartmentImportResult importExcel(InputStream inputStream);
     void importOne(ApartmentBedImport row);
+    /**
+     * 学生建档/导入携带宿舍楼与宿舍号时，自动补齐楼栋、房间与床位并办理入住。
+     * 楼栋按名称（或编码）匹配，房间按楼栋内房间号匹配；楼层由房间号前缀推断。
+     */
+    void autoBindDorm(Long studentId, String dormBuilding, String dormRoom);
     List<ApartmentBedExport> buildExportRows(Long buildingId);
 }

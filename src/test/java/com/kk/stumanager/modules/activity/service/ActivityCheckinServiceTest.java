@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * ① 签到只产生"待发放"，重复扫码幂等不重复计分；
  * ② 时间窗外的签到被拒（活动没开始/已结束都不行）；
  * ③ 开签退的活动：只签到**不计分**，签退成功才产生待发放；
- * ④ 生成新码即作废旧码（60 秒 TTL 的落地形态：泄露出去的旧码立刻失效）；
+ * ④ 生成新码即作废旧码（10 秒 TTL 的落地形态：泄露出去的旧码立刻失效）；
  * ⑤ 越权 404 防探测：非发布人的 club_leader 连"这场活动存在"都探测不到。
  *
  * 【为什么用 @Transactional】与全项目一致：用例跑在事务里，结束自动回滚，
@@ -172,16 +172,16 @@ class ActivityCheckinServiceTest {
     }
 
     @Test
-    @DisplayName("二维码-60 秒有效，且生成新码立即作废旧码")
-    void generateCode_shouldExpireIn60sAndInvalidatePrevious() {
+    @DisplayName("二维码-10 秒有效，且生成新码立即作废旧码")
+    void generateCode_shouldExpireIn10sAndInvalidatePrevious() {
         Long activityId = createOpenActivity(false, List.of(roleIdOf("audience")), 60, 120, null);
 
         LocalDateTime before = LocalDateTime.now();
         CheckinCodeVO first = activityCheckinService.generateCode(activityId, 1);
         LocalDateTime expire = LocalDateTime.parse(first.getExpireTime());
-        // 有效期 1 分钟（给 5 秒浮动的容差，避免慢机器上偶发红灯）
+        // 有效期 10 秒（给 5 秒浮动的容差，避免慢机器上偶发红灯）
         long seconds = ChronoUnit.SECONDS.between(before, expire);
-        assertThat(seconds).isBetween(55L, 65L);
+        assertThat(seconds).isBetween(8L, 15L);
         // 二维码内容是可扫的 H5 链接，且带得走 token（小程序/相机扫开都能回填）
         assertThat(first.getQrContent()).contains("#/checkin?t=" + first.getToken());
 

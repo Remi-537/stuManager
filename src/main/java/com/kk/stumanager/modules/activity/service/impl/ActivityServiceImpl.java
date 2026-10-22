@@ -177,6 +177,12 @@ public class ActivityServiceImpl implements ActivityService {
         if (!seesDrafts(roles)) {
             // 学生 / 管理岗（只读）统一走"学生可见范围"：status IN (1,2,3,4)
             query.setStudentVisibleOnly(true);
+        } else if (roles.contains("club_leader")
+                && !roles.contains("admin")
+                && !roles.contains("student_admin")) {
+            // club_leader 的"草稿工作台"：已发布活动全院可浏览，草稿/已取消只认自己发布的
+            // （SQL 侧用 publisherId 收口，既保证能继续发布自己的草稿，也不暴露同院其他人的工作台）
+            query.setPublisherId(uid);
         }
         applyScope(query, uid, roles);   // 学院数据范围：admin 全量，其他一律本院
         applyPaging(query);
@@ -201,6 +207,15 @@ public class ActivityServiceImpl implements ActivityService {
         }
         // 第43课院级收口：跨院活动同样按"活动不存在"处理（防探测，口径与上面一致）
         assertCollegeScope(uid, id, vo.getCollegeId());
+        // club_leader 的草稿/已取消记录只对发布人本人可见：
+        // 同院其他负责人能浏览已发布活动，但不能借列表/详情探测别人的工作台。
+        if (roles.contains("club_leader")
+                && !roles.contains("admin")
+                && !roles.contains("student_admin")
+                && (st == ActActivityStatus.DRAFT || st == ActActivityStatus.CANCELED)
+                && !uid.equals(vo.getPublisherId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "活动不存在: id=" + id);
+        }
         fillTexts(vo);
 
         // 学生视角：回显"我报名了吗、什么状态"（管理视角不填，保持 null）
@@ -758,9 +773,12 @@ public class ActivityServiceImpl implements ActivityService {
         return false;
     }
 
-    /** 是否能看到"别人建的草稿"：admin 与 student_admin（管理岗）；club_leader 只看自己的草稿 */
+    /** 是否能看到"别人建的草稿"：admin 与 student_admin（管理岗）；club_leader 只看自己的草稿（由 publisherId 过滤） */
     private boolean seesDrafts(List<String> roles) {
         if (roles.contains("admin")) {
+            return true;
+        }
+        if (roles.contains("club_leader")) {
             return true;
         }
         return roles.stream().anyMatch(DRAFT_VISIBLE_ROLES::contains);

@@ -8,7 +8,7 @@ import com.kk.stumanager.modules.dashboard.vo.TodoCountVO;
  */
 public interface DashboardService {
 
-    /** 汇总当前登录人的首页数字卡与最新公告 */
+    /** 汇总当前登录人首页的数字卡与最新公告（统计限本人学院，admin 为全校） */
     DashboardVO summary();
 
     /**

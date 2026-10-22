@@ -40,6 +40,10 @@
              admin 不填（=全量）；拿不到学院时 Service 填 -1（恒不匹配，绝不放行全量）。
              条件只引用 a 表列，所以列表（有 JOIN）与 count（无 JOIN）共用不会报错。 -->
         <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
+        <!-- club_leader：已发布活动全学院可浏览；草稿/已取消只属于自己的工作台 -->
+        <if test="publisherId != null">
+            AND (a.status IN (1, 2, 3, 4) OR a.publisher_id = #{publisherId})
+        </if>
     </sql>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

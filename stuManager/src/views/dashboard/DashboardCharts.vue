@@ -38,6 +38,17 @@ function cssVar(name: string): string {
 
 function genderOption(): EChartsCoreOption {
   const total = studentTotal.value
+  // 空数据时不要画圆环/中心数字/图例：它们会和"暂无数据"文案叠在一起。
+  if (!hasGenderData.value) {
+    return {
+      animation: false,
+      aria: { enabled: true, description: '暂无在读学生数据。' },
+      tooltip: { show: false },
+      legend: { show: false },
+      graphic: [],
+      series: [],
+    }
+  }
   return {
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     color: [cssVar('--color-brand'), cssVar('--color-chart-female'), cssVar('--color-border-control')],
@@ -89,6 +100,18 @@ function genderOption(): EChartsCoreOption {
 
 function branchOption(): EChartsCoreOption {
   const rows = [...props.partyBranches].sort((a, b) => a.value - b.value)
+  // 空数据时隐藏坐标轴与空网格，避免和空态文案叠在一起。
+  if (!hasBranchData.value) {
+    return {
+      animation: false,
+      aria: { enabled: true, description: '暂无党员支部数据。' },
+      tooltip: { show: false },
+      grid: { show: false },
+      xAxis: { show: false },
+      yAxis: { show: false },
+      series: [],
+    }
+  }
   return {
     animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     color: [cssVar('--color-brand')],
@@ -163,8 +186,10 @@ onBeforeUnmount(() => {
         <div><h3>学生男女比例</h3><p>当前在读学生性别构成</p></div>
         <span class="chart-card__mark chart-card__mark--student">学生</span>
       </div>
-      <div ref="genderEl" class="chart" role="img" aria-label="学生男女比例饼图" />
-      <p v-if="!hasGenderData" class="chart-empty">暂无在读学生数据</p>
+      <div class="chart-wrap">
+        <div ref="genderEl" class="chart" role="img" aria-label="学生男女比例饼图" />
+        <p v-if="!hasGenderData" class="chart-empty">暂无在读学生数据</p>
+      </div>
     </AppCard>
 
     <AppCard class="chart-card" compact>
@@ -190,7 +215,21 @@ onBeforeUnmount(() => {
 .chart-card__mark--student { color: var(--color-brand); background: var(--color-brand-weak); }
 .chart-card__mark--party { color: var(--color-danger-text); background: var(--color-danger-weak); }
 .chart { width: 100%; height: 22rem; margin-top: var(--space-2); }
-.chart-empty { position: absolute; left: 50%; top: 55%; margin: 0; color: var(--color-text-tertiary); font-size: var(--font-size-s); transform: translate(-50%, -50%); }
+.chart-wrap { position: relative; }
+/* 空态覆盖在图表区域内，不再用 top:55% 压到中心数字上 */
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
+  text-align: center;
+  pointer-events: none;
+}
 @media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .chart { height: 18rem; } }
 </style>

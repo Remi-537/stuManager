@@ -9,7 +9,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { deleteStudent, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ClassOption, type ProfileChange, type StudentVO } from '@/api/endpoints/student'
+import { deleteStudent, downloadStudentTemplate, exportStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
@@ -26,6 +26,8 @@ const FIELDS: FieldMeta[] = [
 const userStore = useUserStore(), confirm = useConfirm(), toast = useToast()
 const canUpdate = computed(() => userStore.hasPerm('system:student:update')), canDelete = computed(() => userStore.hasPerm('system:student:delete'))
 const isStudent = computed(() => userStore.hasRole('student') && !canUpdate.value), isAdmin = computed(() => userStore.hasRole('admin')), isCounselor = computed(() => userStore.hasRole('counselor'))
+const canImport = computed(() => userStore.hasPerm('system:student:add')), canExport = computed(() => !isStudent.value && userStore.hasPerm('system:student:list'))
+const importReport = ref<StudentImportResult | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const rows = ref<StudentVO[]>([]), total = ref(0), loading = ref(false), error = ref<Error | null>(null), pageNum = ref(1), pageSize = ref(10), keyword = ref(''), status = ref('')
 const classes = ref<ClassOption[]>([]), viewMode = ref<'list' | 'review'>('list')
 const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(null), personalEditing = ref(false), personalTab = ref<GroupKey>('basic')
@@ -52,6 +54,39 @@ async function saveEdit() { if (!editForm.id || !String(editForm.name || '').tri
 async function remove(row: StudentVO) { if (!await confirm.ask({ title: '删除学生档案', message: `确定将“${row.name}（${row.userNo}）”移入回收站吗？`, confirmText: '删除', tone: 'danger' })) return; await deleteStudent(row.id); toast.success('学生档案已移入回收站'); await load() }
 async function openReview(change: ProfileChange) { reviewChangeRow.value = change; reviewStudent.value = await fetchStudent(change.studentId); reviewRemark.value = ''; reviewDialogRef.value?.showModal() }
 async function decideReview(decision: 1 | 2) { if (!reviewChangeRow.value || reviewing.value) return; if (decision === 2 && !reviewRemark.value.trim()) { toast.warning('驳回时请填写审核意见'); return } reviewing.value = true; try { await reviewProfileChange(reviewChangeRow.value.id, decision, reviewRemark.value.trim() || undefined); toast.success(decision === 1 ? '学生信息变更已通过' : '学生信息变更已驳回'); reviewDialogRef.value?.close(); pendingChanges.value = await fetchPendingProfileChanges(); await load() } finally { reviewing.value = false } }
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+function exportQuery() {
+  return { keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value) }
+}
+async function downloadTemplate(): Promise<void> {
+  try { saveBlob(await downloadStudentTemplate(), '学生导入模板.xlsx') }
+  catch (caught) { toast.error(caught instanceof Error ? caught.message : '模板下载失败') }
+}
+async function exportList(): Promise<void> {
+  try {
+    saveBlob(await exportStudents(exportQuery()), '学生花名册.xlsx')
+    toast.success('学生花名册已导出')
+  } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导出失败') }
+}
+async function onFileSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!/\.xlsx?$/i.test(file.name)) { toast.warning('请选择 .xlsx 或 .xls 文件'); return }
+  try {
+    importReport.value = await importStudents(file)
+    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    await load()
+  } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导入失败') }
+}
 function search() { pageNum.value = 1; void load() }
 onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetchClassOptions()]); if (opts.status === 'fulfilled') classes.value = opts.value })
 </script>
@@ -60,6 +95,12 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
   <div class="student-page">
     <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'"
       :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
+        <template v-if="!isStudent">
+          <AppButton v-if="canImport" @click="downloadTemplate">下载模板</AppButton>
+          <AppButton v-if="canImport" @click="fileInput?.click()">导入</AppButton>
+          <AppButton v-if="canExport" @click="exportList">导出</AppButton>
+          <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
+        </template>
         <AppButton v-if="isCounselor" :variant="viewMode === 'review' ? 'primary' : 'secondary'"
           @click="viewMode = viewMode === 'review' ? 'list' : 'review'">
           {{ viewMode === 'review' ? '返回学生列表' : `信息审核${pendingChanges.length ? `（${pendingChanges.length}）` : ''}` }}
@@ -68,6 +109,12 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           {{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
       </template>
     </AppPageHeader>
+
+    <section v-if="importReport" class="import-report" aria-live="polite">
+      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
+      <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
+      <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}`">第 {{ item.rowNum }} 行 · {{ item.studentNo || '无学号' }}：{{ item.reason }}</li></ul>
+    </section>
 
     <section v-if="isCounselor && viewMode === 'review'" class="review-page">
       <div class="review-head">
@@ -698,6 +745,37 @@ td small {
   .compare article>svg {
     display: none
   }
+}
+
+.import-report {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-success-text);
+  background: var(--color-success-weak);
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-m)
+}
+
+.import-report>div {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap
+}
+
+.import-report>button {
+  float: right;
+  margin-top: -1.5rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font-size: var(--font-size-xl)
+}
+
+.import-report ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-s)
 }
 
 @media(max-width:640px) {
