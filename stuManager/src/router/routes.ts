@@ -68,6 +68,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
       item.key === 'my-party' ||
+      item.key === 'assess' ||
       item.key === 'sys-college' ||
       item.key === 'sys-major' ||
       item.key === 'sys-class' ||
@@ -290,6 +291,32 @@ export const routes: RouteRecordRaw[] = [
           module: 'M9',
           navKey: 'my-party',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的入党' }],
+        },
+      },
+      {
+        // 教师端：综合素质测评（方案/指标/打分/结果）
+        path: 'assess',
+        name: 'assess',
+        component: () => import('@/views/assess/AssessManageView.vue'),
+        meta: {
+          title: '综合素质测评',
+          perm: 'assess:scheme:list',
+          module: 'M8',
+          navKey: 'assess',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '综合素质测评' }],
+        },
+      },
+      {
+        // 学生端：我的综测（自评 + 已发布结果）
+        path: 'my-assess',
+        name: 'my-assess',
+        component: () => import('@/views/assess/MyAssessView.vue'),
+        meta: {
+          title: '我的综测',
+          perm: 'assess:scheme:list',
+          module: 'M8',
+          navKey: 'assess',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的综测' }],
         },
       },
       {
