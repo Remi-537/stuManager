@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.notice.vo;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 公告列表/详情返回（第 44 课⑥）。
@@ -57,4 +58,8 @@ public class NoticeVO {
     /** 创建时间 */
     /** 业务字段：createTime */
     private LocalDateTime createTime;
+
+    /** 附件列表（详情返回；列表不填充，按需查询） */
+    /** 业务字段：attachments */
+    private List<NoticeAttachmentVO> attachments;
 }

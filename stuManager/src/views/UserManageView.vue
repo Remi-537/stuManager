@@ -315,6 +315,46 @@ async function saveAssign(): Promise<void> {
   })
 }
 
+// --- 修改密码 ---------------------------------------------------------------
+const passwordDialogRef = ref<HTMLDialogElement | null>(null)
+const passwordOpen = ref(false)
+const passwordTarget = ref<SysUserVO | null>(null)
+const passwordError = ref('')
+const passwordForm = reactive({ password: '', confirm: '' })
+const { pending: resettingPassword, guard: guardPassword } = useSubmitGuard()
+
+function openPassword(row: SysUserVO): void {
+  passwordTarget.value = row
+  passwordForm.password = ''
+  passwordForm.confirm = ''
+  passwordError.value = ''
+  passwordOpen.value = true
+  void nextTick(() => passwordDialogRef.value?.showModal())
+}
+
+function closePassword(): void {
+  passwordOpen.value = false
+  passwordDialogRef.value?.close()
+}
+
+async function savePassword(): Promise<void> {
+  await guardPassword(async () => {
+    if (!passwordTarget.value) return
+    if (passwordForm.password.length < 6 || passwordForm.password.length > 100) {
+      passwordError.value = '密码长度需为 6~100 位'
+      return
+    }
+    if (passwordForm.password !== passwordForm.confirm) {
+      passwordError.value = '两次输入的密码不一致'
+      return
+    }
+    passwordError.value = ''
+    await updateUser(passwordTarget.value.id, { password: passwordForm.password })
+    toast.success(`已重置「${passwordTarget.value.realName ?? passwordTarget.value.username}」的密码`)
+    closePassword()
+  })
+}
+
 // --- 删除 -------------------------------------------------------------------
 async function remove(row: SysUserVO): Promise<void> {
   const ok = await confirm.ask({
@@ -419,6 +459,7 @@ onMounted(() => {
               <td>
                 <div class="crud-row-actions">
                   <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>
+                  <AppButton v-if="canUpdate" size="s" @click="openPassword(row)">修改密码</AppButton>
                   <AppButton v-if="canAssign" size="s" @click="openAssign(row)">分配角色</AppButton>
                   <AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton>
                   <AppButton v-if="canDelete && isAdmin" size="s" variant="danger" @click="removeHard(row)">
@@ -442,7 +483,7 @@ onMounted(() => {
           <div>
             <h2 class="crud-dialog__title">{{ editingId === null ? '新增用户' : '编辑用户' }}</h2>
             <p class="crud-dialog__desc">
-              {{ editingId === null ? '账号与初始密码创建后由本人修改；可同时指定初始角色。' : '登录账号与密码不可在此修改。' }}
+              {{ editingId === null ? '账号与初始密码创建后由本人修改；可同时指定初始角色。' : '登录账号不可在此修改；密码请使用「修改密码」。' }}
             </p>
           </div>
           <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeForm">×</button>
@@ -497,6 +538,36 @@ onMounted(() => {
           <AppButton type="submit" variant="primary" :loading="saving">
             {{ editingId === null ? '新增' : '保存' }}
           </AppButton>
+        </footer>
+      </form>
+    </dialog>
+
+    <!-- 修改密码 -->
+    <dialog ref="passwordDialogRef" class="crud-dialog" @close="passwordOpen = false">
+      <form v-if="passwordOpen" class="crud-dialog__body" novalidate @submit.prevent="savePassword">
+        <header class="crud-dialog__header">
+          <div>
+            <h2 class="crud-dialog__title">修改密码</h2>
+            <p class="crud-dialog__desc">
+              {{ passwordTarget?.realName ?? passwordTarget?.username }}（{{ passwordTarget?.username }}）
+              · 教师与学生账号的登录密码统一在此重置
+            </p>
+          </div>
+          <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closePassword">×</button>
+        </header>
+
+        <div class="crud-form">
+          <AppInput v-model="passwordForm.password" label="新密码" type="password" required revealable
+            :maxlength="100" hint="6~100 位" />
+          <AppInput v-model="passwordForm.confirm" label="确认新密码" type="password" required revealable
+            :maxlength="100" />
+        </div>
+
+        <p v-if="passwordError" class="crud-form-error" role="alert">{{ passwordError }}</p>
+
+        <footer class="crud-dialog__footer">
+          <AppButton variant="ghost" @click="closePassword">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="resettingPassword">确定修改</AppButton>
         </footer>
       </form>
     </dialog>

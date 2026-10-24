@@ -25,7 +25,7 @@
 CREATE TABLE IF NOT EXISTS act_activity (
     id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     title           VARCHAR(100) NOT NULL                COMMENT '活动标题',
-    category        TINYINT      NOT NULL DEFAULT 1      COMMENT '活动类别：1文体 2学术 3志愿 4社团 5其他（ActCategory 枚举）',
+    category        TINYINT      NOT NULL DEFAULT 1      COMMENT '活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它（ActCategory 枚举）',
     content         TEXT         DEFAULT NULL            COMMENT '活动详情',
     location        VARCHAR(100) DEFAULT NULL            COMMENT '活动地点',
     start_time      DATETIME     NOT NULL                COMMENT '活动开始时间',

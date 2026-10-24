@@ -3,7 +3,7 @@
  *
  * 【契约要点】
  *   - 活动状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消；
- *   - 活动类别：1文体 2学术 3志愿 4社团 5其他；
+ *   - 活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它；
  *   - 报名状态：1已报名 2已取消 3已签到 4已签退；
  *   - PU 是"签到只产生待发放、主办方确认后才到账"，所以发放/撤销都是管理动作；
  *   - 所有 xxxText 均由后端翻译，列表展示一律用后端文案。
@@ -226,8 +226,16 @@ export interface ActivityPuRoleVO {
   sort: number | null
 }
 
+/** 活动参与身份配置项：不传 puRoleId = 新建本活动专属身份。 */
+export interface ActivityPuRoleAssignItem {
+  puRoleId?: number | null
+  /** 身份名称由发布者自定义（≤30 字，活动内唯一） */
+  roleName: string
+  puScore?: number | null
+}
+
 export interface ActivityPuRoleAssign {
-  roles: Array<{ puRoleId: number; puScore?: number | null }>
+  roles: ActivityPuRoleAssignItem[]
 }
 
 // ---------------------------------------------------------------------------

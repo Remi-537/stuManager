@@ -6,19 +6,22 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * PU 角色档位（第 60 课）——**全局字典式**配置，由管理员统一维护。
+ * PU 角色档位（第 60 课）——全局模板 + 活动专属身份两种作用域。
  *
- * 【设计取舍】档位不是"每个活动各配一套角色名"，而是管理员一次定义、全站复用
- * （观众/参赛者/志愿者/组织者…）；活动只决定"开放哪几档 + 本活动该档值多少"。
- * 这样既满足"发布者可配分值"，又避免每个活动各造一套角色名导致口径混乱。
+ * 【设计取舍】`activity_id = NULL` 的是管理员维护的全局模板（观众/参赛者/志愿者/组织者…），
+ * 活动可直接复用；发布者在活动里改名时，后端派生一份 `activity_id = 本活动` 的专属身份，
+ * 不影响其他活动。这样既有全局口径，又允许每个活动自定义身份名称与分值。
  *
- * 对应表：act_pu_role。停用（status=1）的档位不能被新报名选中，但历史报名不受影响。
+ * 对应表：act_pu_role。停用（status=1）的全局档位不能被新报名选中，但历史报名不受影响。
  */
 @Data
 public class ActPuRole {
 
     /** 主键 */
     private Long id;
+
+    /** 归属活动：NULL = 全局模板；非空 = 该活动专属身份 */
+    private Long activityId;
 
     /** 角色编码（唯一，如 audience/player/organizer），入库口径 */
     private String roleCode;

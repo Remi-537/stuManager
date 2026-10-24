@@ -16,6 +16,7 @@ import com.kk.stumanager.modules.activity.entity.PuScoreRule;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
 import com.kk.stumanager.modules.activity.mapper.ActCheckinTokenMapper;
 import com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper;
+import com.kk.stumanager.modules.activity.mapper.ActPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActActivityPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.activity.service.ActivityService;
@@ -84,6 +85,7 @@ public class ActivityServiceImpl implements ActivityService {
     private final ActActivityMapper actActivityMapper;
     private final ActSignupMapper actSignupMapper;
     private final ActActivityPuRoleMapper actActivityPuRoleMapper;
+    private final ActPuRoleMapper actPuRoleMapper;
     private final ActCheckinTokenMapper actCheckinTokenMapper;
     private final ActPuLedgerMapper actPuLedgerMapper;
     private final SysUserService sysUserService;
@@ -95,6 +97,7 @@ public class ActivityServiceImpl implements ActivityService {
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
                                ActActivityPuRoleMapper actActivityPuRoleMapper,
+                               ActPuRoleMapper actPuRoleMapper,
                                ActCheckinTokenMapper actCheckinTokenMapper,
                                ActPuLedgerMapper actPuLedgerMapper,
                                SysUserService sysUserService,
@@ -105,6 +108,7 @@ public class ActivityServiceImpl implements ActivityService {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
         this.actActivityPuRoleMapper = actActivityPuRoleMapper;
+        this.actPuRoleMapper = actPuRoleMapper;
         this.actCheckinTokenMapper = actCheckinTokenMapper;
         this.actPuLedgerMapper = actPuLedgerMapper;
         this.sysUserService = sysUserService;
@@ -382,7 +386,7 @@ public class ActivityServiceImpl implements ActivityService {
         }
     }
 
-    /** 删除活动：只有草稿能删（已发布的请用"取消"，否则学生的报名记录会指向不存在的活动） */
+    /** 删除活动：草稿或已取消可删（软删入回收站）；其他已发布状态请先取消，避免学生报名记录指向不存在的活动 */
     @Override
     @Transactional
     public void delete(Long id) {
@@ -394,8 +398,9 @@ public class ActivityServiceImpl implements ActivityService {
         }
         // 第43课院级收口：只能删本院草稿（跨院 404 防探测）；第 60 课：club_leader 限本组织
         assertWriteScope(uid, sysUserService.findRoleCodes(uid), a);
-        if (ActActivityStatus.of(a.getStatus()) != ActActivityStatus.DRAFT) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿活动可以删除；已发布的活动请使用取消");
+        ActActivityStatus status = ActActivityStatus.of(a.getStatus());
+        if (status != ActActivityStatus.DRAFT && status != ActActivityStatus.CANCELED) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "只有草稿或已取消的活动可以删除；已发布的活动请先取消");
         }
         actActivityMapper.softDeleteById(id);
     }
@@ -747,7 +752,7 @@ public class ActivityServiceImpl implements ActivityService {
             return null;
         }
         if (puRoleId == null) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择参加身份（如观众 / 参赛者 / 志愿者）");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择参加身份");
         }
         if (!openRoleIds.contains(puRoleId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "所选参加身份不在本活动开放范围内");
@@ -953,6 +958,8 @@ public class ActivityServiceImpl implements ActivityService {
         }
         actSignupMapper.hardDeleteByActivity(id);
         actActivityPuRoleMapper.deleteByActivity(id);
+        // 活动专属身份随活动一起清理：全局模板不受影响
+        actPuRoleMapper.deleteScopedByActivity(id);
         actCheckinTokenMapper.hardDeleteByActivity(id);
         actActivityMapper.hardDeleteById(id);
     }

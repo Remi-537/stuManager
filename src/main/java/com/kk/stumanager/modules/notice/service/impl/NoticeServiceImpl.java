@@ -3,13 +3,16 @@ package com.kk.stumanager.modules.notice.service.impl;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.notice.dto.NoticeAttachmentInput;
 import com.kk.stumanager.modules.notice.dto.NoticeCreate;
 import com.kk.stumanager.modules.notice.dto.NoticeQuery;
 import com.kk.stumanager.modules.notice.entity.Notice;
+import com.kk.stumanager.modules.notice.entity.NoticeAttachment;
 import com.kk.stumanager.modules.notice.entity.NoticeStatus;
 import com.kk.stumanager.modules.notice.entity.NoticeType;
 import com.kk.stumanager.modules.notice.mapper.NoticeMapper;
 import com.kk.stumanager.modules.notice.service.NoticeService;
+import com.kk.stumanager.modules.notice.vo.NoticeAttachmentVO;
 import com.kk.stumanager.modules.notice.vo.NoticeVO;
 import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysUserService;
@@ -19,7 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 公告通知业务层实现（第 44 课⑥）。
@@ -31,6 +37,13 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class NoticeServiceImpl implements NoticeService {
+
+    /** 单条公告附件上限（与前端提示保持一致） */
+    private static final int MAX_ATTACHMENTS = 10;
+
+    private static final int MAX_FILE_NAME_LENGTH = 200;
+
+    private static final int MAX_FILE_URL_LENGTH = 500;
 
     private final NoticeMapper noticeMapper;
     private final SysUserService sysUserService;
@@ -75,6 +88,7 @@ public class NoticeServiceImpl implements NoticeService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "公告不存在: id=" + id);
         }
         fillTexts(vo);
+        vo.setAttachments(loadAttachments(id));
         return vo;
     }
 
@@ -106,6 +120,7 @@ public class NoticeServiceImpl implements NoticeService {
         notice.setPublishTime(publishNow ? LocalDateTime.now() : null);
         notice.setCreateTime(LocalDateTime.now());
         noticeMapper.insert(notice);
+        saveAttachments(notice.getId(), dto.getAttachments());
         return notice.getId();
     }
 
@@ -121,6 +136,11 @@ public class NoticeServiceImpl implements NoticeService {
         notice.setContent(dto.getContent());
         notice.setNoticeType(dto.getNoticeType());
         noticeMapper.update(notice);
+        // null = 老客户端未提交该字段，保留原附件；空数组 = 明确清空
+        if (dto.getAttachments() != null) {
+            noticeMapper.deleteAttachmentsByNoticeId(id);
+            saveAttachments(id, dto.getAttachments());
+        }
     }
 
     @Override
@@ -250,6 +270,98 @@ public class NoticeServiceImpl implements NoticeService {
         if (noticeMapper.restoreById(id) == 0) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
         }
+    }
+
+    @Override
+    @Transactional
+    public void hardDeleteNotice(Long id) {
+        if (id == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少记录 ID");
+        }
+        // 彻底删除 = 带「必须仍处于已删」前置的 CAS DELETE：影响 0 行说明记录不存在或已被恢复
+        if (noticeMapper.hardDeleteById(id) == 0) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "记录不存在或未被删除: id=" + id);
+        }
+        noticeMapper.deleteAttachmentsByNoticeId(id);
+    }
+
+    // ============================================================
+    // 附件：本表只存元数据，文件本体由 FileService 落盘/OSS
+    // ============================================================
+
+    private void saveAttachments(Long noticeId, List<NoticeAttachmentInput> inputs) {
+        if (inputs == null || inputs.isEmpty()) {
+            return;
+        }
+        if (inputs.size() > MAX_ATTACHMENTS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最多上传 " + MAX_ATTACHMENTS + " 个附件");
+        }
+        List<NoticeAttachment> items = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+        for (NoticeAttachmentInput input : inputs) {
+            if (input == null) {
+                continue;
+            }
+            String url = input.getUrl() == null ? "" : input.getUrl().trim();
+            if (!isAllowedFileUrl(url)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "附件地址不合法，请重新上传");
+            }
+            if (!seenUrls.add(url)) {
+                continue;   // 同一文件重复提交只保留一份
+            }
+            NoticeAttachment item = new NoticeAttachment();
+            item.setFileName(attachmentName(input.getName(), url));
+            item.setFileUrl(url);
+            item.setFileSize(input.getSize() == null || input.getSize() < 0 ? 0L : input.getSize());
+            item.setSortNo(items.size());
+            items.add(item);
+        }
+        if (!items.isEmpty()) {
+            noticeMapper.batchInsertAttachments(noticeId, items);
+        }
+    }
+
+    private List<NoticeAttachmentVO> loadAttachments(Long noticeId) {
+        return noticeMapper.findAttachmentsByNoticeId(noticeId).stream().map(item -> {
+            NoticeAttachmentVO vo = new NoticeAttachmentVO();
+            vo.setId(item.getId());
+            vo.setName(item.getFileName());
+            vo.setUrl(item.getFileUrl());
+            vo.setSize(item.getFileSize());
+            return vo;
+        }).toList();
+    }
+
+    /**
+     * 只接受上传接口产出的地址：本地 /file/view/... 或 http(s) 绝对地址。
+     * 这能挡掉 javascript:/data: 等会被渲染到页面的危险协议。
+     */
+    private boolean isAllowedFileUrl(String url) {
+        if (url.isEmpty() || url.length() > MAX_FILE_URL_LENGTH
+                || url.chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return true;
+        }
+        return url.startsWith("/") && url.contains("/file/view/") && !url.contains("..");
+    }
+
+    /** 文件名只用于展示与下载名：去掉目录部分、控制字符与 Windows 非法字符。 */
+    private String attachmentName(String raw, String url) {
+        String name = raw == null ? "" : raw.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (name.isEmpty()) {
+            name = url.substring(url.lastIndexOf('/') + 1);
+        }
+        if (name.isEmpty()) {
+            name = "附件";
+        }
+        return name.length() > MAX_FILE_NAME_LENGTH
+                ? name.substring(name.length() - MAX_FILE_NAME_LENGTH)
+                : name;
     }
 
 }

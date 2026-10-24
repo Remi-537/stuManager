@@ -24,8 +24,11 @@ public interface ActPuRoleMapper {
     /** 按主键查（不存在返回 null） */
     ActPuRole findById(@Param("id") Long id);
 
-    /** 按角色编码查（查重与"按编码定位"用） */
+    /** 按角色编码查全局模板（管理端查重与"按编码定位"用） */
     ActPuRole findByCode(@Param("roleCode") String roleCode);
+
+    /** 更新活动专属身份（名称/默认分/排序；WHERE 带 activity_id，防跨活动误改） */
+    int updateScoped(ActPuRole role);
 
     /**
      * 档位列表（管理端维护页）。
@@ -35,12 +38,12 @@ public interface ActPuRoleMapper {
      */
     List<ActPuRole> findAll(@Param("keyword") String keyword, @Param("status") Integer status);
 
-    /** 按 ID 集合统计命中的档位数（校验活动勾选的档位都真实存在） */
-    int countByIds(@Param("ids") List<Long> ids);
-
     /** 该档位下的报名记录数（删除前的引用检查：已有人报名就不许删） */
     int countSignupRefs(@Param("id") Long id);
 
     /** 物理删除档位（调用方已确认无报名引用；档位是配置而非业务数据，不需要软删） */
     int deleteById(@Param("id") Long id);
+
+    /** 删除某活动的全部专属身份（活动彻底删除时清理，调用前须已删报名） */
+    int deleteScopedByActivity(@Param("activityId") Long activityId);
 }

@@ -38,4 +38,7 @@ public interface NoticeService {
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restoreNotice(Long id);
 
+    /** 从回收站彻底删除（管理员）：仅 deleted=1 可删；记录不存在或未被删除抛 404 */
+    void hardDeleteNotice(Long id);
+
 }

@@ -24,16 +24,13 @@ import {
   getActivity,
   issueAllPu,
   issuePu,
-  listEnabledPuRoles,
   manualCheckin,
   manualCheckout,
   publishActivity,
   revokePu,
-  type ActivityPuRoleVO,
   type ActivityVO,
   type CheckinCodeVO,
   type PuPendingVO,
-  type PuRoleVO,
   type SignupVO,
 } from '@/api/endpoints/activity'
 import { BizError } from '@/api/http'
@@ -215,8 +212,8 @@ async function doCancel(): Promise<void> {
 async function doDelete(): Promise<void> {
   if (!detail.value || busy.value) return
   const ok = await confirm.ask({
-    title: '删除草稿',
-    message: `确定删除草稿「${detail.value.title}」吗？删除后进入回收站，可恢复。`,
+    title: '删除活动',
+    message: `确定删除${detail.value.status === 5 ? '已取消活动' : '草稿'}「${detail.value.title}」吗？删除后进入回收站，可恢复。`,
     confirmText: '删除',
     tone: 'danger',
   })
@@ -224,7 +221,7 @@ async function doDelete(): Promise<void> {
   busy.value = true
   try {
     await deleteActivity(detail.value.id)
-    toast.success('草稿已删除')
+    toast.success('活动已删除')
     emit('changed')
     close()
   } catch (caught) {
@@ -575,15 +572,14 @@ async function doRevoke(row: PuPendingVO): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// 活动 PU 档位
+// 活动参与身份（名称 + 分值均可自定义）
 // ---------------------------------------------------------------------------
 
 interface RoleDraft {
-  puRoleId: number
+  key: number
+  /** 已有身份 ID；null = 新建本活动专属身份 */
+  puRoleId: number | null
   roleName: string
-  roleCode: string
-  defaultPu: string
-  selected: boolean
   score: string
 }
 
@@ -591,13 +587,14 @@ const roleDrafts = ref<RoleDraft[]>([])
 const roleLoading = ref(false)
 const roleError = ref<Error | null>(null)
 const roleSaving = ref(false)
-const roleRows = ref<PuRoleVO[]>([])
-const activityRoles = ref<ActivityPuRoleVO[]>([])
+let roleKey = 0
+
+function createRoleDraft(roleName = '', score = '1', puRoleId: number | null = null): RoleDraft {
+  return { key: ++roleKey, puRoleId, roleName, score }
+}
 
 function resetRoleState(): void {
   roleDrafts.value = []
-  roleRows.value = []
-  activityRoles.value = []
   roleError.value = null
 }
 
@@ -607,66 +604,76 @@ async function loadRoles(): Promise<void> {
   roleLoading.value = true
   roleError.value = null
   try {
-    const [enabled, assigned] = await Promise.all([
-      listEnabledPuRoles(),
-      fetchActivityPuRoles(id),
-    ])
+    const assigned = await fetchActivityPuRoles(id)
     if (id !== activityId.value) return
-    roleRows.value = enabled
-    activityRoles.value = assigned
-    const assignedMap = new Map(assigned.map((item) => [item.puRoleId, item]))
-    roleDrafts.value = enabled.map((role) => {
-      const current = assignedMap.get(role.id)
-      return {
-        puRoleId: role.id,
-        roleName: role.roleName,
-        roleCode: role.roleCode,
-        defaultPu: formatPu(role.defaultPu),
-        selected: current !== undefined,
-        score: formatPu(current?.puScore ?? role.defaultPu),
-      }
-    })
+    roleDrafts.value = assigned.map((role) =>
+      createRoleDraft(role.roleName, formatPu(role.puScore ?? role.defaultPu), role.puRoleId),
+    )
     loaded.roles = true
   } catch (caught) {
     if (id !== activityId.value) return
-    roleError.value = caught instanceof Error ? caught : new Error('PU 档位加载失败')
+    roleError.value = caught instanceof Error ? caught : new Error('PU 身份加载失败')
   } finally {
     if (id === activityId.value) roleLoading.value = false
   }
 }
 
-function toggleRoleDraft(row: RoleDraft, checked: boolean): void {
-  row.selected = checked
+function addRoleDraft(): void {
+  if (!isDraftOrOpen.value) return
+  roleDrafts.value = [...roleDrafts.value, createRoleDraft()]
+}
+
+function removeRoleDraft(key: number): void {
+  if (!isDraftOrOpen.value) return
+  roleDrafts.value = roleDrafts.value.filter((row) => row.key !== key)
 }
 
 async function saveRoles(): Promise<void> {
   if (!detail.value || roleSaving.value) return
-  const chosen = roleDrafts.value.filter((row) => row.selected)
-  for (const row of chosen) {
+  const names = new Set<string>()
+  for (const row of roleDrafts.value) {
+    const name = row.roleName.trim()
+    if (!name) {
+      toast.warning('参与身份名称不能为空')
+      return
+    }
+    if (name.length > 30) {
+      toast.warning('参与身份名称最长 30 字')
+      return
+    }
+    if (names.has(name)) {
+      toast.warning(`参与身份名称不能重复：${name}`)
+      return
+    }
+    names.add(name)
     const value = Number(row.score)
     if (!Number.isFinite(value) || value < 0 || value > 20) {
-      toast.warning(`「${row.roleName}」的分值需为 0~20`)
+      toast.warning(`「${name}」的分值需为 0~20`)
       return
     }
     if (Math.abs(value * 2 - Math.round(value * 2)) > 1e-9) {
-      toast.warning(`「${row.roleName}」的分值必须是 0.5 的倍数`)
+      toast.warning(`「${name}」的分值必须是 0.5 的倍数`)
       return
     }
   }
   const ok = await confirm.ask({
-    title: '保存活动档位',
-    message: chosen.length
-      ? `本活动将开放 ${chosen.length} 个档位，学生报名时必须选择其一。确定保存吗？`
-      : '不开放任何档位时，学生报名不选身份，按活动兜底 PU 分值计分。确定保存吗？',
+    title: '保存参与身份',
+    message: roleDrafts.value.length
+      ? `本活动将开放 ${roleDrafts.value.length} 个参与身份，学生报名时必须选择其一。确定保存吗？`
+      : '不设置参与身份时，学生报名不选身份，按活动兜底 PU 分值计分。确定保存吗？',
     confirmText: '保存',
   })
   if (!ok) return
   roleSaving.value = true
   try {
     await assignActivityPuRoles(detail.value.id, {
-      roles: chosen.map((row) => ({ puRoleId: row.puRoleId, puScore: Number(row.score) })),
+      roles: roleDrafts.value.map((row) => ({
+        ...(row.puRoleId === null ? {} : { puRoleId: row.puRoleId }),
+        roleName: row.roleName.trim(),
+        puScore: Number(row.score),
+      })),
     })
-    toast.success('活动 PU 档位已保存')
+    toast.success('参与身份已保存')
     await loadRoles()
     await loadDetail()
     emit('changed')
@@ -676,8 +683,6 @@ async function saveRoles(): Promise<void> {
     roleSaving.value = false
   }
 }
-
-const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.selected).length)
 </script>
 
 <template>
@@ -746,7 +751,7 @@ const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.sele
           <AppButton v-if="canEdit(detail)" size="s" @click="emitEdit">编辑</AppButton>
           <AppButton v-if="canPublish(detail)" size="s" variant="primary" :loading="busy" @click="doPublish">发布</AppButton>
           <AppButton v-if="canCancel(detail)" size="s" variant="danger" :loading="busy" @click="doCancel">取消活动</AppButton>
-          <AppButton v-if="canDelete(detail)" size="s" variant="danger" :loading="busy" @click="doDelete">删除草稿</AppButton>
+          <AppButton v-if="canDelete(detail)" size="s" variant="danger" :loading="busy" @click="doDelete">删除活动</AppButton>
         </div>
       </section>
 
@@ -948,63 +953,77 @@ const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.sele
         </div>
       </section>
 
-      <!-- PU 档位 -->
-      <section v-else-if="tab === 'roles'" class="activity-detail__panel" aria-label="活动 PU 档位">
+      <!-- 参与身份 -->
+      <section v-else-if="tab === 'roles'" class="activity-detail__panel" aria-label="活动参与身份">
         <p class="activity-detail__hint">
-          勾选本活动开放的档位并填写活动覆盖分值；学生报名时必须选择一个档位。
-          不开放任何档位时，按活动兜底 {{ formatPu(detail.puScore) }} 分计分。
+          参与身份的名称与分值均可自定义；学生报名时必须选择其一。
+          不设置任何身份时，按活动兜底 {{ formatPu(detail.puScore) }} 分计分。
         </p>
 
         <AppSkeleton v-if="roleLoading && !roleDrafts.length" :lines="4" height="2rem" />
         <AppErrorState v-else-if="roleError" :error="roleError" compact @retry="loadRoles" />
-        <AppEmptyState
-          v-else-if="!roleRows.length"
-          compact
-          icon="activity"
-          title="暂无可选 PU 档位"
-          description="系统未启用任何身份档位，活动将按兜底 PU 分值计分。"
-        />
         <template v-else>
-          <ul class="activity-detail__roles">
-            <li v-for="row in roleDrafts" :key="row.puRoleId" class="activity-detail__role">
-              <label class="crud-check">
+          <AppEmptyState
+            v-if="!roleDrafts.length"
+            compact
+            icon="activity"
+            title="尚未设置参与身份"
+            description="学生报名时不选身份，直接按活动兜底 PU 分值计分。"
+          />
+
+          <ul v-if="roleDrafts.length" class="activity-detail__roles">
+            <li v-for="(row, index) in roleDrafts" :key="row.key" class="activity-detail__role">
+              <label class="crud-field activity-detail__role-name">
+                <span>参与身份</span>
                 <input
-                  type="checkbox"
-                  :checked="row.selected"
+                  v-model="row.roleName"
+                  type="text"
+                  maxlength="30"
                   :disabled="!isDraftOrOpen || roleSaving"
-                  @change="toggleRoleDraft(row, ($event.target as HTMLInputElement).checked)"
+                  :aria-label="`第 ${index + 1} 个参与身份名称`"
+                  placeholder="如：观众 / 参赛者 / 志愿者"
                 >
-                <span>{{ row.roleName }}（{{ row.roleCode }}）</span>
               </label>
               <label class="crud-field activity-detail__role-score">
-                <span>本活动分值</span>
+                <span>分值</span>
                 <input
                   v-model="row.score"
                   type="number"
                   min="0"
                   max="20"
                   step="0.5"
-                  :disabled="!row.selected || !isDraftOrOpen || roleSaving"
-                  :aria-label="`${row.roleName}本活动分值`"
+                  :disabled="!isDraftOrOpen || roleSaving"
+                  :aria-label="`第 ${index + 1} 个参与身份的分值`"
                 >
               </label>
-              <small class="crud-hint">默认 {{ row.defaultPu }} 分</small>
+              <button
+                v-if="isDraftOrOpen"
+                type="button"
+                class="activity-detail__role-remove"
+                :disabled="roleSaving"
+                :aria-label="`删除第 ${index + 1} 个参与身份`"
+                @click="removeRoleDraft(row.key)"
+              >
+                删除
+              </button>
             </li>
           </ul>
 
-          <div class="activity-detail__actions">
-            <span class="activity-detail__muted">已选 {{ activeRoleCount }} 个档位</span>
+          <div v-if="isDraftOrOpen" class="activity-detail__actions">
+            <AppButton type="button" size="s" variant="ghost" :disabled="roleSaving" @click="addRoleDraft">
+              ＋ 添加参与身份
+            </AppButton>
+            <span class="activity-detail__muted">共 {{ roleDrafts.length }} 个身份</span>
             <AppButton
               variant="primary"
               :loading="roleSaving"
-              :disabled="!isDraftOrOpen"
               @click="saveRoles"
             >
-              保存档位
+              保存身份
             </AppButton>
           </div>
           <p v-if="!isDraftOrOpen" class="activity-detail__hint">
-            活动已开始或已结束，档位不可再修改。
+            活动已开始或已结束，参与身份不可再修改。
           </p>
         </template>
       </section>
@@ -1285,17 +1304,22 @@ const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.sele
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-4);
+  gap: var(--space-3);
   padding: var(--space-3);
   background: var(--color-bg-canvas);
   border-radius: var(--radius-s);
 }
 
-.activity-detail__role-score {
-  width: 8rem;
-  margin-left: auto;
+.activity-detail__role-name {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
+.activity-detail__role-score {
+  width: 7rem;
+}
+
+.activity-detail__role-name input,
 .activity-detail__role-score input {
   min-height: 2.25rem;
   padding: 0 var(--space-2);
@@ -1305,9 +1329,18 @@ const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.sele
   border-radius: var(--radius-xs);
 }
 
+.activity-detail__role-name input:focus-visible,
 .activity-detail__role-score input:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus);
   outline-offset: var(--focus-ring-offset);
+}
+
+.activity-detail__role-remove {
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-s);
+  border-radius: var(--radius-xs);
 }
 
 @media (max-width: 767px) {
@@ -1315,9 +1348,10 @@ const activeRoleCount = computed(() => roleDrafts.value.filter((row) => row.sele
     padding: var(--space-3);
   }
 
+  .activity-detail__role-name,
   .activity-detail__role-score {
     width: 100%;
-    margin-left: 0;
+    flex-basis: 100%;
   }
 }
 </style>

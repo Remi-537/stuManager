@@ -3,8 +3,8 @@
 <mapper namespace="com.kk.stumanager.modules.activity.mapper.ActPuRoleMapper">
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO act_pu_role (role_code, role_name, default_pu, sort, status, remark)
-        VALUES (#{roleCode}, #{roleName}, #{defaultPu}, #{sort}, #{status}, #{remark})
+        INSERT INTO act_pu_role (activity_id, role_code, role_name, default_pu, sort, status, remark)
+        VALUES (#{activityId}, #{roleCode}, #{roleName}, #{defaultPu}, #{sort}, #{status}, #{remark})
     </insert>
 
     <!-- 编码不改：role_code 是入库口径，历史 activity_pu_role / signup 都按 id 关联，改编码只会让日志对不上 -->
@@ -15,20 +15,29 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 活动专属身份改名/改分：只影响本活动，WHERE 带 activity_id 兜底防串改 -->
+    <update id="updateScoped">
+        UPDATE act_pu_role
+        SET role_name = #{roleName}, default_pu = #{defaultPu}, sort = #{sort}
+        WHERE id = #{id} AND activity_id = #{activityId}
+    </update>
+
     <select id="findById" resultType="ActPuRole">
-        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
+        SELECT id, activity_id, role_code, role_name, default_pu, sort, status, remark, create_time
         FROM act_pu_role WHERE id = #{id}
     </select>
 
+    <!-- 全局模板查重：活动专属身份用自动编码，不参与管理端的编码唯一性判断 -->
     <select id="findByCode" resultType="ActPuRole">
-        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
-        FROM act_pu_role WHERE role_code = #{roleCode}
+        SELECT id, activity_id, role_code, role_name, default_pu, sort, status, remark, create_time
+        FROM act_pu_role WHERE role_code = #{roleCode} AND activity_id IS NULL
     </select>
 
     <select id="findAll" resultType="ActPuRole">
-        SELECT id, role_code, role_name, default_pu, sort, status, remark, create_time
+        SELECT id, activity_id, role_code, role_name, default_pu, sort, status, remark, create_time
         FROM act_pu_role
         <where>
+            activity_id IS NULL
             <if test="status != null"> AND status = #{status}</if>
             <if test="keyword != null and keyword != ''">
                 AND (role_name LIKE CONCAT('%', #{keyword}, '%')
@@ -39,11 +48,6 @@
         ORDER BY sort ASC, id ASC
     </select>
 
-    <select id="countByIds" resultType="int">
-        SELECT COUNT(*) FROM act_pu_role
-        WHERE id IN <foreach collection="ids" item="it" open="(" separator="," close=")">#{it}</foreach>
-    </select>
-
     <!-- 引用检查：已被报名选过的档位不能删（否则历史报名的 role_name 变空） -->
     <select id="countSignupRefs" resultType="int">
         SELECT COUNT(*) FROM act_signup WHERE pu_role_id = #{id}
@@ -51,6 +55,11 @@
 
     <delete id="deleteById">
         DELETE FROM act_pu_role WHERE id = #{id}
+    </delete>
+
+    <!-- 活动彻底删除时清理它的专属身份；调用方已先删报名，因此不会留下悬空引用 -->
+    <delete id="deleteScopedByActivity">
+        DELETE FROM act_pu_role WHERE activity_id = #{activityId}
     </delete>
 
 </mapper>

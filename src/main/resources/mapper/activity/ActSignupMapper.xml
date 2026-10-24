@@ -119,6 +119,12 @@
         UPDATE act_signup SET pu_role_id = #{puRoleId} WHERE id = #{id} AND deleted = 0
     </update>
 
+    <!-- 身份改名：本活动历史报名跟随新身份，其他活动不受影响 -->
+    <update id="reassignPuRole">
+        UPDATE act_signup SET pu_role_id = #{toRoleId}
+        WHERE activity_id = #{activityId} AND pu_role_id = #{fromRoleId}
+    </update>
+
     <update id="updateRemark">
         UPDATE act_signup SET remark = #{remark} WHERE id = #{id} AND deleted = 0
     </update>

@@ -84,6 +84,17 @@ export interface TodoCountVO {
 }
 
 /** 公告（NoticeVO）。 */
+/** 公告附件（后端返回）。 */
+export interface NoticeAttachment {
+  id: number
+  /** 原始文件名 */
+  name: string
+  /** 访问地址：本地 /file/view/... 或 OSS 公网地址 */
+  url: string
+  /** 字节数 */
+  size: number
+}
+
 export interface NoticeVO {
   id: number
   title: string
@@ -102,6 +113,8 @@ export interface NoticeVO {
   collegeName: string | null
   publishTime: string | null
   createTime: string | null
+  /** 附件（详情接口返回；列表为 null/未填充） */
+  attachments: NoticeAttachment[] | null
 }
 
 /** 站内消息（SysMessage）。 */

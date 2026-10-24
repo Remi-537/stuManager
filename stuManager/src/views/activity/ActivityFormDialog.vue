@@ -66,24 +66,29 @@ const form = reactive({
 })
 
 // ---------------------------------------------------------------------------
-// PU 身份档位：随活动一起配置，不再要求管理员提前维护全局档位
+// PU 参与身份：名称与分值都可自定义，随活动一起保存
 // ---------------------------------------------------------------------------
 
 interface RoleDraft {
-  puRoleId: number
+  /** 本地行 key：新增行还没有 puRoleId，不能拿它做 v-for key */
+  key: number
+  /** 已有身份 ID；null = 新建本活动专属身份 */
+  puRoleId: number | null
   roleName: string
-  roleCode: string
-  defaultPu: string
-  selected: boolean
   score: string
 }
 
 const roleDrafts = ref<RoleDraft[]>([])
 const roleLoading = ref(false)
 const roleError = ref('')
-/** 档位是否成功加载：失败时保存活动不碰已有档位，避免误清空。 */
+/** 身份是否成功加载：失败时保存活动不碰已有身份，避免误清空。 */
 const rolesReady = ref(false)
 let roleSeq = 0
+let roleKey = 0
+
+function createRoleDraft(roleName = '', score = '1', puRoleId: number | null = null): RoleDraft {
+  return { key: ++roleKey, puRoleId, roleName, score }
+}
 
 async function loadRoles(activity: ActivityVO | null): Promise<void> {
   const seq = ++roleSeq
@@ -92,37 +97,44 @@ async function loadRoles(activity: ActivityVO | null): Promise<void> {
   rolesReady.value = false
   roleDrafts.value = []
   try {
-    const [enabled, assigned] = await Promise.all([
-      listEnabledPuRoles(),
-      activity ? fetchActivityPuRoles(activity.id) : Promise.resolve([]),
-    ])
-    if (seq !== roleSeq) return
-    const assignedMap = new Map(assigned.map((item) => [item.puRoleId, item]))
-    roleDrafts.value = enabled.map((role) => {
-      const current = assignedMap.get(role.id)
-      return {
-        puRoleId: role.id,
-        roleName: role.roleName,
-        roleCode: role.roleCode,
-        defaultPu: formatPu(role.defaultPu),
-        // 新建默认全选：发布者按活动调整即可；编辑沿用已开放的档位
-        selected: activity ? current !== undefined : true,
-        score: formatPu(current?.puScore ?? role.defaultPu),
-      }
-    })
+    if (activity) {
+      // 编辑：只展示该活动已配置的身份，不再把全局模板全量铺开
+      const assigned = await fetchActivityPuRoles(activity.id)
+      if (seq !== roleSeq) return
+      roleDrafts.value = assigned.map((role) =>
+        createRoleDraft(role.roleName, formatPu(role.puScore ?? role.defaultPu), role.puRoleId),
+      )
+    } else {
+      // 新增：用全局模板做起点，发布者可直接改名、改分、增删
+      const templates = await listEnabledPuRoles()
+      if (seq !== roleSeq) return
+      roleDrafts.value = templates.map((role) =>
+        createRoleDraft(role.roleName, formatPu(role.defaultPu), role.id),
+      )
+    }
     rolesReady.value = true
   } catch (caught) {
     if (seq !== roleSeq) return
-    roleError.value = caught instanceof Error ? caught.message : 'PU 档位加载失败'
+    roleError.value = caught instanceof Error ? caught.message : 'PU 身份加载失败'
   } finally {
     if (seq === roleSeq) roleLoading.value = false
   }
 }
 
-function selectedRolePayload(): Array<{ puRoleId: number; puScore: number }> {
-  return roleDrafts.value
-    .filter((row) => row.selected)
-    .map((row) => ({ puRoleId: row.puRoleId, puScore: Number(row.score) }))
+function addRoleDraft(): void {
+  roleDrafts.value = [...roleDrafts.value, createRoleDraft()]
+}
+
+function removeRoleDraft(key: number): void {
+  roleDrafts.value = roleDrafts.value.filter((row) => row.key !== key)
+}
+
+function rolePayload(): Array<{ puRoleId?: number; roleName: string; puScore: number }> {
+  return roleDrafts.value.map((row) => ({
+    ...(row.puRoleId === null ? {} : { puRoleId: row.puRoleId }),
+    roleName: row.roleName.trim(),
+    puScore: Number(row.score),
+  }))
 }
 
 /** 默认时间：明天 09:00–11:00，报名截止 08:30（让首次使用不必从空白开始）。 */
@@ -221,13 +233,19 @@ function validate(): string {
   }
   if (Math.abs(puScore * 2 - Math.round(puScore * 2)) > 1e-9) return 'PU 分值必须是 0.5 的倍数'
 
-  for (const row of roleDrafts.value.filter((item) => item.selected)) {
+  const roleNames = new Set<string>()
+  for (const row of roleDrafts.value) {
+    const name = row.roleName.trim()
+    if (!name) return '参与身份名称不能为空'
+    if (name.length > 30) return '参与身份名称最长 30 字'
+    if (roleNames.has(name)) return `参与身份名称不能重复：${name}`
+    roleNames.add(name)
     const score = toNumberOrNull(row.score)
     if (score === null || Number.isNaN(score) || score < 0 || score > 20) {
-      return `「${row.roleName}」的 PU 分值需为 0~20 的数字`
+      return `「${name}」的 PU 分值需为 0~20 的数字`
     }
     if (Math.abs(score * 2 - Math.round(score * 2)) > 1e-9) {
-      return `「${row.roleName}」的 PU 分值必须是 0.5 的倍数`
+      return `「${name}」的 PU 分值必须是 0.5 的倍数`
     }
   }
 
@@ -273,19 +291,19 @@ async function submit(): Promise<void> {
       remark: form.remark.trim() || null,
     }
 
-    const rolePayload = rolesReady.value ? { roles: selectedRolePayload() } : null
+    const roleAssignment = rolesReady.value ? { roles: rolePayload() } : null
     let createdId: number | null = null
     try {
       if (props.activity) {
         await updateActivity(props.activity.id, payload)
-        // 覆盖式保存：不勾任何档位 = 关闭本活动档位，回落到兜底 PU
-        if (rolePayload) await assignActivityPuRoles(props.activity.id, rolePayload)
+        // 覆盖式保存：清空身份 = 本活动不区分身份，回落到兜底 PU
+        if (roleAssignment) await assignActivityPuRoles(props.activity.id, roleAssignment)
         toast.success('活动已保存')
       } else {
         if (props.isAdmin) payload.collegeId = form.collegeId
         createdId = await createActivity(payload)
-        if (rolePayload && rolePayload.roles.length) {
-          await assignActivityPuRoles(createdId, rolePayload)
+        if (roleAssignment && roleAssignment.roles.length) {
+          await assignActivityPuRoles(createdId, roleAssignment)
         }
         toast.success('活动已创建（草稿），发布后学生可见')
       }
@@ -386,34 +404,45 @@ async function submit(): Promise<void> {
 
           <div class="activity-form__roles">
             <div class="activity-form__roles-head">
-              <span>参与身份档位</span>
+              <span>参与身份</span>
               <small v-if="roleLoading">正在加载…</small>
             </div>
             <p v-if="roleError" class="crud-form-error" role="alert">{{ roleError }}</p>
             <p v-else-if="!roleLoading && !roleDrafts.length" class="crud-hint">
-              系统暂无可选档位，将按兜底 PU 分值计分。
+              暂未设置参与身份；学生报名时不选身份，按兜底 PU 分值计分。
             </p>
-            <ul v-else class="activity-form__role-list">
-              <li v-for="row in roleDrafts" :key="row.puRoleId" class="activity-form__role">
-                <label class="crud-check">
-                  <input v-model="row.selected" type="checkbox">
-                  <span>{{ row.roleName }}（默认 {{ row.defaultPu }} 分）</span>
+            <ul v-if="roleDrafts.length" class="activity-form__role-list">
+              <li v-for="(row, index) in roleDrafts" :key="row.key" class="activity-form__role">
+                <label class="activity-form__role-name">
+                  <span class="visually-hidden">第 {{ index + 1 }} 个参与身份名称</span>
+                  <input
+                    v-model="row.roleName"
+                    type="text"
+                    maxlength="30"
+                    placeholder="如：观众 / 参赛者 / 志愿者"
+                  >
                 </label>
                 <label class="activity-form__role-score">
-                  <span class="visually-hidden">{{ row.roleName }}本活动分值</span>
-                  <input
-                    v-model="row.score"
-                    type="number"
-                    min="0"
-                    max="20"
-                    step="0.5"
-                    :disabled="!row.selected"
-                  >
+                  <span class="visually-hidden">{{ row.roleName || `第 ${index + 1} 个身份` }}的分值</span>
+                  <input v-model="row.score" type="number" min="0" max="20" step="0.5">
                   <small>分</small>
                 </label>
+                <button
+                  type="button"
+                  class="activity-form__role-remove"
+                  :aria-label="`删除第 ${index + 1} 个参与身份`"
+                  @click="removeRoleDraft(row.key)"
+                >
+                  删除
+                </button>
               </li>
             </ul>
-            <small class="crud-hint">勾选的档位会让学生报名时选择身份；全部不勾选则按兜底 PU 分值计分。</small>
+            <div class="activity-form__roles-actions">
+              <AppButton type="button" size="s" variant="ghost" @click="addRoleDraft">＋ 添加参与身份</AppButton>
+              <small class="crud-hint">
+                名称和分值均可自定义，学生报名时选择；不添加任何身份则按兜底 PU 计分。
+              </small>
+            </div>
           </div>
 
           <details class="activity-form__advanced">
@@ -530,8 +559,32 @@ async function submit(): Promise<void> {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
+}
+
+.activity-form__role-name {
+  flex: 1 1 12rem;
+}
+
+.activity-form__role-name input,
+.activity-form__role-score input {
+  min-height: 2.25rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s);
+}
+
+.activity-form__role-name input {
+  width: 100%;
+}
+
+.activity-form__role-name input:focus-visible,
+.activity-form__role-score input:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .activity-form__role-score {
@@ -544,18 +597,25 @@ async function submit(): Promise<void> {
 
 .activity-form__role-score input {
   width: 5rem;
+}
+
+.activity-form__role-remove {
   min-height: 2.25rem;
   padding: 0 var(--space-2);
-  font: inherit;
-  color: var(--color-text-primary);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-control);
+  color: var(--color-danger-text);
+  font-size: var(--font-size-s);
   border-radius: var(--radius-s);
 }
 
-.activity-form__role-score input:disabled {
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-sunken);
+.activity-form__roles-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.activity-form__roles-actions .crud-hint {
+  flex: 1 1 14rem;
 }
 
 .activity-form__advanced {

@@ -7,11 +7,8 @@
  *   2. 若 summary 整体失败 → 本区块**独立降级**为 `GET /notice/page?status=1&pageSize=5`
  *      （需要 `notice:list` 权限），从而做到"一个接口挂了不至于整页空白"。
  *
- * 点击进入公告详情（模块 13 交付）：这里带 `?id=` 作为进入详情的契约，
- * 占位页会原样保留该参数，交付后可直接接上。
+ * 点击条目在首页原地弹出公告详情，不跳转页面；弹窗内可再进入公告列表。
  */
-import { RouterLink } from 'vue-router'
-
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -27,7 +24,7 @@ defineProps<{
   degraded: boolean
 }>()
 
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; open: [id: number] }>()
 </script>
 
 <template>
@@ -50,7 +47,7 @@ const emit = defineEmits<{ retry: [] }>()
 
     <ul v-else class="notices__list">
       <li v-for="notice in notices" :key="notice.id" class="notices__item">
-        <RouterLink class="notices__link" :to="`/notice?id=${notice.id}`">
+        <button type="button" class="notices__link" @click="emit('open', notice.id)">
           <span class="notices__type" :class="`notices__type--${notice.noticeType}`">
             {{ notice.noticeTypeText }}
           </span>
@@ -58,7 +55,7 @@ const emit = defineEmits<{ retry: [] }>()
           <time class="notices__time" :datetime="notice.publishTime ?? undefined">
             {{ formatDateTime(notice.publishTime) }}
           </time>
-        </RouterLink>
+        </button>
         <p class="notices__excerpt">{{ truncate(notice.content, 70) }}</p>
       </li>
     </ul>
@@ -103,8 +100,15 @@ const emit = defineEmits<{ retry: [] }>()
   gap: var(--space-3);
   /* 允许折行：窄容器 / 大字号下时间落到第二行，标题不被压成 0 宽度 */
   flex-wrap: wrap;
+  width: 100%;
   padding: var(--space-3) var(--space-2);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-xs);
+  cursor: pointer;
   transition: background-color var(--duration-instant) var(--curve-standard);
 }
 

@@ -18,7 +18,7 @@ public class ActActivity {
     /** 活动标题 */
     private String title;
 
-    /** 活动类别：1文体 2学术 3志愿 4社团 5其他 */
+    /** 活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它 */
     private Integer category;
 
     /** 活动详情（长文本，前端富文本或纯文本展示） */

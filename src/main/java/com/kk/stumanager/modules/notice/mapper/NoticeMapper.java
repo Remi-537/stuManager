@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.notice.mapper;
 
 import com.kk.stumanager.modules.notice.dto.NoticeQuery;
 import com.kk.stumanager.modules.notice.entity.Notice;
+import com.kk.stumanager.modules.notice.entity.NoticeAttachment;
 import com.kk.stumanager.modules.notice.vo.NoticeVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -49,5 +50,18 @@ public interface NoticeMapper {
 
     /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
     int restoreById(@Param("id") Long id);
+
+    /** 回收站彻底删除（CAS：仅 deleted=1 可删）；返回影响行数 */
+    int hardDeleteById(@Param("id") Long id);
+
+    /** 批量写入公告附件（调用方保证 items 非空） */
+    int batchInsertAttachments(@Param("noticeId") Long noticeId,
+                               @Param("items") List<NoticeAttachment> items);
+
+    /** 清空某公告的全部附件（编辑替换 / 彻底删除时使用） */
+    int deleteAttachmentsByNoticeId(@Param("noticeId") Long noticeId);
+
+    /** 查某公告的附件（按上传顺序） */
+    List<NoticeAttachment> findAttachmentsByNoticeId(@Param("noticeId") Long noticeId);
 
 }

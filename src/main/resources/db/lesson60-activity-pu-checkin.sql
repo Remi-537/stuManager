@@ -15,6 +15,7 @@
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS act_pu_role (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    activity_id BIGINT       DEFAULT NULL            COMMENT '归属活动：NULL=全局模板；非空=该活动自定义身份',
     role_code   VARCHAR(30)  NOT NULL                COMMENT '角色编码，如 audience/player/organizer',
     role_name   VARCHAR(30)  NOT NULL                COMMENT '角色名称：观众/参赛者/组织者',
     default_pu  DECIMAL(4,1) NOT NULL DEFAULT 0      COMMENT '默认 PU（活动未覆盖时用它）',
@@ -23,8 +24,9 @@ CREATE TABLE IF NOT EXISTS act_pu_role (
     remark      VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_role_code (role_code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动 PU 角色档位（管理员配置）';
+    UNIQUE KEY uk_role_code (role_code),
+    KEY idx_pu_role_activity (activity_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动 PU 角色档位（全局模板 + 活动专属身份）';
 
 INSERT IGNORE INTO act_pu_role (role_code, role_name, default_pu, sort, status, remark) VALUES
     ('audience',    '观众',   0.5, 1, 0, '到场观赛/旁听'),

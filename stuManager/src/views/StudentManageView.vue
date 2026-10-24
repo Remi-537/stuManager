@@ -33,7 +33,7 @@ const classes = ref<ClassOption[]>([]), viewMode = ref<'list' | 'review'>('list'
 const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(null), personalEditing = ref(false), personalTab = ref<GroupKey>('basic')
 const personalForm = reactive<Record<string, any>>({}), personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
 const detail = ref<StudentVO | null>(null), detailOpen = ref(false), detailDialogRef = ref<HTMLDialogElement | null>(null)
-const editOpen = ref(false), editDialogRef = ref<HTMLDialogElement | null>(null), editForm = reactive<Record<string, any>>({ password: '' })
+const editOpen = ref(false), editDialogRef = ref<HTMLDialogElement | null>(null), editForm = reactive<Record<string, any>>({})
 const pendingChanges = ref<ProfileChange[]>([]), reviewChangeRow = ref<ProfileChange | null>(null), reviewStudent = ref<StudentVO | null>(null), reviewRemark = ref(''), reviewDialogRef = ref<HTMLDialogElement | null>(null), reviewing = ref(false)
 watch(detailOpen, async open => { await nextTick(); if (open && !detailDialogRef.value?.open) detailDialogRef.value?.showModal(); if (!open && detailDialogRef.value?.open) detailDialogRef.value.close() })
 watch(editOpen, async open => { await nextTick(); if (open && !editDialogRef.value?.open) editDialogRef.value?.showModal(); if (!open && editDialogRef.value?.open) editDialogRef.value.close() })
@@ -49,8 +49,8 @@ async function load() { loading.value = true; error.value = null; try { const re
 async function toggleProfileEdit() { await setProfileEditConfig(!profileEditEnabled.value); profileEditEnabled.value = !profileEditEnabled.value; toast.success(profileEditEnabled.value ? '已开放学生个人信息编辑' : '已关闭学生个人信息编辑') }
 async function submitPersonal() { const payload = Object.fromEntries(FIELDS.filter(f => f.self).map(f => [f.key, personalForm[f.key] === '' ? null : personalForm[f.key]])); await submitProfileChange(payload); latestChange.value = await fetchMyProfileChange(); personalEditing.value = false; toast.success('个人信息已提交，等待辅导员审核') }
 async function openDetail(row: StudentVO) { detail.value = await fetchStudent(row.id); detailOpen.value = true }
-async function openEdit(row: StudentVO) { const full = await fetchStudent(row.id); Object.keys(editForm).forEach(k => delete editForm[k]); Object.assign(editForm, full, { password: '', classId: full.classId == null ? '' : String(full.classId) }); editOpen.value = true }
-async function saveEdit() { if (!editForm.id || !String(editForm.name || '').trim()) return; const payload: Record<string, unknown> = { ...editForm };['id', 'userId', 'avatarUrl', 'collegeId', 'collegeName', 'majorId', 'majorName', 'className', 'createTime'].forEach(k => delete payload[k]); payload.studentNo = String(editForm.userNo || '').trim(); payload.password = editForm.password || undefined; payload.classId = editForm.classId === '' ? null : Number(editForm.classId); await updateStudent(Number(editForm.id), payload); editOpen.value = false; toast.success('学生完整档案已更新'); await load() }
+async function openEdit(row: StudentVO) { const full = await fetchStudent(row.id); Object.keys(editForm).forEach(k => delete editForm[k]); Object.assign(editForm, full, { classId: full.classId == null ? '' : String(full.classId) }); editOpen.value = true }
+async function saveEdit() { if (!editForm.id || !String(editForm.name || '').trim()) return; const payload: Record<string, unknown> = { ...editForm };['id', 'userId', 'avatarUrl', 'collegeId', 'collegeName', 'majorId', 'majorName', 'className', 'createTime'].forEach(k => delete payload[k]); payload.studentNo = String(editForm.userNo || '').trim(); payload.classId = editForm.classId === '' ? null : Number(editForm.classId); await updateStudent(Number(editForm.id), payload); editOpen.value = false; toast.success('学生完整档案已更新'); await load() }
 async function remove(row: StudentVO) { if (!await confirm.ask({ title: '删除学生档案', message: `确定将“${row.name}（${row.userNo}）”移入回收站吗？`, confirmText: '删除', tone: 'danger' })) return; await deleteStudent(row.id); toast.success('学生档案已移入回收站'); await load() }
 async function openReview(change: ProfileChange) { reviewChangeRow.value = change; reviewStudent.value = await fetchStudent(change.studentId); reviewRemark.value = ''; reviewDialogRef.value?.showModal() }
 async function decideReview(decision: 1 | 2) { if (!reviewChangeRow.value || reviewing.value) return; if (decision === 2 && !reviewRemark.value.trim()) { toast.warning('驳回时请填写审核意见'); return } reviewing.value = true; try { await reviewProfileChange(reviewChangeRow.value.id, decision, reviewRemark.value.trim() || undefined); toast.success(decision === 1 ? '学生信息变更已通过' : '学生信息变更已驳回'); reviewDialogRef.value?.close(); pendingChanges.value = await fetchPendingProfileChanges(); await load() } finally { reviewing.value = false } }
@@ -261,7 +261,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
         <header>
           <div>
             <h2>编辑学生完整档案</h2>
-            <p>账号、密码、学籍、联系方式及其他字段均可维护。</p>
+            <p>账号、学籍、联系方式及其他字段均可维护；登录密码请在系统管理的用户管理中重置。</p>
           </div><button type="button" @click="editOpen = false">×</button>
         </header>
         <div class="dialog-body">
@@ -269,7 +269,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
             <h3>账号与归属</h3>
             <div class="form-grid">
               <AppInput v-model="editForm.userNo" label="学号 / 登录账号" required />
-              <AppInput v-model="editForm.password" label="新密码" type="password" hint="留空表示不修改" /><label
+              <label
                 class="select-field"><span>班级</span><select v-model="editForm.classId">
                   <option value="">未分班</option>
                   <option v-for="item in classes" :key="item.id" :value="String(item.id)">{{ item.className }} ·

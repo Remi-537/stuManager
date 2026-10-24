@@ -192,4 +192,22 @@ public class NoticeController {
         return Result.success();
     }
 
+    // 权限：仅超级管理员（admin 角色）可访问。
+    /**
+     * 公告通知回收站彻底删除
+     *
+     * 永久删除已软删（deleted=1）的公告记录，删除后不可恢复。仅 admin 角色可访问。
+     *
+     * @param id 记录 ID（路径参数，必填，须为已软删记录）
+     * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
+     */
+    @SaCheckRole("admin")
+    @OperationLog(module = "公告通知", action = "回收站彻底删除")
+    @DeleteMapping("/{id}/recycle/hard")
+    public Result<Void> hardDeleteNotice(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[公告通知回收站彻底删除 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        noticeService.hardDeleteNotice(id);
+        return Result.success();
+    }
+
 }

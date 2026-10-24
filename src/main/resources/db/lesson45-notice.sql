@@ -24,6 +24,19 @@ CREATE TABLE IF NOT EXISTS sys_notice (
     KEY idx_status (status)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告通知';
 
+-- 公告附件：文件本体走 /file/upload（本地 uploads 或 OSS），这里只存展示与下载元数据
+CREATE TABLE IF NOT EXISTS sys_notice_attachment (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    notice_id   BIGINT       NOT NULL COMMENT '公告 ID（sys_notice.id）',
+    file_name   VARCHAR(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+    file_url    VARCHAR(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+    file_size   BIGINT       NOT NULL DEFAULT 0 COMMENT '文件大小（字节）',
+    sort_no     INT          NOT NULL DEFAULT 0 COMMENT '展示顺序',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_notice (notice_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告附件';
+
 -- 菜单：113 公告通知（全员可见的浏览页）+ 114 公告管理（发布/编辑/撤回/删除按钮权限）
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)
 VALUES (113, 0, '公告通知', 'C', '/notice', 'notice:list', 17),

@@ -8,11 +8,15 @@
 import type { ActivityVO } from '@/api/endpoints/activity'
 
 export const CATEGORY_OPTIONS = [
-  { value: 1, label: '文体' },
-  { value: 2, label: '学术' },
-  { value: 3, label: '志愿' },
-  { value: 4, label: '社团' },
-  { value: 5, label: '其他' },
+  { value: 1, label: '文体艺术' },
+  { value: 2, label: '学术创新' },
+  { value: 3, label: '实习创业' },
+  { value: 4, label: '道德修养' },
+  { value: 5, label: '技能培训' },
+  { value: 6, label: '身心发展' },
+  { value: 7, label: '社会工作' },
+  { value: 8, label: '志愿服务' },
+  { value: 9, label: '其它' },
 ] as const
 
 export const STATUS_OPTIONS = [
@@ -46,9 +50,9 @@ export function canCancel(activity: ActivityVO): boolean {
   return activity.status !== 4 && activity.status !== 5
 }
 
-/** 可删除：只有草稿。 */
+/** 可删除：草稿 / 已取消（软删入回收站）。 */
 export function canDelete(activity: ActivityVO): boolean {
-  return activity.status === 0
+  return activity.status === 0 || activity.status === 5
 }
 
 /** 状态色调：0 草稿灰、1 报名中品牌色、2/3 进行中信息色、4 已结束灰、5 已取消危险色。 */

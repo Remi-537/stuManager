@@ -12,7 +12,9 @@
     "verify:browser": "node scripts/verify/browser-acceptance.mjs"
   },
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "echarts": "^6.1.0",
+    "exceljs": "^4.4.0",
     "pinia": "^3.0.4",
     "vue": "^3.5.42",
     "vue-router": "^4.6.4"

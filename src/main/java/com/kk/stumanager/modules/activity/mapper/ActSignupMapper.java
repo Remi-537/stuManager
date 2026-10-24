@@ -83,6 +83,16 @@ public interface ActSignupMapper {
     int updatePuRole(@Param("id") Long id, @Param("puRoleId") Long puRoleId);
 
     /**
+     * 身份改名派生时迁移本活动的报名指向（全局模板 → 活动专属身份）。
+     *
+     * 只改本活动的行：其他活动复用同一全局模板，不能跟着变；
+     * 报名已定格的 pu_score 不动，只换"身份展示口径"。
+     */
+    int reassignPuRole(@Param("activityId") Long activityId,
+                       @Param("fromRoleId") Long fromRoleId,
+                       @Param("toRoleId") Long toRoleId);
+
+    /**
      * 只更新备注（教师补签留痕用）。
      *
      * <p>为什么不复用 updateStatus？那个方法会一并写 status —— 补签刚把状态改成"已签到"，

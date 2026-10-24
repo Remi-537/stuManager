@@ -1515,7 +1515,7 @@ ORDER BY sort;
 CREATE TABLE IF NOT EXISTS act_activity (
                                             id              BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
                                             title           VARCHAR(100) NOT NULL                COMMENT '活动标题',
-    category        TINYINT      NOT NULL DEFAULT 1      COMMENT '活动类别：1文体 2学术 3志愿 4社团 5其他（ActCategory 枚举）',
+    category        TINYINT      NOT NULL DEFAULT 1      COMMENT '活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它（ActCategory 枚举）',
     content         TEXT         DEFAULT NULL            COMMENT '活动详情',
     location        VARCHAR(100) DEFAULT NULL            COMMENT '活动地点',
     start_time      DATETIME     NOT NULL                COMMENT '活动开始时间',
@@ -2654,6 +2654,19 @@ CREATE TABLE IF NOT EXISTS sys_notice (
     KEY idx_college (college_id),
     KEY idx_status (status)
     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告通知';
+
+-- 公告附件：文件本体走 /file/upload（本地 uploads 或 OSS），这里只存展示与下载元数据
+CREATE TABLE IF NOT EXISTS sys_notice_attachment (
+    id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    notice_id   BIGINT       NOT NULL COMMENT '公告 ID（sys_notice.id）',
+    file_name   VARCHAR(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+    file_url    VARCHAR(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+    file_size   BIGINT       NOT NULL DEFAULT 0 COMMENT '文件大小（字节）',
+    sort_no     INT          NOT NULL DEFAULT 0 COMMENT '展示顺序',
+    create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_notice (notice_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT '公告附件';
 
 -- 菜单：113 公告通知（全员可见的浏览页）+ 114 公告管理（发布/编辑/撤回/删除按钮权限）
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort)

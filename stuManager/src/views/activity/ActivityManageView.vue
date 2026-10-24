@@ -260,8 +260,8 @@ async function doCancel(row: ActivityVO): Promise<void> {
 async function doDelete(row: ActivityVO): Promise<void> {
   if (busyId.value !== null) return
   const ok = await confirm.ask({
-    title: '删除草稿',
-    message: `确定删除草稿「${row.title}」吗？删除后进入回收站，可恢复。`,
+    title: '删除活动',
+    message: `确定删除${row.status === 5 ? '已取消活动' : '草稿'}「${row.title}」吗？删除后进入回收站，可恢复。`,
     confirmText: '删除',
     tone: 'danger',
   })
@@ -269,7 +269,7 @@ async function doDelete(row: ActivityVO): Promise<void> {
   busyId.value = row.id
   try {
     await deleteActivity(row.id)
-    toast.success('草稿已删除')
+    toast.success('活动已删除')
     await load()
   } catch (caught) {
     describeWriteError(caught)

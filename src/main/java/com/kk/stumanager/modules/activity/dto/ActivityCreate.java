@@ -25,11 +25,11 @@ public class ActivityCreate {
     @Size(max = 100, message = "活动标题最长 100 字")
     private String title;
 
-    /** 活动类别：1文体 2学术 3志愿 4社团 5其他（必填） */
+    /** 活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它（必填） */
     /** 业务字段：category */
     @NotNull(message = "请选择活动类别")
-    @Min(value = 1, message = "活动类别只能为 1~5")
-    @Max(value = 5, message = "活动类别只能为 1~5")
+    @Min(value = 1, message = "活动类别只能为 1~9")
+    @Max(value = 9, message = "活动类别只能为 1~9")
     private Integer category;
 
     /** 活动详情（可空，长文本） */

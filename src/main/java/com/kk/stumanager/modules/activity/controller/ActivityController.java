@@ -52,7 +52,7 @@ public class ActivityController {
      *
      * 创建后为草稿状态，学生看不到；发布后才进入可报名列表。主办学院按发布者归属（第 43 课院级收口）。
      *
-     * @param dto 活动入参（JSON 请求体，必填）：title 标题（必填，≤100 字）；category 类别（必填，1文体 2学术 3志愿 4社团 5其他）；
+     * @param dto 活动入参（JSON 请求体，必填）：title 标题（必填，≤100 字）；category 类别（必填，1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它）；
      *            startTime 开始时间、endTime 结束时间、signupDeadline 报名截止（三者必填，须满足 报名截止 ≤ 开始 < 结束）；
      *            capacity 名额（可空，默认 0=不限）；content/location/remark（可空）；
      *            collegeId 主办学院（仅 admin 创建必填；其他角色服务端强制填本院，传了也忽略）
@@ -127,10 +127,10 @@ public class ActivityController {
     /**
      * 删除活动
      *
-     * 只有草稿可以删除（软删）；已发布的活动请用「取消活动」，否则学生的报名记录会指向不存在的活动（第 43 课：只能删本院草稿）。
+     * 草稿或已取消的活动可以删除（软删，进入回收站可恢复）；其他已发布状态请先「取消活动」（第 43 课：只能删本院活动）。
      *
      * @param id 活动 ID（路径参数，必填，取值 ≥1）
-     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；非草稿 code=400
+     * @return 统一返回体（data 恒为 null）；活动不存在或属他院 code=404；非草稿/已取消 code=400
      */
     @SaCheckPermission("activity:manage")
     @OperationLog(module = "活动管理", action = "删除活动")
@@ -171,7 +171,7 @@ public class ActivityController {
      * 管理者（学生管理员/管理员）能看到草稿与已取消；其余角色只能看到非草稿、非已取消的活动。
      * 第 43 课院级收口：非 admin 一律只看"本院活动池"（admin 系统兜底看全校）。
      *
-     * @param query 查询条件（查询参数，均可空）：keyword 标题模糊匹配；category 类别（1文体 2学术 3志愿 4社团 5其他）；
+     * @param query 查询条件（查询参数，均可空）：keyword 标题模糊匹配；category 类别（1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它）；
      *              status 状态（0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消）；pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `ActivityVO`（含类别/状态文案、发布人姓名与主办学院）
      */

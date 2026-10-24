@@ -99,4 +99,28 @@
         UPDATE sys_notice SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
+    <delete id="hardDeleteById">
+        DELETE FROM sys_notice WHERE id = #{id} AND deleted = 1
+    </delete>
+
+    <!-- ===== 公告附件：文件本体在 FileService，本表只存回显元数据 ===== -->
+    <insert id="batchInsertAttachments">
+        INSERT INTO sys_notice_attachment (notice_id, file_name, file_url, file_size, sort_no, create_time)
+        VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{noticeId}, #{item.fileName}, #{item.fileUrl}, #{item.fileSize}, #{item.sortNo}, NOW())
+        </foreach>
+    </insert>
+
+    <delete id="deleteAttachmentsByNoticeId">
+        DELETE FROM sys_notice_attachment WHERE notice_id = #{noticeId}
+    </delete>
+
+    <select id="findAttachmentsByNoticeId" resultType="NoticeAttachment">
+        SELECT id, notice_id, file_name, file_url, file_size, sort_no, create_time
+        FROM sys_notice_attachment
+        WHERE notice_id = #{noticeId}
+        ORDER BY sort_no, id
+    </select>
+
 </mapper>

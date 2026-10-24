@@ -42,7 +42,6 @@ export interface TeacherQuery extends PageQuery {
 export interface TeacherForm {
   userNo?: string
   username?: string
-  password?: string
   realName?: string
   roleCode?: string
   collegeId?: number | null

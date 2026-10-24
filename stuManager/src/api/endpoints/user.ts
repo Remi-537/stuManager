@@ -82,7 +82,7 @@ export interface SysUserCreate {
   roleIds?: number[] | null
 }
 
-/** 编辑用户入参（SysUserUpdate）。字段均可空，仅更新非 null 项；账号与密码不可改。 */
+/** 编辑用户入参（SysUserUpdate）。字段均可空，仅更新非 null 项；密码通过「修改密码」单独提交。 */
 export interface SysUserUpdate {
   realName?: string | null
   userType?: number | null
@@ -91,6 +91,8 @@ export interface SysUserUpdate {
   phone?: string | null
   email?: string | null
   status?: number | null
+  /** 管理员重置密码时填写（6~100 位）；不传表示不修改。 */
+  password?: string | null
 }
 
 /** 分页查询用户：GET /system/user/list（需 system:user:list）。 */

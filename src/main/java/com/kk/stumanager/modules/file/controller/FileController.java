@@ -10,6 +10,7 @@ import com.kk.stumanager.modules.file.storage.StoredFile;
 import com.kk.stumanager.modules.file.vo.FileUploadVO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.nio.charset.StandardCharsets;
 
 /** 文件上传 */
 @Slf4j
@@ -58,27 +61,57 @@ public class FileController {
      *
      * 路径含斜杠（日期目录 2026/09/xxx.jpg），故用 {*stored} 通配变量捕获整段剩余路径。
      * 服务端只接受解析后仍落在 uploads 目录内的路径，越界一律 403。
-     * 响应统一加 X-Content-Type-Options: nosniff；图片 inline 预览，其余（pdf/doc/docx/xls/xlsx/zip）attachment 下载。
+     * 响应统一加 X-Content-Type-Options: nosniff；默认图片 inline 预览、其余 attachment 下载；
+     * `inline=1` 可让 PDF 在浏览器内打开，`download=1` 强制所有类型下载并按 `name` 回填下载文件名。
      *
-     * @param stored 上传接口返回地址里 /file/view/ 之后的剩余路径（形如 2026/09/uuid.jpg，必填）
-     * @return 文件字节流（Content-Type 按扩展名推断，图片 inline、非图片 attachment）；路径越界 code=403、文件不存在 code=404
+     * @param stored   上传接口返回地址里 /file/view/ 之后的剩余路径（形如 2026/09/uuid.jpg，必填）
+     * @param inline   1=允许 PDF 内联预览（图片本来就内联）；其他值/不传保持附件下载
+     * @param download 1=强制下载（图片也不例外），并优先使用 name 作为下载名
+     * @param name     下载时展示的原始文件名（已消毒；仅用于 Content-Disposition）
+     * @return 文件字节流（Content-Type 按扩展名推断）；路径越界 code=403、文件不存在 code=404
      */
     @SaCheckLogin
     @GetMapping("/view/{*stored}")
-    public ResponseEntity<byte[]> view(@PathVariable String stored, HttpServletRequest request) {
+    public ResponseEntity<byte[]> view(@PathVariable String stored,
+                                       @RequestParam(required = false) Integer inline,
+                                       @RequestParam(required = false) Integer download,
+                                       @RequestParam(required = false) String name,
+                                       HttpServletRequest request) {
         log.info("用户[{}] 请求[查看文件 stored={}], IP地址为 {}", StpUtil.getLoginIdAsString(), stored, IPUtils.getClientIp(request));
         StoredFile file = fileService.load(stored);
         String contentType = file.getContentType();
-        // 整改 M-27：图片保持 inline 预览；pdf/doc/docx/xls/xlsx/zip 等一律 attachment 强制下载，
-        // 避免浏览器把上传内容当页面/脚本执行；filename 用服务端生成的安全名（原始名不回显到响应头，防响应头注入）
+        // 整改 M-27：默认只允许图片内联；PDF 需显式 inline=1 才内联（业务侧明确要预览时）；
+        // doc/docx/xls/xlsx/zip 等浏览器无法渲染，保持 attachment 强制下载。
         boolean image = contentType != null && contentType.startsWith("image/");
-        String disposition = (image ? "inline" : "attachment") + "; filename=\"" + file.getName() + "\"";
+        boolean pdf = MediaType.APPLICATION_PDF_VALUE.equalsIgnoreCase(contentType);
+        boolean forceDownload = download != null && download == 1;
+        boolean asInline = !forceDownload && (image || (pdf && inline != null && inline == 1));
+        // 下载名交给 ContentDisposition 编码：中文按 RFC 5987 输出 filename*，不直接拼进响应头
+        String fileName = forceDownload ? safeDownloadName(name, file.getName()) : file.getName();
+        ContentDisposition disposition = (asInline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(fileName, StandardCharsets.UTF_8)
+                .build();
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 // nosniff：禁止浏览器按内容猜测 MIME 类型（整改 M-27）
                 .header("X-Content-Type-Options", "nosniff")
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
                 .body(file.getContent());
+    }
+
+    /** 下载名消毒：只留文件名本身，去掉路径、控制字符与 Windows 非法字符；异常时回退服务端安全名。 */
+    private String safeDownloadName(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) {
+            return fallback;
+        }
+        String value = raw.replace('\\', '/');
+        value = value.substring(value.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (value.isEmpty()) {
+            return fallback;
+        }
+        return value.length() > 120 ? value.substring(value.length() - 120) : value;
     }
 }

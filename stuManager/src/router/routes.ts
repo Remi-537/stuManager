@@ -75,6 +75,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'sys-user' ||
       item.key === 'sys-role' ||
       item.key === 'sys-menu' ||
+      item.key === 'notice' ||
       item.key === 'message' ||
       item.key === 'activity' ||
       item.key === 'my-activity' ||
@@ -417,6 +418,19 @@ export const routes: RouteRecordRaw[] = [
             { label: '系统管理' },
             { label: '组织架构导入' },
           ],
+        },
+      },
+      {
+        // 公告通知：全员可读（学生仅已发布）；管理角色可新建/发布/撤回/删除
+        path: 'notice',
+        name: 'notice',
+        component: () => import('@/views/NoticeManageView.vue'),
+        meta: {
+          title: '公告通知',
+          perm: 'notice:list',
+          module: 'M13',
+          navKey: 'notice',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '公告通知' }],
         },
       },
       {

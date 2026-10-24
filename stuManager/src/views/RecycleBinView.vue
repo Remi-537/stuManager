@@ -31,7 +31,7 @@ const titleFields: Record<string, string[]> = {
   user: ['realName', 'username', 'userNo'], student: ['name', 'realName', 'userNo'],
   college: ['collegeName', 'collegeCode'], major: ['majorName', 'majorCode'],
   class: ['className', 'classCode'], building: ['buildingName', 'buildingCode'],
-  room: ['roomNo'], activity: ['title'], assess: ['schemeName', 'name'],
+  room: ['roomNo'], activity: ['title'], assess: ['schemeName', 'name'], notice: ['title'],
   org: ['unitName', 'unitCode'], member: ['studentName', 'studentNo'],
   party: ['studentName', 'userName', 'branchName'], material: ['title', 'stepName'],
 }

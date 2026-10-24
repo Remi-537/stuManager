@@ -3,7 +3,7 @@
  * 图表化仪表盘：使用 ECharts 呈现学生性别比例与党员支部分布。
  * 消息和待办统一放在顶栏，避免同一信息在页面内重复出现。
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -17,8 +17,10 @@ import { useAsync } from '@/composables/useAsync'
 import { useUserStore } from '@/stores/user'
 import DashboardCharts from './dashboard/DashboardCharts.vue'
 import LatestNotices from './dashboard/LatestNotices.vue'
+import NoticeDetailDialog from './dashboard/NoticeDetailDialog.vue'
 
 const userStore = useUserStore()
+const noticeDialog = ref<InstanceType<typeof NoticeDetailDialog> | null>(null)
 const summary = useAsync((signal) => fetchDashboardSummary({ signal }))
 const noticeFallback = useAsync((signal) =>
   fetchNotices({ pageNum: 1, pageSize: 5, status: 1 }, { signal }),
@@ -56,6 +58,10 @@ async function loadNoticeFallback(): Promise<void> {
 async function retryNotices(): Promise<void> {
   if (!summaryData.value && summary.error.value) await loadNoticeFallback()
   else await loadSummary()
+}
+
+function openNotice(id: number): void {
+  void noticeDialog.value?.open(id)
 }
 
 onMounted(async () => {
@@ -105,9 +111,12 @@ onMounted(async () => {
           :error="noticesError"
           :degraded="noticesDegraded"
           @retry="retryNotices"
+          @open="openNotice"
         />
       </AppCard>
     </section>
+
+    <NoticeDetailDialog ref="noticeDialog" />
   </div>
 </template>
 

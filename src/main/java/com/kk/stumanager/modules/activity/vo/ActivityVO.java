@@ -20,11 +20,11 @@ public class ActivityVO {
     /** 业务字段：title */
     private String title;
 
-    /** 活动类别：1文体 2学术 3志愿 4社团 5其他 */
+    /** 活动类别：1文体艺术 2学术创新 3实习创业 4道德修养 5技能培训 6身心发展 7社会工作 8志愿服务 9其它 */
     /** 业务字段：category */
     private Integer category;
 
-    /** 活动类别文案（枚举翻译，如"文体"） */
+    /** 活动类别文案（枚举翻译，如"文体艺术"） */
     /** 业务字段：categoryText */
     private String categoryText;
 

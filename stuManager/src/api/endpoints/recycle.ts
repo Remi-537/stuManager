@@ -25,6 +25,7 @@ export const RECYCLE_TABS: RecycleTab[] = [
   { key: 'room', label: '公寓房间', pageUrl: '/apartment/room/recycle/page', restoreUrl: (id) => `/apartment/room/recycle/${id}/restore`, hardDeleteUrl: (id) => `/apartment/room/${id}/hard` },
   { key: 'activity', label: '活动', pageUrl: '/activity/recycle/page', restoreUrl: (id) => `/activity/recycle/${id}/restore`, hardDeleteUrl: (id) => `/activity/${id}/recycle/hard` },
   { key: 'assess', label: '测评方案', pageUrl: '/assess/scheme/recycle/page', restoreUrl: (id) => `/assess/scheme/recycle/${id}/restore`, hardDeleteUrl: (id) => `/assess/scheme/${id}/recycle/hard` },
+  { key: 'notice', label: '公告', pageUrl: '/notice/recycle/page', restoreUrl: (id) => `/notice/recycle/${id}/restore`, hardDeleteUrl: (id) => `/notice/${id}/recycle/hard` },
 ]
 
 export function fetchRecycle(tab: RecycleTab, pageNum = 1, pageSize = 10, keyword?: string): Promise<PageResult<RecycleRow>> {
