@@ -66,4 +66,16 @@ public interface ActivityPuService {
      * @param academicYear 学年（可空 = 当前学年）
      */
     PuMyVO studentSummary(Long studentId, String academicYear);
+
+    /**
+     * 指定学生指定学年的已到账 PU 合计（跨模块资格校验入口：评奖 PU 门槛）。
+     *
+     * @param studentId    学生档案 ID
+     * @param academicYear 学年（如 2026-2027；可空 = 当前学年）
+     * @return 已到账合计（status=1）；无流水返回 0
+     */
+    java.math.BigDecimal issuedPu(Long studentId, String academicYear);
+
+    /** 指定学生指定学年的待发放 PU 合计（不计入评奖资格，仅用于提示）。 */
+    java.math.BigDecimal pendingPu(Long studentId, String academicYear);
 }

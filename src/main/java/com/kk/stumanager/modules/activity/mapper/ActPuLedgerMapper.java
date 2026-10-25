@@ -39,15 +39,18 @@ public interface ActPuLedgerMapper {
     /** 审计流水数；活动存在流水时禁止从回收站彻底删除活动。 */
     long countActivitySource(@Param("activityId") Long activityId);
 
-    /** 已到账学年合计（评奖口径：只累加 status=1） */
+    /** 已到账学年合计（评奖口径：只累加 status=1）；academicYear 为 null 时跨学年累计 */
     BigDecimal sumIssued(@Param("studentId") Long studentId, @Param("academicYear") String academicYear);
 
-    /** 待发放学年合计（学生端单列展示；**不计入评奖资格**） */
+    /** 待发放学年合计（学生端单列展示；**不计入评奖资格**）；academicYear 为 null 时跨学年累计 */
     BigDecimal sumPending(@Param("studentId") Long studentId, @Param("academicYear") String academicYear);
 
-    /** 学生某学年 PU 明细（联活动标题/档位名/发放人姓名；按发生日期倒序） */
+    /** 学生某学年 PU 明细（联活动标题/档位名/发放人姓名；按发生日期倒序）；academicYear 为 null 时返回全部学年 */
     List<PuLedgerVO> findByStudent(@Param("studentId") Long studentId,
                                    @Param("academicYear") String academicYear);
+
+    /** 学生有流水的学年列表（倒序；供“全部/分学年”切换） */
+    List<String> findAcademicYears(@Param("studentId") Long studentId);
 
     /**
      * 批量发放（按活动 + 报名记录 ID 多选）。

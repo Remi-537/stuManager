@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.activity.service;
 
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.modules.activity.entity.ActActivity;
 import com.kk.stumanager.modules.activity.entity.ActPuLedger;
 import com.kk.stumanager.modules.activity.entity.ActSignup;
@@ -71,7 +72,9 @@ public class PuLedgerWriter {
         ledger.setPuScore(score);
         ledger.setStatus(0);                       // 待发放：等主办组织管理员确认
         ledger.setOccurDate(today);
-        ledger.setAcademicYear(academicYearOf(today));
+        // 学年归属＝活动所属学年（发布时定格）；旧活动无学年时回退按发生日推导
+        String year = activity.getAcademicYear();
+        ledger.setAcademicYear(year == null || year.isBlank() ? academicYearOf(today) : year);
         ledger.setCreateTime(LocalDateTime.now());
         puLedgerMapper.insert(ledger);
         signupMapper.updatePuSnapshot(signup.getId(), score);
@@ -96,14 +99,12 @@ public class PuLedgerWriter {
     /**
      * 学年口径：9/1 ~ 次年 8/31，按**发生日期**归属。
      *
-     * <p>与评奖的 academic_year 文本口径一致（如 2026-2027）；跨学年的活动按签到日归属，
-     * 而不是按活动开始时间——落库即定格，后续不随配置变化。
+     * <p>活动 PU 以活动所属学年为准；这里仅用于旧活动（无学年）的兜底推导。
      *
      * @param date 发生日期
      * @return 形如 2026-2027 的学年字符串
      */
     public String academicYearOf(LocalDate date) {
-        int year = date.getYear();
-        return date.getMonthValue() >= 9 ? year + "-" + (year + 1) : (year - 1) + "-" + year;
+        return AcademicYearUtils.of(date);
     }
 }

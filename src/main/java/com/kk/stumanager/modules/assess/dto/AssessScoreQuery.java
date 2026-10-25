@@ -16,6 +16,9 @@ public class AssessScoreQuery {
     /** 学生姓名或学号模糊（可空） */
     private String keyword;
 
+    /** 学年（可空 = 当前学年；all = 全部学年；如 2026-2027） */
+    private String academicYear;
+
     /** 学院筛选（可空，空 = 全部） */
     private Long filterCollegeId;
 

@@ -34,6 +34,8 @@ export interface ActivityVO {
   /** 0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消 */
   status: number
   statusText: string
+  /** 所属学年（如 2026-2027；决定本活动 PU 的学年归属） */
+  academicYear: string | null
   publisherId: number | null
   publisherName: string | null
   collegeId: number | null
@@ -61,6 +63,8 @@ export interface ActivityQuery extends PageQuery {
   keyword?: string
   category?: number
   status?: number
+  /** 学年筛选（不传 = 全部学年） */
+  academicYear?: string
 }
 
 /** 新增 / 编辑活动入参（ActivityCreate）。 */
@@ -78,6 +82,8 @@ export interface ActivityForm {
   remark?: string | null
   /** 仅 admin 创建必填；其他角色服务端强制本院 */
   collegeId?: number | null
+  /** 所属学年（不传 = 当前学年；格式 2026-2027） */
+  academicYear?: string | null
   /** club_leader 必填，且必须是本人负责的组织 */
   orgUnitId?: number | null
   puScore?: number | null
@@ -193,7 +199,11 @@ export interface PuLedgerVO {
 
 /** 我的 PU / 指定学生 PU 汇总。 */
 export interface PuMyVO {
-  academicYear: string
+  academicYear: string | null
+  /** "全部学年" 或具体学年 */
+  scopeLabel: string
+  /** 可切换的学年列表（倒序） */
+  availableYears: string[]
   totalPu: number | string | null
   pendingPu: number | string | null
   issuedCount: number

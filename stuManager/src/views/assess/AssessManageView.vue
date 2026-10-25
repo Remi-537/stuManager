@@ -2,10 +2,11 @@
 /**
  * 综合素质测评（教师端成绩查询）。
  *
- * 不依赖测评方案/结果快照：后端按当前学年已到账 PU 与官方五维口径实时计算，
- * 支持按姓名/学号、学院、班级筛选；点击"查看 PU 构成"可下钻到五维明细。
+ * 不依赖测评方案/结果快照：后端按所选学年已到账 PU 与官方五维口径实时计算，
+ * 支持按姓名/学号、学院、班级、学年（全部/单学年）筛选；点击"查看 PU 构成"可下钻。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -15,6 +16,8 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
+import { useUserStore } from '@/stores/user'
 import {
   fetchScorePage,
   type AssessScore,
@@ -29,8 +32,12 @@ import {
 } from '@/api/endpoints/edu'
 
 const keyword = ref('')
+const router = useRouter()
+const userStore = useUserStore()
+const canAward = computed(() => userStore.hasPerm('award:item:list'))
 const collegeId = ref('')
 const classId = ref('')
+const academicYearFilter = ref(currentAcademicYear())
 const colleges = ref<CollegeOption[]>([])
 const classes = ref<ClassOption[]>([])
 const page = reactive({ pageNum: 1, pageSize: 10 })
@@ -47,6 +54,7 @@ const cultureNote = computed(
   () => pageData.value?.cultureNote ?? '学业成绩（B，40%）待接入，本期暂按 0 分计入',
 )
 const academicYear = computed(() => pageData.value?.academicYear ?? '—')
+const yearOptions = computed(() => pageData.value?.availableYears ?? academicYearOptions())
 
 const selectedCollege = computed(
   () => colleges.value.find((item) => String(item.id) === collegeId.value) ?? null,
@@ -56,10 +64,6 @@ const classOptions = computed(() =>
     ? classes.value.filter((item) => item.collegeName === selectedCollege.value?.collegeName)
     : classes.value,
 )
-
-function messageOf(caught: unknown, fallback: string): string {
-  return caught instanceof Error ? caught.message : fallback
-}
 
 function scoreText(value: number | null | undefined): string {
   return value === null || value === undefined ? '—' : Number(value).toFixed(2)
@@ -92,6 +96,7 @@ async function loadScores(): Promise<void> {
   try {
     const data = await fetchScorePage({
       keyword: keyword.value.trim() || undefined,
+      academicYear: academicYearFilter.value === 'all' ? 'all' : academicYearFilter.value || undefined,
       filterCollegeId: collegeId.value ? Number(collegeId.value) : undefined,
       filterClassId: classId.value ? Number(classId.value) : undefined,
       pageNum: page.pageNum,
@@ -115,6 +120,7 @@ function resetFilters(): void {
   keyword.value = ''
   collegeId.value = ''
   classId.value = ''
+  academicYearFilter.value = currentAcademicYear()
   page.pageNum = 1
   void loadScores()
 }
@@ -125,6 +131,10 @@ function onCollegeChange(): void {
 }
 
 function onClassChange(): void {
+  searchScores()
+}
+
+function onYearChange(): void {
   searchScores()
 }
 
@@ -170,9 +180,12 @@ onMounted(() => {
   <div class="assess-page">
     <AppPageHeader
       title="综合素质测评"
-      description="按当前学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级与姓名/学号查询。"
+      description="按所选学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级、学年与姓名/学号查询。"
     >
       <template #actions>
+        <AppButton v-if="canAward" variant="secondary" @click="router.push('/award')">
+          评奖评优
+        </AppButton>
         <AppButton variant="ghost" icon="refresh" :loading="loading" @click="refresh">
           刷新
         </AppButton>
@@ -188,6 +201,13 @@ onMounted(() => {
           placeholder="姓名 / 学号"
           @enter="searchScores"
         />
+        <label class="select-field">
+          <span>学年</span>
+          <select v-model="academicYearFilter" @change="onYearChange">
+            <option value="all">全部学年</option>
+            <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+          </select>
+        </label>
         <label class="select-field">
           <span>学院</span>
           <select v-model="collegeId" @change="onCollegeChange">
@@ -243,6 +263,22 @@ onMounted(() => {
       </div>
     </div>
 
+    <AppCard v-if="pageData?.yearSummaries?.length" class="section" compact>
+      <template #title>分学年汇总</template>
+      <template #description>“全部学年”按学年分列统计，不跨年求和；切换学年可查看该年明细。</template>
+      <div class="year-summary-grid">
+        <div v-for="item in pageData.yearSummaries" :key="item.academicYear" class="year-summary">
+          <strong>{{ item.academicYear }}</strong>
+          <dl>
+            <div><dt>参评</dt><dd>{{ item.studentCount }} 人</dd></div>
+            <div><dt>平均</dt><dd>{{ scoreText(item.averageScore) }}</dd></div>
+            <div><dt>最高</dt><dd>{{ scoreText(item.maxScore) }}</dd></div>
+            <div><dt>最低</dt><dd>{{ scoreText(item.minScore) }}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </AppCard>
+
     <AppCard class="section" divided>
       <template #title>学生成绩</template>
       <template #description>排名按班级与学院全量参评学生计算，不受当前筛选影响。</template>
@@ -271,6 +307,7 @@ onMounted(() => {
           <table>
             <thead>
               <tr>
+                <th>学年</th>
                 <th>学生</th>
                 <th>学院</th>
                 <th>班级</th>
@@ -282,7 +319,8 @@ onMounted(() => {
               </tr>
             </thead>
             <tbody>
-              <tr v-for="row in rows" :key="row.studentId">
+              <tr v-for="row in rows" :key="`${row.studentId}-${row.academicYear}`">
+                <td>{{ row.academicYear }}</td>
                 <td>
                   <strong>{{ row.studentName ?? '—' }}</strong>
                   <small>{{ row.studentNo ?? '—' }}</small>
@@ -479,6 +517,48 @@ onMounted(() => {
 .stat-card strong {
   color: var(--color-text-primary);
   font-size: var(--font-size-xl);
+}
+
+.year-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-3);
+}
+
+.year-summary {
+  padding: var(--space-3);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-m);
+}
+
+.year-summary > strong {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-primary);
+}
+
+.year-summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.year-summary dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.year-summary dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
+}
+
+.year-summary dd {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
 }
 
 .skeleton-list {

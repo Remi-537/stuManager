@@ -25,4 +25,9 @@ public interface AssessPuQueryMapper {
                                                            @Param("collegeId") Long collegeId,
                                                            @Param("classIds") List<Long> classIds,
                                                            @Param("userId") Long userId);
+
+    /** 数据范围内有已到账 PU 的学年列表（倒序），用于“全部/分学年”切换。 */
+    List<String> findAcademicYearsByScope(@Param("collegeId") Long collegeId,
+                                          @Param("classIds") List<Long> classIds,
+                                          @Param("userId") Long userId);
 }

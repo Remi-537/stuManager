@@ -52,6 +52,9 @@ public class DiscCaseVO {
     /** 违纪事件状态（0待处理 1已处分） */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
+    /** 违纪事件状态文案（待处理/已处分） */
+    /** 状态文案 */
+    private String statusText;
     /** 创建时间（ISO-8601） */
     /** 业务字段：createTime */
     private LocalDateTime createTime;

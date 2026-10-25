@@ -1322,13 +1322,15 @@ CREATE TABLE IF NOT EXISTS act_activity (
     signup_count    INT          NOT NULL DEFAULT 0      COMMENT '已报名人数（冗余计数，事务内维护）',
     status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消（ActActivityStatus 枚举）',
     publisher_id    BIGINT       NOT NULL                COMMENT '发布人（sys_user.id）',
+    academic_year   VARCHAR(20)  DEFAULT NULL            COMMENT '所属学年（如 2026-2027；决定本活动 PU 的学年归属）',
     remark          VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted         TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     PRIMARY KEY (id),
     KEY idx_status_start (status, start_time),
-    KEY idx_publisher (publisher_id)
+    KEY idx_publisher (publisher_id),
+    KEY idx_academic_year (academic_year, status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生活动';
 
 -- ---------------------------------------------------------------------------
@@ -2885,3 +2887,125 @@ INSERT IGNORE INTO party_dev_step (id, stage, step_name, sort_order, required, t
 (146, 5, '转正公示', 7, 1, NULL),
 (147, 5, '预备党员转正支部党员大会', 8, 1, NULL),
 (148, 5, '党委审批', 9, 1, '批复日期即转正为正式党员日期');
+
+-- ============================================================================
+-- 第 67 课：评奖评优重建（终态）
+-- 奖项院级 + 6 条资格线 + 两级审核（一审辅导员 / 二审权限点可配置）
+-- 旧 award 结构若存在（award_item 无 min_pu）先删再建
+-- 注意不能只看 academic_year：旧表在后续课中也补过该列，会误判为新表
+-- ============================================================================
+DELETE rm FROM sys_role_menu rm
+    JOIN sys_menu m ON m.id = rm.menu_id
+    WHERE m.perms LIKE 'award:%' OR m.path LIKE '/award%';
+DELETE FROM sys_menu
+    WHERE perms LIKE 'award:%' OR path LIKE '/award%' OR path LIKE '/my-award%';
+
+DROP PROCEDURE IF EXISTS drop_old_award67;
+DELIMITER $$
+CREATE PROCEDURE drop_old_award67()
+BEGIN
+    DECLARE old_col INT DEFAULT 0;
+    DECLARE has_tbl INT DEFAULT 0;
+    SELECT COUNT(*) INTO has_tbl FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_name = 'award_item';
+    IF has_tbl > 0 THEN
+        SELECT COUNT(*) INTO old_col FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name = 'award_item' AND column_name = 'min_pu';
+        IF old_col = 0 THEN
+            DROP TABLE IF EXISTS award_review;
+            DROP TABLE IF EXISTS award_application;
+            DROP TABLE IF EXISTS award_item;
+        END IF;
+    END IF;
+END$$
+DELIMITER ;
+CALL drop_old_award67();
+DROP PROCEDURE IF EXISTS drop_old_award67;
+
+CREATE TABLE IF NOT EXISTS award_item (
+    id                        BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    item_name                 VARCHAR(100) NOT NULL                COMMENT '奖项名称',
+    item_type                 TINYINT      NOT NULL DEFAULT 1      COMMENT '1奖学金 2荣誉称号 3其他',
+    academic_year             VARCHAR(20)  NOT NULL                COMMENT '所属学年',
+    quota                     INT          NOT NULL DEFAULT 0      COMMENT '名额，0=不限',
+    amount                    DECIMAL(10,2) DEFAULT NULL           COMMENT '金额',
+    apply_start               DATETIME     NOT NULL                COMMENT '申报开始',
+    apply_end                 DATETIME     NOT NULL                COMMENT '申报截止',
+    min_pu                    DECIMAL(6,1) DEFAULT NULL             COMMENT '最低已到账 PU',
+    require_activity_category TINYINT      DEFAULT NULL             COMMENT '活动类别要求',
+    require_activity_count    INT          DEFAULT NULL             COMMENT '活动次数下限',
+    require_org_role          TINYINT      DEFAULT NULL             COMMENT '组织职务上限码',
+    require_assess_rank_type  TINYINT      DEFAULT NULL             COMMENT '1班排 2院排',
+    require_assess_rank       INT          DEFAULT NULL             COMMENT '名次上限',
+    require_difficulty_level  VARCHAR(10)  DEFAULT NULL             COMMENT '困难认定等级要求',
+    require_no_discipline     TINYINT      NOT NULL DEFAULT 0      COMMENT '无未解除处分硬门槛',
+    college_id                BIGINT       NOT NULL                COMMENT '主办学院',
+    publisher_id              BIGINT       NOT NULL                COMMENT '发布人',
+    status                    TINYINT      NOT NULL DEFAULT 0      COMMENT '0草稿 1申报中 2审核中 3已结束 9已取消',
+    remark                    VARCHAR(255) DEFAULT NULL            COMMENT '备注',
+    create_time               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    update_time               DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted                   TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除',
+    PRIMARY KEY (id),
+    KEY idx_year_status (academic_year, status),
+    KEY idx_college (college_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优奖项（院级）';
+
+CREATE TABLE IF NOT EXISTS award_application (
+    id                           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    item_id                      BIGINT       NOT NULL                COMMENT '奖项 ID',
+    student_id                   BIGINT       NOT NULL                COMMENT '学生档案 ID',
+    apply_reason                 VARCHAR(1000) DEFAULT NULL            COMMENT '申请理由',
+    pu_snapshot                  DECIMAL(6,1) NOT NULL DEFAULT 0      COMMENT 'PU 快照',
+    activity_count_snapshot      INT          NOT NULL DEFAULT 0      COMMENT '活动次数快照',
+    org_role_snapshot            TINYINT      DEFAULT NULL            COMMENT '组织职务快照',
+    assess_class_rank_snapshot   INT          DEFAULT NULL            COMMENT '班排快照',
+    assess_college_rank_snapshot INT          DEFAULT NULL            COMMENT '院排快照',
+    difficulty_snapshot          VARCHAR(10)  DEFAULT NULL            COMMENT '困难认定快照',
+    discipline_snapshot          TINYINT      NOT NULL DEFAULT 0      COMMENT '处分快照（0否1是）',
+    status                       TINYINT      NOT NULL DEFAULT 0      COMMENT '0待一审 1待二审 2已通过 3一审驳回 4二审驳回',
+    review_remark                VARCHAR(500) DEFAULT NULL            COMMENT '审核意见',
+    apply_time                   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
+    update_time                  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    deleted                      TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_item_student (item_id, student_id),
+    KEY idx_item_status (item_id, status),
+    KEY idx_student (student_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优报名申请';
+
+CREATE TABLE IF NOT EXISTS award_review (
+    id             BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    application_id BIGINT       NOT NULL                COMMENT '报名申请 ID',
+    level          TINYINT      NOT NULL                COMMENT '1一审 2二审',
+    reviewer_id    BIGINT       NOT NULL                COMMENT '审核人',
+    conclusion     TINYINT      NOT NULL                COMMENT '1通过 0驳回',
+    opinion        VARCHAR(500) DEFAULT NULL            COMMENT '审核意见',
+    review_time    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '审核时间',
+    PRIMARY KEY (id),
+    KEY idx_application (application_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评奖评优审核留痕';
+
+INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
+    (137, 1, '评奖评优', 'C', '/award', 'award:item:list', 21),
+    (138, 137, '奖项配置', 'F', NULL, 'award:item:manage', 1),
+    (139, 137, '一级审核', 'F', NULL, 'award:review:level1', 2),
+    (140, 137, '二级审核', 'F', NULL, 'award:review:level2', 3),
+    (141, 1, '我的评奖', 'C', '/my-award', 'award:my:list', 22),
+    (142, 141, '报名', 'F', NULL, 'award:apply:add', 1);
+
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r JOIN sys_menu m ON m.perms = 'award:item:list'
+WHERE r.role_code IN ('dean', 'secretary', 'counselor', 'admin');
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r JOIN sys_menu m ON m.perms = 'award:item:manage'
+WHERE r.role_code IN ('dean', 'admin');
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r JOIN sys_menu m ON m.perms = 'award:review:level1'
+WHERE r.role_code IN ('counselor', 'admin');
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r JOIN sys_menu m ON m.perms = 'award:review:level2'
+WHERE r.role_code IN ('dean', 'admin');
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT r.id, m.id FROM sys_role r JOIN sys_menu m ON m.perms IN ('award:my:list', 'award:apply:add')
+WHERE r.role_code IN ('student', 'student_admin');

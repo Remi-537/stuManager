@@ -111,4 +111,14 @@ public interface ActivityService {
     /** 彻底删除回收站中的草稿活动及其报名/签到配置；有 PU 审计流水时拒绝清除。 */
     void hardDeleteRecycledActivity(Long id);
 
+    /**
+     * 指定学生指定学年已完成签到/签退的活动次数（跨模块资格校验入口：评奖活动经历）。
+     *
+     * @param studentId    学生档案 ID
+     * @param academicYear 活动所属学年
+     * @param category     活动类别（可空 = 不限）
+     * @return 次数
+     */
+    int countCheckin(Long studentId, String academicYear, Integer category);
+
 }

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.award.mapper.AwardItemMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO award_item (item_name, item_type, academic_year, quota, amount,
+                                apply_start, apply_end, min_pu,
+                                require_activity_category, require_activity_count, require_org_role,
+                                require_assess_rank_type, require_assess_rank, require_difficulty_level,
+                                require_no_discipline, college_id, publisher_id, status, remark, deleted)
+        VALUES (#{itemName}, #{itemType}, #{academicYear}, #{quota}, #{amount},
+                #{applyStart}, #{applyEnd}, #{minPu},
+                #{requireActivityCategory}, #{requireActivityCount}, #{requireOrgRole},
+                #{requireAssessRankType}, #{requireAssessRank}, #{requireDifficultyLevel},
+                #{requireNoDiscipline}, #{collegeId}, #{publisherId}, #{status}, #{remark}, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE award_item
+        SET item_name = #{itemName}, item_type = #{itemType}, academic_year = #{academicYear},
+            quota = #{quota}, amount = #{amount}, apply_start = #{applyStart}, apply_end = #{applyEnd},
+            min_pu = #{minPu}, require_activity_category = #{requireActivityCategory},
+            require_activity_count = #{requireActivityCount}, require_org_role = #{requireOrgRole},
+            require_assess_rank_type = #{requireAssessRankType}, require_assess_rank = #{requireAssessRank},
+            require_difficulty_level = #{requireDifficultyLevel},
+            require_no_discipline = #{requireNoDiscipline}, remark = #{remark}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatusIf">
+        UPDATE award_item SET status = #{toStatus}
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE award_item SET deleted = 1 WHERE id = #{id} AND status = 0 AND deleted = 0
+    </update>
+
+    <select id="findByIdAny" resultType="com.kk.stumanager.modules.award.entity.AwardItem">
+        SELECT id, item_name, item_type, academic_year, quota, amount, apply_start, apply_end,
+               min_pu, require_activity_category, require_activity_count, require_org_role,
+               require_assess_rank_type, require_assess_rank, require_difficulty_level,
+               require_no_discipline, college_id, publisher_id, status, remark,
+               create_time, update_time, deleted
+        FROM award_item WHERE id = #{id}
+    </select>
+
+    <sql id="voColumns">
+        i.id, i.item_name, i.item_type, i.academic_year, i.quota, i.amount,
+        i.apply_start, i.apply_end, i.min_pu, i.require_activity_category,
+        i.require_activity_count, i.require_org_role, i.require_assess_rank_type,
+        i.require_assess_rank, i.require_difficulty_level, i.require_no_discipline,
+        i.college_id, c.college_name, i.publisher_id, u.real_name AS publisher_name,
+        i.status, i.remark, i.create_time
+    </sql>
+
+    <select id="findById" resultType="com.kk.stumanager.modules.award.vo.AwardItemVO">
+        SELECT <include refid="voColumns"/>
+        FROM award_item i
+        LEFT JOIN edu_college c ON c.id = i.college_id
+        LEFT JOIN sys_user u ON u.id = i.publisher_id
+        WHERE i.id = #{id} AND i.deleted = 0
+    </select>
+
+    <sql id="where">
+        i.deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND i.item_name LIKE CONCAT('%', #{keyword}, '%')
+        </if>
+        <if test="academicYear != null and academicYear != ''">
+            AND i.academic_year = #{academicYear}
+        </if>
+        <if test="status != null"> AND i.status = #{status}</if>
+        <if test="collegeId != null"> AND i.college_id = #{collegeId}</if>
+    </sql>
+
+    <select id="findPage" resultType="com.kk.stumanager.modules.award.vo.AwardItemVO">
+        SELECT <include refid="voColumns"/>
+        FROM award_item i
+        LEFT JOIN edu_college c ON c.id = i.college_id
+        LEFT JOIN sys_user u ON u.id = i.publisher_id
+        <where><include refid="where"/></where>
+        ORDER BY i.apply_end DESC, i.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM award_item i
+        <where><include refid="where"/></where>
+    </select>
+
+    <select id="findApplyingByCollege" resultType="com.kk.stumanager.modules.award.vo.AwardItemVO">
+        SELECT <include refid="voColumns"/>
+        FROM award_item i
+        LEFT JOIN edu_college c ON c.id = i.college_id
+        LEFT JOIN sys_user u ON u.id = i.publisher_id
+        WHERE i.deleted = 0 AND i.status = 1
+          AND i.college_id = #{collegeId}
+          AND i.apply_start &lt;= NOW() AND i.apply_end &gt;= NOW()
+        ORDER BY i.apply_end DESC, i.id DESC
+    </select>
+
+</mapper>

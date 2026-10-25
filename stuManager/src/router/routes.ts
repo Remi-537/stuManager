@@ -38,6 +38,7 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-college',
   'sys-major',
   'sys-class',
+  'sys-pu-role',
   'sys-recycle',
 ])
 
@@ -65,6 +66,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'student' ||
       item.key === 'leave-mine' ||
       item.key === 'leave-approve' ||
+      item.key === 'disc' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
       item.key === 'my-party' ||
@@ -75,6 +77,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'sys-user' ||
       item.key === 'sys-role' ||
       item.key === 'sys-menu' ||
+      item.key === 'sys-pu-role' ||
       item.key === 'notice' ||
       item.key === 'message' ||
       item.key === 'activity' ||
@@ -145,6 +148,51 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // 违纪管理：教师登记/决定/生效/申诉处理/解除审批；学生「我的违纪」本人视图
+        path: 'disc',
+        name: 'disc',
+        component: () => import('@/views/DiscManageView.vue'),
+        meta: {
+          title: '违纪管理',
+          perm: 'disc:case:list',
+          module: 'M5',
+          navKey: 'disc',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '违纪管理' }],
+        },
+      },
+      {
+        // 评奖评优：入口只在综测页头，不占侧边栏
+        path: 'award',
+        name: 'award',
+        component: () => import('@/views/award/AwardManageView.vue'),
+        meta: {
+          title: '评奖评优',
+          perm: 'award:item:list',
+          module: 'M8',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '综合素质测评', to: '/assess' },
+            { label: '评奖评优' },
+          ],
+        },
+      },
+      {
+        // 学生端：我的评奖（入口在我的综测页头）
+        path: 'my-award',
+        name: 'my-award',
+        component: () => import('@/views/award/MyAwardView.vue'),
+        meta: {
+          title: '我的评奖',
+          perm: 'award:my:list',
+          module: 'M8',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '我的综测', to: '/my-assess' },
+            { label: '我的评奖' },
+          ],
+        },
+      },
+      {
         // 活动管理：列表 / 发布 / 报名名单 / 签到码 / PU 发放
         path: 'activity',
         name: 'activity',
@@ -195,6 +243,23 @@ export const routes: RouteRecordRaw[] = [
           module: 'M11',
           navKey: 'my-activity',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的活动' }],
+        },
+      },
+      {
+        // 活动PU档位：全局参与身份模板与默认分值（仅 admin）
+        path: 'pu-role',
+        name: 'pu-role',
+        component: () => import('@/views/PuRoleManageView.vue'),
+        meta: {
+          title: '活动PU档位',
+          perm: 'activity:pu:role',
+          module: 'M2',
+          navKey: 'sys-pu-role',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '活动PU档位' },
+          ],
         },
       },
       {

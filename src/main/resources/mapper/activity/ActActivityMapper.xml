@@ -8,6 +8,7 @@
         a.id, a.title, a.category, a.content, a.location,
         a.start_time, a.end_time, a.signup_deadline,
         a.capacity, a.signup_count, a.status,
+        a.academic_year,
         a.publisher_id, u.real_name AS publisher_name,
         a.college_id, col.college_name,
         a.remark, a.create_time,
@@ -32,6 +33,9 @@
         </if>
         <if test="category != null"> AND a.category = #{category}</if>
         <if test="status != null"> AND a.status = #{status}</if>
+        <if test="academicYear != null and academicYear != ''">
+            AND a.academic_year = #{academicYear}
+        </if>
         <!-- 学生视角：只看到"非草稿、非已取消"的活动（草稿是管理者的工作台，已取消不该再出现在可报名列表） -->
         <if test="studentVisibleOnly != null and studentVisibleOnly == true">
             AND a.status IN (1, 2, 3, 4)
@@ -49,14 +53,14 @@
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO act_activity (title, category, content, location,
                                   start_time, end_time, signup_deadline,
-                                  college_id,
+                                  college_id, academic_year,
                                   capacity, signup_count, status, publisher_id, remark, deleted, create_time,
                                   org_unit_id, pu_score, need_checkout,
                                   checkin_advance_minutes, checkin_delay_minutes,
                                   checkout_advance_minutes, checkout_delay_minutes)
         VALUES (#{title}, #{category}, #{content}, #{location},
                 #{startTime}, #{endTime}, #{signupDeadline},
-                #{collegeId},
+                #{collegeId}, #{academicYear},
                 #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime},
                 #{orgUnitId}, #{puScore}, #{needCheckout},
                 #{checkinAdvanceMinutes}, #{checkinDelayMinutes},
@@ -92,7 +96,7 @@
     <select id="findByIdAny" resultType="ActActivity">
         SELECT id, title, category, content, location,
                start_time, end_time, signup_deadline,
-               capacity, signup_count, status, college_id, publisher_id, remark,
+               capacity, signup_count, status, college_id, publisher_id, academic_year, remark,
                create_time, update_time, deleted,
                org_unit_id, pu_score, need_checkout,
                checkin_advance_minutes, checkin_delay_minutes,
@@ -109,6 +113,7 @@
         UPDATE act_activity
         SET title = #{title}, category = #{category}, content = #{content}, location = #{location},
             start_time = #{startTime}, end_time = #{endTime}, signup_deadline = #{signupDeadline},
+            academic_year = #{academicYear},
             remark = #{remark},
             org_unit_id = #{orgUnitId}, pu_score = #{puScore}, need_checkout = #{needCheckout},
             checkin_advance_minutes = #{checkinAdvanceMinutes}, checkin_delay_minutes = #{checkinDelayMinutes},

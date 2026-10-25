@@ -185,7 +185,7 @@ class AssessServiceTest {
         insertLedger(studentId, 4, 1, "10", currentAcademicYear(), 1);
 
         loginStudent(studentId);
-        AssessScoreVO me = assessService.myScore();
+        AssessScoreVO me = assessService.myScore(null);
         assertThat(me).isNotNull();
         assertThat(me.getStudentId()).isEqualTo(studentId);
         // 36.00 基础总分 + 10 PU × A 维 20% = 38.00

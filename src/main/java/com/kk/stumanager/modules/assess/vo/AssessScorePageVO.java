@@ -16,5 +16,9 @@ public class AssessScorePageVO {
     private BigDecimal averageScore;
     private BigDecimal maxScore;
     private BigDecimal minScore;
+    /** 可切换的学年列表（倒序；当前学年恒在） */
+    private List<String> availableYears;
+    /** 全部学年视图下的分学年汇总 */
+    private List<AssessYearSummaryVO> yearSummaries;
     private List<AssessScoreVO> records;
 }

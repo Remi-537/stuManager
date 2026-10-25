@@ -2,7 +2,7 @@
 # ============================================================
 # 背景：审查发现所有 @SpringBootTest 都直连开发库 stuwork_manager，
 #       测试数据与开发数据互相污染，换机器/CI 上必然整片红。
-# 做法：用 db/init-full.sql（第 2~36 课全量终态）建一个同结构的隔离库，
+# 做法：用 db/init-fullTest.sql（当前全量终态，含第 60/65/66/67 课）建一个同结构的隔离库，
 #       跑测试时切到 test profile：$env:SPRING_PROFILES_ACTIVE='test'; mvn test
 #
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools/init-test-db.ps1
@@ -24,12 +24,12 @@ $env:MYSQL_PWD = $Password
 $ErrorActionPreference = 'Continue'
 
 $dbName = 'stuwork_manager_test'
-$src = Join-Path $PSScriptRoot '..\src\main\resources\db\init-full.sql'
+$src = Join-Path $PSScriptRoot '..\src\main\resources\db\init-fullTest.sql'
 
 if (-not (Test-Path $src)) { throw "找不到全量建库脚本：$src" }
 if (-not (Test-Path $MySql)) { throw "找不到 mysql.exe：$MySql（用 -MySql 指定路径）" }
 
-# init-full.sql 里写死了 CREATE DATABASE / USE stuwork_manager，
+# init-fullTest.sql 里写死了 CREATE DATABASE / USE stuwork_manager，
 # 直接执行会打到开发库上 —— 复制到临时文件并只替换这两条语句里的库名。
 $tmp = Join-Path $env:TEMP 'init-full-test.sql'
 $text = [System.IO.File]::ReadAllText((Resolve-Path $src).Path, [System.Text.Encoding]::UTF8)
@@ -44,12 +44,21 @@ Write-Host "② 用 init-full.sql 建库（含第 23~36 课全部表/菜单/种�
 # 脚本里有 DELIMITER（mysql 客户端指令），必须走 CLI 的重定向，不能用 PowerShell 管道
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 
-Write-Host "②.5 灌入测试账号种子（lesson28-e2e-accounts.sql）..." -ForegroundColor Cyan
-# init-full.sql 刻意不含 E2E 账号（那是测试数据，不属于业务初始化），
+Write-Host "②.5 灌入测试最小组织架构（学院/专业/班级 1）..." -ForegroundColor Cyan
+$academicSeed = @"
+INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (1, 'C1', '信息学院', 1, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (1, 'M1', '计算机科学与技术', 1, 1, 0, 0);
+INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (1, 'CL1', 1, 1, '2023', '计算机2301班', 1, 0, 0);
+"@
+& $MySql --default-character-set=utf8mb4 "-u$User" $dbName -e $academicSeed 2>$null
+
+Write-Host "②.6 灌入测试账号种子（lesson28-e2e-accounts.sql）..." -ForegroundColor Cyan
+# init-fullTest.sql 刻意不含 E2E 账号（那是测试数据，不属于业务初始化），
 # 但 @SpringBootTest 用例要登录 secretary / counselor / stuadmin，还要靠它把班级 1 绑给辅导员 ——
 # 所以只在**测试库**里补这一步（开发库本来就跑过该脚本）。
 $seed = Join-Path $PSScriptRoot '..\src\main\resources\db\lesson28-e2e-accounts.sql'
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User $dbName < `"$seed`"" 2>$null | Select-Object -Last 3
+
 
 Write-Host "③ 校验：" -ForegroundColor Cyan
 & $MySql --default-character-set=utf8mb4 "-u$User" -N -B -e "SELECT CONCAT('表数量=', COUNT(*)) FROM information_schema.tables WHERE table_schema='$dbName'; SELECT CONCAT('菜单数=', COUNT(*)) FROM $dbName.sys_menu; SELECT CONCAT('角色数=', COUNT(*)) FROM $dbName.sys_role WHERE deleted=0;" 2>$null

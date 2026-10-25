@@ -331,6 +331,14 @@ const SYSTEM_ITEMS: NavItem[] = [
     module: 'M3',
   },
   {
+    key: 'sys-pu-role',
+    label: () => '活动PU档位',
+    to: () => '/pu-role',
+    icon: 'activity',
+    perm: 'activity:pu:role',
+    module: 'M2',
+  },
+  {
     key: 'sys-recycle',
     label: () => '回收站',
     to: () => '/recycle',

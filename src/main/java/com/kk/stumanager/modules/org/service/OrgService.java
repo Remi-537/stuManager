@@ -119,4 +119,12 @@ public interface OrgService {
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restoreOrgMember(Long id);
 
+    /**
+     * 学生当前在册的最高组织身份码（跨模块资格校验入口：评奖组织任职）。
+     *
+     * @param studentId 学生档案 ID
+     * @return 1 负责人 / 2 副职 / 3 团委副书记 / 4 干事 / 5 成员；无在册任职返回 null
+     */
+    Integer highestRole(Long studentId);
+
 }

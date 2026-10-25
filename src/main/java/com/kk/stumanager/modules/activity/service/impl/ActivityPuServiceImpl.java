@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.activity.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.modules.activity.dto.PuIssueRequest;
 import com.kk.stumanager.modules.activity.entity.ActActivity;
 import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
@@ -13,7 +14,6 @@ import com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.activity.service.ActivityAccessGuard;
 import com.kk.stumanager.modules.activity.service.ActivityPuService;
-import com.kk.stumanager.modules.activity.service.PuLedgerWriter;
 import com.kk.stumanager.modules.activity.vo.PuLedgerVO;
 import com.kk.stumanager.modules.activity.vo.PuMyVO;
 import com.kk.stumanager.modules.activity.vo.PuPendingVO;
@@ -28,7 +28,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * 活动 PU 发放实现（第 60 课）。
@@ -43,9 +42,6 @@ import java.util.regex.Pattern;
 @Service
 public class ActivityPuServiceImpl implements ActivityPuService {
 
-    /** 学年格式：2026-2027（与 award/act_pu_ledger 的文本口径一致） */
-    private static final Pattern ACADEMIC_YEAR = Pattern.compile("^\\d{4}-\\d{4}$");
-
     /** 来源类型：活动 */
     private static final int SOURCE_ACTIVITY = 1;
 
@@ -56,18 +52,15 @@ public class ActivityPuServiceImpl implements ActivityPuService {
     private final ActSignupMapper signupMapper;
     private final ActPuLedgerMapper puLedgerMapper;
     private final ActivityAccessGuard accessGuard;
-    private final PuLedgerWriter puLedgerWriter;
     private final SysUserService sysUserService;
 
     public ActivityPuServiceImpl(ActSignupMapper signupMapper,
                                  ActPuLedgerMapper puLedgerMapper,
                                  ActivityAccessGuard accessGuard,
-                                 PuLedgerWriter puLedgerWriter,
                                  SysUserService sysUserService) {
         this.signupMapper = signupMapper;
         this.puLedgerMapper = puLedgerMapper;
         this.accessGuard = accessGuard;
-        this.puLedgerWriter = puLedgerWriter;
         this.sysUserService = sysUserService;
     }
 
@@ -152,9 +145,19 @@ public class ActivityPuServiceImpl implements ActivityPuService {
         return summaryOf(studentId, academicYear);
     }
 
+    @Override
+    public BigDecimal issuedPu(Long studentId, String academicYear) {
+        return nvl(puLedgerMapper.sumIssued(studentId, normalizeYear(academicYear)));
+    }
+
+    @Override
+    public BigDecimal pendingPu(Long studentId, String academicYear) {
+        return nvl(puLedgerMapper.sumPending(studentId, normalizeYear(academicYear)));
+    }
+
     // ==================== 私有助手 ====================
 
-    /** 汇总某学生某学年的 PU（已到账 / 待发放分开，明细一并返回） */
+    /** 汇总某学生某学年的 PU（已到账 / 待发放分开，明细一并返回）；学年为空 = 全部学年累计 */
     private PuMyVO summaryOf(Long studentId, String academicYear) {
         String year = normalizeYear(academicYear);
         List<PuLedgerVO> items = puLedgerMapper.findByStudent(studentId, year);
@@ -162,6 +165,8 @@ public class ActivityPuServiceImpl implements ActivityPuService {
 
         PuMyVO vo = new PuMyVO();
         vo.setAcademicYear(year);
+        vo.setScopeLabel(year == null ? "全部学年" : year);
+        vo.setAvailableYears(availableYears(studentId, year));
         vo.setTotalPu(nvl(puLedgerMapper.sumIssued(studentId, year)));
         vo.setPendingPu(nvl(puLedgerMapper.sumPending(studentId, year)));
         vo.setIssuedCount((int) items.stream()
@@ -172,16 +177,38 @@ public class ActivityPuServiceImpl implements ActivityPuService {
         return vo;
     }
 
-    /** 学年兜底与格式校验：不传按当前学年（9/1 起算），传了就必须是 xxxx-xxxx */
+    /**
+     * 可切换的学年列表：流水里出现过的学年 + 当前学年，倒序去重。
+     * 当前学年即使尚无流水也放进去，学生切到"本学年"能看到 0 分而不是空下拉。
+     */
+    private List<String> availableYears(Long studentId, String requestedYear) {
+        List<String> years = new java.util.ArrayList<>(puLedgerMapper.findAcademicYears(studentId));
+        String current = AcademicYearUtils.current();
+        if (!years.contains(current)) {
+            years.add(current);
+        }
+        if (requestedYear != null && !years.contains(requestedYear)) {
+            years.add(requestedYear);
+        }
+        years.sort(java.util.Comparator.reverseOrder());
+        return years;
+    }
+
+    /**
+     * 学年参数规范化：
+     *  - 空 → 当前学年；
+     *  - all（忽略大小写）→ null（表示跨学年累计）；
+     *  - 其他 → 必须是 xxxx-xxxx。
+     */
     private String normalizeYear(String academicYear) {
         if (academicYear == null || academicYear.isBlank()) {
-            return puLedgerWriter.academicYearOf(LocalDate.now());
+            return AcademicYearUtils.current();
         }
         String year = academicYear.trim();
-        if (!ACADEMIC_YEAR.matcher(year).matches()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "学年格式应为 2026-2027");
+        if ("all".equalsIgnoreCase(year)) {
+            return null;
         }
-        return year;
+        return AcademicYearUtils.normalize(year);
     }
 
     /** 撤销权限：活动来源走活动管理闸；其他来源（任职/其他）只留给教师侧兜底 */

@@ -23,6 +23,7 @@ import type { CollegeOption } from '@/api/endpoints/edu'
 import type { MyOrgVO } from '@/api/endpoints/org'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { useToast } from '@/composables/useToast'
+import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
 import { CATEGORY_OPTIONS, formatPu, fromLocalInput, toLocalInput, toNumberOrNull } from './utils'
 
 const props = defineProps<{
@@ -44,10 +45,14 @@ const dialogRef = ref<HTMLDialogElement | null>(null)
 const formError = ref('')
 
 const isEdit = computed(() => props.activity !== null)
+/** 已发布活动不允许改学年（PU 归属已定格）。 */
+const yearLocked = computed(() => isEdit.value && props.activity?.status !== 0)
+const yearOptions = academicYearOptions()
 
 const form = reactive({
   title: '',
   category: 1 as number,
+  academicYear: currentAcademicYear(),
   startTime: '',
   endTime: '',
   signupDeadline: '',
@@ -150,6 +155,7 @@ function fillFrom(activity: ActivityVO | null): void {
   if (!activity) {
     form.title = ''
     form.category = 1
+    form.academicYear = currentAcademicYear()
     form.startTime = defaults.start
     form.endTime = defaults.end
     form.signupDeadline = defaults.deadline
@@ -168,6 +174,7 @@ function fillFrom(activity: ActivityVO | null): void {
   } else {
     form.title = activity.title
     form.category = activity.category
+    form.academicYear = activity.academicYear ?? currentAcademicYear()
     form.startTime = toLocalInput(activity.startTime)
     form.endTime = toLocalInput(activity.endTime)
     form.signupDeadline = toLocalInput(activity.signupDeadline)
@@ -216,6 +223,7 @@ function onDialogClose(): void {
 function validate(): string {
   if (!form.title.trim()) return '请填写活动标题'
   if (form.title.trim().length > 100) return '活动标题最长 100 字'
+  if (!form.academicYear) return '请选择所属学年'
   if (!form.startTime) return '请选择活动开始时间'
   if (!form.endTime) return '请选择活动结束时间'
   if (!form.signupDeadline) return '请选择报名截止时间'
@@ -275,6 +283,7 @@ async function submit(): Promise<void> {
     const payload: ActivityForm = {
       title: form.title.trim(),
       category: form.category,
+      academicYear: form.academicYear,
       startTime: fromLocalInput(form.startTime),
       endTime: fromLocalInput(form.endTime),
       signupDeadline: fromLocalInput(form.signupDeadline),
@@ -349,6 +358,15 @@ async function submit(): Promise<void> {
                 {{ item.label }}
               </option>
             </select>
+          </label>
+          <label class="crud-field">
+            <span>所属学年 <b aria-hidden="true">*</b></span>
+            <select v-model="form.academicYear" :disabled="yearLocked">
+              <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+            </select>
+            <small class="crud-hint">
+              {{ yearLocked ? '活动已发布，学年不可变更' : '默认当前学年；本活动产生的 PU 归入该学年' }}
+            </small>
           </label>
           <AppInput v-model="form.location" label="活动地点" :maxlength="100" placeholder="如：东区体育场" />
         </div>

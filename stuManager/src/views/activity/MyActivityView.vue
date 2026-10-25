@@ -34,6 +34,7 @@ import {
 import { BizError } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
+import { currentAcademicYear } from '@/utils/academicYear'
 import { formatDateTime, toCount, truncate } from '@/utils/format'
 import {
   capacityText,
@@ -61,6 +62,7 @@ const busyId = ref<number | null>(null)
 let loadSeq = 0
 
 const pu = ref<PuMyVO | null>(null)
+const puYear = ref<string>(currentAcademicYear())
 const puLoading = ref(false)
 const puError = ref<Error | null>(null)
 let puLoadSeq = 0
@@ -70,7 +72,7 @@ async function loadPu(): Promise<void> {
   puLoading.value = true
   puError.value = null
   try {
-    const data = await fetchMyPu()
+    const data = await fetchMyPu(puYear.value === 'all' ? 'all' : puYear.value)
     if (seq !== puLoadSeq) return
     pu.value = data
   } catch (caught) {
@@ -79,6 +81,10 @@ async function loadPu(): Promise<void> {
   } finally {
     if (seq === puLoadSeq) puLoading.value = false
   }
+}
+
+function changePuYear(): void {
+  void loadPu()
 }
 
 async function load(): Promise<void> {
@@ -386,7 +392,7 @@ onMounted(load)
       </template>
       <template #description>
         <template v-if="tab === 'pu'">
-          {{ puLoading ? '正在加载…' : pu ? `${pu.academicYear} 学年` : '学年 PU 汇总' }}
+          {{ puLoading ? '正在加载…' : pu ? pu.scopeLabel : '学年 PU 汇总' }}
         </template>
         <template v-else>{{ loading ? '正在加载…' : `共 ${total} 个活动` }}</template>
       </template>
@@ -481,9 +487,19 @@ onMounted(load)
         />
 
         <template v-else-if="pu">
+          <div class="crud-toolbar">
+            <label class="crud-field crud-toolbar__field">
+              <span>查看学年</span>
+              <select v-model="puYear" @change="changePuYear">
+                <option value="all">全部学年</option>
+                <option v-for="year in pu.availableYears" :key="year" :value="year">{{ year }}</option>
+              </select>
+            </label>
+          </div>
+
           <dl class="pu-summary">
             <div class="pu-summary__item is-primary">
-              <dt>本学年已到账</dt>
+              <dt>{{ pu.scopeLabel === '全部学年' ? '累计已到账' : '本学年已到账' }}</dt>
               <dd>{{ formatPu(pu.totalPu) }}<span>PU</span></dd>
             </div>
             <div class="pu-summary__item">
@@ -508,14 +524,15 @@ onMounted(load)
             v-if="!(pu.items ?? []).length"
             compact
             icon="activity"
-            title="本学年暂无 PU 记录"
-            description="参加活动并完成签到后，PU 由主办方发放，到账后显示在这里。"
+            title="暂无 PU 记录"
+            :description="`${pu.scopeLabel}暂无 PU 记录；参加活动并完成签到后，PU 由主办方发放。`"
           />
 
           <div v-else class="pu-table-wrap">
             <table class="crud-table pu-table">
               <thead>
                 <tr>
+                  <th>学年</th>
                   <th>日期</th>
                   <th>来源</th>
                   <th>参加身份</th>
@@ -526,6 +543,7 @@ onMounted(load)
               </thead>
               <tbody>
                 <tr v-for="item in pu.items" :key="item.id">
+                  <td>{{ item.academicYear || '—' }}</td>
                   <td class="pu-table__date">{{ item.occurDate || '—' }}</td>
                   <td>
                     <span class="pu-table__name">{{ item.sourceName || '—' }}</span>

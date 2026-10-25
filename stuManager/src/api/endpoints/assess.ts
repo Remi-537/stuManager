@@ -43,6 +43,15 @@ export interface AssessScore {
   dimensions: AssessScoreDimension[]
 }
 
+/** 单学年汇总（“全部学年”视图的年度卡片）。 */
+export interface AssessYearSummary {
+  academicYear: string
+  studentCount: number
+  averageScore: number | null
+  maxScore: number | null
+  minScore: number | null
+}
+
 /** 成绩分页（含当前学年口径与筛选范围汇总）。 */
 export interface AssessScorePage {
   academicYear: string
@@ -52,11 +61,17 @@ export interface AssessScorePage {
   averageScore: number | null
   maxScore: number | null
   minScore: number | null
+  /** 可切换的学年列表（倒序） */
+  availableYears: string[]
+  /** 全部学年视图下的分学年汇总 */
+  yearSummaries: AssessYearSummary[]
   records: AssessScore[]
 }
 
 export interface AssessScoreQuery {
   keyword?: string
+  /** 学年（不传 = 当前学年；all = 全部学年；如 2026-2027） */
+  academicYear?: string
   filterCollegeId?: number
   filterClassId?: number
   pageNum?: number
@@ -68,7 +83,14 @@ export function fetchScorePage(query: AssessScoreQuery): Promise<AssessScorePage
   return http.get<AssessScorePage>('/assess/score/page', { params: { ...query } })
 }
 
-/** 本人实时成绩：GET /assess/score/me（需 assess:result:list；无学生档案时 data 为 null）。 */
-export function fetchMyScore(): Promise<AssessScore | null> {
-  return http.get<AssessScore | null>('/assess/score/me')
+/** 本人某学年实时成绩：GET /assess/score/me（需 assess:result:list；无学生档案时 data 为 null）。 */
+export function fetchMyScore(academicYear?: string): Promise<AssessScore | null> {
+  return http.get<AssessScore | null>('/assess/score/me', {
+    params: academicYear ? { academicYear } : undefined,
+  })
+}
+
+/** 本人全部学年成绩：GET /assess/score/me/history（每年一条，不跨年求和）。 */
+export function fetchMyHistory(): Promise<AssessScore[]> {
+  return http.get<AssessScore[]>('/assess/score/me/history')
 }

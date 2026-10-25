@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -69,6 +70,11 @@ public class ActivityCreate {
     /** 主办学院（仅 admin 发布时必填；其他角色可不传——服务端强制填本院，传了也会被忽略，防越权指定） */
     /** 业务字段：collegeId */
     private Long collegeId;
+
+    /** 所属学年（可空 = 当前学年；格式 2026-2027，且两段年份连续） */
+    /** 业务字段：academicYear */
+    @Pattern(regexp = "^\\d{4}-\\d{4}$", message = "学年格式应为 2026-2027")
+    private String academicYear;
 
     // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
 

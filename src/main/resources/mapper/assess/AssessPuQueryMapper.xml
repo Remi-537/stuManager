@@ -61,4 +61,27 @@
         GROUP BY l.student_id, m.dimension_code, l.pu_category
     </select>
 
+    <!-- 数据范围内有已到账 PU 的学年：供“全部学年”与分学年筛选 -->
+    <select id="findAcademicYearsByScope" resultType="java.lang.String">
+        SELECT DISTINCT l.academic_year
+        FROM act_pu_ledger l
+        JOIN stu_student s ON s.id = l.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        WHERE l.status = 1
+          AND l.source_type = 1
+          AND l.academic_year IS NOT NULL
+          AND l.academic_year != ''
+        <if test="collegeId != null">
+            AND c.college_id = #{collegeId}
+        </if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND s.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="userId != null">
+            AND s.user_id = #{userId}
+        </if>
+        ORDER BY l.academic_year DESC
+    </select>
+
 </mapper>

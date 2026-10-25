@@ -26,10 +26,13 @@
         SELECT COUNT(*) FROM act_pu_ledger WHERE source_type = 1 AND source_id = #{activityId}
     </select>
 
-    <!-- 评奖口径：只算已到账（1）；待发放不计入 -->
+    <!-- 评奖口径：只算已到账（1）；待发放不计入。学年为空 = 全部学年累计 -->
     <select id="sumIssued" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger
-        WHERE student_id = #{studentId} AND academic_year = #{academicYear} AND status = 1
+        WHERE student_id = #{studentId} AND status = 1
+        <if test="academicYear != null and academicYear != ''">
+            AND academic_year = #{academicYear}
+        </if>
     </select>
 
     <select id="findById" resultType="ActPuLedger">
@@ -39,10 +42,20 @@
         FROM act_pu_ledger WHERE id = #{id}
     </select>
 
-    <!-- 待发放：单列展示给学生，不计入评奖资格 -->
+    <!-- 待发放：单列展示给学生，不计入评奖资格；学年为空 = 全部学年累计 -->
     <select id="sumPending" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger
-        WHERE student_id = #{studentId} AND academic_year = #{academicYear} AND status = 0
+        WHERE student_id = #{studentId} AND status = 0
+        <if test="academicYear != null and academicYear != ''">
+            AND academic_year = #{academicYear}
+        </if>
+    </select>
+
+    <select id="findAcademicYears" resultType="java.lang.String">
+        SELECT DISTINCT academic_year
+        FROM act_pu_ledger
+        WHERE student_id = #{studentId} AND academic_year IS NOT NULL AND academic_year != ''
+        ORDER BY academic_year DESC
     </select>
 
     <!-- 学生明细：活动标题只有活动来源才有（source_type=1）；冲正行 source_id 为 NULL，
@@ -65,7 +78,10 @@
         LEFT JOIN act_activity a ON l.source_type = 1 AND a.id = l.source_id
         LEFT JOIN act_pu_role r ON r.id = l.pu_role_id
         LEFT JOIN sys_user iu ON iu.id = l.issue_by
-        WHERE l.student_id = #{studentId} AND l.academic_year = #{academicYear}
+        WHERE l.student_id = #{studentId}
+        <if test="academicYear != null and academicYear != ''">
+            AND l.academic_year = #{academicYear}
+        </if>
         ORDER BY l.occur_date DESC, l.id DESC
     </select>
 

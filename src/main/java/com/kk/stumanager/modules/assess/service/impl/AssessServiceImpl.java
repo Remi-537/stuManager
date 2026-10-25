@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.assess.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.modules.activity.entity.ActCategory;
 import com.kk.stumanager.modules.assess.dto.AssessPuAggregateRow;
 import com.kk.stumanager.modules.assess.dto.AssessRosterRow;
@@ -14,6 +15,7 @@ import com.kk.stumanager.modules.assess.vo.AssessScoreDimensionVO;
 import com.kk.stumanager.modules.assess.vo.AssessScorePageVO;
 import com.kk.stumanager.modules.assess.vo.AssessScorePuDetailVO;
 import com.kk.stumanager.modules.assess.vo.AssessScoreVO;
+import com.kk.stumanager.modules.assess.vo.AssessYearSummaryVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -25,7 +27,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -69,15 +70,23 @@ public class AssessServiceImpl implements AssessService {
     @Override
     public AssessScorePageVO scorePage(AssessScoreQuery query) {
         applyScope(query);
+        boolean allYears = isAllYears(query.getAcademicYear());
+        String requestedYear = normalizeYear(query.getAcademicYear());
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
-            return emptyScorePage();
+            return emptyScorePage(query, allYears, requestedYear);
         }
-        String academicYear = currentAcademicYear();
+        List<String> years = allYears ? availableYears(query) : List.of(requestedYear);
         List<AssessRosterRow> roster = assessPuQueryMapper.findRosterByScope(
                 query.getCollegeId(), query.getClassIds(), query.getUserId());
-        List<LiveScoreRow> rows = buildLiveScoreRows(roster, academicYear,
-                query.getCollegeId(), query.getClassIds(), query.getUserId());
-        rankLiveRows(rows);
+
+        List<LiveScoreRow> rows = new ArrayList<>();
+        for (String year : years) {
+            List<LiveScoreRow> yearRows = buildLiveScoreRows(roster, year,
+                    query.getCollegeId(), query.getClassIds(), query.getUserId());
+            rankLiveRows(yearRows);
+            yearRows.forEach(row -> row.academicYear = year);
+            rows.addAll(yearRows);
+        }
 
         String keyword = query.getKeyword() == null
                 ? "" : query.getKeyword().trim().toLowerCase(Locale.ROOT);
@@ -89,7 +98,12 @@ public class AssessServiceImpl implements AssessService {
                 .filter(row -> keyword.isEmpty()
                         || containsIgnoreCase(row.student.getStudentName(), keyword)
                         || containsIgnoreCase(row.student.getStudentNo(), keyword))
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
+        if (allYears) {
+            filtered.sort(Comparator.comparing((LiveScoreRow row) -> row.academicYear,
+                            Comparator.nullsLast(Comparator.reverseOrder()))
+                    .thenComparing(row -> row.collegeRank, Comparator.nullsLast(Integer::compareTo)));
+        }
 
         int pageNum = query.getPageNum() == null || query.getPageNum() < 1 ? 1 : query.getPageNum();
         int pageSize = query.getPageSize() == null || query.getPageSize() < 1
@@ -98,23 +112,68 @@ public class AssessServiceImpl implements AssessService {
         int to = Math.min(from + pageSize, filtered.size());
 
         AssessScorePageVO page = new AssessScorePageVO();
-        page.setAcademicYear(academicYear);
+        page.setAcademicYear(allYears ? "全部学年" : requestedYear);
         page.setFormulaText(FORMULA_TEXT);
         page.setCultureNote(CULTURE_NOTE);
         page.setTotal(filtered.size());
+        page.setAvailableYears(availableYears(query));
+        page.setYearSummaries(yearSummaries(filtered));
         fillScoreSummary(page, filtered);
         page.setRecords(filtered.subList(from, to).stream()
-                .map(row -> toScoreVO(row, academicYear))
+                .map(this::toScoreVO)
                 .toList());
         return page;
     }
 
     @Override
-    public AssessScoreVO myScore() {
-        StuStudent student = stuStudentService.findByUserId(StpUtil.getLoginIdAsLong());
+    public AssessScoreVO myScore(String academicYear) {
+        StuStudent student = currentStudent();
+        if (student == null) {
+            return null;
+        }
+        return scoreOf(student, normalizeYear(academicYear));
+    }
+
+    @Override
+    public List<AssessScoreVO> myHistory() {
+        StuStudent student = currentStudent();
+        if (student == null) {
+            return List.of();
+        }
+        List<String> years = new ArrayList<>(assessPuQueryMapper.findAcademicYearsByScope(
+                null, null, student.getUserId()));
+        String current = AcademicYearUtils.current();
+        if (!years.contains(current)) {
+            years.add(current);
+        }
+        years.sort(Comparator.reverseOrder());
+        List<AssessScoreVO> records = new ArrayList<>(years.size());
+        for (String year : years) {
+            AssessScoreVO vo = scoreOf(student, year);
+            if (vo != null) {
+                records.add(vo);
+            }
+        }
+        return records;
+    }
+
+    @Override
+    public AssessScoreVO scoreOf(Long studentId, String academicYear) {
+        StuStudent student = studentId == null ? null : stuStudentService.findByIdAny(studentId);
         if (student == null || student.getClassId() == null) {
             return null;
         }
+        return scoreOf(student, normalizeYear(academicYear));
+    }
+
+    /** 学生本人档案（无档案返回 null）。 */
+    private StuStudent currentStudent() {
+        StuStudent student = stuStudentService.findByUserId(StpUtil.getLoginIdAsLong());
+        return student == null || student.getClassId() == null ? null : student;
+    }
+
+    /** 计算某学生某学年的成绩（名次在同班/同院全体在册学生中计算）。 */
+    private AssessScoreVO scoreOf(StuStudent student, String academicYear) {
         EduClassVO clazz;
         try {
             clazz = eduClassService.findById(student.getClassId());
@@ -124,9 +183,7 @@ public class AssessServiceImpl implements AssessService {
         if (clazz == null) {
             return null;
         }
-        String academicYear = currentAcademicYear();
         Long collegeId = clazz.getCollegeId();
-        // 名次要在同班/同院全体学生中计算，不能只查本人
         List<AssessRosterRow> roster = collegeId == null
                 ? assessPuQueryMapper.findRosterByScope(null, null, student.getUserId())
                 : assessPuQueryMapper.findRosterByScope(collegeId, null, null);
@@ -138,18 +195,75 @@ public class AssessServiceImpl implements AssessService {
         return rows.stream()
                 .filter(row -> student.getId().equals(row.student.getStudentId()))
                 .findFirst()
-                .map(row -> toScoreVO(row, academicYear))
+                .map(row -> {
+                    row.academicYear = academicYear;
+                    return toScoreVO(row);
+                })
                 .orElse(null);
     }
 
-    private AssessScorePageVO emptyScorePage() {
+    private AssessScorePageVO emptyScorePage(AssessScoreQuery query, boolean allYears, String requestedYear) {
         AssessScorePageVO page = new AssessScorePageVO();
-        page.setAcademicYear(currentAcademicYear());
+        page.setAcademicYear(allYears ? "全部学年" : requestedYear);
         page.setFormulaText(FORMULA_TEXT);
         page.setCultureNote(CULTURE_NOTE);
         page.setTotal(0);
+        page.setAvailableYears(availableYears(query));
+        page.setYearSummaries(List.of());
         page.setRecords(List.of());
         return page;
+    }
+
+    /** “全部学年”与具体学年的可选学年列表（倒序；当前学年恒在）。 */
+    private List<String> availableYears(AssessScoreQuery query) {
+        List<String> years = new ArrayList<>(assessPuQueryMapper.findAcademicYearsByScope(
+                query.getCollegeId(), query.getClassIds(), query.getUserId()));
+        String current = AcademicYearUtils.current();
+        if (!years.contains(current)) {
+            years.add(current);
+        }
+        years.sort(Comparator.reverseOrder());
+        return years;
+    }
+
+    private boolean isAllYears(String academicYear) {
+        return academicYear != null && "all".equalsIgnoreCase(academicYear.trim());
+    }
+
+    /** 空 → 当前学年；all → 当前学年（仅用于缺省占位）；其他必须是合法学年。 */
+    private String normalizeYear(String academicYear) {
+        if (academicYear == null || academicYear.isBlank()
+                || "all".equalsIgnoreCase(academicYear.trim())) {
+            return AcademicYearUtils.current();
+        }
+        return AcademicYearUtils.normalize(academicYear);
+    }
+
+    private List<AssessYearSummaryVO> yearSummaries(List<LiveScoreRow> rows) {
+        Map<String, List<LiveScoreRow>> byYear = new java.util.LinkedHashMap<>();
+        for (LiveScoreRow row : rows) {
+            byYear.computeIfAbsent(row.academicYear, key -> new ArrayList<>()).add(row);
+        }
+        List<AssessYearSummaryVO> summaries = new ArrayList<>(byYear.size());
+        byYear.forEach((year, list) -> {
+            AssessYearSummaryVO summary = new AssessYearSummaryVO();
+            summary.setAcademicYear(year);
+            summary.setStudentCount(list.size());
+            BigDecimal sum = BigDecimal.ZERO;
+            BigDecimal max = null;
+            BigDecimal min = null;
+            for (LiveScoreRow row : list) {
+                sum = sum.add(row.total);
+                max = max == null || row.total.compareTo(max) > 0 ? row.total : max;
+                min = min == null || row.total.compareTo(min) < 0 ? row.total : min;
+            }
+            summary.setAverageScore(sum.divide(BigDecimal.valueOf(list.size()), 2, RoundingMode.HALF_UP));
+            summary.setMaxScore(max);
+            summary.setMinScore(min);
+            summaries.add(summary);
+        });
+        summaries.sort(Comparator.comparing(AssessYearSummaryVO::getAcademicYear).reversed());
+        return summaries;
     }
 
     private List<LiveScoreRow> buildLiveScoreRows(List<AssessRosterRow> roster, String academicYear,
@@ -286,7 +400,7 @@ public class AssessServiceImpl implements AssessService {
         page.setMinScore(min);
     }
 
-    private AssessScoreVO toScoreVO(LiveScoreRow row, String academicYear) {
+    private AssessScoreVO toScoreVO(LiveScoreRow row) {
         AssessScoreVO vo = new AssessScoreVO();
         vo.setStudentId(row.student.getStudentId());
         vo.setStudentNo(row.student.getStudentNo());
@@ -295,7 +409,7 @@ public class AssessServiceImpl implements AssessService {
         vo.setClassName(row.student.getClassName());
         vo.setCollegeId(row.student.getCollegeId());
         vo.setCollegeName(row.student.getCollegeName());
-        vo.setAcademicYear(academicYear);
+        vo.setAcademicYear(row.academicYear);
         vo.setTotalScore(row.total);
         vo.setPuTotal(row.puTotal);
         vo.setClassRank(row.classRank);
@@ -338,14 +452,9 @@ public class AssessServiceImpl implements AssessService {
     }
 
     /** 学年口径：9/1 ~ 次年 8/31，与 PU 流水的 academic_year 保持一致。 */
-    private static String currentAcademicYear() {
-        LocalDate today = LocalDate.now();
-        int year = today.getYear();
-        return today.getMonthValue() >= 9 ? year + "-" + (year + 1) : (year - 1) + "-" + year;
-    }
-
     private static class LiveScoreRow {
         AssessRosterRow student;
+        String academicYear;
         BigDecimal total;
         BigDecimal puTotal;
         Integer classRank;

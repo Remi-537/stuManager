@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.award.mapper.AwardReviewMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO award_review (application_id, level, reviewer_id, conclusion, opinion, review_time)
+        VALUES (#{applicationId}, #{level}, #{reviewerId}, #{conclusion}, #{opinion}, NOW())
+    </insert>
+
+    <select id="findByApplication" resultType="com.kk.stumanager.modules.award.entity.AwardReview">
+        SELECT id, application_id, level, reviewer_id, conclusion, opinion, review_time
+        FROM award_review
+        WHERE application_id = #{applicationId}
+        ORDER BY id
+    </select>
+
+</mapper>

@@ -66,4 +66,12 @@ public interface OrgMemberMapper {
     /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
     int restoreById(@Param("id") Long id);
 
+    /**
+     * 学生当前在册的最高组织身份码（跨模块资格校验入口：评奖组织任职）。
+     *
+     * @param studentId 学生档案 ID
+     * @return 最小身份码（1 负责人 ... 5 成员）；无在册任职返回 null
+     */
+    Integer findHighestRole(@Param("studentId") Long studentId);
+
 }

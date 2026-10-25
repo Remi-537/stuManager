@@ -218,6 +218,7 @@ public class DiscServiceImpl implements DiscService {
         List<DiscCaseVO> records = discCaseMapper.findByQuery(query);
         // ④ 编码 → 文案翻译
         records.forEach(vo -> {
+            vo.setStatusText(caseStatusText(vo.getStatus()));
             if (vo.getDiscLevel() != null) {
                 vo.setDiscLevelText(DiscLevel.of(vo.getDiscLevel()).getText());
             }
@@ -242,6 +243,7 @@ public class DiscServiceImpl implements DiscService {
         // ③ 聚合：列表字段 + 文案翻译直接沿用分页口径
         DiscCaseDetailVO vo = new DiscCaseDetailVO();
         BeanUtils.copyProperties(base, vo);
+        vo.setStatusText(caseStatusText(vo.getStatus()));
         if (vo.getDiscLevel() != null) {
             vo.setDiscLevelText(DiscLevel.of(vo.getDiscLevel()).getText());
         }
@@ -608,6 +610,11 @@ public class DiscServiceImpl implements DiscService {
             if (classId != null && eduClassService.findClassIdsByCounselorId(userId).contains(classId)) return;
         }
         throw new BusinessException(ErrorCode.NOT_FOUND, notFoundMessage);
+    }
+
+    /** 违纪事件状态文案（0待处理 / 1已处分），编码入库、文案出库。 */
+    private String caseStatusText(Integer status) {
+        return status != null && status == 1 ? "已处分" : "待处理";
     }
 
     /** 查询数据范围：dean/书记本院 / 辅导员本班 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */

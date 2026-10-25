@@ -22,6 +22,10 @@ public class ActivityQuery {
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
+    /** 学年筛选（可空 = 全部学年；如 2026-2027） */
+    /** 业务字段：academicYear */
+    private String academicYear;
+
     /** 页码（可空，默认 1，取值 ≥1） */
     /** 业务字段：pageNum */
     private Integer pageNum;

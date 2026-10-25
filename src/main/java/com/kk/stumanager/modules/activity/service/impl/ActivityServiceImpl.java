@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.modules.activity.dto.ActivityCreate;
 import com.kk.stumanager.modules.activity.dto.ActivityQuery;
 import com.kk.stumanager.modules.activity.dto.SignupQuery;
@@ -146,6 +147,8 @@ public class ActivityServiceImpl implements ActivityService {
         // 第43课院级收口：主办学院取发布者学院（admin 例外须显式传）。这是"活动归谁"的唯一真相来源，
         // 前端传不传、传什么都不能越过它——否则 dean 就能把活动挂到别的学院去（越权指定）。
         a.setCollegeId(resolvePublishCollege(uid, roles, dto.getCollegeId()));
+        // 学年：发布时选择，默认当前学年；决定本活动 PU 流水的学年归属
+        a.setAcademicYear(AcademicYearUtils.normalizeOrDefault(dto.getAcademicYear()));
         // 第 60 课：主办组织 + PU + 签到/签退窗口（发布时可配，决定后面签退开关与计分口径）
         Long orgUnitId = resolveOrgUnit(uid, roles, dto.getOrgUnitId());
         // club_leader 必须绑定自己的组织：后面"生成签到码 / 确认发放 PU"都按它做限本组织复核，
@@ -286,6 +289,9 @@ public class ActivityServiceImpl implements ActivityService {
         if (LocalDateTime.now().isAfter(a.getSignupDeadline())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "报名截止时间已过，请先编辑活动时间");
         }
+        if (a.getAcademicYear() == null || a.getAcademicYear().isBlank()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请先编辑活动并选择所属学年");
+        }
         // 第 5 步｜落库（只改状态，别顺手改别的字段）：
         //          actActivityMapper.updateStatus(id, ActActivityStatus.OPEN.getCode());
         //
@@ -334,6 +340,18 @@ public class ActivityServiceImpl implements ActivityService {
         upd.setStartTime(dto.getStartTime());
         upd.setEndTime(dto.getEndTime());
         upd.setSignupDeadline(dto.getSignupDeadline());
+        // 学年：草稿可改；已发布只读（已产生 PU 的归属不能被事后挪走）
+        String requestedYear = dto.getAcademicYear();
+        if (requestedYear != null && !requestedYear.isBlank()) {
+            String normalized = AcademicYearUtils.normalize(requestedYear);
+            if (st != ActActivityStatus.DRAFT && !normalized.equals(old.getAcademicYear())) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "活动已发布，不能修改所属学年");
+            }
+            upd.setAcademicYear(normalized);
+        } else {
+            upd.setAcademicYear(old.getAcademicYear() == null
+                    ? AcademicYearUtils.current() : old.getAcademicYear());
+        }
         upd.setRemark(dto.getRemark());
         // 第 60 课：主办组织 + PU + 签到/签退窗口可随编辑调整（改分值只影响**之后**的签到，
         // 已产生的待发放流水按签到时的快照走，不回改）
@@ -355,6 +373,16 @@ public class ActivityServiceImpl implements ActivityService {
         // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准；
         // capacity 已由上面的原子 UPDATE 写完，这里不再重复写（H-19）
         actActivityMapper.update(upd);
+    }
+
+    /** 跨模块：某学生某学年已签到/签退的活动次数（评奖活动经历资格线）。 */
+    @Override
+    public int countCheckin(Long studentId, String academicYear, Integer category) {
+        if (studentId == null) {
+            return 0;
+        }
+        return actSignupMapper.countCheckinByYearAndCategory(
+                studentId, AcademicYearUtils.normalizeOrDefault(academicYear), category);
     }
 
     /** 取消活动：任意非终态都能一步跳到"已取消"（转移表里已声明） */

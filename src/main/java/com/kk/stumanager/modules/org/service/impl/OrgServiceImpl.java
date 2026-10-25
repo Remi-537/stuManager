@@ -1152,4 +1152,10 @@ public class OrgServiceImpl implements OrgService {
         }
     }
 
+    /** 跨模块：学生当前在册的最高组织身份码（评奖组织任职资格线）。 */
+    @Override
+    public Integer highestRole(Long studentId) {
+        return studentId == null ? null : orgMemberMapper.findHighestRole(studentId);
+    }
+
 }

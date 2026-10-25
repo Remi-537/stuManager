@@ -1525,13 +1525,15 @@ CREATE TABLE IF NOT EXISTS act_activity (
     signup_count    INT          NOT NULL DEFAULT 0      COMMENT '已报名人数（冗余计数，事务内维护）',
     status          TINYINT      NOT NULL DEFAULT 0      COMMENT '状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消（ActActivityStatus 枚举）',
     publisher_id    BIGINT       NOT NULL                COMMENT '发布人（sys_user.id）',
+    academic_year   VARCHAR(20)  DEFAULT NULL            COMMENT '所属学年（如 2026-2027；决定本活动 PU 的学年归属）',
     remark          VARCHAR(255) DEFAULT NULL            COMMENT '备注',
     create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted         TINYINT      NOT NULL DEFAULT 0      COMMENT '逻辑删除：0正常 1已删除',
     PRIMARY KEY (id),
     KEY idx_status_start (status, start_time),
-    KEY idx_publisher (publisher_id)
+    KEY idx_publisher (publisher_id),
+    KEY idx_academic_year (academic_year, status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='学生活动';
 
 -- ---------------------------------------------------------------------------

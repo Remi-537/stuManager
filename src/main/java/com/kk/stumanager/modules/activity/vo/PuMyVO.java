@@ -14,9 +14,17 @@ import java.util.List;
 @Data
 public class PuMyVO {
 
-    /** 学年（如 2026-2027） */
+    /** 学年（如 2026-2027；查看全部学年时为 null） */
     /** 业务字段：academicYear */
     private String academicYear;
+
+    /** 当前查看口径文案："全部学年" 或具体学年 */
+    /** 业务字段：scopeLabel */
+    private String scopeLabel;
+
+    /** 可选择的学年列表（倒序；当前学年即使无流水也会包含） */
+    /** 业务字段：availableYears */
+    private List<String> availableYears;
 
     /** 已到账合计（评奖资格口径） */
     /** 业务字段：totalPu */

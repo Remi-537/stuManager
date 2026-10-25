@@ -2,10 +2,11 @@
 /**
  * 我的综测（学生端）。
  *
- * 综测由 PU 自动计分、取消人工评分：直接展示本人当前学年的实时总分、
- * 班级/学院排名与五维 PU 构成，无需选择测评方案或等待结果发布。
+ * 综测由 PU 自动计分、取消人工评分：可按学年查看本人实时总分、
+ * 班级/学院排名与五维 PU 构成；“全部学年”按学年分列展示，不跨年求和。
  */
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -13,15 +14,29 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import { currentAcademicYear } from '@/utils/academicYear'
+import { useUserStore } from '@/stores/user'
 import {
+  fetchMyHistory,
   fetchMyScore,
   type AssessScore,
   type AssessScoreDimension,
 } from '@/api/endpoints/assess'
 
 const loading = ref(false)
+const router = useRouter()
+const userStore = useUserStore()
+const canAward = computed(() => userStore.hasPerm('award:my:list'))
 const error = ref<Error | null>(null)
 const score = ref<AssessScore | null>(null)
+const history = ref<AssessScore[]>([])
+const selectedYear = ref(currentAcademicYear())
+const isAll = computed(() => selectedYear.value === 'all')
+const yearOptions = computed(() => {
+  const years = new Set(history.value.map((item) => item.academicYear))
+  years.add(currentAcademicYear())
+  return [...years].sort().reverse()
+})
 
 const dimensions = computed(() => score.value?.dimensions ?? [])
 const formulaText = computed(
@@ -45,11 +60,24 @@ function dimensionPuText(dimension: AssessScoreDimension): string {
     .join('、')
 }
 
+async function loadHistory(): Promise<void> {
+  try {
+    history.value = await fetchMyHistory()
+  } catch {
+    history.value = []
+  }
+}
+
 async function load(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    score.value = await fetchMyScore()
+    if (isAll.value) {
+      await loadHistory()
+      score.value = null
+    } else {
+      score.value = await fetchMyScore(selectedYear.value)
+    }
   } catch (caught) {
     error.value = caught instanceof Error ? caught : new Error('综测成绩加载失败')
   } finally {
@@ -57,7 +85,14 @@ async function load(): Promise<void> {
   }
 }
 
-onMounted(load)
+function changeYear(): void {
+  void load()
+}
+
+onMounted(() => {
+  void loadHistory()
+  void load()
+})
 </script>
 
 <template>
@@ -67,6 +102,16 @@ onMounted(load)
       description="综合素质测评按已到账 PU 与官方五维口径实时计算，无需自评打分。"
     >
       <template #actions>
+        <AppButton v-if="canAward" variant="secondary" @click="router.push('/my-award')">
+          评奖评优
+        </AppButton>
+        <label class="year-select">
+          <span class="visually-hidden">学年</span>
+          <select v-model="selectedYear" @change="changeYear">
+            <option value="all">全部学年</option>
+            <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+          </select>
+        </label>
         <AppButton variant="ghost" icon="refresh" :loading="loading" @click="load">刷新</AppButton>
       </template>
     </AppPageHeader>
@@ -87,13 +132,54 @@ onMounted(load)
     />
 
     <AppEmptyState
-      v-else-if="!score"
+      v-else-if="!score && !isAll"
       icon="assess"
       title="暂无综测成绩"
-      description="未找到你的学生档案或本学年暂无可计分数据，请联系辅导员核对。"
+      description="未找到你的学生档案或该学年暂无可计分数据，请联系辅导员核对。"
     />
 
-    <template v-else>
+    <template v-else-if="isAll">
+      <AppEmptyState
+        v-if="!history.length"
+        icon="assess"
+        title="暂无历年综测成绩"
+        description="当前学年及历史学年尚无已到账 PU，参加活动并完成签到后再查看。"
+      />
+      <template v-else>
+        <AppCard v-for="item in history" :key="item.academicYear" class="section" compact>
+          <div class="score-hero">
+            <div class="score-hero__total">
+              <span>学年总分</span>
+              <strong>{{ scoreText(item.totalScore) }}</strong>
+              <small>{{ item.academicYear }} 学年 · 实时计算</small>
+            </div>
+            <dl class="score-hero__meta">
+              <div>
+                <dt>班级排名</dt>
+                <dd>{{ rankText(item.classRank) }}</dd>
+              </div>
+              <div>
+                <dt>学院排名</dt>
+                <dd>{{ rankText(item.collegeRank) }}</dd>
+              </div>
+              <div>
+                <dt>计入 PU</dt>
+                <dd>{{ scoreText(item.puTotal) }}</dd>
+              </div>
+              <div>
+                <dt>学院 / 班级</dt>
+                <dd>{{ item.collegeName ?? '—' }} · {{ item.className ?? '未分班' }}</dd>
+              </div>
+            </dl>
+          </div>
+        </AppCard>
+        <p class="formula__note">
+          全部学年按学年分列展示，<strong>不跨学年求和</strong>；历史名次按当前在册学生重算，仅供趋势参考。
+        </p>
+      </template>
+    </template>
+
+    <template v-else-if="score">
       <AppCard class="section" compact>
         <div class="score-hero">
           <div class="score-hero__total">
@@ -177,6 +263,15 @@ onMounted(load)
 
 .section {
   margin-bottom: var(--space-4);
+}
+
+.year-select select {
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s);
 }
 
 .skeleton-list {

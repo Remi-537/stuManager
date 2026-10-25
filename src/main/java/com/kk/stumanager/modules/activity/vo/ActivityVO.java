@@ -64,6 +64,10 @@ public class ActivityVO {
     /** 状态文案 */
     private String statusText;
 
+    /** 所属学年（如 2026-2027；决定本活动 PU 的学年归属） */
+    /** 业务字段：academicYear */
+    private String academicYear;
+
     /** 发布人用户 ID */
     /** 业务字段：publisherId */
     private Long publisherId;

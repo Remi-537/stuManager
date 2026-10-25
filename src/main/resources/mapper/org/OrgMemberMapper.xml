@@ -134,4 +134,12 @@
         UPDATE org_member SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
+    <select id="findHighestRole" resultType="java.lang.Integer">
+        SELECT MIN(member_role)
+        FROM org_member
+        WHERE student_id = #{studentId}
+          AND deleted = 0
+          AND status = 1
+    </select>
+
 </mapper>

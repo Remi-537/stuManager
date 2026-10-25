@@ -51,6 +51,9 @@ public class ActActivity {
     /** 发布人（sys_user.id） */
     private Long publisherId;
 
+    /** 所属学年（如 2026-2027；发布时选择，默认当前学年；决定本活动 PU 的学年归属） */
+    private String academicYear;
+
     /** 备注 */
     private String remark;
 

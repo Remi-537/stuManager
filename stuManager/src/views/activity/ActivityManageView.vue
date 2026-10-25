@@ -31,6 +31,7 @@ import { BizError } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
+import { academicYearOptions } from '@/utils/academicYear'
 import { formatDateTime, toCount } from '@/utils/format'
 import ActivityDetailDialog from './ActivityDetailDialog.vue'
 import ActivityFormDialog from './ActivityFormDialog.vue'
@@ -66,6 +67,8 @@ const keyword = ref('')
 const appliedKeyword = ref('')
 const category = ref<number | null>(null)
 const status = ref<number | null>(null)
+const academicYear = ref<string | null>(null)
+const yearOptions = academicYearOptions()
 const loading = ref(false)
 const error = ref<Error | null>(null)
 const busyId = ref<number | null>(null)
@@ -84,6 +87,7 @@ async function load(): Promise<void> {
       keyword: appliedKeyword.value || undefined,
       category: category.value ?? undefined,
       status: status.value ?? undefined,
+      academicYear: academicYear.value ?? undefined,
     })
     if (seq !== loadSeq) return
     rows.value = result.records ?? []
@@ -112,6 +116,7 @@ function resetSearch(): void {
   appliedKeyword.value = ''
   category.value = null
   status.value = null
+  academicYear.value = null
   pageNum.value = 1
   void load()
 }
@@ -304,6 +309,13 @@ onMounted(() => {
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="活动标题" />
         <label class="crud-field crud-toolbar__field">
+          <span>所属学年</span>
+          <select v-model="academicYear" @change="search">
+            <option :value="null">全部学年</option>
+            <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+          </select>
+        </label>
+        <label class="crud-field crud-toolbar__field">
           <span>活动类别</span>
           <select v-model.number="category" @change="search">
             <option :value="null">全部类别</option>
@@ -341,6 +353,7 @@ onMounted(() => {
           <thead>
             <tr>
               <th scope="col">活动</th>
+              <th scope="col">学年</th>
               <th scope="col">类别</th>
               <th scope="col">时间</th>
               <th scope="col">地点</th>
@@ -357,6 +370,7 @@ onMounted(() => {
                 </button>
                 <small>{{ row.publisherName || row.collegeName || '—' }}</small>
               </td>
+              <td>{{ row.academicYear || '—' }}</td>
               <td>{{ row.categoryText }}</td>
               <td>
                 {{ formatDateTime(row.startTime) }}
