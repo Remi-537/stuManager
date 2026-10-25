@@ -31,7 +31,7 @@ const titleFields: Record<string, string[]> = {
   user: ['realName', 'username', 'userNo'], student: ['name', 'realName', 'userNo'],
   college: ['collegeName', 'collegeCode'], major: ['majorName', 'majorCode'],
   class: ['className', 'classCode'], building: ['buildingName', 'buildingCode'],
-  room: ['roomNo'], activity: ['title'], assess: ['schemeName', 'name'], notice: ['title'],
+  room: ['roomNo'], activity: ['title'], notice: ['title'],
   org: ['unitName', 'unitCode'], member: ['studentName', 'studentNo'],
   party: ['studentName', 'userName', 'branchName'], material: ['title', 'stepName'],
 }
@@ -40,7 +40,7 @@ const fieldLabels: Record<string, string> = {
   collegeName: '学院', collegeCode: '学院编码', majorName: '专业', majorCode: '专业编码',
   className: '班级', classCode: '班级编码', buildingName: '楼栋', buildingCode: '楼栋编号',
   roomNo: '房间号', unitName: '组织', unitCode: '组织编号', studentName: '学生',
-  schemeName: '方案', title: '标题', activityName: '活动', statusText: '状态',
+  title: '标题', activityName: '活动', statusText: '状态',
   roleName: '角色', dictName: '字典类型', dictLabel: '字典项', configKey: '参数键',
   createTime: '创建时间', deleteTime: '删除时间', remark: '备注',
 }

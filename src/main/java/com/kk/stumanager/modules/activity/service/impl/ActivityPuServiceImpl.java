@@ -17,6 +17,7 @@ import com.kk.stumanager.modules.activity.service.PuLedgerWriter;
 import com.kk.stumanager.modules.activity.vo.PuLedgerVO;
 import com.kk.stumanager.modules.activity.vo.PuMyVO;
 import com.kk.stumanager.modules.activity.vo.PuPendingVO;
+import com.kk.stumanager.modules.assess.entity.AssessMappingVersion;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
@@ -91,7 +92,8 @@ public class ActivityPuServiceImpl implements ActivityPuService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择要发放的成员");
         }
         int issued = puLedgerMapper.issueBySignupIds(activity.getId(), signupIds,
-                StpUtil.getLoginIdAsLong(), LocalDateTime.now(), dto.getRemark());
+                StpUtil.getLoginIdAsLong(), LocalDateTime.now(), dto.getRemark(),
+                AssessMappingVersion.CURRENT);
         if (issued == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
                     "所选成员当前没有可发放的 PU（可能已发放过，或活动的签退尚未完成）");
@@ -107,7 +109,8 @@ public class ActivityPuServiceImpl implements ActivityPuService {
         ActActivity activity = requireManageableActivity(activityId);
         assertNotCanceled(activity);
         int issued = puLedgerMapper.issueAll(activity.getId(),
-                StpUtil.getLoginIdAsLong(), LocalDateTime.now(), remark);
+                StpUtil.getLoginIdAsLong(), LocalDateTime.now(), remark,
+                AssessMappingVersion.CURRENT);
         if (issued == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "本活动当前没有待发放的 PU");
         }
@@ -218,6 +221,12 @@ public class ActivityPuServiceImpl implements ActivityPuService {
         reversal.setAcademicYear(origin.getAcademicYear());
         reversal.setReverseOf(origin.getId());
         reversal.setRemark(buildReversalRemark(origin, remark));
+        // 审计快照随原行复制；冲正行本身不参与综测聚合（status=2），mapping_status=4 只作留痕
+        reversal.setPuCategory(origin.getPuCategory());
+        reversal.setAssessDimensionCode(origin.getAssessDimensionCode());
+        reversal.setMappingVersion(origin.getMappingVersion());
+        reversal.setMappingStatus(4);
+        reversal.setSnapshotTime(LocalDateTime.now());
         reversal.setCreateTime(LocalDateTime.now());
         return reversal;
     }

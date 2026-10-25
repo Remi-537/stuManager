@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.assess.mapper.AssessPuQueryMapper">
+
+    <!-- 参评花名册：数据范围由 Service 换算成 collegeId / classIds / userId，三者最多命中一个。 -->
+    <select id="findRosterByScope" resultType="com.kk.stumanager.modules.assess.dto.AssessRosterRow">
+        SELECT s.id                          AS student_id,
+               COALESCE(u.user_no, u.username) AS student_no,
+               s.name                        AS student_name,
+               s.class_id,
+               c.class_name,
+               c.college_id,
+               co.college_name
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id
+        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        WHERE s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        <if test="collegeId != null">
+            AND c.college_id = #{collegeId}
+        </if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND s.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="userId != null">
+            AND s.user_id = #{userId}
+        </if>
+        ORDER BY c.college_id, s.class_id, s.id
+    </select>
+
+    <!-- 已到账活动 PU：按学生×维度×类别聚合；未归类/非活动/待发放/撤销都不进来。 -->
+    <select id="findIssuedAggregatesByScope" resultType="com.kk.stumanager.modules.assess.dto.AssessPuAggregateRow">
+        SELECT l.student_id,
+               m.dimension_code        AS dimension_code,
+               l.pu_category,
+               SUM(l.pu_score)         AS pu_score,
+               COUNT(*)                AS item_count
+        FROM act_pu_ledger l
+        JOIN stu_student s ON s.id = l.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        JOIN assess_pu_category_mapping m
+          ON m.mapping_version = #{mappingVersion}
+         AND m.pu_category = l.pu_category
+         AND m.status = 0
+         AND m.dimension_code IS NOT NULL
+        WHERE l.status = 1
+          AND l.source_type = 1
+          AND l.pu_category IS NOT NULL
+          AND l.academic_year = #{academicYear}
+        <if test="collegeId != null">
+            AND c.college_id = #{collegeId}
+        </if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND s.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="userId != null">
+            AND s.user_id = #{userId}
+        </if>
+        GROUP BY l.student_id, m.dimension_code, l.pu_category
+    </select>
+
+</mapper>

@@ -122,7 +122,7 @@ const MAIN_ITEMS: NavItem[] = [
     label: (ctx) => (ctx.isStudent ? '我的综测' : '综合素质测评'),
     to: (ctx) => (ctx.isStudent ? '/my-assess' : '/assess'),
     icon: 'assess',
-    perm: 'assess:scheme:list',
+    perm: 'assess:result:list',
     module: 'M8',
   },
   {

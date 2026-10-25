@@ -295,26 +295,26 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 教师端：综合素质测评（方案/指标/打分/结果）
+        // 教师端：综合素质测评（实时五维成绩查询）
         path: 'assess',
         name: 'assess',
         component: () => import('@/views/assess/AssessManageView.vue'),
         meta: {
           title: '综合素质测评',
-          perm: 'assess:scheme:list',
+          perm: 'assess:result:list',
           module: 'M8',
           navKey: 'assess',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '综合素质测评' }],
         },
       },
       {
-        // 学生端：我的综测（自评 + 已发布结果）
+        // 学生端：我的综测（本人实时成绩与 PU 构成）
         path: 'my-assess',
         name: 'my-assess',
         component: () => import('@/views/assess/MyAssessView.vue'),
         meta: {
           title: '我的综测',
-          perm: 'assess:scheme:list',
+          perm: 'assess:result:list',
           module: 'M8',
           navKey: 'assess',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的综测' }],

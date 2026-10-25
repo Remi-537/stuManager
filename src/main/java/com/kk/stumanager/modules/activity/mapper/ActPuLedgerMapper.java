@@ -62,13 +62,15 @@ public interface ActPuLedgerMapper {
                          @Param("signupIds") List<Long> signupIds,
                          @Param("issueBy") Long issueBy,
                          @Param("issueTime") LocalDateTime issueTime,
-                         @Param("issueRemark") String issueRemark);
+                         @Param("issueRemark") String issueRemark,
+                         @Param("mappingVersion") String mappingVersion);
 
-    /** 一键发放本活动全部符合条件的待发放流水（status=0 → 1） */
+    /** 一键发放本活动全部符合条件的待发放流水（status=0 → 1；同时写入类别/维度快照） */
     int issueAll(@Param("activityId") Long activityId,
                  @Param("issueBy") Long issueBy,
                  @Param("issueTime") LocalDateTime issueTime,
-                 @Param("issueRemark") String issueRemark);
+                 @Param("issueRemark") String issueRemark,
+                 @Param("mappingVersion") String mappingVersion);
 
     /** 置为已撤销（CAS：仅 status=1 → 2，防止重复撤销同一笔） */
     int markRevoked(@Param("id") Long id);

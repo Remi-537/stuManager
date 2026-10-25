@@ -34,5 +34,14 @@ public class ActPuLedger {
     private LocalDateTime issueTime;
     private String issueRemark;
     private String remark;
+    /** 发放时类别快照（1~9；待发放可为 null） */
+    private Integer puCategory;
+    /** 发放时映射维度快照（IDEAL/CULTURE/SUNNY/TALENT/CAREER；null=未归类） */
+    private String assessDimensionCode;
+    /** 映射版本快照，如 V2 */
+    private String mappingVersion;
+    /** 0待快照 1已归类 2未归类 3非活动来源 4已撤销 */
+    private Integer mappingStatus;
+    private LocalDateTime snapshotTime;
     private LocalDateTime createTime;
 }

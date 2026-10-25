@@ -4,14 +4,19 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO act_pu_ledger (student_id, source_type, source_id, pu_role_id, pu_score, status,
-                                   occur_date, academic_year, reverse_of, remark, create_time)
+                                   occur_date, academic_year, reverse_of, remark,
+                                   pu_category, assess_dimension_code, mapping_version,
+                                   mapping_status, snapshot_time, create_time)
         VALUES (#{studentId}, #{sourceType}, #{sourceId}, #{puRoleId}, #{puScore}, #{status},
-                #{occurDate}, #{academicYear}, #{reverseOf}, #{remark}, #{createTime})
+                #{occurDate}, #{academicYear}, #{reverseOf}, #{remark},
+                #{puCategory}, #{assessDimensionCode}, #{mappingVersion},
+                COALESCE(#{mappingStatus}, 0), #{snapshotTime}, #{createTime})
     </insert>
 
     <select id="findBySource" resultType="ActPuLedger">
         SELECT id, student_id, source_type, source_id, pu_role_id, pu_score, status,
-               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark, create_time
+               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark,
+               pu_category, assess_dimension_code, mapping_version, mapping_status, snapshot_time, create_time
         FROM act_pu_ledger
         WHERE source_type = #{sourceType} AND source_id = #{sourceId} AND student_id = #{studentId}
         LIMIT 1
@@ -29,7 +34,8 @@
 
     <select id="findById" resultType="ActPuLedger">
         SELECT id, student_id, source_type, source_id, pu_role_id, pu_score, status,
-               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark, create_time
+               occur_date, academic_year, reverse_of, issue_by, issue_time, issue_remark, remark,
+               pu_category, assess_dimension_code, mapping_version, mapping_status, snapshot_time, create_time
         FROM act_pu_ledger WHERE id = #{id}
     </select>
 
@@ -64,19 +70,37 @@
     </select>
 
     <!-- 批量发放：多表 UPDATE，用 act_signup.id 锚定"这一场的那一次参与"。
-         l.status = 0 是 CAS 前置：并发点击只有一个请求拿到行数，另一个写不到数据。 -->
+         l.status = 0 是 CAS 前置：并发点击只有一个请求拿到行数，另一个写不到数据。
+         【第 65 课】发放即快照：类别取活动当前值，维度按方案绑定的映射版本解析；
+         活动类别事后修改不影响已发放流水（快照已定格）。类别 9 / 映射缺失 → mapping_status=2 未归类。 -->
     <update id="issueBySignupIds">
         UPDATE act_pu_ledger l
         JOIN act_signup sg ON sg.student_id = l.student_id AND sg.activity_id = l.source_id AND sg.deleted = 0
-        SET l.status = 1, l.issue_by = #{issueBy}, l.issue_time = #{issueTime}, l.issue_remark = #{issueRemark}
+        JOIN act_activity a ON a.id = l.source_id
+        LEFT JOIN assess_pu_category_mapping m
+               ON m.mapping_version = #{mappingVersion} AND m.pu_category = a.category AND m.status = 0
+        SET l.status = 1, l.issue_by = #{issueBy}, l.issue_time = #{issueTime}, l.issue_remark = #{issueRemark},
+            l.pu_category = a.category,
+            l.assess_dimension_code = m.dimension_code,
+            l.mapping_version = #{mappingVersion},
+            l.mapping_status = CASE WHEN m.dimension_code IS NULL THEN 2 ELSE 1 END,
+            l.snapshot_time = #{issueTime}
         WHERE l.source_type = 1 AND l.source_id = #{activityId} AND l.status = 0
           AND sg.id IN <foreach collection="signupIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
     </update>
 
     <update id="issueAll">
-        UPDATE act_pu_ledger
-        SET status = 1, issue_by = #{issueBy}, issue_time = #{issueTime}, issue_remark = #{issueRemark}
-        WHERE source_type = 1 AND source_id = #{activityId} AND status = 0
+        UPDATE act_pu_ledger l
+        JOIN act_activity a ON a.id = l.source_id
+        LEFT JOIN assess_pu_category_mapping m
+               ON m.mapping_version = #{mappingVersion} AND m.pu_category = a.category AND m.status = 0
+        SET l.status = 1, l.issue_by = #{issueBy}, l.issue_time = #{issueTime}, l.issue_remark = #{issueRemark},
+            l.pu_category = a.category,
+            l.assess_dimension_code = m.dimension_code,
+            l.mapping_version = #{mappingVersion},
+            l.mapping_status = CASE WHEN m.dimension_code IS NULL THEN 2 ELSE 1 END,
+            l.snapshot_time = #{issueTime}
+        WHERE l.source_type = 1 AND l.source_id = #{activityId} AND l.status = 0
     </update>
 
     <update id="markRevoked">
