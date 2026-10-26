@@ -127,7 +127,7 @@ CREATE TABLE IF NOT EXISTS award_review (
 -- ---------------------------------------------------------------------------
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
     (137, 1, '评奖评优', 'C', '/award', 'award:item:list', 21),
-    (138, 137, '奖项配置', 'F', NULL, 'award:item:manage', 1),
+    (143, 137, '奖项配置', 'F', NULL, 'award:item:manage', 1),
     (139, 137, '一级审核', 'F', NULL, 'award:review:level1', 2),
     (140, 137, '二级审核', 'F', NULL, 'award:review:level2', 3),
     (141, 1, '我的评奖', 'C', '/my-award', 'award:my:list', 22),

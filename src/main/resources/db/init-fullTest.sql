@@ -1395,7 +1395,7 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (135,133,'入住办理','F',NULL,'apartment:assign',2,0,'2026-09-18 10:48:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (136,1,'活动PU档位','C','/pu-role','activity:pu:role',20,0,'2026-09-24 13:20:44');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (137,1,'评奖评优','C','/award','award:item:list',21,0,'2026-10-25 22:54:33');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (138,137,'奖项配置','F',NULL,'award:item:manage',1,0,'2026-10-25 22:54:33');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (143,137,'奖项配置','F',NULL,'award:item:manage',1,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (139,137,'一级审核','F',NULL,'award:review:level1',2,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (140,137,'二级审核','F',NULL,'award:review:level2',3,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (141,1,'我的评奖','C','/my-award','award:my:list',22,0,'2026-10-25 22:54:33');
@@ -1526,7 +1526,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1413,1,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1417,1,135);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1424,1,136);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1454,1,137);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1459,1,138);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1459,1,143);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1462,1,139);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1465,1,140);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (64,2,33);
@@ -1599,7 +1599,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1407,2,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1411,2,134);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1414,2,135);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1451,2,137);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1474,2,138);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1474,2,143);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (67,3,33);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (68,3,34);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (69,3,35);
@@ -1796,7 +1796,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1408,11
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1412,11,134);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1415,11,135);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1452,11,137);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1458,11,138);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1458,11,143);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1464,11,140);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1438,169,82);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1439,169,83);

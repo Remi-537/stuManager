@@ -407,7 +407,7 @@ onMounted(() => {
   <div class="crud-page">
     <AppPageHeader
       title="评奖评优"
-      description="院级奖项：发布配置 → 学生报名 → 辅导员一审 → 二级审核；入口在综合素质测评页头。"
+      description="院级奖项：发布配置 → 学生报名 → 辅导员一审 → 二级审核；入口在侧边栏「评奖评优」。"
     >
       <template #actions>
         <AppButton v-if="canManage && tab === 'config'" variant="primary" @click="openCreate">
