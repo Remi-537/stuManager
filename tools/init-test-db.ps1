@@ -1,4 +1,4 @@
-﻿﻿# 用途：创建/重建**测试专用库** stuwork_manager_test（第 36 课）
+﻿# 用途：创建/重建**测试专用库** stuwork_manager_test（第 36 课）
 # ============================================================
 # 背景：审查发现所有 @SpringBootTest 都直连开发库 stuwork_manager，
 #       测试数据与开发数据互相污染，换机器/CI 上必然整片红。
@@ -40,8 +40,8 @@ $text = $text -replace '(?m)^USE stuwork_manager;', "USE $dbName;"
 Write-Host "① 删除旧的测试库（如果存在）..." -ForegroundColor Cyan
 & $MySql --default-character-set=utf8mb4 "-u$User" -e "DROP DATABASE IF EXISTS $dbName;" 2>$null
 
-Write-Host "② 用 init-full.sql 建库（含第 23~36 课全部表/菜单/种子/索引）..." -ForegroundColor Cyan
-# 脚本里有 DELIMITER（mysql 客户端指令），必须走 CLI 的重定向，不能用 PowerShell 管道
+Write-Host "② 用 init-fullTest.sql 建库（第 2~67 课终态：全部表/菜单/基础种子/索引）..." -ForegroundColor Cyan
+# 走 CLI 的 stdin 重定向，兼容所有 MySQL 客户端版本
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 
 Write-Host "②.5 灌入测试最小组织架构（学院/专业/班级 1）..." -ForegroundColor Cyan
