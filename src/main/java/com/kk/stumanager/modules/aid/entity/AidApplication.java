@@ -32,6 +32,9 @@ public class AidApplication {
     /** 申请理由 */
     private String reason;
 
+    /** 学生上传附件（JSON 数组：[{name,url,size}]，null=无附件） */
+    private String attachmentJson;
+
     /** 状态机：0待评议 1待学院审核 2待学院复审 3已通过 4未通过 */
     private Integer status;
 

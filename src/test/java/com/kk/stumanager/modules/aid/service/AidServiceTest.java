@@ -11,6 +11,8 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.aid.dto.AidApplicationCreate;
+import com.kk.stumanager.modules.aid.dto.AidApplicationQuery;
+import com.kk.stumanager.modules.aid.dto.AidAttachmentInput;
 import com.kk.stumanager.modules.aid.dto.AidDifficultyApplyCreate;
 import com.kk.stumanager.modules.aid.dto.AidDifficultyApplyQuery;
 import com.kk.stumanager.modules.aid.dto.AidFundItemCreate;
@@ -469,6 +471,49 @@ class AidServiceTest {
     }
 
     @Test
+    @DisplayName("申请-附件入库并在分页中回显；非法附件地址400")
+    void applyAid_attachments_roundTrip_andInvalidUrl() {
+        StudentPair s = createStudent(1L);
+        loginDean();
+        Long itemId = aidService.createFundItem(fundItemDto("带附件项目", 5, null, new BigDecimal("500")));
+        aidService.publishFundItem(itemId);
+        StpUtil.login(s.userId());
+
+        AidAttachmentInput file = new AidAttachmentInput();
+        file.setName("家庭困难证明.pdf");
+        file.setUrl("https://example.com/proof.pdf");
+        file.setSize(2048L);
+        AidApplicationCreate app = new AidApplicationCreate();
+        app.setFundItemId(itemId);
+        app.setReason("附材料申请");
+        app.setAttachments(List.of(file));
+        Long appId = aidService.applyAid(app);
+
+        // 入库 JSON 含文件名；分页 VO 回显附件（老师详情页的数据来源）
+        assertThat(aidApplicationMapper.findById(appId).getAttachmentJson()).contains("家庭困难证明.pdf");
+        AidApplicationQuery q = new AidApplicationQuery();
+        q.setPageNum(1);
+        q.setPageSize(100);
+        PageResult<com.kk.stumanager.modules.aid.vo.AidApplicationVO> page = aidService.aidPage(q);
+        assertThat(page.getRecords()).anyMatch(vo -> vo.getId().equals(appId)
+                && vo.getAttachments() != null
+                && vo.getAttachments().size() == 1
+                && "https://example.com/proof.pdf".equals(vo.getAttachments().get(0).getUrl()));
+
+        // 非上传接口产出的地址（javascript:）一律 400
+        StudentPair s2 = createStudent(1L);
+        AidAttachmentInput bad = new AidAttachmentInput();
+        bad.setName("x");
+        bad.setUrl("javascript:alert(1)");
+        AidApplicationCreate badApp = new AidApplicationCreate();
+        badApp.setFundItemId(itemId);
+        badApp.setReason("非法附件");
+        badApp.setAttachments(List.of(bad));
+        BusinessException ex = assertThrows(BusinessException.class, () -> aidService.applyAid(badApp));
+        assertThat(ex.getMessage()).contains("附件地址不合法");
+    }
+
+    @Test
     @DisplayName("申请-等级不满足400；窗口未开始400")
     void applyAid_levelNotEnough_notStarted() {
         // 等级不够：认定 general < 项目要求 special → 400
@@ -503,10 +548,9 @@ class AidServiceTest {
     // ===== 四、单级审核 + 名额校验（第 68 课） =====
 
     @Test
-    @DisplayName("评审-单级审核到已通过；名额满时拦截")
+    @DisplayName("评审-报名中即可审核（无需等截止）；单级审核到已通过；名额满时拦截")
     void reviewAid_singleLevel_andQuotaExceeded() {
-        // H-02：审批要求项目已进入"评审中"。取截止日=今天：当天学生仍可申请，
-        // 申请完成后 startReview 即可推到评审中（走真实流转，不直改状态）。
+        // 第 68 课：项目保持"报名中"（尚未开始评审）也应能直接审核学生。
         AidFundItemCreate fundDto = fundItemDto("名额1个", 1, null, new BigDecimal("500"));
         fundDto.setEndDate(LocalDate.now());
         Long itemId = aidService.createFundItem(fundDto);
@@ -527,10 +571,6 @@ class AidServiceTest {
         appB.setReason("学生B申请");
         Long appIdB = aidService.applyAid(appB);
 
-        // 申请提交完毕、截止已到 → 开始评审（H-02 起审批前项目必须处于"评审中"）
-        loginDean();
-        aidService.startReview(itemId);
-
         // 单级审核：辅导员一次通过 → 已通过（不再经过学院审核/复审）
         StpUtil.login(counselorId);
         aidService.review(reviewDto("aid", appIdA, 1, 1, null));
@@ -538,6 +578,8 @@ class AidServiceTest {
                 .isEqualTo(AidApplicationStatus.APPROVED.getCode());
         // 留痕只增：单级审核一行
         assertThat(aidReviewMapper.findByBiz("aid", appIdA)).hasSize(1);
+        // 项目仍处于报名中：审核不改变项目状态
+        assertThat(aidFundItemMapper.findById(itemId).getStatus()).isEqualTo(AidFundStatus.OPEN.getCode());
 
         // B 审核通过时名额已满（quota=1，A 已占）→ 400，状态不变
         BusinessException quota = assertThrows(BusinessException.class,

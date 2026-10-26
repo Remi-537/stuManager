@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 困难认定申请入参。
  * 学生只填理由——level/status 由评审回填，入参不给前端任何可篡改字段。
@@ -24,4 +26,8 @@ public class AidDifficultyApplyCreate {
     /** 学生档案ID */
     @Min(value = 1, message = "学生ID不合法")
     private Long studentId;
+
+    /** 证明材料（可空，最多 10 个；只接收 /file/upload 原样返回的 name/url/size） */
+    @Size(max = 10, message = "附件最多 10 个")
+    private List<AidAttachmentInput> attachments;
 }

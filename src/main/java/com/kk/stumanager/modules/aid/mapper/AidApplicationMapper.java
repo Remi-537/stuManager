@@ -27,6 +27,9 @@ public interface AidApplicationMapper {
 
     AidApplication findByIdAny(Long id);
 
+    /** 按 ID 批量取附件 JSON（分页结果一次补齐，避免逐行查询） */
+    List<AidApplication> findAttachmentsByIds(@Param("ids") List<Long> ids);
+
     int updateStatus(Long id, Integer status);
 
     /**

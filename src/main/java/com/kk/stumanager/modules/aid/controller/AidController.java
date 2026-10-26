@@ -196,7 +196,8 @@ public class AidController {
      * 申请困难认定
      *
      * @param dto 申请入参（必填）：reason 申请理由（必填，≤1000 字符）；
-     *            studentId 学生档案 ID（可空，教师代申请时必传且 ≥1，目标学生须在本人数据范围内；学生本人申请不传，由登录态推导）
+     *            studentId 学生档案 ID（可空，教师代申请时必传且 ≥1，目标学生须在本人数据范围内；学生本人申请不传，由登录态推导）；
+     *            attachments 证明材料（可空，最多 10 个，元素 {name,url,size}，url 须为 /file/upload 原样返回）
      * @return 统一返回体，data 为新申请 ID（初始状态=待评议 0）；已有进行中的认定时 code=400，非学生本人/越权代申请时 code=403，代申请目标学生不存在时 code=404
      */
     @SaCheckPermission("aid:difficulty:apply")
@@ -240,7 +241,8 @@ public class AidController {
      * 通过后按提交时的项目金额与本人困难等级保存快照。
      *
      * @param dto 申请入参（必填）：fundItemId 资助项目 ID（必填，取值 ≥1，项目须为"报名中"且在申请窗口期内）；
-     *            reason 申请理由（必填，≤1000 字符）
+     *            reason 申请理由（必填，≤1000 字符）；
+     *            attachments 证明材料（可空，最多 10 个，元素 {name,url,size}，url 须为 /file/upload 原样返回）
      * @return 统一返回体，data 为新申请 ID（初始状态=待评议 0）；项目不存在时 code=404；项目非报名中/不在申请窗口期/困难等级不满足/同项目重复申请时 code=400；非学生提交时 code=403
      */
     @SaCheckPermission("aid:apply:apply")

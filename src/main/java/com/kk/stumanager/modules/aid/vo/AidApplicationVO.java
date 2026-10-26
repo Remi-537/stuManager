@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 资助申请响应模型
@@ -50,6 +51,9 @@ public class AidApplicationVO {
     /** 申请理由（≤1000 字符） */
     /** 失败原因 */
     private String reason;
+
+    /** 学生上传的证明材料（null=无附件） */
+    private List<AidAttachmentVO> attachments;
     /** 资助申请状态（0待评议 1待学院审核 2待学院复审 3已通过 4未通过） */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;

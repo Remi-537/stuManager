@@ -8,7 +8,7 @@
  *
  * 数据范围由后端强制（本院 / 本班 / 本人）；按钮显隐只按权限点，越权仍由 Service 兜底。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, type Ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -18,6 +18,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import {
   applyAid,
   applyAidDifficulty,
@@ -32,11 +33,13 @@ import {
   startAidFundReview,
   updateAidFund,
   type AidApplicationVO,
+  type AidAttachmentVO,
   type AidDifficultyApplyVO,
   type AidFundItemForm,
   type AidFundItemVO,
   type AidReviewForm,
 } from '@/api/endpoints/aid'
+import { uploadFile } from '@/api/endpoints/file'
 import { fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
 import { fetchDictOptions } from '@/api/endpoints/dict'
 import { useConfirm } from '@/composables/useConfirm'
@@ -44,8 +47,17 @@ import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
 import { formatDate, formatDateTime, toCount } from '@/utils/format'
+import {
+  downloadUrl,
+  fileExt,
+  formatFileSize,
+  isImageFile,
+} from '@/utils/noticeFile'
 
 type TabKey = 'funds' | 'applications' | 'difficulties'
+
+/** 单条申请最多上传的附件数（与后端 MAX_ATTACHMENTS 保持一致） */
+const MAX_ATTACHMENTS = 10
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -325,6 +337,9 @@ const applyTarget = ref<AidFundItemVO | null>(null)
 const applyReason = ref('')
 const applyError = ref('')
 const applying = ref(false)
+const applyFiles = ref<AidAttachmentVO[]>([])
+const applyUploading = ref(false)
+const applyFileInput = ref<HTMLInputElement | null>(null)
 const myAppliedFundIds = ref<Set<number>>(new Set())
 
 async function loadMyAppliedFunds(): Promise<void> {
@@ -339,12 +354,22 @@ async function loadMyAppliedFunds(): Promise<void> {
 function openApply(item: AidFundItemVO): void {
   applyTarget.value = item
   applyReason.value = ''
+  applyFiles.value = []
   applyError.value = ''
   applyDialog.value?.showModal()
 }
 
 function closeApplyDialog(): void {
+  applyFiles.value = []
   applyDialog.value?.close()
+}
+
+async function onApplyFilesSelected(event: Event): Promise<void> {
+  await handleFilesSelected(event, applyFiles, applyUploading)
+}
+
+function removeApplyFile(url: string): void {
+  applyFiles.value = applyFiles.value.filter((file) => file.url !== url)
 }
 
 async function submitApply(): Promise<void> {
@@ -355,9 +380,14 @@ async function submitApply(): Promise<void> {
   }
   applying.value = true
   try {
-    await applyAid({ fundItemId: applyTarget.value.id, reason: applyReason.value.trim() })
+    await applyAid({
+      fundItemId: applyTarget.value.id,
+      reason: applyReason.value.trim(),
+      attachments: applyFiles.value.length ? applyFiles.value : null,
+    })
     toast.success('申请已提交，等待老师审核')
     myAppliedFundIds.value = new Set([...myAppliedFundIds.value, applyTarget.value.id])
+    applyFiles.value = []
     closeApplyDialog()
     void loadFunds()
     if (tab.value === 'applications') void loadApplications()
@@ -460,15 +490,28 @@ const difficultyDialog = ref<HTMLDialogElement | null>(null)
 const difficultyReason = ref('')
 const difficultyError = ref('')
 const difficultySaving = ref(false)
+const difficultyFiles = ref<AidAttachmentVO[]>([])
+const difficultyUploading = ref(false)
+const difficultyFileInput = ref<HTMLInputElement | null>(null)
 
 function openDifficultyApply(): void {
   difficultyReason.value = ''
+  difficultyFiles.value = []
   difficultyError.value = ''
   difficultyDialog.value?.showModal()
 }
 
 function closeDifficultyDialog(): void {
+  difficultyFiles.value = []
   difficultyDialog.value?.close()
+}
+
+async function onDifficultyFilesSelected(event: Event): Promise<void> {
+  await handleFilesSelected(event, difficultyFiles, difficultyUploading)
+}
+
+function removeDifficultyFile(url: string): void {
+  difficultyFiles.value = difficultyFiles.value.filter((file) => file.url !== url)
 }
 
 async function submitDifficulty(): Promise<void> {
@@ -478,8 +521,12 @@ async function submitDifficulty(): Promise<void> {
   }
   difficultySaving.value = true
   try {
-    await applyAidDifficulty({ reason: difficultyReason.value.trim() })
+    await applyAidDifficulty({
+      reason: difficultyReason.value.trim(),
+      attachments: difficultyFiles.value.length ? difficultyFiles.value : null,
+    })
     toast.success('困难认定申请已提交')
+    difficultyFiles.value = []
     closeDifficultyDialog()
     void loadDifficulties()
   } catch (caught) {
@@ -487,6 +534,67 @@ async function submitDifficulty(): Promise<void> {
   } finally {
     difficultySaving.value = false
   }
+}
+
+// ---------------------------------------------------------------------------
+// 附件上传（奖助学金申请 / 困难认定共用）
+// ---------------------------------------------------------------------------
+async function handleFilesSelected(
+  event: Event,
+  target: Ref<AidAttachmentVO[]>,
+  uploading: Ref<boolean>,
+): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (!files.length) return
+  if (target.value.length + files.length > MAX_ATTACHMENTS) {
+    toast.warning(`附件最多 ${MAX_ATTACHMENTS} 个`)
+    return
+  }
+  uploading.value = true
+  try {
+    for (const file of files) {
+      const uploaded = await uploadFile(file)
+      target.value = [...target.value, { name: uploaded.name, url: uploaded.url, size: uploaded.size }]
+    }
+    toast.success(`已上传 ${files.length} 个附件`)
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '附件上传失败')
+  } finally {
+    uploading.value = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 申请详情（学生填写内容 + 证明材料预览/下载）
+// ---------------------------------------------------------------------------
+const detailDialog = ref<HTMLDialogElement | null>(null)
+const detailKind = ref<'aid' | 'difficulty'>('aid')
+const detailRow = ref<AidApplicationVO | AidDifficultyApplyVO | null>(null)
+const previewDialog = ref<InstanceType<typeof FilePreviewDialog> | null>(null)
+
+const detailAid = computed(() =>
+  detailKind.value === 'aid' ? (detailRow.value as AidApplicationVO | null) : null,
+)
+const detailDifficulty = computed(() =>
+  detailKind.value === 'difficulty' ? (detailRow.value as AidDifficultyApplyVO | null) : null,
+)
+const detailAttachments = computed(() => detailRow.value?.attachments ?? [])
+
+function openDetail(row: AidApplicationVO | AidDifficultyApplyVO, kind: 'aid' | 'difficulty'): void {
+  detailRow.value = row
+  detailKind.value = kind
+  detailDialog.value?.showModal()
+}
+
+function closeDetailDialog(): void {
+  detailDialog.value?.close()
+  detailRow.value = null
+}
+
+function openFilePreview(file: AidAttachmentVO): void {
+  void previewDialog.value?.open(file)
 }
 
 // ---------------------------------------------------------------------------
@@ -825,6 +933,7 @@ onMounted(() => {
               <th>申请时间</th>
               <th>状态</th>
               <th>审核意见</th>
+              <th>详情</th>
               <th v-if="!isStudent">操作</th>
             </tr>
           </thead>
@@ -843,6 +952,9 @@ onMounted(() => {
                 <span class="aid-status" :class="appTone(row.status)">{{ row.statusText || '未知' }}</span>
               </td>
               <td class="aid-reason" :title="row.remark || ''">{{ row.remark || '—' }}</td>
+              <td>
+                <AppButton size="s" @click="openDetail(row, 'aid')">查看</AppButton>
+              </td>
               <td v-if="!isStudent">
                 <div class="crud-row-actions">
                   <AppButton v-if="canReviewAidRow(row)" size="s" variant="primary"
@@ -909,6 +1021,7 @@ onMounted(() => {
               <th>状态</th>
               <th>申请时间</th>
               <th>审核意见</th>
+              <th>详情</th>
               <th v-if="!isStudent">操作</th>
             </tr>
           </thead>
@@ -925,6 +1038,9 @@ onMounted(() => {
               </td>
               <td>{{ formatDateTime(row.createTime) }}</td>
               <td class="aid-reason" :title="row.remark || ''">{{ row.remark || '—' }}</td>
+              <td>
+                <AppButton size="s" @click="openDetail(row, 'difficulty')">查看</AppButton>
+              </td>
               <td v-if="!isStudent">
                 <div class="crud-row-actions">
                   <AppButton v-if="canReviewDifficultyRow(row)" size="s" variant="primary"
@@ -1050,6 +1166,30 @@ onMounted(() => {
             <textarea v-model="applyReason" rows="5" maxlength="1000"
               placeholder="请说明家庭经济情况与申请理由" />
           </label>
+          <div class="crud-field">
+            <span>证明材料（最多 {{ MAX_ATTACHMENTS }} 个）</span>
+            <div class="aid-upload">
+              <input ref="applyFileInput" type="file" multiple class="aid-upload__input"
+                @change="onApplyFilesSelected">
+              <AppButton size="s" :loading="applyUploading" @click="applyFileInput?.click()">
+                添加附件
+              </AppButton>
+              <span class="aid-muted">支持图片 / PDF / Word / Excel / 压缩包</span>
+            </div>
+          </div>
+          <ul v-if="applyFiles.length" class="aid-file-list">
+            <li v-for="file in applyFiles" :key="file.url" class="aid-file">
+              <span v-if="isImageFile(file)" class="aid-file__thumb">
+                <img :src="file.url" :alt="file.name">
+              </span>
+              <span v-else class="aid-file__icon">{{ fileExt(file.name) }}</span>
+              <div class="aid-file__info">
+                <strong>{{ file.name }}</strong>
+                <small>{{ formatFileSize(file.size) }}</small>
+              </div>
+              <button type="button" class="aid-file__link" @click="removeApplyFile(file.url)">移除</button>
+            </li>
+          </ul>
           <p v-if="applyError" class="crud-form-error" role="alert">{{ applyError }}</p>
         </div>
         <footer class="crud-dialog__footer">
@@ -1075,6 +1215,30 @@ onMounted(() => {
             <textarea v-model="difficultyReason" rows="5" maxlength="1000"
               placeholder="请说明家庭经济状况、困难原因等" />
           </label>
+          <div class="crud-field">
+            <span>证明材料（最多 {{ MAX_ATTACHMENTS }} 个）</span>
+            <div class="aid-upload">
+              <input ref="difficultyFileInput" type="file" multiple class="aid-upload__input"
+                @change="onDifficultyFilesSelected">
+              <AppButton size="s" :loading="difficultyUploading" @click="difficultyFileInput?.click()">
+                添加附件
+              </AppButton>
+              <span class="aid-muted">支持图片 / PDF / Word / Excel / 压缩包</span>
+            </div>
+          </div>
+          <ul v-if="difficultyFiles.length" class="aid-file-list">
+            <li v-for="file in difficultyFiles" :key="file.url" class="aid-file">
+              <span v-if="isImageFile(file)" class="aid-file__thumb">
+                <img :src="file.url" :alt="file.name">
+              </span>
+              <span v-else class="aid-file__icon">{{ fileExt(file.name) }}</span>
+              <div class="aid-file__info">
+                <strong>{{ file.name }}</strong>
+                <small>{{ formatFileSize(file.size) }}</small>
+              </div>
+              <button type="button" class="aid-file__link" @click="removeDifficultyFile(file.url)">移除</button>
+            </li>
+          </ul>
           <p v-if="difficultyError" class="crud-form-error" role="alert">{{ difficultyError }}</p>
         </div>
         <footer class="crud-dialog__footer">
@@ -1129,6 +1293,71 @@ onMounted(() => {
         </footer>
       </form>
     </dialog>
+
+    <!-- 申请详情：学生填写内容 + 证明材料预览/下载 -->
+    <dialog ref="detailDialog" class="crud-dialog aid-detail" aria-labelledby="aid-detail-title">
+      <article class="crud-dialog__body">
+        <header class="crud-dialog__header">
+          <div>
+            <h2 id="aid-detail-title" class="crud-dialog__title">
+              {{ detailKind === 'aid' ? '奖助学金申请详情' : '困难认定详情' }}
+            </h2>
+            <p class="crud-dialog__desc">
+              {{ detailRow?.studentName || '—' }} · {{ detailRow?.className || '—' }}
+            </p>
+          </div>
+          <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeDetailDialog">×</button>
+        </header>
+
+        <div class="aid-detail__grid">
+          <p><span>学生</span><strong>{{ detailRow?.studentName || '—' }}</strong></p>
+          <p><span>班级</span><strong>{{ detailRow?.className || '—' }}</strong></p>
+          <template v-if="detailAid">
+            <p><span>项目</span><strong>{{ detailAid.itemName || '—' }}</strong></p>
+            <p><span>困难等级</span><strong>{{ labelOf(difficultyLabels, detailAid.difficultyLevel) }}</strong></p>
+            <p><span>金额（元）</span><strong>{{ moneyOf(detailAid.amount) }}</strong></p>
+          </template>
+          <template v-else>
+            <p><span>认定等级</span><strong>{{ labelOf(difficultyLabels, detailDifficulty?.level) }}</strong></p>
+          </template>
+          <p><span>状态</span><strong>{{ detailRow?.statusText || '未知' }}</strong></p>
+          <p><span>申请时间</span><strong>{{ formatDateTime(detailRow?.createTime) }}</strong></p>
+          <p><span>审核意见</span><strong>{{ detailRow?.remark || '—' }}</strong></p>
+        </div>
+
+        <section class="aid-detail__section">
+          <h3>申请内容</h3>
+          <div class="aid-detail__reason">{{ detailRow?.reason || '—' }}</div>
+        </section>
+
+        <section class="aid-detail__section">
+          <h3>证明材料（{{ detailAttachments.length }}）</h3>
+          <ul v-if="detailAttachments.length" class="aid-file-list">
+            <li v-for="file in detailAttachments" :key="file.url" class="aid-file">
+              <span v-if="isImageFile(file)" class="aid-file__thumb">
+                <img :src="file.url" :alt="file.name">
+              </span>
+              <span v-else class="aid-file__icon">{{ fileExt(file.name) }}</span>
+              <div class="aid-file__info">
+                <strong>{{ file.name }}</strong>
+                <small>{{ formatFileSize(file.size) }}</small>
+              </div>
+              <div class="aid-file__actions">
+                <button type="button" class="aid-file__link" @click="openFilePreview(file)">预览</button>
+                <a class="aid-file__link" :href="downloadUrl(file)" :download="file.name">下载</a>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="aid-muted">未上传证明材料</p>
+        </section>
+
+        <footer class="crud-dialog__footer">
+          <AppButton variant="ghost" @click="closeDetailDialog">关闭</AppButton>
+        </footer>
+      </article>
+    </dialog>
+
+    <FilePreviewDialog ref="previewDialog" />
   </div>
 </template>
 
@@ -1214,5 +1443,162 @@ textarea {
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-s);
   resize: vertical;
+}
+
+/* --- 附件上传 / 详情 ------------------------------------------------------ */
+.aid-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.aid-upload__input {
+  display: none;
+}
+
+.aid-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aid-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.aid-file__thumb {
+  display: block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+
+.aid-file__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.aid-file__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  font-size: 10px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.aid-file__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.aid-file__info strong {
+  overflow: hidden;
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aid-file__info small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.aid-file__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.aid-file__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-s);
+  color: var(--color-brand);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.aid-file__link:hover {
+  text-decoration: underline;
+}
+
+.aid-detail {
+  width: min(46rem, calc(100vw - 2rem));
+}
+
+.aid-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.aid-detail__grid p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.aid-detail__grid span {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.aid-detail__grid strong {
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.aid-detail__section {
+  margin-top: var(--space-4);
+}
+
+.aid-detail__section h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.aid-detail__reason {
+  max-height: 14rem;
+  padding: var(--space-3);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+  line-height: var(--line-height-relaxed);
 }
 </style>

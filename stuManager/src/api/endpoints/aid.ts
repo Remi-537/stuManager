@@ -13,6 +13,13 @@ import type { PageResult } from '../types'
 // VO
 // ---------------------------------------------------------------------------
 
+/** 申请附件（上传接口原样返回的元数据）。 */
+export interface AidAttachmentVO {
+  name: string
+  url: string
+  size: number | null
+}
+
 /** 奖助学金项目（AidFundItemVO）。 */
 export interface AidFundItemVO {
   id: number
@@ -43,6 +50,7 @@ export interface AidDifficultyApplyVO {
   studentName: string | null
   className: string | null
   reason: string
+  attachments: AidAttachmentVO[] | null
   level: string | null
   levelText: string | null
   /** 0 待评议 / 1 待学院审核 / 2 已认定 / 3 未通过 */
@@ -64,6 +72,7 @@ export interface AidApplicationVO {
   difficultyLevelText: string | null
   amount: number | string | null
   reason: string
+  attachments: AidAttachmentVO[] | null
   /** 0 待评议 / 1 待学院审核 / 2 待学院复审 / 3 已通过 / 4 未通过 */
   status: number
   statusText: string | null
@@ -118,12 +127,14 @@ export interface AidApplicationQuery {
 export interface AidDifficultyApplyForm {
   reason: string
   studentId?: number | null
+  attachments?: AidAttachmentVO[] | null
 }
 
 /** 奖助学金申请。金额与困难等级由后端快照，前端不传。 */
 export interface AidApplyForm {
   fundItemId: number
   reason: string
+  attachments?: AidAttachmentVO[] | null
 }
 
 /** 评审入参（困难认定 / 奖助学金申请共用）。 */
