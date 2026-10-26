@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 党支部管理（/party）—— 按支部查看入党流程档案的教师端工作台。
+ * 组织管理（/party）—— 按支部查看入党流程档案的教师端工作台。
  *
  * 【第 49 课后的业务形状】五阶段三十九步、材料图片审核制：
  *   学生上传材料 → 辅导员/书记逐张审核（通过/打回）→ 学生提交阶段 →
@@ -582,7 +582,7 @@ onMounted(async () => {
 <template>
   <div class="party-page">
     <AppPageHeader
-      title="党支部管理"
+      title="组织管理"
       description="先选择党支部，再查看该支部人员档案、审核材料、推进阶段。"
     >
       <template #actions>

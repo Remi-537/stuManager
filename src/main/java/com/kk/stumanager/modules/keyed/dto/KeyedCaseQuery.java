@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * 重点建档分页查询条件
+ * 重点关注分页查询条件
  *
  * 数据权限：collegeId / classIds 由 Service 按当前登录角色自动填充
  * （院长/书记本院、辅导员本班；学生等其他角色不可见），前端不传；

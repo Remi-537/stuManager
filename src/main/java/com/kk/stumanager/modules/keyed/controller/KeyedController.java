@@ -31,7 +31,7 @@ import cn.dev33.satoken.annotation.SaCheckRole;
 import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
 import org.springframework.web.bind.annotation.RequestParam;
 
-/** 重点建档 */
+/** 重点关注 */
 @Slf4j
 @Validated
 @RestController
@@ -99,7 +99,7 @@ public class KeyedController {
      *         越权建档 code=403；同类别已在档 code=400
      */
     @SaCheckPermission("keyed:case:add")
-    @OperationLog(module = "重点建档", action = "新建重点档案")
+    @OperationLog(module = "重点关注", action = "新建重点档案")
     @PostMapping
     public Result<Long> create(@RequestBody @Valid KeyedCaseCreate dto,
                                HttpServletRequest request) {
@@ -122,7 +122,7 @@ public class KeyedController {
      *         改关联学生或换到已有同类在档类别 code=400
      */
     @SaCheckPermission("keyed:case:update")
-    @OperationLog(module = "重点建档", action = "编辑重点档案")
+    @OperationLog(module = "重点关注", action = "编辑重点档案")
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable @Min(1) Long id,
                                @RequestBody @Valid KeyedCaseCreate dto,
@@ -144,7 +144,7 @@ public class KeyedController {
      * @return 统一返回体（data 恒为 null）；档案不存在 code=404；已解除 code=400
      */
     @SaCheckPermission("keyed:case:resolve")
-    @OperationLog(module = "重点建档", action = "解除重点档案")
+    @OperationLog(module = "重点关注", action = "解除重点档案")
     @PutMapping("/{id}/resolve")
     public Result<Void> resolve(@PathVariable @Min(1) Long id,
                                 @RequestBody @Valid KeyedResolveCreate dto,
@@ -165,7 +165,7 @@ public class KeyedController {
      * @return 统一返回体（data 恒为 null）；档案不存在 code=404
      */
     @SaCheckPermission("keyed:case:delete")
-    @OperationLog(module = "重点建档", action = "删除重点档案")
+    @OperationLog(module = "重点关注", action = "删除重点档案")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable @Min(1) Long id,
                                HttpServletRequest request) {
@@ -187,7 +187,7 @@ public class KeyedController {
      * @return 统一返回体，data 为新记录 ID（Long）；档案已解除 code=400
      */
     @SaCheckPermission("keyed:record:add")
-    @OperationLog(module = "重点建档", action = "录入跟踪记录")
+    @OperationLog(module = "重点关注", action = "录入跟踪记录")
     @PostMapping("/record")
     public Result<Long> addRecord(@RequestBody @Valid KeyedRecordCreate dto,
                                   HttpServletRequest request) {
@@ -198,7 +198,7 @@ public class KeyedController {
 
     // 权限：仅超级管理员（admin 角色）可访问。
     /**
-     * 重点建档回收站分页
+     * 重点关注回收站分页
      *
      * 查询该业务已软删（deleted=1）的数据，供管理员在回收站中查看与恢复。仅 admin 角色可访问。
      *
@@ -211,13 +211,13 @@ public class KeyedController {
     public Result<PageResult<KeyedStudent>> recycleKeyedStudentPage(@RequestParam(required = false) Integer pageNum,
                                                    @RequestParam(required = false) Integer pageSize,
                                                    HttpServletRequest request) {
-        log.info("用户[{}] 请求[重点建档回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        log.info("用户[{}] 请求[重点关注回收站分页], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
         return Result.success(keyedService.recycleKeyedStudentPage(pageNum == null ? 1 : pageNum, pageSize == null ? 10 : pageSize));
     }
 
     // 权限：仅超级管理员（admin 角色）可访问。
     /**
-     * 重点建档回收站恢复
+     * 重点关注回收站恢复
      *
      * 把已软删（deleted=1）的记录恢复为正常（deleted=0）；恢复后立即回到正常列表。仅 admin 角色可访问。
      *
@@ -225,10 +225,10 @@ public class KeyedController {
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；记录不存在或未被删除时 code=404
      */
     @SaCheckRole("admin")
-    @OperationLog(module = "重点建档", action = "回收站恢复")
+    @OperationLog(module = "重点关注", action = "回收站恢复")
     @PutMapping("/recycle/{id}/restore")
     public Result<Void> restoreKeyedStudent(@PathVariable Long id, HttpServletRequest request) {
-        log.info("用户[{}] 请求[重点建档回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        log.info("用户[{}] 请求[重点关注回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         keyedService.restoreKeyedStudent(id);
         return Result.success();
     }

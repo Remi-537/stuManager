@@ -339,11 +339,11 @@ export const routes: RouteRecordRaw[] = [
         name: 'party',
         component: () => import('@/views/PartyMemberManageView.vue'),
         meta: {
-          title: '党支部管理',
+          title: '组织管理',
           perm: 'party:profile:list',
           module: 'M9',
           navKey: 'party-member',
-          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '党支部管理' }],
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '组织管理' }],
         },
       },
       {

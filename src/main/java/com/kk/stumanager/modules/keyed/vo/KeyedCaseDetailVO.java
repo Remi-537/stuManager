@@ -6,7 +6,7 @@ import lombok.EqualsAndHashCode;
 import java.util.List;
 
 /**
- * 重点建档详情响应模型
+ * 重点关注详情响应模型
  *
  * 用于 GET /keyed/{id}。在列表字段基础上追加跟踪记录时间线。
  */

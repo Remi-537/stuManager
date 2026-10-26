@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 重点建档列表项响应模型
+ * 重点关注列表项响应模型
  *
  * 用于 GET /keyed/page 分页列表项。列表只带展示字段，不含跟踪记录（在详情接口返回）。
  *

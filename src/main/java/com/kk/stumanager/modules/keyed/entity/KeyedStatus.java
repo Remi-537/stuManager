@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 重点建档状态枚举（第 37 课）。
+ * 重点关注状态枚举（第 37 课）。
  *
  * 【状态机形状】只有两个状态，但有"解除后是否可回退"的分支决策：
  *   在档(0) ──解除──> 已解除(1)；已解除(1) ──(不允许)──> 在档(0)。
@@ -43,7 +43,7 @@ public enum KeyedStatus {
                 return s;
             }
         }
-        throw new IllegalArgumentException("未知的重点建档状态码: " + code);
+        throw new IllegalArgumentException("未知的重点关注状态码: " + code);
     }
 
     /** 转移表：在档 → 已解除；已解除是终态（不允许回退） */
