@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.aid.vo;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 困难认定申请响应模型
@@ -30,6 +31,9 @@ public class AidDifficultyApplyVO {
     /** 申请理由（家庭情况说明，≤1000 字符） */
     /** 失败原因 */
     private String reason;
+
+    /** 学生上传的证明材料（null=无附件） */
+    private List<AidAttachmentVO> attachments;
 
     /** 认定结果等级编码（申请时为 null，认定通过后回填；字典 difficulty_level：special特别困难/comparative比较困难/general一般困难） */
     /** 业务字段：level */

@@ -4,6 +4,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.aid.dto.AidAttachmentInput;
 import com.kk.stumanager.modules.aid.dto.AidApplicationCreate;
 import com.kk.stumanager.modules.aid.dto.AidApplicationQuery;
 import com.kk.stumanager.modules.aid.dto.AidDifficultyApplyCreate;
@@ -24,6 +25,7 @@ import com.kk.stumanager.modules.aid.mapper.AidFundItemMapper;
 import com.kk.stumanager.modules.aid.mapper.AidReviewMapper;
 import com.kk.stumanager.modules.aid.service.AidService;
 import com.kk.stumanager.modules.aid.vo.AidApplicationVO;
+import com.kk.stumanager.modules.aid.vo.AidAttachmentVO;
 import com.kk.stumanager.modules.aid.vo.AidDifficultyApplyVO;
 import com.kk.stumanager.modules.aid.vo.AidFundItemVO;
 import com.kk.stumanager.modules.student.entity.StuStudent;
@@ -39,11 +41,17 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -74,6 +82,7 @@ public class AidServiceImpl implements AidService {
     private final SysUserService sysUserService;
     private final SysDictDataService sysDictDataService;
     private final SysMessageService sysMessageService;
+    private final ObjectMapper objectMapper;
 
     public AidServiceImpl(AidFundItemMapper aidFundItemMapper,
                           AidDifficultyApplyMapper aidDifficultyApplyMapper,
@@ -83,7 +92,8 @@ public class AidServiceImpl implements AidService {
                           EduClassService eduClassService,
                           SysUserService sysUserService,
                           SysDictDataService sysDictDataService,
-                          SysMessageService sysMessageService) {
+                          SysMessageService sysMessageService,
+                          ObjectMapper objectMapper) {
         this.aidFundItemMapper = aidFundItemMapper;
         this.aidDifficultyApplyMapper = aidDifficultyApplyMapper;
         this.aidApplicationMapper = aidApplicationMapper;
@@ -93,7 +103,13 @@ public class AidServiceImpl implements AidService {
         this.sysUserService = sysUserService;
         this.sysDictDataService = sysDictDataService;
         this.sysMessageService = sysMessageService;
+        this.objectMapper = objectMapper;
     }
+
+    /** 单条申请附件上限（与学生端提示保持一致） */
+    private static final int MAX_ATTACHMENTS = 10;
+    private static final int MAX_FILE_NAME_LENGTH = 200;
+    private static final int MAX_FILE_URL_LENGTH = 500;
 
     // ============================================================
     // 第 1 个：fundPage —— 项目分页（最简单的，找手感）
@@ -588,6 +604,7 @@ public class AidServiceImpl implements AidService {
         AidDifficultyApply apply = new AidDifficultyApply();
         apply.setStudentId(student.getId());
         apply.setReason(dto.getReason());
+        apply.setAttachmentJson(attachmentsToJson(dto.getAttachments()));
         apply.setStatus(AidDifficultyStatus.PENDING_CLASS.getCode());
         apply.setDeleted(0);
         apply.setCreateTime(LocalDateTime.now());
@@ -687,6 +704,7 @@ public class AidServiceImpl implements AidService {
         application.setDifficultyLevel(studentLevel);
         application.setAmount(item.getAmount());
         application.setReason(dto.getReason());
+        application.setAttachmentJson(attachmentsToJson(dto.getAttachments()));
         application.setStatus(AidApplicationStatus.PENDING_CLASS.getCode());
         application.setDeleted(0);
         application.setCreateTime(LocalDateTime.now());
@@ -748,6 +766,7 @@ public class AidServiceImpl implements AidService {
                 vo.setLevelText(levelLabels.getOrDefault(vo.getLevel(), vo.getLevel()));
             }
         });
+        fillDifficultyAttachments(records);
 
         // ── ⑥ 返回 ─────────────────────────────────────────────
         // return new PageResult<>(total, records)
@@ -801,6 +820,7 @@ public class AidServiceImpl implements AidService {
                 vo.setDifficultyLevelText(diffLevelLabels.getOrDefault(vo.getDifficultyLevel(), vo.getDifficultyLevel()));
             }
         });
+        fillApplicationAttachments(records);
 
         // ── ⑥ 返回 ─────────────────────────────────────────────
         // return new PageResult<>(total, records);
@@ -1019,16 +1039,17 @@ public class AidServiceImpl implements AidService {
         }
         assertStudentInScope(userId, student.getId(), student.getClassId());
 
-        // ── ②.5 项目必须已进入评审中（H-02）─────────────────────
-        // 此前从不校验 aid_fund_item.status：项目还在草稿/报名中（甚至已结束）也能审批占名额，
-        // 绕过了申请截止。审批前先读项目并断言"评审中（2）"，否则 400；项目不存在按 404 口径。
-        // 这里读一次供状态闸用；APPROVED 时仍走 findByIdForUpdate 加行锁做名额校验（第 ⑤ 步），不省。
+        // ── ②.5 项目状态闸（第 68 课：报名中即可审核，无需等截止）─────
+        // 旧规则要求项目必须"评审中"才能审批，导致老师必须等报名截止并手动点「开始审核」；
+        // 现在允许在"报名中"直接审核：老师可随时处理已提交的申请，名额校验仍在审批时实时执行。
         AidFundItem item = aidFundItemMapper.findById(application.getFundItemId());
         if (item == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资助项目不存在: id=" + application.getFundItemId());
         }
-        if (item.getStatus() == null || item.getStatus() != AidFundStatus.REVIEWING.getCode()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "项目未进入评审中，不能审批");
+        if (item.getStatus() == null
+                || (item.getStatus() != AidFundStatus.OPEN.getCode()
+                && item.getStatus() != AidFundStatus.REVIEWING.getCode())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "项目当前状态不允许审核");
         }
 
         // ── ③ 计算下一状态（第 68 课：单级审核，直接到终态）───────
@@ -1130,6 +1151,97 @@ public class AidServiceImpl implements AidService {
     // ============================================================
     // 私有助手（骨架已写好，读懂即可，不用写）
     // ============================================================
+
+    /** 分页后一次补齐奖助学金申请附件（按 ID 批量查，避免逐行 N+1） */
+    private void fillApplicationAttachments(List<AidApplicationVO> records) {
+        if (records == null || records.isEmpty()) return;
+        List<Long> ids = records.stream().map(AidApplicationVO::getId).toList();
+        Map<Long, String> jsonById = new HashMap<>();
+        for (AidApplication row : aidApplicationMapper.findAttachmentsByIds(ids)) {
+            jsonById.put(row.getId(), row.getAttachmentJson());
+        }
+        records.forEach(vo -> vo.setAttachments(parseAttachments(jsonById.get(vo.getId()))));
+    }
+
+    /** 分页后一次补齐困难认定附件 */
+    private void fillDifficultyAttachments(List<AidDifficultyApplyVO> records) {
+        if (records == null || records.isEmpty()) return;
+        List<Long> ids = records.stream().map(AidDifficultyApplyVO::getId).toList();
+        Map<Long, String> jsonById = new HashMap<>();
+        for (AidDifficultyApply row : aidDifficultyApplyMapper.findAttachmentsByIds(ids)) {
+            jsonById.put(row.getId(), row.getAttachmentJson());
+        }
+        records.forEach(vo -> vo.setAttachments(parseAttachments(jsonById.get(vo.getId()))));
+    }
+
+    /**
+     * 附件入参 → 入库 JSON。
+     * 只接受上传接口产出的地址（本地 /file/view/ 或 http(s)），挡掉 javascript:/data:；
+     * 同名文件重复提交按 URL 去重；无附件返回 null。
+     */
+    private String attachmentsToJson(List<AidAttachmentInput> inputs) {
+        if (inputs == null || inputs.isEmpty()) return null;
+        if (inputs.size() > MAX_ATTACHMENTS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "附件最多 " + MAX_ATTACHMENTS + " 个");
+        }
+        List<AidAttachmentVO> items = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+        for (AidAttachmentInput input : inputs) {
+            if (input == null) continue;
+            String url = input.getUrl() == null ? "" : input.getUrl().trim();
+            if (!isAllowedFileUrl(url)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "附件地址不合法，请重新上传");
+            }
+            if (!seenUrls.add(url)) continue;
+            AidAttachmentVO item = new AidAttachmentVO();
+            item.setName(sanitizeFileName(input.getName(), url));
+            item.setUrl(url);
+            item.setSize(input.getSize() == null || input.getSize() < 0 ? 0L : input.getSize());
+            items.add(item);
+        }
+        if (items.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(items);
+        } catch (Exception e) {
+            log.warn("奖助学金附件序列化失败", e);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "附件信息保存失败，请重试");
+        }
+    }
+
+    /** 入库 JSON → VO；脏数据不让整页 500，降级为空列表 */
+    private List<AidAttachmentVO> parseAttachments(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return Arrays.asList(objectMapper.readValue(json, AidAttachmentVO[].class));
+        } catch (Exception e) {
+            log.warn("奖助学金附件解析失败: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    /** 只接受上传接口产出的地址：本地 /file/view/... 或 http(s) 绝对地址 */
+    private boolean isAllowedFileUrl(String url) {
+        if (url.isEmpty() || url.length() > MAX_FILE_URL_LENGTH
+                || url.chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return true;
+        }
+        return url.startsWith("/") && url.contains("/file/view/") && !url.contains("..");
+    }
+
+    /** 文件名只用于展示与下载名：去掉目录部分、控制字符与 Windows 非法字符 */
+    private String sanitizeFileName(String raw, String url) {
+        String name = raw == null ? "" : raw.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (name.isEmpty()) {
+            name = url.substring(url.lastIndexOf('/') + 1);
+        }
+        return name.length() > MAX_FILE_NAME_LENGTH ? name.substring(name.length() - MAX_FILE_NAME_LENGTH) : name;
+    }
 
     /** 角色闸：dean 恒放行（admin 只做系统管理，不参与业务） */
     private void requireRole(Long userId, String roleCode, String message) {

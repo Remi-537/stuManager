@@ -21,6 +21,9 @@ public class AidDifficultyApply {
     /** 申请理由（家庭情况说明） */
     private String reason;
 
+    /** 学生上传附件（JSON 数组：[{name,url,size}]，null=无附件） */
+    private String attachmentJson;
+
     /** 认定结果等级（字典 difficulty_level；通过后回填） */
     private String level;
 

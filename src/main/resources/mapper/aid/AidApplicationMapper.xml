@@ -6,9 +6,9 @@
          countApprovedByFundItem（status=3 已通过）与 countByStudentAndFundItem 是名额/去重校验的数据源。 -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO aid_application (student_id, fund_item_id, difficulty_level, amount, reason,
+        INSERT INTO aid_application (student_id, fund_item_id, difficulty_level, amount, reason, attachment_json,
                                      status, remark, deleted, create_time)
-        VALUES (#{studentId}, #{fundItemId}, #{difficultyLevel}, #{amount}, #{reason},
+        VALUES (#{studentId}, #{fundItemId}, #{difficultyLevel}, #{amount}, #{reason}, #{attachmentJson},
                 0, #{remark}, 0, #{createTime})
     </insert>
 
@@ -60,15 +60,23 @@
     </select>
 
     <select id="findById" resultType="AidApplication">
-        SELECT id, student_id, fund_item_id, difficulty_level, amount, reason,
+        SELECT id, student_id, fund_item_id, difficulty_level, amount, reason, attachment_json,
                status, remark, deleted, create_time
         FROM aid_application WHERE id = #{id} AND deleted = 0
     </select>
 
     <select id="findByIdAny" resultType="AidApplication">
-        SELECT id, student_id, fund_item_id, difficulty_level, amount, reason,
+        SELECT id, student_id, fund_item_id, difficulty_level, amount, reason, attachment_json,
                status, remark, deleted, create_time
         FROM aid_application WHERE id = #{id}
+    </select>
+
+    <!-- 分页后按 ID 批量取附件 JSON：一页一次查询，避免 N+1 -->
+    <select id="findAttachmentsByIds" resultType="AidApplication">
+        SELECT id, attachment_json
+        FROM aid_application
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
     <update id="updateStatus">

@@ -6,8 +6,8 @@
          userId/collegeId/classIds 是数据权限范围条件（Service 拼好再传进来）。 -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO aid_difficulty_apply (student_id, reason, status, deleted, create_time)
-        VALUES (#{studentId}, #{reason}, 0, 0, #{createTime})
+        INSERT INTO aid_difficulty_apply (student_id, reason, attachment_json, status, deleted, create_time)
+        VALUES (#{studentId}, #{reason}, #{attachmentJson}, 0, 0, #{createTime})
     </insert>
 
     <select id="findByQuery" resultType="com.kk.stumanager.modules.aid.vo.AidDifficultyApplyVO">
@@ -54,13 +54,21 @@
     </select>
 
     <select id="findById" resultType="AidDifficultyApply">
-        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        SELECT id, student_id, reason, attachment_json, level, status, remark, deleted, create_time
         FROM aid_difficulty_apply WHERE id = #{id} AND deleted = 0
     </select>
 
     <select id="findByIdAny" resultType="AidDifficultyApply">
-        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        SELECT id, student_id, reason, attachment_json, level, status, remark, deleted, create_time
         FROM aid_difficulty_apply WHERE id = #{id}
+    </select>
+
+    <!-- 分页后按 ID 批量取附件 JSON：一页一次查询，避免 N+1 -->
+    <select id="findAttachmentsByIds" resultType="AidDifficultyApply">
+        SELECT id, attachment_json
+        FROM aid_difficulty_apply
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
     <!-- 认定通过：一次性回填 等级+状态+意见；带 fromStatus 做 CAS（第 36 课，防并发双审互相覆盖） -->
@@ -72,7 +80,7 @@
 
     <!-- 学生最近一次"已认定"记录（申请资助的资格依据） -->
     <select id="findLatestPassedByStudent" resultType="AidDifficultyApply">
-        SELECT id, student_id, reason, level, status, remark, deleted, create_time
+        SELECT id, student_id, reason, attachment_json, level, status, remark, deleted, create_time
         FROM aid_difficulty_apply
         WHERE student_id = #{studentId} AND status = 2 AND deleted = 0
         ORDER BY id DESC
