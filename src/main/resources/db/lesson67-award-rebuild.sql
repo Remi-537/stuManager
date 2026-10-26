@@ -11,6 +11,9 @@
 -- ---------------------------------------------------------------------------
 -- 1. 清理旧 award 菜单与授权（随后重建 137~142）
 -- ---------------------------------------------------------------------------
+
+use stuwork_manager_test;
+
 DELETE rm FROM sys_role_menu rm
     JOIN sys_menu m ON m.id = rm.menu_id
     WHERE m.perms LIKE 'award:%' OR m.path LIKE '/award%';
