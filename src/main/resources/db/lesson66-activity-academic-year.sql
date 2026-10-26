@@ -10,6 +10,8 @@
 -- ---------------------------------------------------------------------------
 -- 1. 加列（可空；新数据由应用层保证非空，旧数据回填）
 -- ---------------------------------------------------------------------------
+use stuwork_manager_test;
+
 DROP PROCEDURE IF EXISTS add_col_if_absent66;
 DELIMITER $$
 CREATE PROCEDURE add_col_if_absent66(IN tbl VARCHAR(64), IN col VARCHAR(64), IN def TEXT)

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * 书记/院长本院终审，终审通过后可标记入伍。驳回是终态——
  * 学生需重新登记产生新记录（旧记录保留作为历史，不覆盖）。
  *
- * 【三列冗余同源】student_id/class_id/college_id 与危机、重点建档同款：
+ * 【三列冗余同源】student_id/class_id/college_id 与危机、重点关注同款：
  * 范围过滤只看冗余列，登记时从学生档案带出，保证一致性。
  */
 @Data

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 重点建档解除入参
+ * 重点关注解除入参
  *
  * 解除时必须写明原因——"为什么不再关注了"是档案的一部分，
  * 没有原因的解除会让后续接手老师无从判断。

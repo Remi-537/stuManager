@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 重点建档学生实体：与 keyed_student 表一一对应。
+ * 重点关注学生实体：与 keyed_student 表一一对应。
  *
  * 【设计说明：与危机事件同源的"三列冗余"】student_id 指向学生档案，
  * class_id/college_id 是建档时从学生档案带出的**范围冗余列**——

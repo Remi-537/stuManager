@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 重点建档服务测试（第 37 课）。
+ * 重点关注服务测试（第 37 课）。
  *
  * 覆盖本课核心知识点：
  * ① 建档：三列冗余同源（classId/collegeId 从学生档案带出）、同学生同类别在档查重；
@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 @SpringBootTest
 @Transactional
-@DisplayName("重点建档服务测试")
+@DisplayName("重点关注服务测试")
 class KeyedServiceTest {
 
     @Autowired private KeyedService keyedService;
@@ -113,7 +113,7 @@ class KeyedServiceTest {
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername("utc" + uniqueNo());
         reg.setPassword("123456");
-        reg.setRealName("重点建档测试教师");
+        reg.setRealName("重点关注测试教师");
         Long uid = sysUserService.register(reg);
         SysUserUpdate upd = new SysUserUpdate();
         upd.setUserType(userType);
@@ -134,7 +134,7 @@ class KeyedServiceTest {
         String no = uniqueNo();
         StuStudentCreate sc = new StuStudentCreate();
         sc.setStudentNo(no);
-        sc.setName("重点建档测试学生");
+        sc.setName("重点关注测试学生");
         sc.setGender(1);
         sc.setClassId(classId);
         sc.setEnrollYear("2025");

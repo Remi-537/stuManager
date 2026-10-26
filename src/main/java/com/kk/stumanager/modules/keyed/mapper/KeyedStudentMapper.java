@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 重点建档数据访问层（手写 SQL）。SQL 在 resources/mapper/keyed/KeyedStudentMapper.xml。
+ * 重点关注数据访问层（手写 SQL）。SQL 在 resources/mapper/keyed/KeyedStudentMapper.xml。
  */
 @Mapper
 public interface KeyedStudentMapper {

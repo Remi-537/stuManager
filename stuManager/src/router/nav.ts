@@ -101,7 +101,7 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'party-member',
-    label: () => '党支部管理',
+    label: () => '组织管理',
     to: () => '/party',
     icon: 'party',
     perm: 'party:profile:list',
@@ -162,7 +162,7 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'keyed',
-    label: () => '重点建档',
+    label: () => '重点关注',
     to: () => '/keyed',
     icon: 'keyed',
     perm: 'keyed:case:list',

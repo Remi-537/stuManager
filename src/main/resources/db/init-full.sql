@@ -763,7 +763,7 @@ CREATE TABLE IF NOT EXISTS `keyed_student` (
   KEY `idx_category` (`category`),
   KEY `idx_college` (`college_id`),
   KEY `idx_class` (`class_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点建档学生表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点关注学生表';
 
 
 CREATE TABLE IF NOT EXISTS `leave_apply` (
@@ -1351,7 +1351,7 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (90,0,'我的组织','C','/my-org','org:my',9,0,'2026-09-11 00:14:55');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (91,86,'组织申请','F',NULL,'org:apply',4,0,'2026-09-11 00:14:55');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (92,86,'组织审批','F',NULL,'org:approve',5,0,'2026-09-11 00:14:55');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (93,0,'重点建档','C','/keyed','keyed:case:list',10,0,'2026-09-11 11:48:10');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (93,0,'重点关注','C','/keyed','keyed:case:list',10,0,'2026-09-11 11:48:10');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (94,93,'建档','F',NULL,'keyed:case:add',1,0,'2026-09-11 11:48:10');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (95,93,'编辑','F',NULL,'keyed:case:update',2,0,'2026-09-11 11:48:10');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (96,93,'解除','F',NULL,'keyed:case:resolve',3,0,'2026-09-11 11:48:10');

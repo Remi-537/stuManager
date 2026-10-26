@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 重点建档入参（新建与编辑共用）
+ * 重点关注入参（新建与编辑共用）
  *
  * 编辑时 studentId 不可改（学生归属变了应解除旧档另建新档）。
  */

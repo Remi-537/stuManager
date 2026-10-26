@@ -10,7 +10,7 @@ import com.kk.stumanager.modules.keyed.vo.KeyedCaseVO;
 import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
 
 /**
- * 重点建档业务接口（第 37 课：长期关注类模块）。
+ * 重点关注业务接口（第 37 课：长期关注类模块）。
  *
  * 数据范围规则（与危机模块同口径）：dean/书记本院、辅导员本班；学生完全不可见。
  */
@@ -37,7 +37,7 @@ public interface KeyedService {
     /** 追加跟踪帮扶记录（append-only；仅"在档"可追加），返回记录 ID */
     Long addRecord(KeyedRecordCreate dto);
 
-    /** 回收站分页（管理员）：查询已软删（deleted=1）的重点建档记录 */
+    /** 回收站分页（管理员）：查询已软删（deleted=1）的重点关注记录 */
     PageResult<KeyedStudent> recycleKeyedStudentPage(int pageNum, int pageSize);
 
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */

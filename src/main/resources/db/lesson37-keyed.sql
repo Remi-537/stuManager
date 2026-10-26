@@ -1,4 +1,4 @@
--- 第 37 课：重点建档（长期关注类模块）—— 2 张核心表 + 档案种子 + 权限点（菜单 93~98，衔接组织 92）
+-- 第 37 课：重点关注（长期关注类模块）—— 2 张核心表 + 档案种子 + 权限点（菜单 93~98，衔接组织 92）
 -- ⚠️ 执行必须带 --default-character-set=utf8mb4（第 38~40 课曾因 GBK 通道把中文二次编码成乱码）：
 --    mysql --default-character-set=utf8mb4 -uroot -p stuwork_manager < 本文件
 -- ============================================================
@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS keyed_student (
     KEY idx_category (category),
     KEY idx_college (college_id),
     KEY idx_class (class_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点建档学生表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='重点关注学生表';
 
 -- ── 表 2：keyed_record 跟踪帮扶记录（时间线，append-only）─────
 -- 与 crisis_action 同源：只有 insert + 查询，没有 update/delete。
@@ -78,7 +78,7 @@ INSERT IGNORE INTO keyed_record (id, keyed_id, record_time, content, helper_id, 
 -- 角色口径：管理员●、院长●全量、书记◐本院（无建档）、辅导员◐本班、学生不可见。
 -- ============================================================
 INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, sort) VALUES
-    (93, 0, '重点建档', 'C', '/keyed', 'keyed:case:list', 10),
+    (93, 0, '重点关注', 'C', '/keyed', 'keyed:case:list', 10),
     (94, 93, '建档', 'F', NULL, 'keyed:case:add', 1),
     (95, 93, '编辑', 'F', NULL, 'keyed:case:update', 2),
     (96, 93, '解除', 'F', NULL, 'keyed:case:resolve', 3),

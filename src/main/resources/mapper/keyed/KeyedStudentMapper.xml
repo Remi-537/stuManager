@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.keyed.mapper.KeyedStudentMapper">
 
-    <!-- 第 37 课：重点建档 Mapper XML。
+    <!-- 第 37 课：重点关注 Mapper XML。
          与危机事件同构：列表/计数共用 <sql id="scope"> 片段，
          class_id/college_id 冗余列直接做范围过滤（不 JOIN 学生表算范围）。 -->
 
