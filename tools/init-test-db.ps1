@@ -1,4 +1,4 @@
-﻿# 用途：创建/重建**测试专用库** stuwork_manager_test（第 36 课）
+﻿﻿# 用途：创建/重建**测试专用库** stuwork_manager_test（第 36 课）
 # ============================================================
 # 背景：审查发现所有 @SpringBootTest 都直连开发库 stuwork_manager，
 #       测试数据与开发数据互相污染，换机器/CI 上必然整片红。
@@ -44,15 +44,27 @@ Write-Host "② 用 init-fullTest.sql 建库（第 2~67 课终态：全部表/�
 # 走 CLI 的 stdin 重定向，兼容所有 MySQL 客户端版本
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 
-Write-Host "②.5 灌入测试最小组织架构（学院/专业/班级 1）..." -ForegroundColor Cyan
+Write-Host "②.5 灌入测试最小组织架构（学院/专业/班级 1，以及数据范围用例依赖的外院班级 4）..." -ForegroundColor Cyan
 $academicSeed = @"
 INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (1, 'C1', '信息学院', 1, 0, 0);
 INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (1, 'M1', '计算机科学与技术', 1, 1, 0, 0);
 INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (1, 'CL1', 1, 1, '2023', '计算机2301班', 1, 0, 0);
+INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (2, 'FL', '外国语学院', 2, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (3, 'EN', '英语', 2, 1, 0, 0);
+INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (4, 'EN2401', 2, 3, '2024', '2024级英语1班', 4, 0, 0);
 "@
 & $MySql --default-character-set=utf8mb4 "-u$User" $dbName -e $academicSeed 2>$null
 
-Write-Host "②.6 灌入测试账号种子（lesson28-e2e-accounts.sql）..." -ForegroundColor Cyan
+Write-Host "②.6 灌入院长账号（业务测试默认登录身份）..." -ForegroundColor Cyan
+$deanSeed = @"
+INSERT IGNORE INTO `sys_user` (username, password, real_name, status, user_type, college_id, create_time)
+SELECT 'dean', password, '测试院长', 0, 1, 1, NOW() FROM `sys_user` WHERE username = 'admin';
+INSERT IGNORE INTO `sys_user_role` (user_id, role_id)
+SELECT u.id, r.id FROM `sys_user` u, `sys_role` r WHERE u.username = 'dean' AND r.role_code = 'dean';
+"@
+& $MySql --default-character-set=utf8mb4 "-u$User" $dbName -e $deanSeed 2>$null
+
+Write-Host "②.7 灌入测试账号种子（lesson28-e2e-accounts.sql）..." -ForegroundColor Cyan
 # init-fullTest.sql 刻意不含 E2E 账号（那是测试数据，不属于业务初始化），
 # 但 @SpringBootTest 用例要登录 secretary / counselor / stuadmin，还要靠它把班级 1 绑给辅导员 ——
 # 所以只在**测试库**里补这一步（开发库本来就跑过该脚本）。

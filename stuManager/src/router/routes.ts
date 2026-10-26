@@ -67,6 +67,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'leave-mine' ||
       item.key === 'leave-approve' ||
       item.key === 'disc' ||
+      item.key === 'aid' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
       item.key === 'my-party' ||
@@ -160,6 +161,19 @@ export const routes: RouteRecordRaw[] = [
           module: 'M5',
           navKey: 'disc',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '违纪管理' }],
+        },
+      },
+      {
+        // 奖助学金管理：教师发布项目/审核；学生申请项目/困难认定、查看进度
+        path: 'aid',
+        name: 'aid',
+        component: () => import('@/views/aid/AidManageView.vue'),
+        meta: {
+          title: '奖助学金管理',
+          perm: 'aid:fund:list',
+          module: 'M6',
+          navKey: 'aid',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '奖助学金管理' }],
         },
       },
       {

@@ -276,15 +276,15 @@ public class AidController {
 
     // ===== 评审 =====
 
-    // 权限：需登录且拥有 aid:review:add 权限； 一级班级评议由辅导员执行、二级学院审核由书记执行、三级学院复审由院长执行。
+    // 权限：需登录且拥有 aid:review:add 权限（可由管理员在角色管理中授予任意教师）。
     /**
      * 提交评审
      *
-     * 困难认定与资助申请共用。
+     * 困难认定与奖助学金申请共用。
      *
-     * @param dto 评审入参（必填）：bizType 业务类型（必填，取值 difficulty困难认定/aid资助申请，其他值 code=400）；
+     * @param dto 评审入参（必填）：bizType 业务类型（必填，取值 difficulty困难认定/aid奖助学金申请，其他值 code=400）；
      *            bizId 业务对象 ID（必填，取值 ≥1，须为当前级别待评审状态）；
-     *            reviewLevel 评审级别（必填，1班级评议 2学院审核 3学院复审，须与登录角色匹配，否则 code=403）；
+     *            reviewLevel 评审级别（必填：困难认定按阶段 1/2/3；奖助学金申请为单级审核，固定传 1）；
      *            result 评审结论（必填，1通过 0不通过）；level 认定等级（可空，仅 bizType=difficulty 且学院审核通过时使用，字典 difficulty_level：special特别困难/comparative比较困难/general一般困难，≤50 字符）；
      *            opinion 评审意见（可空，≤500 字符）
      * @return 统一返回体（data 恒为 null）；级别不足 code=403，状态非法流转/名额已满/未知业务类型 code=400

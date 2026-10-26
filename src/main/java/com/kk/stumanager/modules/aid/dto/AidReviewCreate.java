@@ -25,7 +25,7 @@ public class AidReviewCreate {
     @NotNull(message = "业务对象不能为空")
     private Long bizId;
 
-    /** 评审级别（必填，取值：1班级评议 2学院审核 3学院复审；须与登录角色匹配，否则 code=403） */
+    /** 评审级别（必填，取值：1 班级评议 / 2 学院审核 / 3 学院复审；困难认定须与当前阶段匹配；奖助学金申请为单级审核，固定传 1） */
     /** 业务字段：reviewLevel */
     @NotNull(message = "评审级别不能为空")
     @Min(value = 1, message = "评审级别只能为 1~3")

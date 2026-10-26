@@ -64,10 +64,14 @@ public enum AidApplicationStatus {
         return "未知";
     }
 
-    /** 转移表：三个待审状态"通过→下一级、不通过→未通过"；已通过/未通过是终态 */
+    /**
+     * 转移表：
+     *  - 兼容原三级评审：待评议/待学院审核/待学院复审均可逐级推进；
+     *  - 第 68 课起改为**单级审核**：任一待审状态可直接通过（→已通过）或驳回（→未通过）。
+     */
     private static final Map<AidApplicationStatus, Set<AidApplicationStatus>> ALLOWED = Map.of(
-            PENDING_CLASS, Set.of(PENDING_FIRST, REJECTED),
-            PENDING_FIRST, Set.of(PENDING_FINAL, REJECTED),
+            PENDING_CLASS, Set.of(PENDING_FIRST, APPROVED, REJECTED),
+            PENDING_FIRST, Set.of(PENDING_FINAL, APPROVED, REJECTED),
             PENDING_FINAL, Set.of(APPROVED, REJECTED),
             APPROVED, Set.of(),
             REJECTED, Set.of()

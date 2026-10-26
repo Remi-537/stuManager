@@ -93,7 +93,7 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'aid',
-    label: () => '资助管理',
+    label: (ctx) => (ctx.isStudent ? '我的奖助学金' : '奖助学金管理'),
     to: () => '/aid',
     icon: 'aid',
     perm: 'aid:fund:list',

@@ -455,7 +455,7 @@ CREATE TABLE IF NOT EXISTS disc_remove (
 CREATE TABLE IF NOT EXISTS aid_fund_item (
     id               BIGINT        NOT NULL AUTO_INCREMENT COMMENT '主键',
     item_name        VARCHAR(100)  NOT NULL                COMMENT '项目名称',
-    fund_type        VARCHAR(50)   NOT NULL                COMMENT '项目类型（字典 fund_type：grant/inspire/subsidy/reduction/loan）',
+    fund_type        VARCHAR(50)   NOT NULL                COMMENT '项目类型（字典 fund_type：grant_first一档助学金/grant_second二档助学金/inspire励志奖学金/provincial省政府奖学金/national国家奖学金/school校奖学金/self_reliance自强奖学金/veteran退伍助学金）',
     academic_year    VARCHAR(20)   NOT NULL                COMMENT '学年，如 2025-2026',
     quota            INT           NOT NULL DEFAULT 0      COMMENT '名额（人），0=不限',
     amount           DECIMAL(10,2) NOT NULL                COMMENT '人均金额（元）',
@@ -624,7 +624,7 @@ INSERT IGNORE INTO sys_dict_type (dict_code, dict_name, remark) VALUES
     ('gender',          '性别',         '通用性别字典'),
     ('user_status',     '用户状态',     '0正常 1停用'),
     ('leave_type',      '请假类型',     '学生请假业务'),
-    ('fund_type',       '资助项目类型', '资助工作模块'),
+    ('fund_type',       '奖助学金类型', '奖助学金管理模块'),
     ('difficulty_level','困难等级',     '困难认定结果等级');
 
 -- 字典数据
@@ -639,11 +639,14 @@ INSERT IGNORE INTO sys_dict_data (dict_code, dict_label, dict_value, sort) VALUE
     ('leave_type',      '病假',     'sick',     1),
     ('leave_type',      '事假',     'personal', 2),
     ('leave_type',      '公假',     'official', 3),
-    ('fund_type',       '助学金',     'grant',     1),
-    ('fund_type',       '励志奖学金', 'inspire',   2),
-    ('fund_type',       '困难补助',   'subsidy',   3),
-    ('fund_type',       '学费减免',   'reduction', 4),
-    ('fund_type',       '助学贷款',   'loan',      5),
+    ('fund_type',       '助学金（一档）', 'grant_first',   1),
+    ('fund_type',       '助学金（二档）', 'grant_second',  2),
+    ('fund_type',       '励志奖学金',     'inspire',       3),
+    ('fund_type',       '省政府奖学金',   'provincial',    4),
+    ('fund_type',       '国家奖学金',     'national',      5),
+    ('fund_type',       '校奖学金',       'school',        6),
+    ('fund_type',       '自强奖学金',     'self_reliance', 7),
+    ('fund_type',       '退伍助学金',     'veteran',       8),
     ('difficulty_level','特别困难',   'special',     1),
     ('difficulty_level','比较困难',   'comparative', 2),
     ('difficulty_level','一般困难',   'general',     3);
@@ -706,7 +709,7 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
     (43, 39, '解除审批', 'F', NULL,              'disc:remove:approve',   4),
     (44, 39, '解除申请', 'F', NULL,              'disc:remove:add',      5),
     (45, 39, '申诉处理', 'F', NULL,              'disc:appeal:handle',   6),
-    (46, 0,  '资助管理', 'C', '/aid',            'aid:fund:list',        4),
+    (46, 0,  '奖助学金管理', 'C', '/aid',            'aid:fund:list',        4),
     (47, 46, '项目新增', 'F', NULL,              'aid:fund:add',          1),
     (48, 46, '项目编辑', 'F', NULL,              'aid:fund:update',       2),
     (49, 46, '项目删除', 'F', NULL,              'aid:fund:delete',       3),
@@ -715,7 +718,7 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
     (52, 46, '认定列表', 'F', NULL,              'aid:difficulty:list',   6),
     (53, 46, '资助申请', 'F', NULL,              'aid:apply:apply',       7),
     (54, 46, '申请列表', 'F', NULL,              'aid:apply:list',        8),
-    (55, 46, '资助评审', 'F', NULL,              'aid:review:add',        9),
+    (55, 46, '奖助学金审核', 'F', NULL,              'aid:review:add',        9),
     (56, 0,  '党团管理', 'C', '/party',          'party:profile:list',   5),
     (57, 56, '档案管理', 'F', NULL,              'party:profile:add',     1),
     (58, 56, '流程推进', 'F', NULL,              'party:process:advance', 2);

@@ -61,8 +61,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * ② 角色闸：项目 CRUD 仅 dean（admin 不参与业务，secretary 也不行）；
  * ③ 困难认定：学生申请 → 班级评议 → 学院审核（通过回填等级，缺等级 400）；
  * ④ 资格五道校验：项目报名中 / 窗口期 / 困难等级 / 同项目去重 /（快照断言）；
- * ⑤ 三级评审 + 名额校验：通过数 ≥ 名额时第三级拦截"名额已满"；
- * ⑥ 数据范围（第 22 课新语义）：dean/书记本院、辅导员本班、学生本人；
+ * ⑤ 单级审核 + 名额校验（第 68 课）：拥有 aid:review:add 的教师一次审定即到终态；
+ *    通过数 ≥ 名额时拦截"名额已满"；
+ * ⑥ 数据范围（第 22 课新语义）：dean/书记本院、辅导员本班、自定义审核老师本院、学生本人；
  *    dean 功能上兜底放行（任何级别都能评），但数据同样以本院为界。
  */
 @SpringBootTest
@@ -181,7 +182,7 @@ class AidServiceTest {
     private AidFundItemCreate fundItemDto(String name, int quota, String difficultyLevel, BigDecimal amount) {
         AidFundItemCreate d = new AidFundItemCreate();
         d.setItemName(name);
-        d.setFundType("grant");
+        d.setFundType("grant_first");
         d.setAcademicYear("2025-2026");
         d.setQuota(quota);
         d.setAmount(amount);
@@ -234,14 +235,14 @@ class AidServiceTest {
     }
 
     @Test
-    @DisplayName("项目-学生/学生管理员创建403；截止早于开始400")
+    @DisplayName("项目-无权限账号创建403；截止早于开始400")
     void createFundItem_byNonDeanOrBadDate_shouldThrow() {
-        // 第 29 课整改后书记/辅导员可建项目；学生/学生管理员仍无权限（requireAnyRole 只放行 dean/书记/辅导员）
+        // 第 68 课起项目创建改为权限闸：学生管理员没有 aid:fund:add → 403
         Long stuadminId = createAccount("student_admin", 1, 1L);
         StpUtil.login(stuadminId);
         BusinessException ex1 = assertThrows(BusinessException.class,
                 () -> aidService.createFundItem(fundItemDto("学生管理员建项目", 1, null, new BigDecimal("100"))));
-        assertThat(ex1.getMessage()).contains("仅院长/书记/辅导员");
+        assertThat(ex1.getMessage()).contains("无创建奖助学金项目权限");
 
         // dean 建，但日期先后不合法 → 400
         loginDean();
@@ -499,11 +500,11 @@ class AidServiceTest {
         assertThat(notStarted.getMessage()).contains("尚未开始");
     }
 
-    // ===== 四、三级评审 + 名额校验 =====
+    // ===== 四、单级审核 + 名额校验（第 68 课） =====
 
     @Test
-    @DisplayName("评审-三级推进到已通过；名额满时第三级拦截")
-    void reviewAid_threeLevels_andQuotaExceeded() {
+    @DisplayName("评审-单级审核到已通过；名额满时拦截")
+    void reviewAid_singleLevel_andQuotaExceeded() {
         // H-02：审批要求项目已进入"评审中"。取截止日=今天：当天学生仍可申请，
         // 申请完成后 startReview 即可推到评审中（走真实流转，不直改状态）。
         AidFundItemCreate fundDto = fundItemDto("名额1个", 1, null, new BigDecimal("500"));
@@ -511,9 +512,9 @@ class AidServiceTest {
         Long itemId = aidService.createFundItem(fundDto);
         aidService.publishFundItem(itemId);
 
+        // 辅导员拥有 aid:review:add（菜单 55），单级审核即可审定
         Long counselorId = createAccount("counselor", 1, null);
         setCounselorOfClass1(counselorId);
-        Long secretaryId = createAccount("secretary", 1, 1L);
 
         StudentPair a = createStudent(1L);
         AidApplicationCreate appA = new AidApplicationCreate();
@@ -530,30 +531,20 @@ class AidServiceTest {
         loginDean();
         aidService.startReview(itemId);
 
-        // 三级逐级推进 A：辅导员 → 书记 → 院长（数据范围都在本院/本班）
+        // 单级审核：辅导员一次通过 → 已通过（不再经过学院审核/复审）
         StpUtil.login(counselorId);
         aidService.review(reviewDto("aid", appIdA, 1, 1, null));
-        StpUtil.login(secretaryId);
-        aidService.review(reviewDto("aid", appIdA, 2, 1, null));
-        loginDean();
-        aidService.review(reviewDto("aid", appIdA, 3, 1, null));
         assertThat(aidApplicationMapper.findById(appIdA).getStatus())
                 .isEqualTo(AidApplicationStatus.APPROVED.getCode());
-        // 留痕：A 的三级评审时间线
-        assertThat(aidReviewMapper.findByBiz("aid", appIdA)).hasSize(3);
+        // 留痕只增：单级审核一行
+        assertThat(aidReviewMapper.findByBiz("aid", appIdA)).hasSize(1);
 
-        // B 走到第三级时名额已满（quota=1，A 已占）→ 400
-        StpUtil.login(counselorId);
-        aidService.review(reviewDto("aid", appIdB, 1, 1, null));
-        StpUtil.login(secretaryId);
-        aidService.review(reviewDto("aid", appIdB, 2, 1, null));
-        loginDean();
+        // B 审核通过时名额已满（quota=1，A 已占）→ 400，状态不变
         BusinessException quota = assertThrows(BusinessException.class,
-                () -> aidService.review(reviewDto("aid", appIdB, 3, 1, null)));
+                () -> aidService.review(reviewDto("aid", appIdB, 1, 1, null)));
         assertThat(quota.getMessage()).contains("名额已满");
-        // B 仍停在学院复审前
         assertThat(aidApplicationMapper.findById(appIdB).getStatus())
-                .isEqualTo(AidApplicationStatus.PENDING_FINAL.getCode());
+                .isEqualTo(AidApplicationStatus.PENDING_CLASS.getCode());
     }
 
     // ===== 五、数据范围（第 22 课新语义） =====
