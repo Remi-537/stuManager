@@ -7,6 +7,7 @@ import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.system.dto.SysUserLogin;
 import com.kk.stumanager.modules.system.dto.SysUserRegister;
+import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.LoginSecurityService;
 import com.kk.stumanager.modules.system.service.SysMenuService;
@@ -62,7 +63,7 @@ public class AuthController {
         }
         FileUploadVO upload = fileService.upload(file);
         Long userId = StpUtil.getLoginIdAsLong();
-        com.kk.stumanager.modules.system.dto.SysUserUpdate update = new com.kk.stumanager.modules.system.dto.SysUserUpdate();
+        SysUserUpdate update = new SysUserUpdate();
         update.setAvatarUrl(upload.getUrl());
         sysUserService.update(userId, update);
         SysUser user = sysUserService.getCurrentUser();
