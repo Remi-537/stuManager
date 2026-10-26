@@ -6,7 +6,6 @@
  * 班级/学院排名与五维 PU 构成；“全部学年”按学年分列展示，不跨年求和。
  */
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -15,7 +14,6 @@ import AppErrorState from '@/components/AppErrorState.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { currentAcademicYear } from '@/utils/academicYear'
-import { useUserStore } from '@/stores/user'
 import {
   fetchMyHistory,
   fetchMyScore,
@@ -24,9 +22,6 @@ import {
 } from '@/api/endpoints/assess'
 
 const loading = ref(false)
-const router = useRouter()
-const userStore = useUserStore()
-const canAward = computed(() => userStore.hasPerm('award:my:list'))
 const error = ref<Error | null>(null)
 const score = ref<AssessScore | null>(null)
 const history = ref<AssessScore[]>([])
@@ -102,9 +97,6 @@ onMounted(() => {
       description="综合素质测评按已到账 PU 与官方五维口径实时计算，无需自评打分。"
     >
       <template #actions>
-        <AppButton v-if="canAward" variant="secondary" @click="router.push('/my-award')">
-          评奖评优
-        </AppButton>
         <label class="year-select">
           <span class="visually-hidden">学年</span>
           <select v-model="selectedYear" @change="changeYear">

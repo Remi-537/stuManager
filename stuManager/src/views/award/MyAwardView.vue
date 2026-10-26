@@ -2,10 +2,9 @@
 /**
  * 我的评奖（学生端 /my-award）。
  *
- * 入口只在「我的综测」页头；本页提供可申报奖项（资格自检）、报名与我的申请进度。
+ * 入口在侧边栏「我的评奖」；本页提供可申报奖项（资格自检）、报名与我的申请进度。
  */
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -28,7 +27,6 @@ import { formatDateTime, toCount } from '@/utils/format'
 
 type TabKey = 'eligible' | 'mine'
 
-const router = useRouter()
 const toast = useToast()
 
 const tab = ref<TabKey>('eligible')
@@ -145,8 +143,6 @@ function onPageSize(next: number): void {
   void loadApplications()
 }
 
-const backLabel = computed(() => '返回我的综测')
-
 onMounted(loadEligible)
 </script>
 
@@ -154,12 +150,8 @@ onMounted(loadEligible)
   <div class="crud-page">
     <AppPageHeader
       title="我的评奖"
-      description="查看可申报奖项、资格自检与申请进度；入口在我的综测页头。"
-    >
-      <template #actions>
-        <AppButton variant="ghost" @click="router.push('/my-assess')">{{ backLabel }}</AppButton>
-      </template>
-    </AppPageHeader>
+      description="查看可申报奖项、资格自检与申请进度。"
+    />
 
     <nav class="award-tabs" aria-label="我的评奖视图">
       <button

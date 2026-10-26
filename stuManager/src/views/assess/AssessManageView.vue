@@ -3,10 +3,9 @@
  * 综合素质测评（教师端成绩查询）。
  *
  * 不依赖测评方案/结果快照：后端按所选学年已到账 PU 与官方五维口径实时计算，
- * 支持按姓名/学号、学院、班级、学年（全部/单学年）筛选；点击"查看 PU 构成"可下钻。
+ * 支持按姓名/学号、学院、班级、学年（全部/单学年）筛选；点击“查看明细”可下钻五维与 PU 构成。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -17,7 +16,6 @@ import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
-import { useUserStore } from '@/stores/user'
 import {
   fetchScorePage,
   type AssessScore,
@@ -32,9 +30,6 @@ import {
 } from '@/api/endpoints/edu'
 
 const keyword = ref('')
-const router = useRouter()
-const userStore = useUserStore()
-const canAward = computed(() => userStore.hasPerm('award:item:list'))
 const collegeId = ref('')
 const classId = ref('')
 const academicYearFilter = ref(currentAcademicYear())
@@ -155,8 +150,19 @@ function refresh(): void {
 }
 
 // ---------------------------------------------------------------------------
-// PU 构成详情
+// 学年汇总 / 综测明细
 // ---------------------------------------------------------------------------
+const yearSummaryDialog = ref<HTMLDialogElement | null>(null)
+const yearSummaries = computed(() => pageData.value?.yearSummaries ?? [])
+
+function openYearSummary(): void {
+  yearSummaryDialog.value?.showModal()
+}
+
+function closeYearSummary(): void {
+  yearSummaryDialog.value?.close()
+}
+
 const detailDialog = ref<HTMLDialogElement | null>(null)
 const detail = ref<AssessScore | null>(null)
 const detailDimensions = computed(() => detail.value?.dimensions ?? [])
@@ -183,9 +189,6 @@ onMounted(() => {
       description="按所选学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级、学年与姓名/学号查询。"
     >
       <template #actions>
-        <AppButton v-if="canAward" variant="secondary" @click="router.push('/award')">
-          评奖评优
-        </AppButton>
         <AppButton variant="ghost" icon="refresh" :loading="loading" @click="refresh">
           刷新
         </AppButton>
@@ -240,48 +243,12 @@ onMounted(() => {
       </p>
     </div>
 
-    <div class="stat-grid">
-      <div class="stat-card">
-        <span>参评人数</span>
-        <strong>{{ total }}</strong>
-      </div>
-      <div class="stat-card">
-        <span>平均分</span>
-        <strong>{{ scoreText(pageData?.averageScore) }}</strong>
-      </div>
-      <div class="stat-card">
-        <span>最高分</span>
-        <strong>{{ scoreText(pageData?.maxScore) }}</strong>
-      </div>
-      <div class="stat-card">
-        <span>最低分</span>
-        <strong>{{ scoreText(pageData?.minScore) }}</strong>
-      </div>
-      <div class="stat-card">
-        <span>统计学年</span>
-        <strong>{{ academicYear }}</strong>
-      </div>
-    </div>
-
-    <AppCard v-if="pageData?.yearSummaries?.length" class="section" compact>
-      <template #title>分学年汇总</template>
-      <template #description>“全部学年”按学年分列统计，不跨年求和；切换学年可查看该年明细。</template>
-      <div class="year-summary-grid">
-        <div v-for="item in pageData.yearSummaries" :key="item.academicYear" class="year-summary">
-          <strong>{{ item.academicYear }}</strong>
-          <dl>
-            <div><dt>参评</dt><dd>{{ item.studentCount }} 人</dd></div>
-            <div><dt>平均</dt><dd>{{ scoreText(item.averageScore) }}</dd></div>
-            <div><dt>最高</dt><dd>{{ scoreText(item.maxScore) }}</dd></div>
-            <div><dt>最低</dt><dd>{{ scoreText(item.minScore) }}</dd></div>
-          </dl>
-        </div>
-      </div>
-    </AppCard>
-
     <AppCard class="section" divided>
       <template #title>学生成绩</template>
       <template #description>排名按班级与学院全量参评学生计算，不受当前筛选影响。</template>
+      <template #actions>
+        <AppButton size="s" variant="ghost" @click="openYearSummary">学年汇总</AppButton>
+      </template>
 
       <div v-if="loading" class="skeleton-list" aria-busy="true" aria-label="正在加载成绩">
         <AppSkeleton v-for="index in 6" :key="index" height="2.25rem" />
@@ -311,10 +278,8 @@ onMounted(() => {
                 <th>学生</th>
                 <th>学院</th>
                 <th>班级</th>
-                <th>总分</th>
-                <th>PU 积分</th>
-                <th>班排</th>
-                <th>院排</th>
+                <th>综测总分</th>
+                <th>班级排名</th>
                 <th class="col-action">详细</th>
               </tr>
             </thead>
@@ -328,12 +293,10 @@ onMounted(() => {
                 <td>{{ row.collegeName ?? '—' }}</td>
                 <td>{{ row.className ?? '—' }}</td>
                 <td><strong class="score">{{ scoreText(row.totalScore) }}</strong></td>
-                <td>{{ scoreText(row.puTotal) }}</td>
                 <td>{{ rankText(row.classRank) }}</td>
-                <td>{{ rankText(row.collegeRank) }}</td>
                 <td class="col-action">
                   <AppButton size="s" variant="ghost" @click="openDetail(row)">
-                    查看 PU 构成
+                    查看明细
                   </AppButton>
                 </td>
               </tr>
@@ -352,11 +315,66 @@ onMounted(() => {
       </template>
     </AppCard>
 
+    <dialog ref="yearSummaryDialog" class="assess-dialog" @cancel.prevent="closeYearSummary">
+      <div class="dialog-shell">
+        <header class="dialog-header">
+          <div>
+            <h2>学年汇总</h2>
+            <p class="dialog-meta">{{ academicYear }} · 按当前筛选范围统计</p>
+          </div>
+          <AppButton variant="ghost" size="s" @click="closeYearSummary">关闭</AppButton>
+        </header>
+
+        <div class="dialog-body">
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span>参评人数</span>
+              <strong>{{ total }}</strong>
+            </div>
+            <div class="stat-card">
+              <span>平均分</span>
+              <strong>{{ scoreText(pageData?.averageScore) }}</strong>
+            </div>
+            <div class="stat-card">
+              <span>最高分</span>
+              <strong>{{ scoreText(pageData?.maxScore) }}</strong>
+            </div>
+            <div class="stat-card">
+              <span>最低分</span>
+              <strong>{{ scoreText(pageData?.minScore) }}</strong>
+            </div>
+            <div class="stat-card">
+              <span>统计学年</span>
+              <strong>{{ academicYear }}</strong>
+            </div>
+          </div>
+
+          <div v-if="yearSummaries.length" class="year-summary-grid section">
+            <div v-for="item in yearSummaries" :key="item.academicYear" class="year-summary">
+              <strong>{{ item.academicYear }}</strong>
+              <dl>
+                <div><dt>参评</dt><dd>{{ item.studentCount }} 人</dd></div>
+                <div><dt>平均</dt><dd>{{ scoreText(item.averageScore) }}</dd></div>
+                <div><dt>最高</dt><dd>{{ scoreText(item.maxScore) }}</dd></div>
+                <div><dt>最低</dt><dd>{{ scoreText(item.minScore) }}</dd></div>
+              </dl>
+            </div>
+          </div>
+          <p v-else class="year-summary-empty">所选学年暂无汇总数据。</p>
+        </div>
+
+        <footer class="dialog-footer">
+          <p class="dialog-note">“全部学年”按学年分列统计，不跨年求和；切换学年可查看该年明细。</p>
+          <AppButton @click="closeYearSummary">关闭</AppButton>
+        </footer>
+      </div>
+    </dialog>
+
     <dialog ref="detailDialog" class="assess-dialog" @cancel.prevent="closeDetail">
       <div v-if="detail" class="dialog-shell">
         <header class="dialog-header">
           <div>
-            <h2>{{ detail.studentName ?? '—' }} 的综测构成</h2>
+            <h2>{{ detail.studentName ?? '—' }} 的综测明细</h2>
             <p class="dialog-meta">
               {{ detail.studentNo ?? '—' }} · {{ detail.collegeName ?? '—' }} ·
               {{ detail.className ?? '—' }} · {{ detail.academicYear }}
@@ -523,6 +541,12 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: var(--space-3);
+}
+
+.year-summary-empty {
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
 }
 
 .year-summary {

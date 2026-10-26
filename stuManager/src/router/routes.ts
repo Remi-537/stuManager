@@ -71,6 +71,8 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'party-member' ||
       item.key === 'my-party' ||
       item.key === 'assess' ||
+      item.key === 'award' ||
+      item.key === 'my-award' ||
       item.key === 'sys-college' ||
       item.key === 'sys-major' ||
       item.key === 'sys-class' ||
@@ -161,7 +163,7 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 评奖评优：入口只在综测页头，不占侧边栏
+        // 评奖评优：侧边栏「评奖评优」（教师）
         path: 'award',
         name: 'award',
         component: () => import('@/views/award/AwardManageView.vue'),
@@ -171,13 +173,12 @@ export const routes: RouteRecordRaw[] = [
           module: 'M8',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
-            { label: '综合素质测评', to: '/assess' },
             { label: '评奖评优' },
           ],
         },
       },
       {
-        // 学生端：我的评奖（入口在我的综测页头）
+        // 学生端：我的评奖（侧边栏「我的评奖」）
         path: 'my-award',
         name: 'my-award',
         component: () => import('@/views/award/MyAwardView.vue'),
@@ -187,7 +188,6 @@ export const routes: RouteRecordRaw[] = [
           module: 'M8',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
-            { label: '我的综测', to: '/my-assess' },
             { label: '我的评奖' },
           ],
         },
