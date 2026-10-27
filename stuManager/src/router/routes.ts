@@ -68,6 +68,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'leave-approve' ||
       item.key === 'disc' ||
       item.key === 'aid' ||
+      item.key === 'crisis' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
       item.key === 'my-party' ||
@@ -161,6 +162,19 @@ export const routes: RouteRecordRaw[] = [
           module: 'M5',
           navKey: 'disc',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '违纪管理' }],
+        },
+      },
+      {
+        // 危机处理：突发事件上报 / 处置时间线 / 标记已处置 / 总结复盘 / 统计
+        path: 'crisis',
+        name: 'crisis',
+        component: () => import('@/views/crisis/CrisisManageView.vue'),
+        meta: {
+          title: '危机处理',
+          perm: 'crisis:incident:list',
+          module: 'M12',
+          navKey: 'crisis',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '危机处理' }],
         },
       },
       {
