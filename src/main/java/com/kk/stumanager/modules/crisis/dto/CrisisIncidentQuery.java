@@ -18,7 +18,7 @@ import java.util.List;
 @Data
 public class CrisisIncidentQuery {
 
-    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他；null=全部 */
+    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5其他；null=全部 */
     /** 业务字段：incidentType */
     private Integer incidentType;
 

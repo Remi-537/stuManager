@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -142,6 +143,12 @@ public class CrisisServiceImpl implements CrisisService {
         // ── ③ 处置时间线（按时间正序）+ 总结复盘（未复盘为 null）────
         vo.setActions(crisisActionMapper.findByIncidentId(id));
         vo.setSummary(crisisSummaryMapper.findByIncidentId(id));
+
+        // ── ④ 涉及学生（姓名/学号/班级/学院，不暴露内部 ID）──────────
+        List<Long> involveIds = parseStudentIds(incident.getInvolveStudentIds());
+        vo.setInvolveStudents(involveIds.isEmpty()
+                ? List.of()
+                : crisisIncidentMapper.findInvolvedStudents(involveIds));
         return vo;
     }
 
@@ -156,26 +163,41 @@ public class CrisisServiceImpl implements CrisisService {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor"), "事件上报由辅导员操作");
 
-        // ── ② 主责学生（可空）：有学生则取档案并复核范围 ─────────────
+        // ── ② 涉及学生（必填）：逐个复核范围，并由学生绑定事件所属学院 ──
+        // 产品口径：不再单独选择「主责学生」，事件归属学院完全由涉及学生决定。
+        List<Long> involveStudentIds = parseStudentIds(dto.getInvolveStudentIds());
+        if (involveStudentIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请至少选择一名涉及学生");
+        }
         CrisisIncident incident = new CrisisIncident();
-        if (dto.getStudentId() != null) {
-            StuStudent student = stuStudentService.findByIdAny(dto.getStudentId());
+        Long boundClassId = null;
+        Long boundCollegeId = null;
+        for (Long studentId : involveStudentIds) {
+            StuStudent student = stuStudentService.findByIdAny(studentId);
             if (student == null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + dto.getStudentId());
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "涉及学生不存在，请重新选择");
             }
             // 写路径范围复核：辅导员只能报本班学生；dean 本院
             assertStudentInScope(userId, student.getUserId(), student.getClassId());
-            incident.setStudentId(dto.getStudentId());
-            incident.setClassId(student.getClassId());
-            if (student.getClassId() != null) {
-                EduClassVO clazz = eduClassService.findById(student.getClassId());
-                incident.setCollegeId(clazz != null ? clazz.getCollegeId() : null);
+            if (student.getClassId() == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "涉及学生未分班，无法绑定学院");
             }
-        } else {
-            // 无主责学生（如公共卫生/自然灾害）：学院范围取上报人归属
-            SysUser me = sysUserService.findById(userId);
-            incident.setCollegeId(me != null ? me.getCollegeId() : null);
+            EduClassVO clazz = eduClassService.findById(student.getClassId());
+            Long collegeId = clazz != null ? clazz.getCollegeId() : null;
+            if (collegeId == null) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "涉及学生未归属学院，无法绑定");
+            }
+            if (boundCollegeId == null) {
+                boundCollegeId = collegeId;
+                boundClassId = student.getClassId();
+            } else if (!boundCollegeId.equals(collegeId)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "涉及学生必须属于同一学院");
+            }
         }
+        incident.setClassId(boundClassId);
+        incident.setCollegeId(boundCollegeId);
+        String involveIdsText = involveStudentIds.stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
 
         // ── ③ 事件编号前缀：CJ + 日期 + 3 位流水（业务编号与主键分离）──
         String prefix = "CJ" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
@@ -187,7 +209,7 @@ public class CrisisServiceImpl implements CrisisService {
         incident.setOccurTime(dto.getOccurTime());
         incident.setLocation(dto.getLocation());
         incident.setDescription(dto.getDescription());
-        incident.setInvolveStudentIds(dto.getInvolveStudentIds());
+        incident.setInvolveStudentIds(involveIdsText);
         incident.setReporterId(userId);
         incident.setReportTime(LocalDateTime.now());
         incident.setCreateTime(LocalDateTime.now());
@@ -412,6 +434,24 @@ public class CrisisServiceImpl implements CrisisService {
     // ============================================================
     // 私有助手（第七轮出现的同构零件）
     // ============================================================
+
+    /** 逗号分隔的学生档案 ID → 去重后的 ID 列表；格式不合法直接 400 */
+    private List<Long> parseStudentIds(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<Long> ids = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String value = part.trim();
+            if (value.isEmpty()) continue;
+            try {
+                ids.add(Long.valueOf(value));
+            } catch (NumberFormatException e) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "涉及学生格式不正确，请重新选择");
+            }
+        }
+        return ids.stream().distinct().toList();
+    }
 
     /** 多角色闸：admin/dean 恒放行；命中任一角色即放行 */
     private void requireAnyRole(Long userId, List<String> roleCodes, String message) {

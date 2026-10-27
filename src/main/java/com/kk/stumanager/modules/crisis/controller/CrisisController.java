@@ -54,7 +54,7 @@ public class CrisisController {
      * 数据范围：院长/书记本院、辅导员本班。
      *
      * @param query 查询条件（URL 查询串，全部可空）：incidentType 事件类型 1人身安全 2心理危机 3舆情
-     *              4公共卫生 5自然灾害 6其他、incidentLevel 事件等级 1一般 2较大 3重大 4特别重大、
+     *              4公共卫生 5其他、incidentLevel 事件等级 1一般 2较大 3重大 4特别重大、
      *              status 状态 0待处置 1处置中 2已处置 3已复盘、keyword 标题/编号/学生姓名模糊、
      *              dateFrom 发生时间起（含，yyyy-MM-dd）、dateTo 发生时间止（含，yyyy-MM-dd）、
      *              filterCollegeId 学院筛选、filterClassId 班级筛选、
@@ -115,10 +115,10 @@ public class CrisisController {
      * 上报即存：自动生成事件编号；等级 ≥ 重大时即时通知书记/管理员。
      *
      * @param dto 上报入参（JSON 请求体，必填）：incidentType 事件类型 1人身安全 2心理危机 3舆情
-     *            4公共卫生 5自然灾害 6其他（必填）、incidentLevel 事件等级 1一般 2较大 3重大 4特别重大（必填）、
+     *            4公共卫生 5其他（必填）、incidentLevel 事件等级 1一般 2较大 3重大 4特别重大（必填）、
      *            title 事件标题（必填，≤100 字）、occurTime 发生时间（必填，yyyy-MM-dd HH:mm:ss）、
      *            location 发生地点（可空，≤200 字）、description 事件描述（必填，≤2000 字）、
-     *            studentId 主责学生档案ID（可空）、involveStudentIds 涉及学生ID列表（可空，英文逗号分隔，≤500 字）
+     *            involveStudentIds 涉及学生档案ID列表（必填，英文逗号分隔，≤500 字；用于绑定所属学院）
      * @return 统一返回体，data 为新事件 ID（Long）；状态固定写入「待处置」
      */
     @SaCheckPermission("crisis:incident:add")

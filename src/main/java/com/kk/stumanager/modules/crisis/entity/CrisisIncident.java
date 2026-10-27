@@ -26,7 +26,7 @@ public class CrisisIncident {
     /** 事件编号（CJ+日期+流水，唯一，对外展示） */
     private String incidentNo;
 
-    /** 类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+    /** 类型：1人身安全 2心理危机 3舆情 4公共卫生 5其他 */
     private Integer incidentType;
 
     /** 等级：1一般 2较大 3重大 4特别重大 */

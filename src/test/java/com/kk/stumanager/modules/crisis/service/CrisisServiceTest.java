@@ -162,7 +162,7 @@ class CrisisServiceTest {
         d.setOccurTime(LocalDateTime.now().minusHours(2));
         d.setLocation("测试地点");
         d.setDescription("测试事件描述");
-        d.setStudentId(studentId);
+        d.setInvolveStudentIds(studentId == null ? null : String.valueOf(studentId));
         return d;
     }
 
@@ -200,6 +200,27 @@ class CrisisServiceTest {
         assertThat(detail.getSummary()).isNull();                          // 种子事件未复盘
     }
 
+    @Test
+    @DisplayName("涉及学生-详情返回姓名/班级/学号；未选学生上报 400")
+    void incidentDetail_shouldReturnInvolvedStudents_andRejectEmpty() {
+        Long counselorId = createAccount("counselor", 1, 1L);
+        assignCounselorClass(counselorId, 1L);
+        Long studentId = createStudent(1L);
+        StpUtil.login(counselorId);
+
+        Long id = crisisService.incidentReport(reportDto("UT涉及学生" + uniqueNo(), 1, studentId));
+        CrisisIncidentDetailVO detail = crisisService.incidentDetail(id);
+        assertThat(detail.getInvolveStudents()).hasSize(1);
+        assertThat(detail.getInvolveStudents().get(0).getName()).isNotBlank();
+        assertThat(detail.getInvolveStudents().get(0).getStudentNo()).isNotBlank();
+        assertThat(detail.getInvolveStudents().get(0).getClassName()).isNotBlank();
+
+        // 未选择任何涉及学生 → 400（学院无法绑定）
+        BusinessException empty = assertThrows(BusinessException.class,
+                () -> crisisService.incidentReport(reportDto("UT无学生" + uniqueNo(), 1, null)));
+        assertThat(empty.getMessage()).contains("至少选择一名涉及学生");
+    }
+
     // ===== 二、★上报即存 + 分级即时通知 =====
 
     @Test
@@ -207,9 +228,10 @@ class CrisisServiceTest {
     void incidentReport_shouldSaveImmediatelyWithGeneratedNo() {
         Long counselorId = createAccount("counselor", 1, 1L);
         assignCounselorClass(counselorId, 1L);
+        Long studentId = createStudent(1L);
         StpUtil.login(counselorId);
 
-        Long id = crisisService.incidentReport(reportDto("UT上报即存" + uniqueNo(), 1, null));
+        Long id = crisisService.incidentReport(reportDto("UT上报即存" + uniqueNo(), 1, studentId));
 
         var saved = crisisIncidentMapper.findById(id);
         assertThat(saved.getStatus()).isEqualTo(CrisisStatus.PENDING.getCode());
@@ -217,6 +239,10 @@ class CrisisServiceTest {
         assertThat(saved.getIncidentNo()).hasSize(13);          // CJ + 8 位日期 + 3 位流水
         assertThat(saved.getReporterId()).isEqualTo(counselorId);
         assertThat(saved.getReportTime()).isNotNull();
+        // 第 71 课：事件所属学院由涉及学生绑定，不再依赖主责学生
+        assertThat(saved.getCollegeId()).isEqualTo(1L);
+        assertThat(saved.getClassId()).isEqualTo(1L);
+        assertThat(saved.getInvolveStudentIds()).isEqualTo(String.valueOf(studentId));
     }
 
     @Test
@@ -224,18 +250,19 @@ class CrisisServiceTest {
     void incidentReport_shouldNotifyOnlyForMajorLevel() {
         Long counselorId = createAccount("counselor", 1, 1L);
         assignCounselorClass(counselorId, 1L);
+        Long studentId = createStudent(1L);
 
         // 一般事件：不通知
         StpUtil.login(counselorId);
         String generalTitle = "UT一般事件" + uniqueNo();
-        crisisService.incidentReport(reportDto(generalTitle, 1, null));
+        crisisService.incidentReport(reportDto(generalTitle, 1, studentId));
         loginAdmin();
         assertThat(messagesOfAdmin()).noneMatch(m -> m.getContent() != null && m.getContent().contains(generalTitle));
 
         // 重大事件：通知管理员
         StpUtil.login(counselorId);
         String majorTitle = "UT重大事件" + uniqueNo();
-        crisisService.incidentReport(reportDto(majorTitle, CrisisLevel.MAJOR.getCode(), null));
+        crisisService.incidentReport(reportDto(majorTitle, CrisisLevel.MAJOR.getCode(), studentId));
         loginAdmin();
         assertThat(messagesOfAdmin()).anyMatch(m -> m.getContent() != null && m.getContent().contains(majorTitle));
     }

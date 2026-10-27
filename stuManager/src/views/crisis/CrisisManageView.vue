@@ -55,8 +55,7 @@ const TYPE_OPTIONS = [
   { value: 2, label: '心理危机' },
   { value: 3, label: '舆情' },
   { value: 4, label: '公共卫生' },
-  { value: 5, label: '自然灾害' },
-  { value: 6, label: '其他' },
+  { value: 5, label: '其他' },
 ]
 const LEVEL_OPTIONS = [
   { value: 1, label: '一般' },
@@ -223,11 +222,10 @@ const reportForm = reactive({
   occurTime: '',
   location: '',
   description: '',
-  studentId: null as number | null,
-  involveStudentIds: '',
   keyword: '',
 })
-const studentOptions = ref<StudentVO[]>([])
+const studentResults = ref<StudentVO[]>([])
+const selectedStudents = ref<StudentVO[]>([])
 const studentLoading = ref(false)
 
 function nowLocalInput(): string {
@@ -248,10 +246,9 @@ function openReport(): void {
   reportForm.occurTime = nowLocalInput()
   reportForm.location = ''
   reportForm.description = ''
-  reportForm.studentId = null
-  reportForm.involveStudentIds = ''
   reportForm.keyword = ''
-  studentOptions.value = []
+  studentResults.value = []
+  selectedStudents.value = []
   reportError.value = ''
   reportDialog.value?.showModal()
 }
@@ -268,13 +265,37 @@ async function searchStudents(): Promise<void> {
       pageNum: 1,
       pageSize: 20,
     })
-    studentOptions.value = result.records ?? []
+    studentResults.value = result.records ?? []
   } catch {
-    studentOptions.value = []
+    studentResults.value = []
   } finally {
     studentLoading.value = false
   }
 }
+
+function isStudentSelected(id: number): boolean {
+  return selectedStudents.value.some((item) => item.id === id)
+}
+
+function addStudent(student: StudentVO): void {
+  if (isStudentSelected(student.id)) return
+  if (student.collegeId === null) {
+    toast.warning('该学生未归属学院，无法选择')
+    return
+  }
+  const firstCollegeId = selectedStudents.value[0]?.collegeId
+  if (firstCollegeId != null && student.collegeId !== firstCollegeId) {
+    toast.warning('涉及学生必须属于同一学院')
+    return
+  }
+  selectedStudents.value = [...selectedStudents.value, student]
+}
+
+function removeStudent(id: number): void {
+  selectedStudents.value = selectedStudents.value.filter((item) => item.id !== id)
+}
+
+const boundCollegeName = computed(() => selectedStudents.value[0]?.collegeName ?? '')
 
 async function submitReport(): Promise<void> {
   reportError.value = ''
@@ -290,6 +311,10 @@ async function submitReport(): Promise<void> {
     reportError.value = '请填写事件描述'
     return
   }
+  if (!selectedStudents.value.length) {
+    reportError.value = '请至少选择一名涉及学生'
+    return
+  }
   reportSaving.value = true
   try {
     await reportCrisisIncident({
@@ -299,8 +324,7 @@ async function submitReport(): Promise<void> {
       occurTime: toIso(reportForm.occurTime),
       location: reportForm.location.trim() || null,
       description: reportForm.description.trim(),
-      studentId: reportForm.studentId,
-      involveStudentIds: reportForm.involveStudentIds.trim() || null,
+      involveStudentIds: selectedStudents.value.map((item) => item.id).join(','),
     })
     toast.success('事件已上报，状态为待处置')
     closeReport()
@@ -575,7 +599,7 @@ onMounted(() => {
             <tr>
               <th>事件</th>
               <th>类型 / 等级</th>
-              <th>主责学生</th>
+              <th>涉及学生</th>
               <th>发生时间</th>
               <th>上报人</th>
               <th>处置</th>
@@ -594,8 +618,8 @@ onMounted(() => {
                 <small>{{ levelText(row) }}</small>
               </td>
               <td>
-                {{ row.studentName || '—' }}
-                <small>{{ row.className || row.collegeName || '—' }}</small>
+                <strong>{{ row.involveStudentNames || '—' }}</strong>
+                <small>{{ toCount(row.involveCount) }} 人 · {{ row.collegeName || '—' }}</small>
               </td>
               <td>{{ formatDateTime(row.occurTime) }}</td>
               <td>{{ row.reporterName || '—' }}</td>
@@ -707,16 +731,27 @@ onMounted(() => {
             </strong></p>
             <p><span>发生时间</span><strong>{{ formatDateTime(detail.occurTime) }}</strong></p>
             <p><span>发生地点</span><strong>{{ detail.location || '—' }}</strong></p>
-            <p><span>主责学生</span><strong>{{ detail.studentName || '—' }}</strong></p>
-            <p><span>班级</span><strong>{{ detail.className || '—' }}</strong></p>
+            <p><span>所属学院</span><strong>{{ detail.collegeName || '—' }}</strong></p>
+            <p><span>涉及学生</span><strong>{{ detail.involveStudents?.length ?? 0 }} 人</strong></p>
             <p><span>上报人</span><strong>{{ detail.reporterName || '—' }}</strong></p>
             <p><span>上报时间</span><strong>{{ formatDateTime(detail.reportTime) }}</strong></p>
-            <p v-if="detail.involveStudentIds"><span>涉及学生 ID</span><strong>{{ detail.involveStudentIds }}</strong></p>
           </div>
 
           <section class="crisis-section">
             <h3>事件描述</h3>
             <div class="crisis-text">{{ detail.description }}</div>
+          </section>
+
+          <section class="crisis-section">
+            <h3>涉及学生（{{ detail.involveStudents?.length ?? 0 }}）</h3>
+            <ul v-if="detail.involveStudents?.length" class="crisis-student-list">
+              <li v-for="student in detail.involveStudents" :key="student.studentNo">
+                <strong>{{ student.name }}</strong>
+                <span>{{ student.className || '—' }}</span>
+                <small>{{ student.studentNo }}</small>
+              </li>
+            </ul>
+            <p v-else class="crisis-muted">未登记涉及学生</p>
           </section>
 
           <section class="crisis-section">
@@ -820,22 +855,39 @@ onMounted(() => {
           </div>
 
           <div class="crisis-student-search">
-            <AppInput v-model="reportForm.keyword" label="主责学生（可选）" placeholder="姓名 / 学号"
+            <AppInput v-model="reportForm.keyword" label="涉及学生" placeholder="输入姓名 / 学号后搜索"
               @enter="searchStudents" />
             <AppButton :loading="studentLoading" @click="searchStudents">搜索</AppButton>
           </div>
-          <label class="crud-field">
-            <span>选择主责学生</span>
-            <select v-model.number="reportForm.studentId">
-              <option :value="null">无单一主责学生</option>
-              <option v-for="item in studentOptions" :key="item.id" :value="item.id">
-                {{ item.name }}（{{ item.className || '未分班' }}）
-              </option>
-            </select>
-          </label>
 
-          <AppInput v-model="reportForm.involveStudentIds" label="涉及学生档案 ID"
-            hint="多个用英文逗号分隔，可留空" :maxlength="500" />
+          <ul v-if="studentResults.length" class="crisis-student-picker">
+            <li v-for="item in studentResults" :key="item.id">
+              <span class="crisis-student-picker__name">{{ item.name }}</span>
+              <span class="crisis-student-picker__meta">
+                {{ item.className || '未分班' }} · {{ item.userNo || item.username || '—' }}
+              </span>
+              <AppButton
+                size="s"
+                :disabled="isStudentSelected(item.id)"
+                @click="addStudent(item)"
+              >
+                {{ isStudentSelected(item.id) ? '已添加' : '添加' }}
+              </AppButton>
+            </li>
+          </ul>
+
+          <div class="crud-field">
+            <span>已选涉及学生（{{ selectedStudents.length }}）<b aria-hidden="true">*</b></span>
+            <ul v-if="selectedStudents.length" class="crisis-selected">
+              <li v-for="item in selectedStudents" :key="item.id">
+                <strong>{{ item.name }}</strong>
+                <span>{{ item.className || '未分班' }} · {{ item.userNo || item.username || '—' }}</span>
+                <button type="button" class="crisis-selected__remove" @click="removeStudent(item.id)">移除</button>
+              </li>
+            </ul>
+            <p v-else class="crisis-muted">请先搜索并添加涉及学生</p>
+            <p v-if="boundCollegeName" class="crisis-hint">事件所属学院：{{ boundCollegeName }}</p>
+          </div>
 
           <label class="crud-field">
             <span>事件描述 <b aria-hidden="true">*</b></span>
@@ -1218,6 +1270,88 @@ onMounted(() => {
 
 .crisis-student-search :deep(.app-input) {
   flex: 1;
+}
+
+/* 搜索结果候选列表 */
+.crisis-student-picker,
+.crisis-selected {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 12rem;
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.crisis-student-picker li,
+.crisis-selected li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-s);
+}
+
+.crisis-student-picker__name,
+.crisis-selected strong {
+  flex: 0 0 auto;
+  font-weight: var(--font-weight-medium);
+}
+
+.crisis-student-picker__meta,
+.crisis-selected span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crisis-selected__remove {
+  flex: 0 0 auto;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-s);
+  color: var(--color-danger-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.crisis-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-brand);
+  font-size: var(--font-size-xs);
+}
+
+/* 详情中的涉及学生列表 */
+.crisis-student-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crisis-student-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-s);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.crisis-student-list small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
 }
 
 textarea {

@@ -26,11 +26,11 @@ public class CrisisIncidentVO {
     /** 业务字段：incidentNo */
     private String incidentNo;
 
-    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5其他 */
     /** 业务字段：incidentType */
     private Integer incidentType;
 
-    /** 类型文案：人身安全/心理危机/舆情/公共卫生/自然灾害/其他；未回填时为 null */
+    /** 类型文案：人身安全/心理危机/舆情/公共卫生/其他；未回填时为 null */
     /** 业务字段：incidentTypeText */
     private String incidentTypeText;
 
@@ -65,6 +65,12 @@ public class CrisisIncidentVO {
     /** 班级名称；联表带出，未关联时为 null */
     /** 班级名称 */
     private String className;
+
+    /** 涉及学生姓名（GROUP_CONCAT 带出，多个用「、」分隔；无涉及学生时为 null） */
+    private String involveStudentNames;
+
+    /** 涉及学生人数（按涉及学生 ID 列表计算） */
+    private Integer involveCount;
 
     /** 学院名称；联表带出，未关联时为 null */
     /** 学院名称 */

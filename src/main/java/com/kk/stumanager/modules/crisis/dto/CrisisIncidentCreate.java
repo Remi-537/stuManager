@@ -17,11 +17,11 @@ import java.time.LocalDateTime;
 @Data
 public class CrisisIncidentCreate {
 
-    /** 事件类型（必填）：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+    /** 事件类型（必填）：1人身安全 2心理危机 3舆情 4公共卫生 5其他 */
     /** 业务字段：incidentType */
     @NotNull(message = "事件类型不能为空")
     @Min(value = 1, message = "事件类型不合法")
-    @Max(value = 6, message = "事件类型不合法")   // 整改 M-13：枚举域 1~6，越界直接 400 而不是 of() 抛异常落 500
+    @Max(value = 5, message = "事件类型不合法")
     private Integer incidentType;
 
     /** 事件等级（必填）：1一般 2较大 3重大 4特别重大；等级 ≥3 时即时通知书记/管理员 */
@@ -53,12 +53,9 @@ public class CrisisIncidentCreate {
     @Size(max = 2000, message = "事件描述最长 2000 个字符")
     private String description;
 
-    /** 主责学生档案ID（可空；无单一主责学生的事件不传） */
-    /** 学生档案ID */
-    private Long studentId;
-
-    /** 涉及学生档案ID列表（可空；英文逗号分隔，最长 500 个字符） */
+    /** 涉及学生档案ID列表（必填，英文逗号分隔，最长 500 个字符；至少 1 人，用于绑定事件所属学院） */
     /** 业务字段：involveStudentIds */
+    @NotBlank(message = "请至少选择一名涉及学生")
     @Size(max = 500, message = "涉及学生列表最长 500 个字符")
     private String involveStudentIds;
 }

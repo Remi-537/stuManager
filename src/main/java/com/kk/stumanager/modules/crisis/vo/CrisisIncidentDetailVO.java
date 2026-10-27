@@ -26,11 +26,11 @@ public class CrisisIncidentDetailVO {
     /** 业务字段：incidentNo */
     private String incidentNo;
 
-    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+    /** 事件类型：1人身安全 2心理危机 3舆情 4公共卫生 5其他 */
     /** 业务字段：incidentType */
     private Integer incidentType;
 
-    /** 类型文案：人身安全/心理危机/舆情/公共卫生/自然灾害/其他；未回填时为 null */
+    /** 类型文案：人身安全/心理危机/舆情/公共卫生/其他；未回填时为 null */
     /** 业务字段：incidentTypeText */
     private String incidentTypeText;
 
@@ -74,9 +74,8 @@ public class CrisisIncidentDetailVO {
     /** 学院名称 */
     private String collegeName;
 
-    /** 涉及学生档案ID列表（英文逗号分隔，仅展示用）；可空 */
-    /** 业务字段：involveStudentIds */
-    private String involveStudentIds;
+    /** 涉及学生（姓名/学号/班级/学院，详情页展示；无涉及学生时为空数组） */
+    private List<CrisisInvolvedStudentVO> involveStudents;
 
     /** 上报人用户ID */
     /** 业务字段：reporterId */

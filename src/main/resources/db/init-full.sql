@@ -510,7 +510,7 @@ CREATE TABLE IF NOT EXISTS `crisis_action` (
 CREATE TABLE IF NOT EXISTS `crisis_incident` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `incident_no` varchar(32) NOT NULL COMMENT '事件编号（CJ+日期+流水，唯一）',
-  `incident_type` tinyint NOT NULL COMMENT '类型：1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他',
+  `incident_type` tinyint NOT NULL COMMENT '类型：1人身安全 2心理危机 3舆情 4公共卫生 5其他',
   `incident_level` tinyint NOT NULL COMMENT '等级：1一般 2较大 3重大 4特别重大（≥3 触发通知）',
   `title` varchar(100) NOT NULL COMMENT '事件标题',
   `occur_time` datetime NOT NULL COMMENT '发生时间',

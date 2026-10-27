@@ -27,6 +27,10 @@ export interface CrisisIncidentVO {
   studentId: number | null
   studentName: string | null
   className: string | null
+  /** 涉及学生姓名（多个用「、」分隔） */
+  involveStudentNames: string | null
+  /** 涉及学生人数 */
+  involveCount: number | null
   collegeName: string | null
   reporterId: number | null
   reporterName: string | null
@@ -65,10 +69,18 @@ export interface CrisisSummaryVO {
   createTime: string | null
 }
 
+/** 涉及学生（详情展示，只含姓名/学号/班级/学院）。 */
+export interface CrisisInvolvedStudentVO {
+  name: string
+  studentNo: string
+  className: string | null
+  collegeName: string | null
+}
+
 /** 危机事件详情（列表字段 + 描述全文 + 时间线 + 总结）。 */
 export interface CrisisIncidentDetailVO extends CrisisIncidentVO {
   description: string
-  involveStudentIds: string | null
+  involveStudents: CrisisInvolvedStudentVO[]
   actions: CrisisActionVO[]
   summary: CrisisSummaryVO | null
 }
@@ -113,8 +125,8 @@ export interface CrisisIncidentForm {
   occurTime: string
   location?: string | null
   description: string
-  studentId?: number | null
-  involveStudentIds?: string | null
+  /** 涉及学生档案 ID（逗号分隔，前端由姓名/班级/学号选择后生成） */
+  involveStudentIds: string
 }
 
 export interface CrisisActionForm {

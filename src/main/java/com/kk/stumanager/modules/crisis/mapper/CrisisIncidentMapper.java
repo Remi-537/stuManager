@@ -4,6 +4,7 @@ import com.kk.stumanager.modules.crisis.dto.CrisisIncidentQuery;
 import com.kk.stumanager.modules.crisis.entity.CrisisIncident;
 import com.kk.stumanager.modules.crisis.vo.CrisisIncidentDetailVO;
 import com.kk.stumanager.modules.crisis.vo.CrisisIncidentVO;
+import com.kk.stumanager.modules.crisis.vo.CrisisInvolvedStudentVO;
 import com.kk.stumanager.modules.crisis.vo.CrisisStatsItemVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -45,6 +46,9 @@ public interface CrisisIncidentMapper {
 
     /** 今天已生成的事件编号数量（编号流水用：CJ+日期+3 位序号） */
     long countByNoPrefix(@Param("prefix") String prefix);
+
+    /** 涉及学生（详情展示：姓名/学号/班级/学院，不含内部 ID） */
+    List<CrisisInvolvedStudentVO> findInvolvedStudents(@Param("ids") List<Long> ids);
 
     /** 统计：按类型分组 */
     List<CrisisStatsItemVO> countGroupByType(CrisisIncidentQuery query);
