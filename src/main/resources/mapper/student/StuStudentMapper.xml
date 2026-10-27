@@ -98,12 +98,22 @@
         SELECT * FROM stu_student WHERE user_id = #{userId} AND deleted = 0
     </select>
 
-    <!-- 按学号查档案（第 29 课整改 22：综测打分模板导入按学号匹配学生） -->
+    <!-- 按学号查档案（第 29 课整改 22：综测打分模板导入按学号匹配学生；
+         第 75 课：同时兼容 sys_user.user_no 与 username——手工建号可能只有 user_no 填了学号） -->
     <select id="findByStudentNo" resultType="StuStudent">
         SELECT s.*
         FROM stu_student s
         JOIN sys_user u ON u.id = s.user_id
-        WHERE u.username = #{studentNo} AND s.deleted = 0
+        WHERE (u.username = #{studentNo} OR u.user_no = #{studentNo}) AND s.deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 按身份证号查档案（第 75 课：学费资助汇总按身份证号匹配；校验位 X 大小写不敏感） -->
+    <select id="findByIdCard" resultType="StuStudent">
+        SELECT s.*
+        FROM stu_student s
+        WHERE UPPER(s.id_card) = #{idCard} AND s.deleted = 0
+        LIMIT 1
     </select>
 
     <!-- 删除班级前的引用检查：该班级下未删学生姓名（阻止删除并提示名单） -->

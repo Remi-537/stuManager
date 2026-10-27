@@ -8,12 +8,13 @@ package com.kk.stumanager.modules.keyed.entity;
  */
 public enum KeyedCategory {
 
-    PSYCHOLOGY(1, "心理关注"),
-    ACADEMIC(2, "学业困难"),
-    ECONOMIC(3, "经济困难"),
-    BEHAVIOR(4, "行为异常"),
-    FAMILY(5, "家庭变故"),
-    OTHER(6, "其他");
+    PSYCHOLOGY(1, "心理健康"),
+    RELIGION(2, "宗教信仰"),
+    PHYSICAL(3, "身体疾病"),
+    ACADEMIC(4, "学业困难"),
+    BEHAVIOR(5, "行为困难"),
+    ECONOMIC(6, "经济困难"),
+    OTHER(7, "其他");
 
     private final int code;
     private final String text;

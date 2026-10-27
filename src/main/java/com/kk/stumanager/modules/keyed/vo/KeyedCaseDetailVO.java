@@ -17,4 +17,7 @@ public class KeyedCaseDetailVO extends KeyedCaseVO {
     /** 跟踪帮扶记录时间线（按帮扶时间正序）；无记录时为空数组 */
     /** 业务字段：records */
     private List<KeyedRecordVO> records;
+
+    /** 建档附件（按上传顺序）；无附件时为空数组 */
+    private List<KeyedAttachmentVO> attachments;
 }

@@ -140,6 +140,22 @@
         ORDER BY s.id ASC
     </select>
 
+    <!-- ===== 附件：文件本体在 FileService，本表只存回显元数据 ===== -->
+    <insert id="batchInsertAttachments">
+        INSERT INTO crisis_incident_attachment (incident_id, file_name, file_url, file_size, sort_no, create_time)
+        VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{incidentId}, #{item.fileName}, #{item.fileUrl}, #{item.fileSize}, #{item.sortNo}, NOW())
+        </foreach>
+    </insert>
+
+    <select id="findAttachmentsByIncidentId" resultType="com.kk.stumanager.modules.crisis.vo.CrisisAttachmentVO">
+        SELECT id, file_name AS name, file_url AS url, file_size AS size
+        FROM crisis_incident_attachment
+        WHERE incident_id = #{incidentId}
+        ORDER BY sort_no, id
+    </select>
+
     <!-- ===== 统计：三条 GROUP BY，共用 scope 片段 ===== -->
 
     <select id="countGroupByType" resultType="com.kk.stumanager.modules.crisis.vo.CrisisStatsItemVO">

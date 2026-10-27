@@ -14,7 +14,7 @@ import java.util.List;
 @Data
 public class KeyedCaseQuery {
 
-    /** 关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他；null=全部 */
+    /** 关注类别：1心理健康 2宗教信仰 3身体疾病 4学业困难 5行为困难 6经济困难 7其他；null=全部 */
     /** 业务字段：category */
     private Integer category;
 

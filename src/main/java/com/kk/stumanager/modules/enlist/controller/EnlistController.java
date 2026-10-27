@@ -1,22 +1,36 @@
 package com.kk.stumanager.modules.enlist.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.dev33.satoken.annotation.SaMode;
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.enlist.dto.EnlistApplyCreate;
+import com.kk.stumanager.modules.enlist.dto.EnlistAttachmentInput;
+import com.kk.stumanager.modules.enlist.dto.EnlistEditDTO;
+import com.kk.stumanager.modules.enlist.dto.EnlistImportResult;
 import com.kk.stumanager.modules.enlist.dto.EnlistRecordQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRejectCreate;
+import com.kk.stumanager.modules.enlist.dto.EnlistRosterImport;
+import com.kk.stumanager.modules.enlist.dto.EnlistTuitionImport;
 import com.kk.stumanager.modules.enlist.service.EnlistService;
+import com.kk.stumanager.modules.enlist.vo.EnlistAttachmentVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRecordVO;
+import com.kk.stumanager.modules.enlist.vo.EnlistRosterExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistTuitionExport;
+import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.constraints.Size;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,8 +40,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
-/** 征兵入伍 */
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+/** 征兵入伍（第 38 课；第 75 课扩展花名册/学费资助/材料附件）。 */
 @Slf4j
 @Validated
 @RestController
@@ -35,9 +55,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class EnlistController {
 
     private final EnlistService enlistService;
+    private final ImportReferenceService importReferenceService;
 
-    public EnlistController(EnlistService enlistService) {
+    public EnlistController(EnlistService enlistService, ImportReferenceService importReferenceService) {
         this.enlistService = enlistService;
+        this.importReferenceService = importReferenceService;
     }
 
     // 权限：需登录且拥有 enlist:apply 权限（学生本人登记）。
@@ -70,9 +92,9 @@ public class EnlistController {
      * 仅返回登录学生本人的登记记录，按登记时间倒序。
      *
      * @param query 查询条件（URL 查询串，全部可空）：applyYear 应征年份、branch 军种意向、
-     *              status 状态 0已登记 1初审通过 2终审通过 3已入伍 9已驳回、
+     *              source 入伍来源 1地方入伍 2学校入伍、batch 批次、status 状态、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
-     * @return 统一返回体，data 为 {total, records}，records 为 EnlistRecordVO（含状态/军种文案）
+     * @return 统一返回体，data 为 {total, records}，records 为 EnlistRecordVO（含状态/军种/来源文案）
      */
     @SaCheckPermission("enlist:apply")
     @GetMapping("/my/page")
@@ -90,7 +112,7 @@ public class EnlistController {
      * 数据范围：院长/书记本院、辅导员本班。
      *
      * @param query 查询条件（URL 查询串，全部可空）：applyYear 应征年份、branch 军种意向、
-     *              status 状态 0已登记 1初审通过 2终审通过 3已入伍 9已驳回、
+     *              source 入伍来源、batch 批次、status 状态、
      *              keyword 学生姓名/学号模糊、filterCollegeId 学院筛选、filterClassId 班级筛选、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
      * @return 统一返回体，data 为 {total, records}，records 为 EnlistRecordVO（含审核人与文案）
@@ -102,6 +124,266 @@ public class EnlistController {
         log.info("用户[{}] 请求[应征记录分页 status={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), query.getStatus(), IPUtils.getClientIp(request));
         return Result.success(enlistService.page(query));
+    }
+
+    // 权限：学生本人（enlist:apply）或教师查看范围（enlist:record:list）。
+    /**
+     * 应征详情
+     *
+     * 学生仅能查看本人记录；教师按数据范围（院长/书记本院、辅导员本班）查看。
+     * 返回完整花名册、学费资助字段与材料附件。
+     *
+     * @param id 记录ID（路径参数，必填，≥1）
+     * @return 统一返回体，data 为 EnlistRecordVO（含 attachments：id/name/url/size）
+     */
+    @SaCheckPermission(value = {"enlist:apply", "enlist:record:list"}, mode = SaMode.OR)
+    @GetMapping("/{id}")
+    public Result<EnlistRecordVO> detail(@PathVariable @Min(1) Long id,
+                                         HttpServletRequest request) {
+        log.info("用户[{}] 请求[应征详情 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(enlistService.detail(id));
+    }
+
+    // 权限：需拥有 enlist:record:edit 权限（辅导员本班、书记/院长本院）。
+    /**
+     * 维护征兵信息
+     *
+     * 教师端编辑花名册、学费资助、银行卡等字段；全量提交，字段传 null 即清空。
+     * 记录须在当前教师数据范围内。
+     *
+     * @param id  记录ID（路径参数，必填，≥1）
+     * @param dto 维护入参（JSON 请求体，必填）：source 入伍来源、branch 军种、batch 批次、
+     *            nativePlace 籍贯、contactPhone/motherPhone/fatherPhone、homeAddress 家庭地址、
+     *            enrollDate/expectedGraduateDate、educationLevel、suspended 是否休学、
+     *            enlistPlace 应征地、noticeNo 通知书编号、materialStatus 材料收缴、
+     *            schoolingYears 学制、retireTime/resumeTime/graduateTime、
+     *            resumeYears/resumeEducationLevel、retireTuitionDue/tuitionAidAmount/tuitionReduceDetail、
+     *            tuitionReduceFormSent/grantPaid/grantAmount/tuitionCompensated/compensationAmount、
+     *            cardHolder/bankCardNo/bankBranch
+     * @return 统一返回体（data 恒为 null）；记录不存在/越权 code=404；参数不合法 code=400
+     */
+    @SaCheckPermission("enlist:record:edit")
+    @OperationLog(module = "征兵入伍", action = "维护征兵信息")
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable @Min(1) Long id,
+                               @RequestBody @Valid EnlistEditDTO dto,
+                               HttpServletRequest request) {
+        log.info("用户[{}] 请求[维护征兵信息 id={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        enlistService.update(id, dto);
+        return Result.success();
+    }
+
+    // 权限：学生本人（enlist:apply）或教师维护（enlist:record:edit）。
+    /**
+     * 上传材料附件
+     *
+     * 文件本体先调 POST /file/upload 落盘，再把返回的 name/url/size 提交到本接口；
+     * 后端只存元数据，最多 10 个。地址必须是 /file/view/... 或 http(s) 绝对地址。
+     *
+     * @param id    记录ID（路径参数，必填，≥1）
+     * @param input 附件元数据（JSON 请求体，必填）：name 文件名、url 访问地址、size 字节数
+     * @return 统一返回体，data 为 EnlistAttachmentVO（id/name/url/size）
+     */
+    @SaCheckPermission(value = {"enlist:apply", "enlist:record:edit"}, mode = SaMode.OR)
+    @OperationLog(module = "征兵入伍", action = "上传材料")
+    @PostMapping("/{id}/attachment")
+    public Result<EnlistAttachmentVO> addAttachment(@PathVariable @Min(1) Long id,
+                                                    @RequestBody EnlistAttachmentInput input,
+                                                    HttpServletRequest request) {
+        log.info("用户[{}] 请求[征兵材料上传 id={} 文件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, input == null ? null : input.getName(),
+                IPUtils.getClientIp(request));
+        return Result.success(enlistService.addAttachment(id, input));
+    }
+
+    // 权限：学生本人（enlist:apply）或教师维护（enlist:record:edit）。
+    /**
+     * 删除材料附件
+     *
+     * @param id           记录ID（路径参数，必填，≥1）
+     * @param attachmentId 附件ID（路径参数，必填，≥1）
+     * @return 统一返回体（data 恒为 null）；记录/附件不存在或越权 code=404
+     */
+    @SaCheckPermission(value = {"enlist:apply", "enlist:record:edit"}, mode = SaMode.OR)
+    @OperationLog(module = "征兵入伍", action = "删除材料")
+    @DeleteMapping("/{id}/attachment/{attachmentId}")
+    public Result<Void> deleteAttachment(@PathVariable @Min(1) Long id,
+                                         @PathVariable @Min(1) Long attachmentId,
+                                         HttpServletRequest request) {
+        log.info("用户[{}] 请求[征兵材料删除 id={} attachmentId={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), id, attachmentId, IPUtils.getClientIp(request));
+        enlistService.deleteAttachment(id, attachmentId);
+        return Result.success();
+    }
+
+    // 权限：需拥有 enlist:record:import 权限。
+    /**
+     * 导入花名册
+     *
+     * 表头与「花名册」导出文件一致，按学号匹配学生；导入后记录状态为「已入伍」。
+     * 每行独立事务，失败行不影响其他行，错误明细随响应返回。
+     *
+     * @param file      Excel 文件（multipart/form-data，表单字段名 file，必填）：.xlsx/.xls，≤10MB
+     * @param source    入伍来源（query 参数，可空，默认 1）：1地方入伍 2学校入伍
+     * @param applyYear 入伍年份（query 参数，必填，yyyy）
+     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors）
+     */
+    @SaCheckPermission("enlist:record:import")
+    @OperationLog(module = "征兵入伍", action = "导入花名册")
+    @PostMapping("/import/roster")
+    public Result<EnlistImportResult> importRoster(@RequestParam("file") MultipartFile file,
+                                                   @RequestParam(defaultValue = "1") Integer source,
+                                                   @RequestParam String applyYear,
+                                                   HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[导入征兵花名册 文件={} 大小={}B source={} year={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(),
+                source, applyYear, IPUtils.getClientIp(request));
+        return Result.success(enlistService.importRoster(file.getInputStream(), source, applyYear));
+    }
+
+    // 权限：需拥有 enlist:record:import 权限。
+    /**
+     * 导入学费资助汇总
+     *
+     * 表头与「学费资助汇总」导出文件一致，按身份证号匹配学生；导入后记录状态为「已入伍」。
+     * 每行独立事务，失败行不影响其他行，错误明细随响应返回。
+     *
+     * @param file      Excel 文件（multipart/form-data，表单字段名 file，必填）：.xlsx/.xls，≤10MB
+     * @param source    入伍来源（query 参数，可空，默认 1）：1地方入伍 2学校入伍
+     * @param applyYear 入伍年份（query 参数，必填，yyyy）
+     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors）
+     */
+    @SaCheckPermission("enlist:record:import")
+    @OperationLog(module = "征兵入伍", action = "导入学费资助")
+    @PostMapping("/import/tuition")
+    public Result<EnlistImportResult> importTuition(@RequestParam("file") MultipartFile file,
+                                                    @RequestParam(defaultValue = "1") Integer source,
+                                                    @RequestParam String applyYear,
+                                                    HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[导入学费资助汇总 文件={} 大小={}B source={} year={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(),
+                source, applyYear, IPUtils.getClientIp(request));
+        return Result.success(enlistService.importTuition(file.getInputStream(), source, applyYear));
+    }
+
+    // 权限：需拥有 enlist:record:import 权限。
+    /**
+     * 下载花名册导入模板
+     *
+     * 生成「征兵花名册导入模板.xlsx」：21 列表头 + 一行示例 + 基础编码参照页。
+     *
+     * @return 无统一返回体：直接输出 Excel 文件流
+     */
+    @SaCheckPermission("enlist:record:import")
+    @GetMapping("/import/roster/template")
+    public void downloadRosterTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[下载征兵花名册模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        EnlistRosterImport sample = new EnlistRosterImport();
+        sample.setSeq("1");
+        sample.setBatch("2026年秋季");
+        sample.setCollegeName("信息工程学院");
+        sample.setClassName("2024级软件工程1班");
+        sample.setStudentNo("20240001");
+        sample.setName("张三");
+        sample.setGenderText("男");
+        sample.setIdCard("37010220060101123X");
+        sample.setNativePlace("山东济南");
+        sample.setPhone("13800000000");
+        sample.setMotherPhone("13900000000");
+        sample.setFatherPhone("13700000000");
+        sample.setHomeAddress("山东省济南市历下区XX路1号");
+        sample.setEnrollDate("2024-09-01");
+        sample.setExpectedGraduateDate("2028-06-30");
+        sample.setEducationLevel("本科");
+        sample.setSuspended("否");
+        sample.setEnlistPlace("山东济南");
+        sample.setBranchText("陆军");
+        sample.setNoticeNo("2026-001");
+        sample.setMaterialStatus("已收齐");
+        ExcelTemplateUtils.writeSingleSheet(response, "征兵花名册导入模板.xlsx", "花名册",
+                EnlistRosterImport.class, List.of(sample), importReferenceService.list());
+    }
+
+    // 权限：需拥有 enlist:record:import 权限。
+    /**
+     * 下载学费资助导入模板
+     *
+     * 生成「学费资助汇总导入模板.xlsx」：21 列表头 + 一行示例 + 基础编码参照页。
+     *
+     * @return 无统一返回体：直接输出 Excel 文件流
+     */
+    @SaCheckPermission("enlist:record:import")
+    @GetMapping("/import/tuition/template")
+    public void downloadTuitionTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[下载学费资助模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
+        EnlistTuitionImport sample = new EnlistTuitionImport();
+        sample.setSeq("1");
+        sample.setName("张三");
+        sample.setGenderText("男");
+        sample.setIdCard("37010220060101123X");
+        sample.setSchoolingYears("4");
+        sample.setCollegeName("信息工程学院");
+        sample.setMajorName("软件工程");
+        sample.setClassName("2024级软件工程1班");
+        sample.setEnrollDate("2024-09-01");
+        sample.setEnlistTime("2026-03-01");
+        sample.setRetireTime("2028-03-01");
+        sample.setResumeTime("2028-09-01");
+        sample.setGraduateTime("2030-06-30");
+        sample.setResumeYears("2");
+        sample.setResumeEducationLevel("本科");
+        sample.setRetireTuitionDue("5000.00");
+        sample.setTuitionAidAmount("5000.00");
+        sample.setTuitionReduceDetail("学费减免");
+        sample.setCardHolder("张三");
+        sample.setBankCardNo("6222020000000000000");
+        sample.setBankBranch("中国工商银行济南历下支行");
+        ExcelTemplateUtils.writeSingleSheet(response, "学费资助汇总导入模板.xlsx", "学费资助汇总",
+                EnlistTuitionImport.class, List.of(sample), importReferenceService.list());
+    }
+
+    // 权限：需拥有 enlist:record:export 权限。
+    /**
+     * 导出花名册
+     *
+     * 导出范围与分页查询一致（院长/书记本院、辅导员本班），按条件全量导出。
+     *
+     * @param query 导出筛选条件（URL 查询串，全部可空）：applyYear、branch、source、batch、status、
+     *              keyword、filterCollegeId、filterClassId；忽略 pageNum/pageSize
+     * @return 无统一返回体：直接输出 Excel 文件流，文件名「征兵花名册.xlsx」
+     */
+    @SaCheckPermission("enlist:record:export")
+    @GetMapping("/export/roster")
+    public void exportRoster(@ModelAttribute EnlistRecordQuery query,
+                             HttpServletRequest request,
+                             HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出征兵花名册 条件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        List<EnlistRosterExport> rows = enlistService.buildRosterExportRows(query);
+        writeExcel(response, "征兵花名册.xlsx", "花名册", EnlistRosterExport.class, rows);
+    }
+
+    // 权限：需拥有 enlist:record:export 权限。
+    /**
+     * 导出学费资助汇总
+     *
+     * 导出范围与分页查询一致（院长/书记本院、辅导员本班），按条件全量导出。
+     *
+     * @param query 导出筛选条件（URL 查询串，全部可空）：applyYear、branch、source、batch、status、
+     *              keyword、filterCollegeId、filterClassId；忽略 pageNum/pageSize
+     * @return 无统一返回体：直接输出 Excel 文件流，文件名「学费资助汇总.xlsx」
+     */
+    @SaCheckPermission("enlist:record:export")
+    @GetMapping("/export/tuition")
+    public void exportTuition(@ModelAttribute EnlistRecordQuery query,
+                              HttpServletRequest request,
+                              HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出学费资助汇总 条件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        List<EnlistTuitionExport> rows = enlistService.buildTuitionExportRows(query);
+        writeExcel(response, "学费资助汇总.xlsx", "学费资助汇总", EnlistTuitionExport.class, rows);
     }
 
     // 权限：需登录且拥有 enlist:record:confirm 权限（辅导员本班）。
@@ -192,5 +474,15 @@ public class EnlistController {
                 StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         enlistService.complete(id);
         return Result.success();
+    }
+
+    /** Excel 下载响应：统一中文文件名与 MIME（与花名册/学生导出同口径）。 */
+    private static void writeExcel(HttpServletResponse response, String fileName, String sheetName,
+                                   Class<?> head, List<?> rows) throws IOException {
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + encoded);
+        EasyExcel.write(response.getOutputStream(), head).sheet(sheetName).doWrite(rows);
     }
 }

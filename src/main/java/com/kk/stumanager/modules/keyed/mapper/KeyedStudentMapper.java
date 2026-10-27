@@ -1,7 +1,9 @@
 package com.kk.stumanager.modules.keyed.mapper;
 
 import com.kk.stumanager.modules.keyed.dto.KeyedCaseQuery;
+import com.kk.stumanager.modules.keyed.entity.KeyedAttachment;
 import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
+import com.kk.stumanager.modules.keyed.vo.KeyedAttachmentVO;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseDetailVO;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseVO;
 import org.apache.ibatis.annotations.Mapper;
@@ -54,5 +56,15 @@ public interface KeyedStudentMapper {
 
     /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
     int restoreById(@Param("id") Long id);
+
+    /** 批量保存档案附件（文件本体已由 /file/upload 落盘，这里只存元数据） */
+    int batchInsertAttachments(@Param("keyedId") Long keyedId,
+                               @Param("items") List<KeyedAttachment> items);
+
+    /** 查询档案附件（按上传顺序） */
+    List<KeyedAttachmentVO> findAttachmentsByKeyedId(@Param("keyedId") Long keyedId);
+
+    /** 清空档案附件（编辑时整体替换用） */
+    int deleteAttachmentsByKeyedId(@Param("keyedId") Long keyedId);
 
 }

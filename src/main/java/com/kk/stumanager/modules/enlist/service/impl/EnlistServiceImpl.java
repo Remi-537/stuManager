@@ -1,60 +1,111 @@
 package com.kk.stumanager.modules.enlist.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.enlist.dto.EnlistApplyCreate;
+import com.kk.stumanager.modules.enlist.dto.EnlistAttachmentInput;
+import com.kk.stumanager.modules.enlist.dto.EnlistEditDTO;
+import com.kk.stumanager.modules.enlist.dto.EnlistImportResult;
 import com.kk.stumanager.modules.enlist.dto.EnlistRecordQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRejectCreate;
+import com.kk.stumanager.modules.enlist.dto.EnlistRosterImport;
+import com.kk.stumanager.modules.enlist.dto.EnlistTuitionImport;
+import com.kk.stumanager.modules.enlist.entity.EnlistAttachment;
 import com.kk.stumanager.modules.enlist.entity.EnlistBranch;
 import com.kk.stumanager.modules.enlist.entity.EnlistRecord;
+import com.kk.stumanager.modules.enlist.entity.EnlistSource;
 import com.kk.stumanager.modules.enlist.entity.EnlistStatus;
+import com.kk.stumanager.modules.enlist.mapper.EnlistAttachmentMapper;
 import com.kk.stumanager.modules.enlist.mapper.EnlistRecordMapper;
 import com.kk.stumanager.modules.enlist.service.EnlistService;
+import com.kk.stumanager.modules.enlist.vo.EnlistAttachmentVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRecordVO;
+import com.kk.stumanager.modules.enlist.vo.EnlistRosterExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistTuitionExport;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
+import com.kk.stumanager.modules.student.vo.EduClassVO;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.service.SysMessageService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
- * 征兵入伍业务实现（第 38 课 · 学生申请型模块）。
+ * 征兵入伍业务实现（第 38 课 · 学生申请型模块；第 75 课扩展花名册与学费资助）。
  *
- * 【本课核心一：学生申请 → 教师审核的完整闭环】
+ * 【核心一：学生申请 → 教师审核的完整闭环】
  *   登记（本人，一人一年一条）→ 初审（辅导员本班）→ 终审（书记/院长本院）→ 已入伍；
  *   驳回旁路在 0/1 两级均可（写明原因并站内通知学生），驳回为终态（重新报名 = 新记录）。
  *
- * 【本课核心二：审批人身份与数据范围分离】
+ * 【核心二：审批人身份与数据范围分离】
  *   角色闸管"能不能审"（confirm=辅导员、audit=书记），范围复核管"能不能审这一条"
- *   （辅导员只能初审本班学生的记录）——与请假模块的三重校验同构。
+ *   （辅导员只能审本班学生的记录）——与请假模块的三重校验同构。
  *
- * 【本课核心三：状态流转全 CAS】
+ * 【核心三：状态流转全 CAS】
  *   每一步 UPDATE 带"期望状态"前置条件，影响行数 0 = 并发下已被别人处理（第 36 课口径）。
+ *
+ * 【第 75 课：花名册 / 学费资助】
+ *   教师可按花名册（学号匹配）或学费资助汇总（身份证号匹配）批量导入，
+ *   导入行逐行事务；学生本人可查看自己的资助信息并上传入伍通知书等材料。
  */
 @Slf4j
 @Service
 public class EnlistServiceImpl implements EnlistService {
 
+    private static final int MAX_ATTACHMENTS = 10;
+    private static final int MAX_FILE_URL_LENGTH = 500;
+    private static final int MAX_FILE_NAME_LENGTH = 200;
+
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final List<DateTimeFormatter> DATE_PARSERS = List.of(
+            DateTimeFormatter.ofPattern("yyyy-M-d"),
+            DateTimeFormatter.ofPattern("yyyy/M/d"),
+            DateTimeFormatter.ofPattern("yyyy.M.d"),
+            DateTimeFormatter.ofPattern("yyyyMMdd"),
+            DateTimeFormatter.ofPattern("yyyy年M月d日")
+    );
+
     private final EnlistRecordMapper enlistRecordMapper;
+    private final EnlistAttachmentMapper enlistAttachmentMapper;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
     private final SysUserService sysUserService;
     private final SysMessageService sysMessageService;
 
+    /**
+     * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用单行方法才能让 @Transactional 生效，
+     * this 是原始对象、会绕过代理。@Lazy 打破构造阶段的自引用循环。
+     */
+    @Lazy
+    @Autowired
+    private EnlistService self;
+
     public EnlistServiceImpl(EnlistRecordMapper enlistRecordMapper,
+                             EnlistAttachmentMapper enlistAttachmentMapper,
                              StuStudentService stuStudentService,
                              EduClassService eduClassService,
                              SysUserService sysUserService,
                              SysMessageService sysMessageService) {
         this.enlistRecordMapper = enlistRecordMapper;
+        this.enlistAttachmentMapper = enlistAttachmentMapper;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysUserService = sysUserService;
@@ -91,13 +142,14 @@ public class EnlistServiceImpl implements EnlistService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "你尚未分班，请先联系辅导员完成分班后再应征");
         }
         record.setClassId(student.getClassId());
-        if (student.getClassId() != null) {
-            var clazz = eduClassService.findById(student.getClassId());
-            record.setCollegeId(clazz != null ? clazz.getCollegeId() : null);
-        }
+        var clazz = eduClassService.findById(student.getClassId());
+        record.setCollegeId(clazz != null ? clazz.getCollegeId() : null);
         record.setApplyYear(dto.getApplyYear());
         record.setBranch(dto.getBranch());
-        record.setContactPhone(dto.getContactPhone());
+        record.setSource(EnlistSource.LOCAL.getCode());
+        record.setContactPhone(dto.getContactPhone() != null && !dto.getContactPhone().isBlank()
+                ? dto.getContactPhone().trim()
+                : student.getPhone());
         record.setRemark(dto.getRemark());
         record.setCreateTime(LocalDateTime.now());
         enlistRecordMapper.insert(record);
@@ -132,7 +184,348 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 4：confirm —— 辅导员初审（0 → 1）
+    // 方法 4：detail —— 详情（学生仅本人；教师按数据范围）
+    // ============================================================
+    @Override
+    public EnlistRecordVO detail(Long id) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (isTeacherScopeRole(roles)) {
+            findInScope(id, userId);
+        } else {
+            EnlistRecord record = enlistRecordMapper.findById(id);
+            if (record == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+            }
+            StuStudent student = stuStudentService.findByUserId(userId);
+            if (student == null || !student.getId().equals(record.getStudentId())) {
+                // 非本人与"不存在"同口径 404（防探测）
+                throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+            }
+        }
+
+        EnlistRecordVO vo = enlistRecordMapper.findVoById(id);
+        if (vo == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+        }
+        fillTexts(vo);
+        vo.setAttachments(enlistAttachmentMapper.findByEnlistId(id));
+        return vo;
+    }
+
+    // ============================================================
+    // 方法 5：update —— 教师维护花名册 / 学费资助字段
+    // ============================================================
+    @Override
+    @Transactional
+    public void update(Long id, EnlistEditDTO dto) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "征兵信息维护由辅导员/书记/院长操作");
+        EnlistRecord record = findInScope(id, userId);
+
+        validateSource(dto.getSource());
+        if (dto.getBranch() == null || dto.getBranch() < 1 || dto.getBranch() > 6) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "军种只能是 1~6");
+        }
+
+        EnlistRecord update = new EnlistRecord();
+        BeanUtils.copyProperties(dto, update);
+        update.setId(record.getId());
+        update.setEnlistTime(dto.getEnlistTime() == null ? null : dto.getEnlistTime().atStartOfDay());
+        normalizeText(update);
+
+        if (enlistRecordMapper.updateRecordInfo(update) == 0) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "应征记录不存在或已删除");
+        }
+        log.info("用户[{}] 维护应征记录 id={}", userId, id);
+    }
+
+    // ============================================================
+    // 方法 6：addAttachment —— 追加材料附件
+    // ============================================================
+    @Override
+    @Transactional
+    public EnlistAttachmentVO addAttachment(Long id, EnlistAttachmentInput input) {
+        findAccessibleRecord(id);
+        int count = enlistAttachmentMapper.countByEnlistId(id);
+        if (count >= MAX_ATTACHMENTS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最多上传 " + MAX_ATTACHMENTS + " 个附件");
+        }
+
+        String url = input == null || input.getUrl() == null ? "" : input.getUrl().trim();
+        if (!isAllowedFileUrl(url)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "附件地址不合法，请重新上传");
+        }
+
+        EnlistAttachment attachment = new EnlistAttachment();
+        attachment.setEnlistId(id);
+        attachment.setFileName(attachmentName(input.getName(), url));
+        attachment.setFileUrl(url);
+        attachment.setFileSize(input.getSize() == null || input.getSize() < 0 ? 0L : input.getSize());
+        attachment.setSortNo(count);
+        attachment.setCreateTime(LocalDateTime.now());
+        enlistAttachmentMapper.insert(attachment);
+
+        EnlistAttachmentVO vo = new EnlistAttachmentVO();
+        vo.setId(attachment.getId());
+        vo.setName(attachment.getFileName());
+        vo.setUrl(attachment.getFileUrl());
+        vo.setSize(attachment.getFileSize());
+        return vo;
+    }
+
+    // ============================================================
+    // 方法 7：deleteAttachment —— 删除材料附件
+    // ============================================================
+    @Override
+    @Transactional
+    public void deleteAttachment(Long id, Long attachmentId) {
+        findAccessibleRecord(id);
+        if (enlistAttachmentMapper.findByIdAndEnlistId(attachmentId, id) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "附件不存在: id=" + attachmentId);
+        }
+        enlistAttachmentMapper.deleteByIdAndEnlistId(attachmentId, id);
+    }
+
+    // ============================================================
+    // 方法 8：importRoster —— 花名册导入（按学号匹配）
+    // ============================================================
+    @Override
+    public EnlistImportResult importRoster(InputStream inputStream, Integer source, String applyYear) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "征兵导入由辅导员/书记/院长操作");
+        validateSource(source);
+        validateApplyYear(applyYear);
+
+        EnlistRosterImportListener listener = new EnlistRosterImportListener(self, source, applyYear);
+        try {
+            EasyExcel.read(inputStream, EnlistRosterImport.class, listener)
+                    .sheet()
+                    .headRowNumber(1)
+                    .doRead();
+        } catch (Exception e) {
+            log.error("征兵花名册导入失败", e);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Excel 读取失败，请检查文件格式");
+        }
+        return listener.getResult();
+    }
+
+    // ============================================================
+    // 方法 9：importTuition —— 学费资助汇总导入（按身份证号匹配）
+    // ============================================================
+    @Override
+    public EnlistImportResult importTuition(InputStream inputStream, Integer source, String applyYear) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "征兵导入由辅导员/书记/院长操作");
+        validateSource(source);
+        validateApplyYear(applyYear);
+
+        EnlistTuitionImportListener listener = new EnlistTuitionImportListener(self, source, applyYear);
+        try {
+            EasyExcel.read(inputStream, EnlistTuitionImport.class, listener)
+                    .sheet()
+                    .headRowNumber(1)
+                    .doRead();
+        } catch (Exception e) {
+            log.error("征兵学费资助导入失败", e);
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "Excel 读取失败，请检查文件格式");
+        }
+        return listener.getResult();
+    }
+
+    // ============================================================
+    // 方法 10：importRosterRow —— 花名册单行落库（每行一个事务）
+    // ============================================================
+    @Override
+    @Transactional
+    public void importRosterRow(EnlistRosterImport row, Integer source, String applyYear) {
+        validateSource(source);
+        validateApplyYear(applyYear);
+
+        Long userId = StpUtil.getLoginIdAsLong();
+        String studentNo = trimToNull(row.getStudentNo());
+        if (studentNo == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学号不能为空");
+        }
+        StuStudent student = stuStudentService.findByStudentNo(studentNo);
+        if (student == null || student.getDeleted() == 1) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学号不存在: " + studentNo);
+        }
+        String rowName = trimToNull(row.getName());
+        if (rowName != null && !rowName.equals(student.getName())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "姓名与学生档案不一致（" + student.getName() + "）");
+        }
+
+        EduClassVO clazz = requireStudentClass(student);
+        assertStudentInScope(userId, clazz);
+
+        EnlistRecord record = new EnlistRecord();
+        record.setStudentId(student.getId());
+        record.setClassId(student.getClassId());
+        record.setCollegeId(clazz.getCollegeId());
+        record.setApplyYear(applyYear);
+        record.setSource(source);
+        record.setBranch(parseBranch(row.getBranchText()));
+        record.setBatch(trimToNull(row.getBatch()));
+        record.setNativePlace(trimToNull(row.getNativePlace()));
+        record.setContactPhone(trimToNull(row.getPhone()));
+        record.setMotherPhone(trimToNull(row.getMotherPhone()));
+        record.setFatherPhone(trimToNull(row.getFatherPhone()));
+        record.setHomeAddress(trimToNull(row.getHomeAddress()));
+        record.setEnrollDate(parseDate(row.getEnrollDate(), "入学时间"));
+        record.setExpectedGraduateDate(parseDate(row.getExpectedGraduateDate(), "拟毕业时间"));
+        record.setEducationLevel(trimToNull(row.getEducationLevel()));
+        record.setSuspended(parseYesNo(row.getSuspended(), "是否休学"));
+        record.setEnlistPlace(trimToNull(row.getEnlistPlace()));
+        record.setNoticeNo(trimToNull(row.getNoticeNo()));
+        record.setMaterialStatus(trimToNull(row.getMaterialStatus()));
+
+        EnlistRecord existing = enlistRecordMapper.findLatestByStudentAndYear(student.getId(), applyYear);
+        if (existing == null || existing.getStatus() == EnlistStatus.REJECTED.getCode()) {
+            record.setCreateTime(LocalDateTime.now());
+            enlistRecordMapper.insertImported(record);
+        } else {
+            record.setId(existing.getId());
+            enlistRecordMapper.updateRosterImport(record);
+        }
+    }
+
+    // ============================================================
+    // 方法 11：importTuitionRow —— 学费资助单行落库（每行一个事务）
+    // ============================================================
+    @Override
+    @Transactional
+    public void importTuitionRow(EnlistTuitionImport row, Integer source, String applyYear) {
+        validateSource(source);
+        validateApplyYear(applyYear);
+
+        Long userId = StpUtil.getLoginIdAsLong();
+        String idCard = EnlistTuitionImportListener.normalizeIdCard(row.getIdCard());
+        if (idCard == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "身份证号不能为空");
+        }
+        StuStudent student = stuStudentService.findByIdCard(idCard);
+        if (student == null || student.getDeleted() == 1) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "身份证号未匹配到学生档案: " + idCard);
+        }
+        String rowName = trimToNull(row.getName());
+        if (rowName != null && !rowName.equals(student.getName())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "姓名与学生档案不一致（" + student.getName() + "）");
+        }
+
+        EduClassVO clazz = requireStudentClass(student);
+        assertStudentInScope(userId, clazz);
+
+        EnlistRecord existing = enlistRecordMapper.findLatestByStudentAndYear(student.getId(), applyYear);
+
+        EnlistRecord record = new EnlistRecord();
+        record.setStudentId(student.getId());
+        record.setClassId(student.getClassId());
+        record.setCollegeId(clazz.getCollegeId());
+        record.setApplyYear(applyYear);
+        record.setSource(source);
+        record.setBranch(existing != null ? existing.getBranch() : EnlistBranch.OTHER.getCode());
+        record.setSchoolingYears(trimToNull(row.getSchoolingYears()));
+        record.setEnrollDate(parseDate(row.getEnrollDate(), "入学时间"));
+        LocalDate enlistDate = parseDate(row.getEnlistTime(), "入伍时间");
+        record.setEnlistTime(enlistDate != null ? enlistDate.atStartOfDay() : null);
+        record.setRetireTime(parseDate(row.getRetireTime(), "退役时间"));
+        record.setResumeTime(parseDate(row.getResumeTime(), "复学时间"));
+        record.setGraduateTime(parseDate(row.getGraduateTime(), "毕业时间"));
+        record.setResumeYears(trimToNull(row.getResumeYears()));
+        record.setResumeEducationLevel(trimToNull(row.getResumeEducationLevel()));
+        record.setRetireTuitionDue(parseAmount(row.getRetireTuitionDue(), "退役复学应缴学费"));
+        record.setTuitionAidAmount(parseAmount(row.getTuitionAidAmount(), "学费资助金额"));
+        record.setTuitionReduceDetail(trimToNull(row.getTuitionReduceDetail()));
+        record.setCardHolder(trimToNull(row.getCardHolder()));
+        record.setBankCardNo(trimToNull(row.getBankCardNo()));
+        record.setBankBranch(trimToNull(row.getBankBranch()));
+
+        if (existing == null || existing.getStatus() == EnlistStatus.REJECTED.getCode()) {
+            record.setCreateTime(LocalDateTime.now());
+            enlistRecordMapper.insertImported(record);
+        } else {
+            record.setId(existing.getId());
+            enlistRecordMapper.updateTuitionImport(record);
+        }
+    }
+
+    // ============================================================
+    // 方法 12：buildRosterExportRows —— 花名册导出
+    // ============================================================
+    @Override
+    public List<EnlistRosterExport> buildRosterExportRows(EnlistRecordQuery query) {
+        List<EnlistRecordVO> records = listForExport(query);
+        List<EnlistRosterExport> rows = new ArrayList<>(records.size());
+        int seq = 1;
+        for (EnlistRecordVO vo : records) {
+            EnlistRosterExport row = new EnlistRosterExport();
+            row.setSeq(seq++);
+            row.setBatch(vo.getBatch());
+            row.setCollegeName(vo.getCollegeName());
+            row.setClassName(vo.getClassName());
+            row.setStudentNo(vo.getStudentNo());
+            row.setName(vo.getStudentName());
+            row.setGenderText(vo.getGenderText());
+            row.setIdCard(upper(vo.getIdCard()));
+            row.setNativePlace(firstNonBlank(vo.getNativePlace(), vo.getStudentNativePlace()));
+            row.setPhone(firstNonBlank(vo.getContactPhone(), vo.getStudentPhone()));
+            row.setMotherPhone(vo.getMotherPhone());
+            row.setFatherPhone(vo.getFatherPhone());
+            row.setHomeAddress(firstNonBlank(vo.getHomeAddress(), vo.getStudentHouseholdAddress()));
+            row.setEnrollDate(formatDate(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
+            row.setExpectedGraduateDate(formatDate(vo.getExpectedGraduateDate()));
+            row.setEducationLevel(firstNonBlank(vo.getEducationLevel(), vo.getStudentEducationLevel()));
+            row.setSuspendedText(vo.getSuspendedText());
+            row.setEnlistPlace(vo.getEnlistPlace());
+            row.setBranchText(vo.getBranchText());
+            row.setNoticeNo(vo.getNoticeNo());
+            row.setMaterialStatus(vo.getMaterialStatus());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    // ============================================================
+    // 方法 13：buildTuitionExportRows —— 学费资助汇总导出
+    // ============================================================
+    @Override
+    public List<EnlistTuitionExport> buildTuitionExportRows(EnlistRecordQuery query) {
+        List<EnlistRecordVO> records = listForExport(query);
+        List<EnlistTuitionExport> rows = new ArrayList<>(records.size());
+        int seq = 1;
+        for (EnlistRecordVO vo : records) {
+            EnlistTuitionExport row = new EnlistTuitionExport();
+            row.setSeq(seq++);
+            row.setName(vo.getStudentName());
+            row.setGenderText(vo.getGenderText());
+            row.setIdCard(upper(vo.getIdCard()));
+            row.setSchoolingYears(firstNonBlank(vo.getSchoolingYears(), vo.getStudentStudyLength()));
+            row.setCollegeName(vo.getCollegeName());
+            row.setMajorName(vo.getMajorName());
+            row.setClassName(vo.getClassName());
+            row.setEnrollDate(formatDate(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
+            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatDate(vo.getEnlistTime().toLocalDate()));
+            row.setRetireTime(formatDate(vo.getRetireTime()));
+            row.setResumeTime(formatDate(vo.getResumeTime()));
+            row.setGraduateTime(formatDate(vo.getGraduateTime()));
+            row.setResumeYears(vo.getResumeYears());
+            row.setResumeEducationLevel(vo.getResumeEducationLevel());
+            row.setRetireTuitionDue(vo.getRetireTuitionDue());
+            row.setTuitionAidAmount(vo.getTuitionAidAmount());
+            row.setTuitionReduceDetail(vo.getTuitionReduceDetail());
+            row.setCardHolder(vo.getCardHolder());
+            row.setBankCardNo(vo.getBankCardNo());
+            row.setBankBranch(vo.getBankBranch());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    // ============================================================
+    // 方法 14：confirm —— 辅导员初审（0 → 1）
     // ============================================================
     @Override
     @Transactional
@@ -152,7 +545,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 5：audit —— 书记/院长终审（1 → 2，通知学生）
+    // 方法 15：audit —— 书记/院长终审（1 → 2，通知学生）
     // ============================================================
     @Override
     @Transactional
@@ -176,7 +569,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 6：reject —— 驳回（0/1 → 9，通知学生）
+    // 方法 16：reject —— 驳回（0/1 → 9，通知学生）
     // ============================================================
     @Override
     @Transactional
@@ -205,7 +598,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 7：complete —— 标记已入伍（2 → 3，通知学生）
+    // 方法 17：complete —— 标记已入伍（2 → 3，通知学生）
     // ============================================================
     @Override
     @Transactional
@@ -248,14 +641,26 @@ public class EnlistServiceImpl implements EnlistService {
         long total = enlistRecordMapper.findCountByQuery(query);
         List<EnlistRecordVO> records = enlistRecordMapper.findByQuery(query).stream()
                 .map(vo -> {
-                    vo.setBranchText(branchText(vo.getBranch()));
-                    vo.setStatusText(statusText(vo.getStatus()));
+                    fillTexts(vo);
                     return vo;
                 }).toList();
         return new PageResult<>(total, records);
     }
 
-    /** 存在性 + 数据范围复核（初审/终审/驳回/入伍统一入口） */
+    /** 导出公共段：角色闸 + 数据范围 + 不分页查询 */
+    private List<EnlistRecordVO> listForExport(EnlistRecordQuery query) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        requireAnyRole(userId, List.of("counselor", "secretary"), "征兵导出由辅导员/书记/院长操作");
+        applyScope(query);
+        query.setPageNum(null);
+        query.setPageSize(null);
+        query.setOffset(null);
+        List<EnlistRecordVO> records = enlistRecordMapper.findByQuery(query);
+        records.forEach(this::fillTexts);
+        return records;
+    }
+
+    /** 存在性 + 数据范围复核（初审/终审/驳回/入伍/维护统一入口） */
     private EnlistRecord findInScope(Long id, Long userId) {
         EnlistRecord record = enlistRecordMapper.findById(id);
         if (record == null) {
@@ -277,6 +682,65 @@ public class EnlistServiceImpl implements EnlistService {
         }
         // 其他无权限角色：与"不存在"同口径 404（角色闸在 requireAnyRole，那里才 403）
         throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + record.getId());
+    }
+
+    /** 附件读写入口：学生仅本人记录，教师按数据范围 */
+    private EnlistRecord findAccessibleRecord(Long id) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) {
+            EnlistRecord record = enlistRecordMapper.findById(id);
+            if (record == null) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+            }
+            return record;
+        }
+        if (isTeacherScopeRole(roles)) {
+            return findInScope(id, userId);
+        }
+        EnlistRecord record = enlistRecordMapper.findById(id);
+        if (record == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+        }
+        StuStudent student = stuStudentService.findByUserId(userId);
+        if (student == null || !student.getId().equals(record.getStudentId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "应征记录不存在: id=" + id);
+        }
+        return record;
+    }
+
+    /** 是否教师侧数据范围角色（admin 不在此列，单独判断） */
+    private boolean isTeacherScopeRole(List<String> roles) {
+        return roles.contains("admin") || roles.contains("dean")
+                || roles.contains("secretary") || roles.contains("counselor");
+    }
+
+    /** 导入行：学生必须已分班且班级有效（否则写出的行会成为数据范围外的孤儿） */
+    private EduClassVO requireStudentClass(StuStudent student) {
+        if (student.getClassId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学生尚未分班，无法导入: " + student.getName());
+        }
+        EduClassVO clazz = eduClassService.findById(student.getClassId());
+        if (clazz == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学生班级不存在: classId=" + student.getClassId());
+        }
+        return clazz;
+    }
+
+    /** 导入行必须落在当前教师的数据范围内，避免"有导入权限就能导入全校" */
+    private void assertStudentInScope(Long userId, EduClassVO clazz) {
+        List<String> roles = sysUserService.findRoleCodes(userId);
+        if (roles.contains("admin")) return;
+        if (roles.contains("dean") || roles.contains("secretary")) {
+            var me = sysUserService.findById(userId);
+            if (me.getCollegeId() != null && me.getCollegeId().equals(clazz.getCollegeId())) return;
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权导入其他学院的学生");
+        }
+        if (roles.contains("counselor")) {
+            if (clazz.getId() != null && eduClassService.findClassIdsOrNone(userId).contains(clazz.getId())) return;
+            throw new BusinessException(ErrorCode.FORBIDDEN, "无权导入其他班级的学生");
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "无权导入征兵数据");
     }
 
     /** 状态机转移校验（统一文案） */
@@ -332,13 +796,194 @@ public class EnlistServiceImpl implements EnlistService {
         throw new BusinessException(ErrorCode.FORBIDDEN, message);
     }
 
+    /** 文案翻译：状态/军种/来源/性别/是否 */
+    private void fillTexts(EnlistRecordVO vo) {
+        vo.setBranchText(branchText(vo.getBranch()));
+        vo.setStatusText(statusText(vo.getStatus()));
+        vo.setSourceText(EnlistSource.textOf(vo.getSource()));
+        vo.setGenderText(genderText(vo.getGender()));
+        vo.setSuspendedText(yesNoText(vo.getSuspended()));
+        vo.setTuitionReduceFormSentText(yesNoText(vo.getTuitionReduceFormSent()));
+        vo.setGrantPaidText(yesNoText(vo.getGrantPaid()));
+        vo.setTuitionCompensatedText(yesNoText(vo.getTuitionCompensated()));
+    }
+
     /** 军种文案（未知码兜底） */
     private String branchText(Integer code) {
-        return EnlistBranch.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
+        return EnlistBranch.textOf(code);
     }
 
     /** 状态文案（未知码兜底） */
     private String statusText(Integer code) {
-        return EnlistStatus.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
+        return EnlistStatus.textOf(code);
+    }
+
+    private String genderText(Integer gender) {
+        if (gender == null) return "未知";
+        return switch (gender) {
+            case 1 -> "男";
+            case 2 -> "女";
+            default -> "未知";
+        };
+    }
+
+    private String yesNoText(Integer value) {
+        if (value == null) return null;
+        return value == 1 ? "是" : value == 0 ? "否" : null;
+    }
+
+    private void validateSource(Integer source) {
+        if (source == null || (source != EnlistSource.LOCAL.getCode() && source != EnlistSource.SCHOOL.getCode())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "入伍来源只能是 1地方入伍 2学校入伍");
+        }
+    }
+
+    private void validateApplyYear(String applyYear) {
+        if (applyYear == null || !applyYear.matches("\\d{4}")) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "入伍年份格式不正确（yyyy）: " + applyYear);
+        }
+    }
+
+    /** 行模型字符串统一 trim（空串归 null），避免把空格写进库 */
+    private void normalizeText(EnlistRecord record) {
+        record.setBatch(trimToNull(record.getBatch()));
+        record.setNativePlace(trimToNull(record.getNativePlace()));
+        record.setContactPhone(trimToNull(record.getContactPhone()));
+        record.setMotherPhone(trimToNull(record.getMotherPhone()));
+        record.setFatherPhone(trimToNull(record.getFatherPhone()));
+        record.setHomeAddress(trimToNull(record.getHomeAddress()));
+        record.setEducationLevel(trimToNull(record.getEducationLevel()));
+        record.setEnlistPlace(trimToNull(record.getEnlistPlace()));
+        record.setNoticeNo(trimToNull(record.getNoticeNo()));
+        record.setMaterialStatus(trimToNull(record.getMaterialStatus()));
+        record.setSchoolingYears(trimToNull(record.getSchoolingYears()));
+        record.setRemark(trimToNull(record.getRemark()));
+        record.setResumeYears(trimToNull(record.getResumeYears()));
+        record.setResumeEducationLevel(trimToNull(record.getResumeEducationLevel()));
+        record.setTuitionReduceDetail(trimToNull(record.getTuitionReduceDetail()));
+        record.setCardHolder(trimToNull(record.getCardHolder()));
+        record.setBankCardNo(trimToNull(record.getBankCardNo()));
+        record.setBankBranch(trimToNull(record.getBankBranch()));
+    }
+
+    /** 兵种文本 → 编码：空=其他（6），支持中文名或 1~6，非法值整行失败 */
+    private Integer parseBranch(String raw) {
+        String value = trimToNull(raw);
+        if (value == null) return EnlistBranch.OTHER.getCode();
+        for (EnlistBranch branch : EnlistBranch.values()) {
+            if (branch.getText().equals(value)) return branch.getCode();
+        }
+        try {
+            int code = Integer.parseInt(value);
+            if (code >= 1 && code <= 6) return code;
+        } catch (NumberFormatException ignored) {
+            // 继续走统一报错
+        }
+        throw new BusinessException(ErrorCode.BAD_REQUEST,
+                "兵种只能填 陆军/海军/空军/火箭军/武警/其他：" + raw);
+    }
+
+    /** 是否文本 → 0/1：空=null，支持 是/否、1/0、true/false */
+    private Integer parseYesNo(String raw, String fieldName) {
+        String value = trimToNull(raw);
+        if (value == null) return null;
+        return switch (value) {
+            case "是", "1", "true", "TRUE", "Y", "y", "yes", "YES" -> 1;
+            case "否", "0", "false", "FALSE", "N", "n", "no", "NO" -> 0;
+            default -> throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    fieldName + "只能填 是/否（或 1/0）：" + raw);
+        };
+    }
+
+    /** 宽松日期解析：兼容 2024-09-01、2024/9/1、2024.9.1、20240901、2024年9月1日 */
+    private LocalDate parseDate(String raw, String fieldName) {
+        String value = trimToNull(raw);
+        if (value == null) return null;
+        int space = value.indexOf(' ');
+        if (space > 0) value = value.substring(0, space);
+        int tIndex = value.indexOf('T');
+        if (tIndex > 0) value = value.substring(0, tIndex);
+
+        for (DateTimeFormatter formatter : DATE_PARSERS) {
+            try {
+                return LocalDate.parse(value, formatter);
+            } catch (DateTimeParseException ignored) {
+                // 尝试下一种格式
+            }
+        }
+        throw new BusinessException(ErrorCode.BAD_REQUEST,
+                fieldName + "格式不正确（示例：2024-09-01）：" + raw);
+    }
+
+    /** 金额解析：允许千分位/￥/元，空=null，负数报错 */
+    private BigDecimal parseAmount(String raw, String fieldName) {
+        String value = trimToNull(raw);
+        if (value == null) return null;
+        value = value.replace(",", "").replace("，", "")
+                .replace("￥", "").replace("¥", "").replace("元", "").trim();
+        try {
+            BigDecimal amount = new BigDecimal(value);
+            if (amount.signum() < 0) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, fieldName + "不能为负数：" + raw);
+            }
+            return amount;
+        } catch (NumberFormatException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, fieldName + "不是有效金额：" + raw);
+        }
+    }
+
+    private String formatDate(LocalDate date) {
+        return date == null ? null : date.format(DATE_FMT);
+    }
+
+    private String upper(String value) {
+        return value == null ? null : value.trim().toUpperCase();
+    }
+
+    private String firstNonBlank(String first, String second) {
+        if (first != null && !first.isBlank()) return first;
+        return second != null && !second.isBlank() ? second : null;
+    }
+
+    private <T> T firstNonNull(T first, T second) {
+        return first != null ? first : second;
+    }
+
+    private String trimToNull(String raw) {
+        if (raw == null) return null;
+        String value = raw.trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    /**
+     * 只接受上传接口产出的地址：本地 /file/view/... 或 http(s) 绝对地址。
+     * 这能挡掉 javascript:/data: 等会被渲染到页面的危险协议。
+     */
+    private boolean isAllowedFileUrl(String url) {
+        if (url.isEmpty() || url.length() > MAX_FILE_URL_LENGTH
+                || url.chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return true;
+        }
+        return url.startsWith("/") && url.contains("/file/view/") && !url.contains("..");
+    }
+
+    /** 文件名只用于展示与下载名：去掉目录部分、控制字符与 Windows 非法字符。 */
+    private String attachmentName(String raw, String url) {
+        String name = raw == null ? "" : raw.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (name.isEmpty()) {
+            name = url.substring(url.lastIndexOf('/') + 1);
+        }
+        if (name.isEmpty()) {
+            name = "附件";
+        }
+        return name.length() > MAX_FILE_NAME_LENGTH
+                ? name.substring(name.length() - MAX_FILE_NAME_LENGTH)
+                : name;
     }
 }

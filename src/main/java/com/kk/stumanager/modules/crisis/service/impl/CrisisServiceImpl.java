@@ -5,11 +5,13 @@ import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.crisis.dto.CrisisActionCreate;
+import com.kk.stumanager.modules.crisis.dto.CrisisAttachmentInput;
 import com.kk.stumanager.modules.crisis.dto.CrisisFinishCreate;
 import com.kk.stumanager.modules.crisis.dto.CrisisIncidentCreate;
 import com.kk.stumanager.modules.crisis.dto.CrisisIncidentQuery;
 import com.kk.stumanager.modules.crisis.dto.CrisisSummaryCreate;
 import com.kk.stumanager.modules.crisis.entity.CrisisAction;
+import com.kk.stumanager.modules.crisis.entity.CrisisAttachment;
 import com.kk.stumanager.modules.crisis.entity.CrisisIncident;
 import com.kk.stumanager.modules.crisis.entity.CrisisLevel;
 import com.kk.stumanager.modules.crisis.entity.CrisisStatus;
@@ -40,6 +42,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -63,6 +66,10 @@ import java.util.Set;
 @Slf4j
 @Service
 public class CrisisServiceImpl implements CrisisService {
+
+    private static final int MAX_ATTACHMENTS = 10;
+    private static final int MAX_FILE_URL_LENGTH = 500;
+    private static final int MAX_FILE_NAME_LENGTH = 200;
 
     private final CrisisIncidentMapper crisisIncidentMapper;
     private final CrisisActionMapper crisisActionMapper;
@@ -149,6 +156,9 @@ public class CrisisServiceImpl implements CrisisService {
         vo.setInvolveStudents(involveIds.isEmpty()
                 ? List.of()
                 : crisisIncidentMapper.findInvolvedStudents(involveIds));
+
+        // ── ⑤ 上报附件（无附件时为空数组）────────────────────────────
+        vo.setAttachments(crisisIncidentMapper.findAttachmentsByIncidentId(id));
         return vo;
     }
 
@@ -232,7 +242,10 @@ public class CrisisServiceImpl implements CrisisService {
         log.info("用户[{}] 上报危机事件[{}] 编号={} 等级={}", userId, incident.getId(),
                 incident.getIncidentNo(), levelText(dto.getIncidentLevel()));
 
-        // ── ⑤ 重大及以上：即时通知书记 + 管理员（去重后逐人发）────────
+        // ── ⑤ 附件：文件本体已由 /file/upload 落盘，这里只存元数据 ────
+        saveAttachments(incident.getId(), dto.getAttachments());
+
+        // ── ⑥ 重大及以上：即时通知书记 + 管理员（去重后逐人发）────────
         // 【知识点】"通知谁"是业务规则（等级驱动），"怎么发"是系统能力（SysMessageService）。
         // 用 LinkedHashSet 去重：一个人可能同时是书记和管理员，不能收到两条同样的消息。
         CrisisLevel level = CrisisLevel.of(dto.getIncidentLevel());
@@ -434,6 +447,71 @@ public class CrisisServiceImpl implements CrisisService {
     // ============================================================
     // 私有助手（第七轮出现的同构零件）
     // ============================================================
+
+    /** 保存上报附件：只存元数据，地址白名单与文件名消毒与公告附件同口径。 */
+    private void saveAttachments(Long incidentId, List<CrisisAttachmentInput> inputs) {
+        if (inputs == null || inputs.isEmpty()) {
+            return;
+        }
+        if (inputs.size() > MAX_ATTACHMENTS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最多上传 " + MAX_ATTACHMENTS + " 个附件");
+        }
+        List<CrisisAttachment> items = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+        for (CrisisAttachmentInput input : inputs) {
+            if (input == null) {
+                continue;
+            }
+            String url = input.getUrl() == null ? "" : input.getUrl().trim();
+            if (!isAllowedFileUrl(url)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "附件地址不合法，请重新上传");
+            }
+            if (!seenUrls.add(url)) {
+                continue;   // 同一文件重复提交只保留一份
+            }
+            CrisisAttachment item = new CrisisAttachment();
+            item.setFileName(attachmentName(input.getName(), url));
+            item.setFileUrl(url);
+            item.setFileSize(input.getSize() == null || input.getSize() < 0 ? 0L : input.getSize());
+            item.setSortNo(items.size());
+            items.add(item);
+        }
+        if (!items.isEmpty()) {
+            crisisIncidentMapper.batchInsertAttachments(incidentId, items);
+        }
+    }
+
+    /**
+     * 只接受上传接口产出的地址：本地 /file/view/... 或 http(s) 绝对地址。
+     * 这能挡掉 javascript:/data: 等会被渲染到页面的危险协议。
+     */
+    private boolean isAllowedFileUrl(String url) {
+        if (url.isEmpty() || url.length() > MAX_FILE_URL_LENGTH
+                || url.chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return true;
+        }
+        return url.startsWith("/") && url.contains("/file/view/") && !url.contains("..");
+    }
+
+    /** 文件名只用于展示与下载名：去掉目录部分、控制字符与 Windows 非法字符。 */
+    private String attachmentName(String raw, String url) {
+        String name = raw == null ? "" : raw.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (name.isEmpty()) {
+            name = url.substring(url.lastIndexOf('/') + 1);
+        }
+        if (name.isEmpty()) {
+            name = "附件";
+        }
+        return name.length() > MAX_FILE_NAME_LENGTH
+                ? name.substring(name.length() - MAX_FILE_NAME_LENGTH)
+                : name;
+    }
 
     /** 逗号分隔的学生档案 ID → 去重后的 ID 列表；格式不合法直接 400 */
     private List<Long> parseStudentIds(String raw) {

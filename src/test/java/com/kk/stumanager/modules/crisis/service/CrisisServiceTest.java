@@ -11,6 +11,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.crisis.dto.CrisisActionCreate;
+import com.kk.stumanager.modules.crisis.dto.CrisisAttachmentInput;
 import com.kk.stumanager.modules.crisis.dto.CrisisFinishCreate;
 import com.kk.stumanager.modules.crisis.dto.CrisisIncidentCreate;
 import com.kk.stumanager.modules.crisis.dto.CrisisIncidentQuery;
@@ -243,6 +244,38 @@ class CrisisServiceTest {
         assertThat(saved.getCollegeId()).isEqualTo(1L);
         assertThat(saved.getClassId()).isEqualTo(1L);
         assertThat(saved.getInvolveStudentIds()).isEqualTo(String.valueOf(studentId));
+    }
+
+    @Test
+    @DisplayName("上报附件-元数据落库并在详情返回；非法地址 400")
+    void incidentReport_shouldSaveAttachmentsAndRejectUnsafeUrl() {
+        Long counselorId = createAccount("counselor", 1, 1L);
+        assignCounselorClass(counselorId, 1L);
+        Long studentId = createStudent(1L);
+        StpUtil.login(counselorId);
+
+        CrisisAttachmentInput attachment = new CrisisAttachmentInput();
+        attachment.setName("现场照片.png");
+        attachment.setUrl("/api-dev/file/view/2026/10/" + uniqueNo() + ".png");
+        attachment.setSize(2048L);
+        CrisisIncidentCreate dto = reportDto("UT上报附件" + uniqueNo(), 1, studentId);
+        dto.setAttachments(List.of(attachment));
+
+        Long id = crisisService.incidentReport(dto);
+        CrisisIncidentDetailVO detail = crisisService.incidentDetail(id);
+        assertThat(detail.getAttachments()).hasSize(1);
+        assertThat(detail.getAttachments().get(0).getName()).isEqualTo("现场照片.png");
+        assertThat(detail.getAttachments().get(0).getUrl()).isEqualTo(attachment.getUrl());
+        assertThat(detail.getAttachments().get(0).getSize()).isEqualTo(2048L);
+
+        CrisisAttachmentInput unsafe = new CrisisAttachmentInput();
+        unsafe.setName("恶意脚本.js");
+        unsafe.setUrl("javascript:alert(1)");
+        CrisisIncidentCreate bad = reportDto("UT非法附件" + uniqueNo(), 1, studentId);
+        bad.setAttachments(List.of(unsafe));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> crisisService.incidentReport(bad));
+        assertThat(ex.getMessage()).contains("附件地址不合法");
     }
 
     @Test

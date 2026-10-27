@@ -24,6 +24,14 @@ public class EnlistRecordQuery {
     /** 业务字段：branch */
     private Integer branch;
 
+    /** 入伍来源：1地方入伍 2学校入伍；null=全部 */
+    /** 业务字段：source */
+    private Integer source;
+
+    /** 批次；null=全部 */
+    /** 业务字段：batch */
+    private String batch;
+
     /** 状态：0已登记 1初审通过 2终审通过 3已入伍 9已驳回；null=全部 */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;

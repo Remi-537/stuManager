@@ -77,6 +77,9 @@ public class CrisisIncidentDetailVO {
     /** 涉及学生（姓名/学号/班级/学院，详情页展示；无涉及学生时为空数组） */
     private List<CrisisInvolvedStudentVO> involveStudents;
 
+    /** 上报时上传的附件（展示/预览/下载；无附件时为空数组） */
+    private List<CrisisAttachmentVO> attachments;
+
     /** 上报人用户ID */
     /** 业务字段：reporterId */
     private Long reporterId;

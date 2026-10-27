@@ -31,6 +31,9 @@ public interface StuStudentService {
     /** 按学号查档案（跨模块业务用：综测打分模板导入按学号匹配；不存在返回 null） */
     StuStudent findByStudentNo(String studentNo);
 
+    /** 按身份证号查档案（跨模块业务用：征兵学费资助汇总按身份证号匹配；不存在返回 null） */
+    StuStudent findByIdCard(String idCard);
+
     /** 按档案 ID 查实体（不限删除状态；第 12 课加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
     StuStudent findByIdAny(Long id);
 

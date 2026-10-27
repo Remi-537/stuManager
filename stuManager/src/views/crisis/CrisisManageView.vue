@@ -15,6 +15,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import {
   addCrisisAction,
   fetchCrisisDetail,
@@ -27,10 +28,24 @@ import {
   type CrisisIncidentVO,
   type CrisisStatsVO,
 } from '@/api/endpoints/crisis'
+import {
+  fetchClassOptions,
+  fetchCollegeOptions,
+  type ClassOption,
+  type CollegeOption,
+} from '@/api/endpoints/edu'
+import { uploadFile } from '@/api/endpoints/file'
 import { fetchStudents, type StudentVO } from '@/api/endpoints/student'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { formatDateTime, toCount } from '@/utils/format'
+import {
+  downloadUrl,
+  fileExt,
+  formatFileSize,
+  isImageFile,
+  previewUrl,
+} from '@/utils/noticeFile'
 
 type TabKey = 'list' | 'stats'
 
@@ -84,6 +99,19 @@ const filters = reactive({
   dateFrom: '',
   dateTo: '',
 })
+const filterCollegeId = ref('')
+const filterClassId = ref('')
+const colleges = ref<CollegeOption[]>([])
+const classes = ref<ClassOption[]>([])
+
+const selectedCollegeName = computed(
+  () => colleges.value.find((item) => String(item.id) === filterCollegeId.value)?.collegeName ?? '',
+)
+const classOptions = computed(() =>
+  selectedCollegeName.value
+    ? classes.value.filter((item) => item.collegeName === selectedCollegeName.value)
+    : classes.value,
+)
 
 const rows = ref<CrisisIncidentVO[]>([])
 const total = ref(0)
@@ -100,6 +128,8 @@ function queryParams(includePage: boolean): Record<string, unknown> {
     keyword: filters.keyword.trim() || undefined,
     dateFrom: filters.dateFrom || undefined,
     dateTo: filters.dateTo || undefined,
+    filterCollegeId: filterCollegeId.value ? Number(filterCollegeId.value) : undefined,
+    filterClassId: filterClassId.value ? Number(filterClassId.value) : undefined,
   }
   if (includePage) {
     params.pageNum = pageNum.value
@@ -134,8 +164,28 @@ function resetFilters(): void {
   filters.keyword = ''
   filters.dateFrom = ''
   filters.dateTo = ''
+  filterCollegeId.value = ''
+  filterClassId.value = ''
   pageNum.value = 1
   void loadList()
+}
+
+function onCollegeChange(): void {
+  filterClassId.value = ''
+  search()
+}
+
+function onClassChange(): void {
+  search()
+}
+
+async function loadFilterOptions(): Promise<void> {
+  const [collegeList, classList] = await Promise.allSettled([
+    fetchCollegeOptions(),
+    fetchClassOptions(),
+  ])
+  colleges.value = collegeList.status === 'fulfilled' ? collegeList.value : []
+  classes.value = classList.status === 'fulfilled' ? classList.value : []
 }
 
 function changeTab(next: TabKey): void {
@@ -177,10 +227,15 @@ function barWidth(count: number, list: Array<{ count: number }> | null | undefin
 // 详情
 // ---------------------------------------------------------------------------
 const detailDialog = ref<HTMLDialogElement | null>(null)
+const previewDialog = ref<InstanceType<typeof FilePreviewDialog> | null>(null)
 const detail = ref<CrisisIncidentDetailVO | null>(null)
 const detailLoading = ref(false)
 const detailError = ref<Error | null>(null)
 const detailId = ref<number | null>(null)
+
+function openPreview(file: { name: string; url: string }): void {
+  void previewDialog.value?.open(file)
+}
 
 function openDetail(row: CrisisIncidentVO): void {
   detailId.value = row.id
@@ -228,6 +283,56 @@ const studentResults = ref<StudentVO[]>([])
 const selectedStudents = ref<StudentVO[]>([])
 const studentLoading = ref(false)
 
+// --- 上报附件 ---------------------------------------------------------------
+interface AttachmentDraft {
+  name: string
+  url: string
+  size: number
+}
+
+const MAX_ATTACHMENTS = 10
+/** 与后端 FileService 白名单保持一致；具体类型仍由服务端复核 */
+const ATTACHMENT_ACCEPT = '.jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.xls,.xlsx,.zip'
+const attachmentInput = ref<HTMLInputElement | null>(null)
+const uploadingAttachments = ref(false)
+const formAttachments = ref<AttachmentDraft[]>([])
+
+function pickAttachments(): void {
+  attachmentInput.value?.click()
+}
+
+async function onAttachmentsSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  input.value = ''
+  if (!files.length) return
+  const remaining = MAX_ATTACHMENTS - formAttachments.value.length
+  if (remaining <= 0) {
+    toast.warning(`最多上传 ${MAX_ATTACHMENTS} 个附件`)
+    return
+  }
+  const accepted = files.slice(0, remaining)
+  if (files.length > remaining) {
+    toast.warning(`最多上传 ${MAX_ATTACHMENTS} 个附件，已忽略多余文件`)
+  }
+  uploadingAttachments.value = true
+  try {
+    for (const file of accepted) {
+      const uploaded = await uploadFile(file)
+      formAttachments.value.push({ name: uploaded.name, url: uploaded.url, size: uploaded.size })
+    }
+  } catch (caught) {
+    // 类型/大小/网络错误由后端或请求层给出中文文案
+    if (caught instanceof Error) toast.error(caught.message)
+  } finally {
+    uploadingAttachments.value = false
+  }
+}
+
+function removeAttachment(index: number): void {
+  formAttachments.value.splice(index, 1)
+}
+
 function nowLocalInput(): string {
   const now = new Date()
   const pad = (value: number) => String(value).padStart(2, '0')
@@ -249,6 +354,8 @@ function openReport(): void {
   reportForm.keyword = ''
   studentResults.value = []
   selectedStudents.value = []
+  formAttachments.value = []
+  uploadingAttachments.value = false
   reportError.value = ''
   reportDialog.value?.showModal()
 }
@@ -315,6 +422,10 @@ async function submitReport(): Promise<void> {
     reportError.value = '请至少选择一名涉及学生'
     return
   }
+  if (uploadingAttachments.value) {
+    reportError.value = '附件仍在上传，请稍候'
+    return
+  }
   reportSaving.value = true
   try {
     await reportCrisisIncident({
@@ -325,6 +436,11 @@ async function submitReport(): Promise<void> {
       location: reportForm.location.trim() || null,
       description: reportForm.description.trim(),
       involveStudentIds: selectedStudents.value.map((item) => item.id).join(','),
+      attachments: formAttachments.value.map((item) => ({
+        name: item.name,
+        url: item.url,
+        size: item.size,
+      })),
     })
     toast.success('事件已上报，状态为待处置')
     closeReport()
@@ -509,6 +625,7 @@ function statusTone(status: number): string {
 }
 
 onMounted(() => {
+  void loadFilterOptions()
   void loadList()
 })
 </script>
@@ -543,6 +660,24 @@ onMounted(() => {
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="filters.keyword" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="标题 / 编号 / 学生姓名" />
+        <label class="crud-field crud-toolbar__field">
+          <span>学院</span>
+          <select v-model="filterCollegeId" @change="onCollegeChange">
+            <option value="">全部学院</option>
+            <option v-for="item in colleges" :key="item.id" :value="String(item.id)">
+              {{ item.collegeName }}
+            </option>
+          </select>
+        </label>
+        <label class="crud-field crud-toolbar__field">
+          <span>班级</span>
+          <select v-model="filterClassId" @change="onClassChange">
+            <option value="">全部班级</option>
+            <option v-for="item in classOptions" :key="item.id" :value="String(item.id)">
+              {{ item.className }}<template v-if="item.collegeName">（{{ item.collegeName }}）</template>
+            </option>
+          </select>
+        </label>
         <label class="crud-field crud-toolbar__field">
           <span>类型</span>
           <select v-model.number="filters.incidentType" @change="search">
@@ -742,6 +877,33 @@ onMounted(() => {
             <div class="crisis-text">{{ detail.description }}</div>
           </section>
 
+          <section v-if="detail.attachments?.length" class="crisis-section" aria-label="事件附件">
+            <h3>附件（{{ detail.attachments.length }}）</h3>
+            <ul class="crisis-attachments">
+              <li v-for="file in detail.attachments" :key="file.id" class="crisis-attachment">
+                <a
+                  v-if="isImageFile(file)"
+                  class="crisis-attachment__thumb"
+                  :href="previewUrl(file)"
+                  target="_blank"
+                  rel="noopener"
+                  :aria-label="`打开图片 ${file.name}`"
+                >
+                  <img :src="file.url" :alt="file.name" loading="lazy" />
+                </a>
+                <span v-else class="crisis-attachment__icon" aria-hidden="true">{{ fileExt(file.name) }}</span>
+                <div class="crisis-attachment__info">
+                  <strong :title="file.name">{{ file.name }}</strong>
+                  <small>{{ formatFileSize(file.size) }}</small>
+                </div>
+                <div class="crisis-attachment__actions">
+                  <button type="button" class="crisis-attachment__link" @click="openPreview(file)">预览</button>
+                  <a class="crisis-attachment__link" :href="downloadUrl(file)" :download="file.name">下载</a>
+                </div>
+              </li>
+            </ul>
+          </section>
+
           <section class="crisis-section">
             <h3>涉及学生（{{ detail.involveStudents?.length ?? 0 }}）</h3>
             <ul v-if="detail.involveStudents?.length" class="crisis-student-list">
@@ -895,6 +1057,50 @@ onMounted(() => {
               placeholder="请客观描述事件经过、涉及人员与当前情况" />
           </label>
 
+          <div class="crisis-attachments-editor">
+            <div class="crisis-attachments-editor__head">
+              <span class="crisis-attachments-editor__label">附件</span>
+              <AppButton
+                size="s"
+                icon="plus"
+                :loading="uploadingAttachments"
+                :disabled="reportSaving || formAttachments.length >= MAX_ATTACHMENTS"
+                @click="pickAttachments"
+              >添加附件</AppButton>
+            </div>
+            <p class="crud-hint">支持图片、PDF、Word、Excel、ZIP；单个不超过 10MB，最多 {{ MAX_ATTACHMENTS }} 个。</p>
+            <ul v-if="formAttachments.length" class="crisis-attachments">
+              <li v-for="(file, index) in formAttachments" :key="file.url" class="crisis-attachment">
+                <img
+                  v-if="isImageFile(file)"
+                  class="crisis-attachment__thumb crisis-attachment__thumb--static"
+                  :src="file.url"
+                  :alt="file.name"
+                  loading="lazy"
+                >
+                <span v-else class="crisis-attachment__icon" aria-hidden="true">{{ fileExt(file.name) }}</span>
+                <div class="crisis-attachment__info">
+                  <strong :title="file.name">{{ file.name }}</strong>
+                  <small>{{ formatFileSize(file.size) }}</small>
+                </div>
+                <AppButton
+                  size="s"
+                  variant="ghost"
+                  :disabled="reportSaving || uploadingAttachments"
+                  @click="removeAttachment(index)"
+                >移除</AppButton>
+              </li>
+            </ul>
+            <input
+              ref="attachmentInput"
+              class="visually-hidden"
+              type="file"
+              :accept="ATTACHMENT_ACCEPT"
+              multiple
+              @change="onAttachmentsSelected"
+            />
+          </div>
+
           <p v-if="reportError" class="crud-form-error" role="alert">{{ reportError }}</p>
         </div>
 
@@ -994,6 +1200,8 @@ onMounted(() => {
         </footer>
       </form>
     </dialog>
+
+    <FilePreviewDialog ref="previewDialog" />
   </div>
 </template>
 
@@ -1352,6 +1560,123 @@ onMounted(() => {
 .crisis-student-list small {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
+}
+
+/* --- 附件 ----------------------------------------------------------------- */
+.crisis-attachments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crisis-attachment {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.crisis-attachment__thumb {
+  display: block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+}
+
+.crisis-attachment__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.crisis-attachment__thumb--static {
+  cursor: default;
+}
+
+.crisis-attachment__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  color: var(--color-text-tertiary);
+  font-size: 0.6rem;
+  font-weight: var(--font-weight-semibold);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.crisis-attachment__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.crisis-attachment__info strong {
+  overflow: hidden;
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crisis-attachment__info small {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.crisis-attachment__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-2);
+}
+
+.crisis-attachment__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-s);
+  color: var(--color-brand);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.crisis-attachment__link:hover {
+  text-decoration: underline;
+}
+
+.crisis-attachments-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.crisis-attachments-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.crisis-attachments-editor__label {
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
 }
 
 textarea {

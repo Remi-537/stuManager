@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 事件上报入参
@@ -58,4 +59,11 @@ public class CrisisIncidentCreate {
     @NotBlank(message = "请至少选择一名涉及学生")
     @Size(max = 500, message = "涉及学生列表最长 500 个字符")
     private String involveStudentIds;
+
+    /**
+     * 附件列表（可空，最多 10 个）：元素为 /file/upload 返回的 name/url/size。
+     * 文件本体不经过本接口，这里只保存展示与下载元数据。
+     */
+    @Size(max = 10, message = "最多上传 10 个附件")
+    private List<CrisisAttachmentInput> attachments;
 }

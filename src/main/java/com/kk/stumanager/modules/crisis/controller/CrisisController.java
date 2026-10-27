@@ -75,10 +75,11 @@ public class CrisisController {
     /**
      * 查询突发事件详情
      *
-     * 返回事件主体信息 + 处置时间线 + 总结复盘。
+     * 返回事件主体信息 + 处置时间线 + 总结复盘 + 上报附件。
      *
      * @param id 事件 ID（路径参数，必填，≥1）
-     * @return 统一返回体，data 为 CrisisIncidentDetailVO（事件主体信息 + actions 处置时间线 + summary 总结复盘）；
+     * @return 统一返回体，data 为 CrisisIncidentDetailVO（事件主体信息 + actions 处置时间线 +
+     *         summary 总结复盘 + attachments 上报附件）；
      *         事件不存在或不在此人范围 code=400/403
      */
     @SaCheckPermission("crisis:incident:list")
@@ -118,7 +119,8 @@ public class CrisisController {
      *            4公共卫生 5其他（必填）、incidentLevel 事件等级 1一般 2较大 3重大 4特别重大（必填）、
      *            title 事件标题（必填，≤100 字）、occurTime 发生时间（必填，yyyy-MM-dd HH:mm:ss）、
      *            location 发生地点（可空，≤200 字）、description 事件描述（必填，≤2000 字）、
-     *            involveStudentIds 涉及学生档案ID列表（必填，英文逗号分隔，≤500 字；用于绑定所属学院）
+     *            involveStudentIds 涉及学生档案ID列表（必填，英文逗号分隔，≤500 字；用于绑定所属学院）、
+     *            attachments 附件列表（可空，≤10 个；元素 name/url/size 由 /file/upload 返回）
      * @return 统一返回体，data 为新事件 ID（Long）；状态固定写入「待处置」
      */
     @SaCheckPermission("crisis:incident:add")

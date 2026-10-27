@@ -50,7 +50,7 @@ public class SysUserController {
     /**
      * 新增用户
      *
-     * 管理员建号，可指定身份、归属学院与初始角色。
+     * 管理员建号，可指定身份、归属学院与初始角色。stuwork_manager_test
      *
      * @param dto 新增入参 `SysUserCreate`（JSON 请求体，必填）：username 登录账号（必填，3~50 位且唯一）、
      *            password 初始密码（必填，6~100 位，BCrypt 加密入库）、realName 真实姓名（可空，最长 50 字符）、

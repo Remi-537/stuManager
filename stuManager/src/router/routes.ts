@@ -69,6 +69,9 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'disc' ||
       item.key === 'aid' ||
       item.key === 'crisis' ||
+      item.key === 'keyed' ||
+      item.key === 'my-enlist' ||
+      item.key === 'enlist-admin' ||
       item.key === 'sys-flow' ||
       item.key === 'party-member' ||
       item.key === 'my-party' ||
@@ -175,6 +178,45 @@ export const routes: RouteRecordRaw[] = [
           module: 'M12',
           navKey: 'crisis',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '危机处理' }],
+        },
+      },
+      {
+        // 重点建档：长期关注档案（建档 → 跟踪帮扶时间线 → 解除）；学生不可见
+        path: 'keyed',
+        name: 'keyed',
+        component: () => import('@/views/keyed/KeyedManageView.vue'),
+        meta: {
+          title: '重点建档',
+          perm: 'keyed:case:list',
+          module: 'M12',
+          navKey: 'keyed',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '重点建档' }],
+        },
+      },
+      {
+        // 学生端：登记应征、查看本人花名册/资助信息、上传材料
+        path: 'enlist',
+        name: 'my-enlist',
+        component: () => import('@/views/enlist/MyEnlistView.vue'),
+        meta: {
+          title: '我的应征',
+          perm: 'enlist:apply',
+          module: 'M12',
+          navKey: 'my-enlist',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的应征' }],
+        },
+      },
+      {
+        // 教师端：花名册 / 学费资助汇总、导入导出、审核
+        path: 'enlist-admin',
+        name: 'enlist-admin',
+        component: () => import('@/views/enlist/EnlistManageView.vue'),
+        meta: {
+          title: '征兵管理',
+          perm: 'enlist:record:list',
+          module: 'M12',
+          navKey: 'enlist-admin',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '征兵管理' }],
         },
       },
       {

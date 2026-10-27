@@ -31,8 +31,11 @@ public interface StuStudentMapper {
     /** 按账号 ID 查档案（学生本人数据权限用） */
     StuStudent findByUserId(Long userId);
 
-    /** 按学号（=登录账号）查档案（第 29 课：综测模板导入按学号匹配） */
+    /** 按学号查档案（第 29 课：综测模板导入按学号匹配；兼容 sys_user.user_no 与 username） */
     StuStudent findByStudentNo(@Param("studentNo") String studentNo);
+
+    /** 按身份证号查档案（第 75 课：学费资助汇总按身份证号匹配；X 大小写不敏感） */
+    StuStudent findByIdCard(@Param("idCard") String idCard);
 
     /**
      * 按主键批量查档案（第 36 课：消除综测计算/打分导入的 N+1）。

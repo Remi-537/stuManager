@@ -4,10 +4,12 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.keyed.dto.KeyedAttachmentInput;
 import com.kk.stumanager.modules.keyed.dto.KeyedCaseCreate;
 import com.kk.stumanager.modules.keyed.dto.KeyedCaseQuery;
 import com.kk.stumanager.modules.keyed.dto.KeyedRecordCreate;
 import com.kk.stumanager.modules.keyed.dto.KeyedResolveCreate;
+import com.kk.stumanager.modules.keyed.entity.KeyedAttachment;
 import com.kk.stumanager.modules.keyed.entity.KeyedCategory;
 import com.kk.stumanager.modules.keyed.entity.KeyedLevel;
 import com.kk.stumanager.modules.keyed.entity.KeyedRecord;
@@ -28,7 +30,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 重点关注业务实现（第 37 课 · 长期关注类模块）。
@@ -45,6 +50,10 @@ import java.util.List;
 @Slf4j
 @Service
 public class KeyedServiceImpl implements KeyedService {
+
+    private static final int MAX_ATTACHMENTS = 10;
+    private static final int MAX_FILE_URL_LENGTH = 500;
+    private static final int MAX_FILE_NAME_LENGTH = 200;
 
     private final KeyedStudentMapper keyedStudentMapper;
     private final KeyedRecordMapper keyedRecordMapper;
@@ -116,6 +125,7 @@ public class KeyedServiceImpl implements KeyedService {
         vo.setLevelText(levelText(vo.getLevel()));
         vo.setStatusText(statusText(vo.getStatus()));
         vo.setRecords(keyedRecordMapper.findByKeyedId(id));
+        vo.setAttachments(keyedStudentMapper.findAttachmentsByKeyedId(id));
         return vo;
     }
 
@@ -163,6 +173,7 @@ public class KeyedServiceImpl implements KeyedService {
         keyed.setCreatorId(userId);
         keyed.setCreateTime(LocalDateTime.now());
         keyedStudentMapper.insert(keyed);
+        saveAttachments(keyed.getId(), dto.getAttachments());
         log.info("用户[{}] 为学生[{}] 建立重点档案[{}] id={}", userId, dto.getStudentId(),
                 categoryText(dto.getCategory()), keyed.getId());
         return keyed.getId();
@@ -207,6 +218,12 @@ public class KeyedServiceImpl implements KeyedService {
         patch.setLevel(dto.getLevel());
         patch.setReason(dto.getReason());
         keyedStudentMapper.update(patch);
+
+        // 附件：null = 不改；数组（含空数组）= 整体替换
+        if (dto.getAttachments() != null) {
+            keyedStudentMapper.deleteAttachmentsByKeyedId(id);
+            saveAttachments(id, dto.getAttachments());
+        }
         log.info("用户[{}] 编辑重点档案 id={}", userId, id);
     }
 
@@ -365,6 +382,71 @@ public class KeyedServiceImpl implements KeyedService {
         // 学生等无权限角色：范围置不可能匹配的值（空范围 ≠ 全范围，踩坑 #22/#28）
         query.setCollegeId(-1L);
         query.setClassIds(List.of(-1L));
+    }
+
+    /** 保存建档附件：只存元数据，地址白名单与文件名消毒与危机/公告附件同口径。 */
+    private void saveAttachments(Long keyedId, List<KeyedAttachmentInput> inputs) {
+        if (inputs == null || inputs.isEmpty()) {
+            return;
+        }
+        if (inputs.size() > MAX_ATTACHMENTS) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "最多上传 " + MAX_ATTACHMENTS + " 个附件");
+        }
+        List<KeyedAttachment> items = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+        for (KeyedAttachmentInput input : inputs) {
+            if (input == null) {
+                continue;
+            }
+            String url = input.getUrl() == null ? "" : input.getUrl().trim();
+            if (!isAllowedFileUrl(url)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "附件地址不合法，请重新上传");
+            }
+            if (!seenUrls.add(url)) {
+                continue;   // 同一文件重复提交只保留一份
+            }
+            KeyedAttachment item = new KeyedAttachment();
+            item.setFileName(attachmentName(input.getName(), url));
+            item.setFileUrl(url);
+            item.setFileSize(input.getSize() == null || input.getSize() < 0 ? 0L : input.getSize());
+            item.setSortNo(items.size());
+            items.add(item);
+        }
+        if (!items.isEmpty()) {
+            keyedStudentMapper.batchInsertAttachments(keyedId, items);
+        }
+    }
+
+    /**
+     * 只接受上传接口产出的地址：本地 /file/view/... 或 http(s) 绝对地址。
+     * 这能挡掉 javascript:/data: 等会被渲染到页面的危险协议。
+     */
+    private boolean isAllowedFileUrl(String url) {
+        if (url.isEmpty() || url.length() > MAX_FILE_URL_LENGTH
+                || url.chars().anyMatch(Character::isWhitespace)) {
+            return false;
+        }
+        if (url.startsWith("https://") || url.startsWith("http://")) {
+            return true;
+        }
+        return url.startsWith("/") && url.contains("/file/view/") && !url.contains("..");
+    }
+
+    /** 文件名只用于展示与下载名：去掉目录部分、控制字符与 Windows 非法字符。 */
+    private String attachmentName(String raw, String url) {
+        String name = raw == null ? "" : raw.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1)
+                .replaceAll("[\\u0000-\\u001F\\u007F:*?\"<>|]", "")
+                .trim();
+        if (name.isEmpty()) {
+            name = url.substring(url.lastIndexOf('/') + 1);
+        }
+        if (name.isEmpty()) {
+            name = "附件";
+        }
+        return name.length() > MAX_FILE_NAME_LENGTH
+                ? name.substring(name.length() - MAX_FILE_NAME_LENGTH)
+                : name;
     }
 
     /** 类别文案（未知码兜底，列表展示不能因为脏数据整体 500） */

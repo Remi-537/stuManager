@@ -50,8 +50,8 @@ public class KeyedController {
      *
      * 数据范围：院长/书记本院、辅导员本班；学生不可见。
      *
-     * @param query 查询条件（URL 查询串，全部可空）：category 关注类别 1心理关注 2学业困难
-     *              3经济困难 4行为异常 5家庭变故 6其他、level 关注等级 1一般 2重点 3紧急、
+     * @param query 查询条件（URL 查询串，全部可空）：category 关注类别 1心理健康 2宗教信仰
+     *              3身体疾病 4学业困难 5行为困难 6经济困难 7其他、level 关注等级 1一般 2重点 3紧急、
      *              status 状态 0在档 1已解除、keyword 学生姓名/学号/建档原因模糊、
      *              filterCollegeId 学院筛选、filterClassId 班级筛选、
      *              pageNum 页码（可空，小于 1 时按 1 处理）、pageSize 每页条数（可空，默认 10，上限 100）
@@ -71,10 +71,10 @@ public class KeyedController {
     /**
      * 查询重点档案详情
      *
-     * 返回档案主体信息 + 跟踪帮扶记录时间线（按帮扶时间正序）。
+     * 返回档案主体信息 + 跟踪帮扶记录时间线（按帮扶时间正序）+ 建档附件。
      *
      * @param id 档案 ID（路径参数，必填，≥1）
-     * @return 统一返回体，data 为 KeyedCaseDetailVO（主体信息 + records 跟踪时间线）；
+     * @return 统一返回体，data 为 KeyedCaseDetailVO（主体信息 + records 跟踪时间线 + attachments 附件）；
      *         档案不存在或不在此人范围 code=404/403
      */
     @SaCheckPermission("keyed:case:list")
@@ -93,8 +93,9 @@ public class KeyedController {
      * 同一学生同类别在档不允许重复建档；班级/学院由学生档案冗余带出。
      *
      * @param dto 建档入参（JSON 请求体，必填）：studentId 学生档案ID（必填）、
-     *            category 关注类别 1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他（必填）、
-     *            level 关注等级 1一般 2重点 3紧急（必填）、reason 建档原因（必填，≤1000 字）
+     *            category 关注类别 1心理健康 2宗教信仰 3身体疾病 4学业困难 5行为困难 6经济困难 7其他（必填）、
+     *            level 关注等级 1一般 2重点 3紧急（必填）、reason 建档原因（必填，≤1000 字）、
+     *            attachments 附件列表（可空，≤10 个；元素 name/url/size 由 /file/upload 返回）
      * @return 统一返回体，data 为新档案 ID（Long）；学生不存在 code=404；
      *         越权建档 code=403；同类别已在档 code=400
      */
@@ -117,7 +118,8 @@ public class KeyedController {
      *
      * @param id  档案 ID（路径参数，必填，≥1）
      * @param dto 编辑入参（JSON 请求体，必填）：studentId 学生档案ID（必填，须与原档案一致）、
-     *            category 关注类别（必填）、level 关注等级（必填）、reason 建档原因（必填）
+     *            category 关注类别（必填）、level 关注等级（必填）、reason 建档原因（必填）、
+     *            attachments 附件列表（可空：null=不改动；数组含空数组=整体替换，≤10 个）
      * @return 统一返回体（data 恒为 null）；档案不存在 code=404；越权 code=403；
      *         改关联学生或换到已有同类在档类别 code=400
      */

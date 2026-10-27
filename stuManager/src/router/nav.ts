@@ -149,6 +149,7 @@ const MAIN_ITEMS: NavItem[] = [
     to: () => '/crisis',
     icon: 'crisis',
     perm: 'crisis:incident:list',
+    when: (ctx) => !ctx.isStudent,
     module: 'M12',
   },
   {
@@ -162,7 +163,7 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'keyed',
-    label: () => '重点关注',
+    label: () => '重点建档',
     to: () => '/keyed',
     icon: 'keyed',
     perm: 'keyed:case:list',

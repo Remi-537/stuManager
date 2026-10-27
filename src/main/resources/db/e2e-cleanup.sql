@@ -111,6 +111,10 @@ DELETE s FROM crisis_summary s
 JOIN crisis_incident i ON i.id = s.incident_id
 WHERE i.title LIKE 'E2E危机事件-%';
 
+DELETE a FROM crisis_incident_attachment a
+JOIN crisis_incident i ON i.id = a.incident_id
+WHERE i.title LIKE 'E2E危机事件-%';
+
 DELETE FROM sys_message WHERE content LIKE '%E2E危机事件-%';
 DELETE FROM crisis_incident WHERE title LIKE 'E2E危机事件-%';
 

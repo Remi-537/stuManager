@@ -4,16 +4,20 @@
 
     <!-- 第 38 课：征兵入伍 Mapper XML。
          管理列表与"我的应征"共用 <sql id="scope">：本人范围走 userId 条件，
-         管理范围走 collegeId/classIds 条件（Service 按角色二选一填充）。 -->
+         管理范围走 collegeId/classIds 条件（Service 按角色二选一填充）。
+         第 75 课扩展花名册/学费资助字段，列表与详情共用 voColumns。 -->
 
     <sql id="scope">
         AND e.deleted = 0
         <if test="applyYear != null and applyYear != ''"> AND e.apply_year = #{applyYear}</if>
         <if test="branch != null"> AND e.branch = #{branch}</if>
+        <if test="source != null"> AND e.source = #{source}</if>
+        <if test="batch != null and batch != ''"> AND e.batch = #{batch}</if>
         <if test="status != null"> AND e.status = #{status}</if>
         <if test="keyword != null and keyword != ''">
             AND (s.name LIKE CONCAT('%', #{keyword}, '%')
-                 OR su.user_no LIKE CONCAT('%', #{keyword}, '%'))
+                 OR su.user_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR su.username LIKE CONCAT('%', #{keyword}, '%'))
         </if>
         <!-- userId 是登录账号ID：通过 JOIN 的 stu_student.user_id 过滤（student_id 是档案ID，两者不同源，docs/08 #9 教训） -->
         <if test="userId != null"> AND s.user_id = #{userId}</if>
@@ -26,47 +30,94 @@
         </if>
     </sql>
 
-    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO enlist_record (student_id, class_id, college_id, apply_year, branch, contact_phone,
-                                   remark, status, deleted, create_time)
-        VALUES (#{studentId}, #{classId}, #{collegeId}, #{applyYear}, #{branch}, #{contactPhone},
-                #{remark}, 0, 0, #{createTime})
-    </insert>
+    <!-- 列表/详情共用列：记录字段 + 学生档案 + 班级/学院/专业 + 审核人 -->
+    <sql id="voColumns">
+        e.id, e.student_id, s.name AS student_name,
+        COALESCE(NULLIF(su.user_no, ''), su.username) AS student_no,
+        s.gender, s.id_card, s.phone AS student_phone,
+        s.native_place AS student_native_place,
+        s.household_address AS student_household_address,
+        s.enrollment_date AS student_enrollment_date,
+        s.education_level AS student_education_level,
+        s.study_length AS student_study_length,
+        cl.class_name, co.college_name, m.major_name,
+        e.apply_year, e.branch, e.source, e.batch, e.native_place,
+        e.contact_phone, e.mother_phone, e.father_phone, e.home_address,
+        e.enroll_date, e.expected_graduate_date, e.education_level, e.suspended,
+        e.enlist_place, e.notice_no, e.material_status, e.schooling_years,
+        e.remark, e.status,
+        cu.real_name AS confirm_by_name, e.confirm_time, e.confirm_opinion,
+        au.real_name AS audit_by_name, e.audit_time, e.audit_opinion,
+        e.reject_reason, e.enlist_time, e.retire_time, e.resume_time, e.graduate_time,
+        e.resume_years, e.resume_education_level,
+        e.retire_tuition_due, e.tuition_aid_amount, e.tuition_reduce_detail,
+        e.tuition_reduce_form_sent, e.grant_paid, e.grant_amount,
+        e.tuition_compensated, e.compensation_amount,
+        e.card_holder, e.bank_card_no, e.bank_branch,
+        e.create_time, e.update_time
+    </sql>
 
-    <select id="findById" resultType="EnlistRecord">
-        SELECT id, student_id, class_id, college_id, apply_year, branch, contact_phone, remark, status,
-               confirm_by, confirm_time, confirm_opinion, audit_by, audit_time, audit_opinion,
-               reject_by, reject_time, reject_reason, enlist_time, deleted, create_time
-        FROM enlist_record
-        WHERE id = #{id} AND deleted = 0
-    </select>
-
-    <!-- 一人一年一条：同年非驳回记录（0/1/2/3 均算在途或已完成）即拦截重复登记 -->
-    <select id="findActiveByStudentAndYear" resultType="EnlistRecord">
-        SELECT id, student_id, class_id, college_id, apply_year, branch, contact_phone, remark, status,
-               confirm_by, confirm_time, confirm_opinion, audit_by, audit_time, audit_opinion,
-               reject_by, reject_time, reject_reason, enlist_time, deleted, create_time
-        FROM enlist_record
-        WHERE student_id = #{studentId} AND apply_year = #{applyYear}
-          AND status != 9 AND deleted = 0
-        LIMIT 1
-    </select>
-
-    <!-- 列表：JOIN 学生/账号/班级/学院 + 各环节审核人姓名 -->
-    <select id="findByQuery" resultType="com.kk.stumanager.modules.enlist.vo.EnlistRecordVO">
-        SELECT e.id, e.student_id, s.name AS student_name, su.user_no AS student_no,
-               cl.class_name, co.college_name,
-               e.apply_year, e.branch, e.contact_phone, e.remark, e.status,
-               cu.real_name AS confirm_by_name, e.confirm_time, e.confirm_opinion,
-               au.real_name AS audit_by_name, e.audit_time, e.audit_opinion,
-               e.reject_reason, e.enlist_time, e.create_time
+    <sql id="voJoins">
         FROM enlist_record e
         LEFT JOIN stu_student s ON s.id = e.student_id
         LEFT JOIN sys_user su ON su.id = s.user_id
         LEFT JOIN edu_class cl ON cl.id = e.class_id
         LEFT JOIN edu_college co ON co.id = e.college_id
+        LEFT JOIN edu_major m ON m.id = cl.major_id
         LEFT JOIN sys_user cu ON cu.id = e.confirm_by
         LEFT JOIN sys_user au ON au.id = e.audit_by
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO enlist_record (student_id, class_id, college_id, apply_year, branch, source,
+                                   contact_phone, remark, status, deleted, create_time)
+        VALUES (#{studentId}, #{classId}, #{collegeId}, #{applyYear}, #{branch},
+                COALESCE(#{source}, 1), #{contactPhone}, #{remark}, 0, 0, #{createTime})
+    </insert>
+
+    <!-- 导入落库：花名册/资助字段全量写入，状态固定 3 已入伍 -->
+    <insert id="insertImported" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO enlist_record (student_id, class_id, college_id, apply_year, branch, source,
+                                   batch, native_place, contact_phone, mother_phone, father_phone,
+                                   home_address, enroll_date, expected_graduate_date, education_level,
+                                   suspended, enlist_place, notice_no, material_status, schooling_years,
+                                   remark, status, enlist_time, retire_time, resume_time, graduate_time,
+                                   resume_years, resume_education_level, retire_tuition_due,
+                                   tuition_aid_amount, tuition_reduce_detail, card_holder, bank_card_no,
+                                   bank_branch, deleted, create_time)
+        VALUES (#{studentId}, #{classId}, #{collegeId}, #{applyYear}, #{branch},
+                COALESCE(#{source}, 1), #{batch}, #{nativePlace}, #{contactPhone}, #{motherPhone},
+                #{fatherPhone}, #{homeAddress}, #{enrollDate}, #{expectedGraduateDate},
+                #{educationLevel}, #{suspended}, #{enlistPlace}, #{noticeNo}, #{materialStatus},
+                #{schoolingYears}, #{remark}, 3, #{enlistTime}, #{retireTime}, #{resumeTime},
+                #{graduateTime}, #{resumeYears}, #{resumeEducationLevel}, #{retireTuitionDue},
+                #{tuitionAidAmount}, #{tuitionReduceDetail}, #{cardHolder}, #{bankCardNo},
+                #{bankBranch}, 0, #{createTime})
+    </insert>
+
+    <select id="findById" resultType="EnlistRecord">
+        SELECT * FROM enlist_record
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findLatestByStudentAndYear" resultType="EnlistRecord">
+        SELECT * FROM enlist_record
+        WHERE student_id = #{studentId} AND apply_year = #{applyYear} AND deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <!-- 一人一年一条：同年非驳回记录（0/1/2/3 均算在途或已完成）即拦截重复登记 -->
+    <select id="findActiveByStudentAndYear" resultType="EnlistRecord">
+        SELECT * FROM enlist_record
+        WHERE student_id = #{studentId} AND apply_year = #{applyYear}
+          AND status != 9 AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.enlist.vo.EnlistRecordVO">
+        SELECT <include refid="voColumns"/>
+        <include refid="voJoins"/>
         <where>
             <include refid="scope"/>
         </where>
@@ -83,6 +134,63 @@
             <include refid="scope"/>
         </where>
     </select>
+
+    <select id="findVoById" resultType="com.kk.stumanager.modules.enlist.vo.EnlistRecordVO">
+        SELECT <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        WHERE e.id = #{id} AND e.deleted = 0
+    </select>
+
+    <!-- ===== 教师端全量维护 ===== -->
+
+    <update id="updateRecordInfo">
+        UPDATE enlist_record SET
+            source = #{source}, branch = #{branch}, batch = #{batch}, native_place = #{nativePlace},
+            contact_phone = #{contactPhone}, mother_phone = #{motherPhone}, father_phone = #{fatherPhone},
+            home_address = #{homeAddress}, enroll_date = #{enrollDate},
+            expected_graduate_date = #{expectedGraduateDate}, education_level = #{educationLevel},
+            suspended = #{suspended}, enlist_place = #{enlistPlace}, notice_no = #{noticeNo},
+            material_status = #{materialStatus}, schooling_years = #{schoolingYears}, remark = #{remark},
+            enlist_time = #{enlistTime},
+            retire_time = #{retireTime}, resume_time = #{resumeTime}, graduate_time = #{graduateTime},
+            resume_years = #{resumeYears}, resume_education_level = #{resumeEducationLevel},
+            retire_tuition_due = #{retireTuitionDue}, tuition_aid_amount = #{tuitionAidAmount},
+            tuition_reduce_detail = #{tuitionReduceDetail},
+            tuition_reduce_form_sent = #{tuitionReduceFormSent},
+            grant_paid = #{grantPaid}, grant_amount = #{grantAmount},
+            tuition_compensated = #{tuitionCompensated}, compensation_amount = #{compensationAmount},
+            card_holder = #{cardHolder}, bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch},
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 花名册导入：更新花名册字段 + 状态置为已入伍（3），不动学费资助/银行卡字段 -->
+    <update id="updateRosterImport">
+        UPDATE enlist_record SET
+            class_id = #{classId}, college_id = #{collegeId}, source = #{source}, branch = #{branch},
+            batch = #{batch}, native_place = #{nativePlace}, contact_phone = #{contactPhone},
+            mother_phone = #{motherPhone}, father_phone = #{fatherPhone}, home_address = #{homeAddress},
+            enroll_date = #{enrollDate}, expected_graduate_date = #{expectedGraduateDate},
+            education_level = #{educationLevel}, suspended = #{suspended},
+            enlist_place = #{enlistPlace}, notice_no = #{noticeNo},
+            material_status = #{materialStatus}, schooling_years = #{schoolingYears},
+            status = 3, enlist_time = COALESCE(#{enlistTime}, enlist_time), update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 学费资助导入：更新复学/资助/银行卡字段 + 状态置为已入伍（3），不动联系人字段 -->
+    <update id="updateTuitionImport">
+        UPDATE enlist_record SET
+            class_id = #{classId}, college_id = #{collegeId}, source = #{source},
+            schooling_years = #{schoolingYears}, enroll_date = #{enrollDate},
+            status = 3, enlist_time = COALESCE(#{enlistTime}, enlist_time),
+            retire_time = #{retireTime}, resume_time = #{resumeTime}, graduate_time = #{graduateTime},
+            resume_years = #{resumeYears}, resume_education_level = #{resumeEducationLevel},
+            retire_tuition_due = #{retireTuitionDue}, tuition_aid_amount = #{tuitionAidAmount},
+            tuition_reduce_detail = #{tuitionReduceDetail}, card_holder = #{cardHolder},
+            bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
 
     <!-- ===== 状态流转：全部带期望状态前置条件做 CAS（第 36 课口径） ===== -->
 

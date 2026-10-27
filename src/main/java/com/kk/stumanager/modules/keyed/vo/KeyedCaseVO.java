@@ -40,11 +40,11 @@ public class KeyedCaseVO {
     /** 学院名称 */
     private String collegeName;
 
-    /** 关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他 */
+    /** 关注类别：1心理健康 2宗教信仰 3身体疾病 4学业困难 5行为困难 6经济困难 7其他 */
     /** 业务字段：category */
     private Integer category;
 
-    /** 类别文案：心理关注/学业困难/经济困难/行为异常/家庭变故/其他；未回填时为 null */
+    /** 类别文案：心理健康/宗教信仰/身体疾病/学业困难/行为困难/经济困难/其他；未回填时为 null */
     /** 业务字段：categoryText */
     private String categoryText;
 

@@ -10,12 +10,14 @@ import cn.dev33.satoken.context.model.SaResponse;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.keyed.dto.KeyedAttachmentInput;
 import com.kk.stumanager.modules.keyed.dto.KeyedCaseCreate;
 import com.kk.stumanager.modules.keyed.dto.KeyedCaseQuery;
 import com.kk.stumanager.modules.keyed.dto.KeyedRecordCreate;
 import com.kk.stumanager.modules.keyed.dto.KeyedResolveCreate;
 import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
 import com.kk.stumanager.modules.keyed.mapper.KeyedStudentMapper;
+import com.kk.stumanager.modules.keyed.vo.KeyedAttachmentVO;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseDetailVO;
 import com.kk.stumanager.modules.keyed.vo.KeyedCaseVO;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
@@ -242,7 +244,7 @@ class KeyedServiceTest {
         PageResult<KeyedCaseVO> page = keyedService.page(pageQuery());
         assertThat(page.getTotal()).isGreaterThanOrEqualTo(1);
         KeyedCaseVO vo = page.getRecords().stream().filter(r -> r.getId().equals(id)).findFirst().orElseThrow();
-        assertThat(vo.getCategoryText()).isEqualTo("心理关注");
+        assertThat(vo.getCategoryText()).isEqualTo("心理健康");
         assertThat(vo.getLevelText()).isEqualTo("重点");
         assertThat(vo.getStatusText()).isEqualTo("在档");
     }
@@ -366,7 +368,93 @@ class KeyedServiceTest {
         assertThat(page.getRecords()).noneMatch(r -> r.getId().equals(id));
     }
 
+    // ===== 五、附件（第 74 课） =====
+
+    @Test
+    @DisplayName("附件-建档随单落库、详情按提交顺序返回；无附件返回空数组")
+    void create_shouldSaveAttachments() {
+        Long studentId = prepareCounselorAndStudent();
+        KeyedCaseCreate dto = caseDto(studentId, 1, 2);
+        dto.setAttachments(List.of(
+                attachment("心理测评报告.pdf", "/api-dev/file/view/2026/10/" + uniqueNo() + ".pdf", 1024L),
+                attachment("面谈照片.png", "/api-dev/file/view/2026/10/" + uniqueNo() + ".png", 2048L)));
+
+        Long id = keyedService.create(dto);
+
+        List<KeyedAttachmentVO> attachments = keyedService.detail(id).getAttachments();
+        assertThat(attachments).extracting(KeyedAttachmentVO::getName)
+                .containsExactly("心理测评报告.pdf", "面谈照片.png");
+        assertThat(attachments.get(0).getSize()).isEqualTo(1024L);
+        assertThat(attachments.get(0).getUrl()).startsWith("/api-dev/file/view/");
+
+        Long plainId = keyedService.create(caseDto(studentId, 2, 1));
+        assertThat(keyedService.detail(plainId).getAttachments()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("附件-非法地址 400（javascript: 不进库）")
+    void create_shouldRejectUnsafeAttachmentUrl() {
+        Long studentId = prepareCounselorAndStudent();
+        KeyedCaseCreate dto = caseDto(studentId, 1, 2);
+        dto.setAttachments(List.of(attachment("恶意脚本.js", "javascript:alert(1)", 10L)));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> keyedService.create(dto));
+        assertThat(ex.getMessage()).contains("附件地址不合法");
+    }
+
+    @Test
+    @DisplayName("附件-超过 10 个 400")
+    void create_shouldRejectTooManyAttachments() {
+        Long studentId = prepareCounselorAndStudent();
+        KeyedCaseCreate dto = caseDto(studentId, 1, 2);
+        List<KeyedAttachmentInput> items = new java.util.ArrayList<>();
+        for (int i = 1; i <= 11; i++) {
+            items.add(attachment("材料" + i + ".pdf", "/api-dev/file/view/2026/10/" + uniqueNo() + ".pdf", 1L));
+        }
+        dto.setAttachments(items);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> keyedService.create(dto));
+        assertThat(ex.getMessage()).contains("最多上传 10 个附件");
+    }
+
+    @Test
+    @DisplayName("编辑附件-null 保留原附件、数组整体替换、空数组清空")
+    void update_shouldRespectAttachmentSemantics() {
+        Long studentId = prepareCounselorAndStudent();
+        KeyedCaseCreate create = caseDto(studentId, 1, 2);
+        create.setAttachments(List.of(
+                attachment("初始材料.pdf", "/api-dev/file/view/2026/10/" + uniqueNo() + ".pdf", 100L)));
+        Long id = keyedService.create(create);
+
+        // ① null（缺省）= 不改动：详情加载失败时前端不传数组，不能把已有附件冲掉
+        keyedService.update(id, caseDto(studentId, 2, 1));
+        assertThat(keyedService.detail(id).getAttachments()).hasSize(1);
+
+        // ② 数组 = 整体替换
+        KeyedCaseCreate replace = caseDto(studentId, 2, 1);
+        replace.setAttachments(List.of(
+                attachment("补充材料.pdf", "/api-dev/file/view/2026/10/" + uniqueNo() + ".pdf", 200L),
+                attachment("补充照片.png", "/api-dev/file/view/2026/10/" + uniqueNo() + ".png", 300L)));
+        keyedService.update(id, replace);
+        assertThat(keyedService.detail(id).getAttachments()).extracting(KeyedAttachmentVO::getName)
+                .containsExactly("补充材料.pdf", "补充照片.png");
+
+        // ③ 空数组 = 清空
+        KeyedCaseCreate clear = caseDto(studentId, 2, 1);
+        clear.setAttachments(List.of());
+        keyedService.update(id, clear);
+        assertThat(keyedService.detail(id).getAttachments()).isEmpty();
+    }
+
     // ===== 工具 =====
+
+    private KeyedAttachmentInput attachment(String name, String url, Long size) {
+        KeyedAttachmentInput input = new KeyedAttachmentInput();
+        input.setName(name);
+        input.setUrl(url);
+        input.setSize(size);
+        return input;
+    }
 
     private KeyedResolveCreate resolveDto() {
         KeyedResolveCreate d = new KeyedResolveCreate();

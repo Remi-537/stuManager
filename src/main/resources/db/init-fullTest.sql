@@ -552,6 +552,19 @@ CREATE TABLE IF NOT EXISTS `crisis_summary` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='危机处置总结表';
 
 
+CREATE TABLE IF NOT EXISTS `crisis_incident_attachment` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `incident_id` bigint NOT NULL COMMENT '事件ID（→crisis_incident.id）',
+  `file_name` varchar(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+  `file_url` varchar(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+  `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
+  `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_incident` (`incident_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='危机事件附件';
+
+
 CREATE TABLE IF NOT EXISTS `ddl_migration_done` (
   `name` varchar(64) NOT NULL,
   `done_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -708,7 +721,21 @@ CREATE TABLE IF NOT EXISTS `enlist_record` (
   `college_id` bigint DEFAULT NULL COMMENT '学院ID（冗余：书记/院长本院范围）',
   `apply_year` varchar(4) NOT NULL COMMENT '应征年份（yyyy，一人一年一条在途）',
   `branch` tinyint NOT NULL COMMENT '军种意向：1陆军 2海军 3空军 4火箭军 5武警 6其他',
+  `source` tinyint NOT NULL DEFAULT '1' COMMENT '入伍来源：1地方入伍 2学校入伍',
+  `batch` varchar(50) DEFAULT NULL COMMENT '批次',
+  `native_place` varchar(100) DEFAULT NULL COMMENT '籍贯（县级市）',
   `contact_phone` varchar(20) DEFAULT NULL COMMENT '联系电话',
+  `mother_phone` varchar(20) DEFAULT NULL COMMENT '母亲号码',
+  `father_phone` varchar(20) DEFAULT NULL COMMENT '父亲电话',
+  `home_address` varchar(200) DEFAULT NULL COMMENT '家庭详细地址',
+  `enroll_date` date DEFAULT NULL COMMENT '入学时间',
+  `expected_graduate_date` date DEFAULT NULL COMMENT '拟毕业时间',
+  `education_level` varchar(30) DEFAULT NULL COMMENT '学历层次',
+  `suspended` tinyint DEFAULT NULL COMMENT '是否休学：0否 1是',
+  `enlist_place` varchar(100) DEFAULT NULL COMMENT '应征地（县级市）',
+  `notice_no` varchar(50) DEFAULT NULL COMMENT '入伍通知书编号',
+  `material_status` varchar(200) DEFAULT NULL COMMENT '材料收缴情况',
+  `schooling_years` varchar(10) DEFAULT NULL COMMENT '学制（2/3/4 等）',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态机：0已登记 1初审通过 2终审通过 3已入伍 9已驳回',
   `confirm_by` bigint DEFAULT NULL COMMENT '初审人用户ID（→sys_user.id）',
@@ -721,14 +748,45 @@ CREATE TABLE IF NOT EXISTS `enlist_record` (
   `reject_time` datetime DEFAULT NULL COMMENT '驳回时间',
   `reject_reason` varchar(500) DEFAULT NULL COMMENT '驳回原因（驳回时必填）',
   `enlist_time` datetime DEFAULT NULL COMMENT '入伍时间',
+  `retire_time` date DEFAULT NULL COMMENT '退役时间',
+  `resume_time` date DEFAULT NULL COMMENT '复学时间',
+  `graduate_time` date DEFAULT NULL COMMENT '毕业时间',
+  `resume_years` varchar(10) DEFAULT NULL COMMENT '复学就读年限',
+  `resume_education_level` varchar(30) DEFAULT NULL COMMENT '复学就读学历层次',
+  `retire_tuition_due` decimal(10,2) DEFAULT NULL COMMENT '退役复学应缴学费',
+  `tuition_aid_amount` decimal(10,2) DEFAULT NULL COMMENT '学费资助金额',
+  `tuition_reduce_detail` varchar(500) DEFAULT NULL COMMENT '减免明细',
+  `tuition_reduce_form_sent` tinyint DEFAULT NULL COMMENT '学费减免表格是否寄送：0否 1是',
+  `grant_paid` tinyint DEFAULT NULL COMMENT '助学金是否发放：0否 1是',
+  `grant_amount` decimal(10,2) DEFAULT NULL COMMENT '助学金金额',
+  `tuition_compensated` tinyint DEFAULT NULL COMMENT '学费是否补偿：0否 1是',
+  `compensation_amount` decimal(10,2) DEFAULT NULL COMMENT '学费补偿金额',
+  `card_holder` varchar(50) DEFAULT NULL COMMENT '持卡人姓名',
+  `bank_card_no` varchar(50) DEFAULT NULL COMMENT '银行卡号',
+  `bank_branch` varchar(200) DEFAULT NULL COMMENT '开户行（支行）',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
   PRIMARY KEY (`id`),
   KEY `idx_student_year` (`student_id`,`apply_year`),
   KEY `idx_status` (`status`),
   KEY `idx_college` (`college_id`),
-  KEY `idx_class` (`class_id`)
+  KEY `idx_class` (`class_id`),
+  KEY `idx_batch` (`batch`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='应征登记表';
+
+
+CREATE TABLE IF NOT EXISTS `enlist_attachment` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `enlist_id` bigint NOT NULL COMMENT '征兵记录ID（→enlist_record.id）',
+  `file_name` varchar(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+  `file_url` varchar(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+  `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
+  `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_enlist` (`enlist_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='征兵材料附件';
 
 
 CREATE TABLE IF NOT EXISTS `keyed_record` (
@@ -749,7 +807,7 @@ CREATE TABLE IF NOT EXISTS `keyed_student` (
   `student_id` bigint NOT NULL COMMENT '学生档案ID（→stu_student.id）',
   `class_id` bigint DEFAULT NULL COMMENT '班级ID（冗余：辅导员本班范围）',
   `college_id` bigint DEFAULT NULL COMMENT '学院ID（冗余：书记/院长本院范围）',
-  `category` tinyint NOT NULL COMMENT '关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他',
+  `category` tinyint NOT NULL COMMENT '关注类别：1心理健康 2宗教信仰 3身体疾病 4学业困难 5行为困难 6经济困难 7其他',
   `level` tinyint NOT NULL COMMENT '关注等级：1一般 2重点 3紧急',
   `reason` varchar(1000) NOT NULL COMMENT '建档原因',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0在档 1已解除',
@@ -766,6 +824,19 @@ CREATE TABLE IF NOT EXISTS `keyed_student` (
   KEY `idx_college` (`college_id`),
   KEY `idx_class` (`class_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点关注学生表';
+
+
+CREATE TABLE IF NOT EXISTS `keyed_case_attachment` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `keyed_id` bigint NOT NULL COMMENT '重点档案ID（→keyed_student.id）',
+  `file_name` varchar(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+  `file_url` varchar(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+  `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
+  `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_keyed` (`keyed_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点档案附件';
 
 
 CREATE TABLE IF NOT EXISTS `leave_apply` (
@@ -1364,6 +1435,9 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (101,100,'初审','F',NULL,'enlist:record:confirm',1,0,'2026-09-11 15:41:38');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (102,100,'终审/驳回','F',NULL,'enlist:record:audit',2,0,'2026-09-11 15:41:38');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (103,100,'标记入伍','F',NULL,'enlist:record:complete',3,0,'2026-09-11 15:41:38');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (144,100,'征兵导入','F',NULL,'enlist:record:import',4,0,'2026-10-27 10:00:00');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (145,100,'征兵导出','F',NULL,'enlist:record:export',5,0,'2026-10-27 10:00:00');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (146,100,'信息维护','F',NULL,'enlist:record:edit',6,0,'2026-10-27 10:00:00');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (104,0,'媒体宣传','C','/media','media:article:list',13,0,'2026-09-11 15:41:39');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (106,104,'登记作品','F',NULL,'media:article:add',1,0,'2026-09-11 15:41:39');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (107,104,'编辑作品','F',NULL,'media:article:edit',2,0,'2026-09-11 15:41:39');
@@ -1495,6 +1569,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (850,1,1
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (853,1,101);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (857,1,102);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (860,1,103);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1500,1,144);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1501,1,145);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1502,1,146);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1013,1,104);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1017,1,106);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1020,1,107);
@@ -1574,6 +1651,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (739,2,9
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (849,2,100);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (856,2,102);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (859,2,103);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1503,2,144);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1504,2,145);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1505,2,146);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1010,2,104);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1014,2,106);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1018,2,107);
@@ -1636,6 +1716,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (741,3,9
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (848,3,100);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (852,3,101);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (855,3,102);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1506,3,144);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1507,3,145);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1508,3,146);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1012,3,104);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1016,3,106);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (910,3,110);
@@ -1771,6 +1854,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (847,11,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (851,11,101);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (854,11,102);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (858,11,103);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1509,11,144);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1510,11,145);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1511,11,146);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1011,11,104);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1015,11,106);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1019,11,107);

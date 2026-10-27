@@ -20,8 +20,14 @@ public interface EnlistRecordMapper {
     /** 登记落库（自增主键回填；状态由 SQL 写死 0 已登记） */
     int insert(EnlistRecord record);
 
+    /** 导入落库：带全部花名册/资助字段，状态写 3 已入伍 */
+    int insertImported(EnlistRecord record);
+
     /** 按主键查询（未删除） */
     EnlistRecord findById(Long id);
+
+    /** 某学生某年最新一条记录（不限状态，导入时决定更新旧记录还是新建） */
+    EnlistRecord findLatestByStudentAndYear(@Param("studentId") Long studentId, @Param("applyYear") String applyYear);
 
     /** 某学生某年在途记录（状态非驳回；查重用），不存在返回 null */
     EnlistRecord findActiveByStudentAndYear(@Param("studentId") Long studentId, @Param("applyYear") String applyYear);
@@ -31,6 +37,18 @@ public interface EnlistRecordMapper {
 
     /** 管理列表计数（与列表共用 scope 片段） */
     long findCountByQuery(EnlistRecordQuery query);
+
+    /** 详情（联表带出学生/班级/学院/专业/审核人） */
+    EnlistRecordVO findVoById(Long id);
+
+    /** 教师端全量维护花名册/资助字段（null 即清空） */
+    int updateRecordInfo(EnlistRecord record);
+
+    /** 花名册导入更新：只覆盖花名册字段，保留资助字段 */
+    int updateRosterImport(EnlistRecord record);
+
+    /** 学费资助导入更新：只覆盖资助/复学字段，保留花名册联系人字段 */
+    int updateTuitionImport(EnlistRecord record);
 
     /** 初审：0→1 + 初审信息一次写入（CAS：WHERE status=0） */
     int updateConfirmed(@Param("id") Long id, @Param("confirmBy") Long confirmBy, @Param("opinion") String opinion);

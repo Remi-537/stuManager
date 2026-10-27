@@ -15,7 +15,7 @@ import type { PageResult } from '../types'
 export interface CrisisIncidentVO {
   id: number
   incidentNo: string
-  /** 1人身安全 2心理危机 3舆情 4公共卫生 5自然灾害 6其他 */
+  /** 1人身安全 2心理危机 3舆情 4公共卫生 5其他 */
   incidentType: number
   incidentTypeText: string | null
   /** 1一般 2较大 3重大 4特别重大 */
@@ -77,12 +77,24 @@ export interface CrisisInvolvedStudentVO {
   collegeName: string | null
 }
 
-/** 危机事件详情（列表字段 + 描述全文 + 时间线 + 总结）。 */
+/** 危机事件附件（上报时上传，详情可预览/下载）。 */
+export interface CrisisAttachmentVO {
+  id: number
+  /** 原始文件名 */
+  name: string
+  /** 访问地址（/file/view/... 或 OSS 公网地址） */
+  url: string
+  /** 文件大小（字节） */
+  size: number
+}
+
+/** 危机事件详情（列表字段 + 描述全文 + 时间线 + 总结 + 附件）。 */
 export interface CrisisIncidentDetailVO extends CrisisIncidentVO {
   description: string
   involveStudents: CrisisInvolvedStudentVO[]
   actions: CrisisActionVO[]
   summary: CrisisSummaryVO | null
+  attachments: CrisisAttachmentVO[]
 }
 
 /** 统计项（类型/等级/学院分组）。 */
@@ -113,8 +125,19 @@ export interface CrisisIncidentQuery {
   dateFrom?: string
   /** yyyy-MM-dd */
   dateTo?: string
+  /** 学院筛选（前端筛选，不参与数据权限） */
+  filterCollegeId?: number
+  /** 班级筛选（前端筛选，不参与数据权限） */
+  filterClassId?: number
   pageNum?: number
   pageSize?: number
+}
+
+/** 附件元数据：由 /file/upload 原样返回，前端不得改写 url。 */
+export interface CrisisAttachmentPayload {
+  name: string
+  url: string
+  size: number
 }
 
 export interface CrisisIncidentForm {
@@ -127,6 +150,8 @@ export interface CrisisIncidentForm {
   description: string
   /** 涉及学生档案 ID（逗号分隔，前端由姓名/班级/学号选择后生成） */
   involveStudentIds: string
+  /** 上报附件（可空，最多 10 个） */
+  attachments?: CrisisAttachmentPayload[]
 }
 
 export interface CrisisActionForm {

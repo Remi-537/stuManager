@@ -135,4 +135,24 @@
         UPDATE keyed_student SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
+    <!-- ===== 附件：文件本体在 FileService，本表只存回显元数据 ===== -->
+    <insert id="batchInsertAttachments">
+        INSERT INTO keyed_case_attachment (keyed_id, file_name, file_url, file_size, sort_no, create_time)
+        VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{keyedId}, #{item.fileName}, #{item.fileUrl}, #{item.fileSize}, #{item.sortNo}, NOW())
+        </foreach>
+    </insert>
+
+    <select id="findAttachmentsByKeyedId" resultType="com.kk.stumanager.modules.keyed.vo.KeyedAttachmentVO">
+        SELECT id, file_name AS name, file_url AS url, file_size AS size
+        FROM keyed_case_attachment
+        WHERE keyed_id = #{keyedId}
+        ORDER BY sort_no, id
+    </select>
+
+    <delete id="deleteAttachmentsByKeyedId">
+        DELETE FROM keyed_case_attachment WHERE keyed_id = #{keyedId}
+    </delete>
+
 </mapper>

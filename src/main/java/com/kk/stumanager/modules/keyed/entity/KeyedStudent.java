@@ -30,7 +30,7 @@ public class KeyedStudent {
     /** 学院ID（冗余：书记/院长本院范围） */
     private Long collegeId;
 
-    /** 关注类别：1心理关注 2学业困难 3经济困难 4行为异常 5家庭变故 6其他 */
+    /** 关注类别：1心理健康 2宗教信仰 3身体疾病 4学业困难 5行为困难 6经济困难 7其他 */
     private Integer category;
 
     /** 关注等级：1一般 2重点 3紧急 */
