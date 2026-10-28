@@ -21,3 +21,6 @@ scripts/
 
 # 本地文件上传目录（file.storage=local 模式）
 uploads/
+
+# 临时备份/导入文件（不入库）
+/temp/
