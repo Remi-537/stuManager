@@ -6,6 +6,19 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3s
+      connect-timeout: 3s
+  # Sa-Token 的 Redis DAO 由 RedisSecurityConfig 按 app.redis.enabled 条件注册，
+  # 这里排除官方自动配置，避免开关关闭时仍强制使用 Redis。
+  autoconfigure:
+    exclude:
+      - cn.dev33.satoken.dao.SaTokenDaoForRedisTemplate
 
 # ===== Sa-Token 全局默认（环境只覆盖差异）=====
 sa-token:
@@ -35,7 +48,7 @@ sa-token:
     sameSite: lax
 
 
-# ===== 登录加密（全局默认，环境可关）=====
+# ===== 登录加密与失败锁定（全局默认，环境可关）=====
 security:
   login:
     crypto:
@@ -44,6 +57,12 @@ security:
       key-id: ${LOGIN_RSA_KEY_ID:login-rsa-1}
       challenge-ttl-seconds: 60
       max-password-length: 100
+    # 连续失败锁定：同一账号 5 次 / 同一 IP 30 次，15 分钟窗口，命中后锁定 15 分钟
+    guard:
+      max-failures: ${LOGIN_MAX_FAILURES:5}
+      failure-window-seconds: ${LOGIN_FAILURE_WINDOW_SECONDS:900}
+      lock-seconds: ${LOGIN_LOCK_SECONDS:900}
+      ip-max-failures: ${LOGIN_IP_MAX_FAILURES:30}
 
 # ===== 文件存储（全局默认）=====
 file:
@@ -66,6 +85,9 @@ logging:
 
 # ===== 业务前端地址（第 60 课）=====
 app:
+  # Redis 总开关：生产/多实例必须为 true；单元测试与无 Redis 的本地调试可设 false（退回单机内存实现）
+  redis:
+    enabled: ${APP_REDIS_ENABLED:true}
   # 签到二维码里编的内容 = {checkin-base-url}/#/checkin?t={token}
   # 本地默认 Vite dev 地址；生产用环境变量 APP_CHECKIN_BASE_URL 覆盖成真实前端域名。
   # 之所以编成链接而不是裸 token：手机自带相机/微信扫一扫也能直接跳到 H5 签到页，

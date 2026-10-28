@@ -27,6 +27,9 @@ public class TeacherImportResult {
     /** 逐行失败明细 */
     private List<ImportError> errors = new ArrayList<>();
 
+    /** 成功建号的初始凭据（仅正式导入返回；dry-run 为空） */
+    private List<InitialCredential> initialCredentials = new ArrayList<>();
+
     /** 追加一条失败明细（行号用 Excel 实际行号，表头算第 1 行） */
     public void addError(int rowNum, String userNo, String reason) {
         ImportError e = new ImportError();
@@ -34,6 +37,29 @@ public class TeacherImportResult {
         e.setUserNo(userNo);
         e.setReason(reason);
         this.errors.add(e);
+    }
+
+    /** 记一条成功建号的初始凭据（提示管理员告知本人） */
+    public void addCredential(String userNo, String realName, String initialPassword) {
+        InitialCredential credential = new InitialCredential();
+        credential.setUserNo(userNo);
+        credential.setRealName(realName);
+        credential.setInitialPassword(initialPassword);
+        this.initialCredentials.add(credential);
+    }
+
+    /** 一条初始凭据：工号 / 姓名 / 初始密码（统一 123456） */
+    @Data
+    public static class InitialCredential {
+
+        @ExcelProperty("工号")
+        private String userNo;
+
+        @ExcelProperty("姓名")
+        private String realName;
+
+        @ExcelProperty("初始密码")
+        private String initialPassword;
     }
 
     /**

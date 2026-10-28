@@ -154,11 +154,11 @@ public class EduMajorServiceImpl implements EduMajorService {
         if (major == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在: id=" + id);
         }
-        // ② 引用保护链：同 delete，有未删班级禁止删
-        List<String> classNames = eduMajorMapper.findClassNamesByMajorId(id);
+        // ② 引用保护链：外键 edu_class.major_id 为 RESTRICT，已软删班级同样占位
+        List<String> classNames = eduMajorMapper.findClassNamesByMajorIdAny(id);
         if (!classNames.isEmpty()) {
-            throw new BusinessException("该专业下存在 " + classNames.size() + " 个班级："
-                    + preview(classNames) + "，请先删除或转移这些班级");
+            throw new BusinessException("该专业下存在 " + classNames.size() + " 个班级（含已删除）："
+                    + preview(classNames) + "，请先在回收站彻底删除这些班级");
         }
         // ③ 物理 DELETE，不可恢复（无需先软删；风险由前端弹窗二次确认兜底）
         eduMajorMapper.hardDeleteById(id);

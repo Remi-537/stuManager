@@ -13,6 +13,7 @@ import { deleteStudent, downloadStudentTemplate, exportStudents, fetchClassOptio
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
+import { saveCredentialCsv } from '@/utils/credentials'
 
 type GroupKey = 'basic' | 'academic' | 'contact' | 'other'
 interface FieldMeta { key: keyof StudentVO; label: string; group: GroupKey; type?: 'text' | 'email'; self?: boolean }
@@ -88,6 +89,15 @@ async function onFileSelected(event: Event): Promise<void> {
   } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导入失败') }
 }
 function search() { pageNum.value = 1; void load() }
+function downloadInitialCredentials(): void {
+  const list = importReport.value?.initialCredentials ?? []
+  if (!list.length) return
+  saveCredentialCsv(
+    '学生初始密码清单.csv',
+    ['学号', '姓名', '初始密码'],
+    list.map((item) => [item.studentNo, item.name, item.initialPassword]),
+  )
+}
 onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetchClassOptions()]); if (opts.status === 'fulfilled') classes.value = opts.value })
 </script>
 
@@ -114,6 +124,16 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
       <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
       <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}`">第 {{ item.rowNum }} 行 · {{ item.studentNo || '无学号' }}：{{ item.reason }}</li></ul>
+      <div v-if="importReport.initialCredentials?.length" class="import-credentials">
+        <p><strong>初始密码（统一 123456）</strong><span>请转交本人；首次登录会强制改密。</span>
+          <AppButton size="s" @click="downloadInitialCredentials">下载初始密码清单</AppButton>
+        </p>
+        <ul class="import-credentials__list">
+          <li v-for="item in importReport.initialCredentials" :key="item.studentNo">
+            <span>{{ item.studentNo }} · {{ item.name || '—' }}</span><code>{{ item.initialPassword }}</code>
+          </li>
+        </ul>
+      </div>
     </section>
 
     <section v-if="isCounselor && viewMode === 'review'" class="review-page">
@@ -776,6 +796,47 @@ td small {
   padding-left: var(--space-5);
   color: var(--color-danger-text);
   font-size: var(--font-size-s)
+}
+
+.import-report>.import-credentials {
+  display: block;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-success-border)
+}
+
+.import-credentials>p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-s)
+}
+
+.import-report .import-credentials__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-s);
+  color: var(--color-text-primary)
+}
+
+.import-credentials__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3)
+}
+
+.import-credentials__list code {
+  padding: 1px var(--space-2);
+  font-family: var(--font-family-mono);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-xs);
+  user-select: all
 }
 
 @media(max-width:640px) {

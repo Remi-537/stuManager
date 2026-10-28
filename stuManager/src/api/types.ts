@@ -47,6 +47,8 @@ export interface CtxUser {
   avatarUrl: string | null
   /** 0 正常 1 停用 */
   status: number | null
+  /** 1 = 首次登录 / 管理员重置密码后，必须先改密才能访问其它接口 */
+  mustChangePassword?: number | null
   deleted?: number | null
   createTime?: string | null
   /** 角色编码：admin/dean/secretary/counselor/student/student_admin/club_leader（未关联时为 null） */
@@ -133,6 +135,20 @@ export interface FileUploadVO {
   url: string
   name: string
   size: number
+}
+
+/**
+ * 新建账号后返回的初始凭据（InitialCredentialVO）。
+ * 初始密码统一 123456（服务端 BCrypt 加密入库）；管理员需转交并提醒本人首次登录改密。
+ */
+export interface InitialCredential {
+  /** 教师=用户 ID；学生=学生档案 ID */
+  id: number
+  /** 登录账号：教师为工号，学生为学号 */
+  account: string
+  realName: string | null
+  /** 初始密码（统一 123456，首次登录强制改密） */
+  initialPassword: string
 }
 
 /** 登录入参。username 支持 用户名 或 学号/工号 双通道。 */

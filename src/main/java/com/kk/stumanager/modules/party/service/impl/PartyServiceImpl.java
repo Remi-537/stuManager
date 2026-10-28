@@ -186,8 +186,8 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         // ── ④ 同类型判重 + 软删旧行探测（F2/M-09 复活式重建的前置）────────
         // 第 49 课：一个学生允许"团员档案 + 入党流程档案"并存，判重必须按 (studentId, profileType) 口径，
         // 不能再按"学生有没有档案"——否则有团员档案的学生永远建不了入党档案。
-        // F2/M-09：uk_student_type 不含 deleted，软删行仍占键，所以这里查"不限删除状态"：命中未删 → 400；
-        // 命中软删 → ⑤ 走复活岔路复用旧行 id，否则 insert 必撞唯一键（软删后永久无法重建）。
+        // F2/M-09：这里查"不限删除状态"：命中未删 → 400；
+        // 命中软删 → ⑤ 走复活岔路复用旧行 id（保留旧档案的发展材料）。
         PartyProfile anyProfile = personType == 2
                 ? partyProfileMapper.findByStudentAndTypeAny(dto.getStudentId(), profileType) : null;
         if (anyProfile != null && anyProfile.getDeleted() == 0) {
@@ -363,8 +363,8 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         }
 
         // 判重按 (studentId, profileType=1) 口径：团员档案不挡入党申请（第 49 课双档案并存）。
-        // F2/M-09：唯一键不含 deleted，软删的入党档案仍占键，所以查"不限删除状态"——命中未删 → 400；
-        // 命中软删 → 复活旧行复用其 id 继续建流程行/材料，否则软删后学生永久递不上（每次撞键 400）。
+        // 活跃唯一键已不让软删行占位；这里仍查"不限删除状态"是为了重新申请时复活旧档案、
+        // 复用其 id 继续挂新流程行/材料——历史记录不丢，也不会散落多份软删档案。
         PartyProfile anyProfile = partyProfileMapper.findByStudentAndTypeAny(
                 student.getId(), PartyProfileType.MEMBER.getCode());
         if (anyProfile != null && anyProfile.getDeleted() == 0) {

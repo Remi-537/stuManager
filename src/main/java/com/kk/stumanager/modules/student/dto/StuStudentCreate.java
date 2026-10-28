@@ -15,12 +15,12 @@ import java.math.BigDecimal;
  *
  * 新增（POST /student）与编辑（PUT /student/{id}）共用；编辑时 studentNo 不可改——它是业务引用键。
  *
- * 建档的连锁反应：学号 = 登录账号 username + 初始密码 123456 + 学生角色，由 Service 跨模块完成（事务双写）。
+ * 建档的连锁反应：学号 = 登录账号 username + 统一初始密码 123456 + 学生角色，由 Service 跨模块完成（事务双写）。
  */
 @Data
 public class StuStudentCreate {
 
-    /** 管理员编辑时可修改登录密码；新建时由服务端使用默认密码。 */
+    /** 可选：新建时若留空则使用统一初始密码 123456（首次登录强制改密）；编辑时用于管理员重置密码。 */
     @Size(min = 6, max = 100, message = "密码长度需在 6~100 位之间")
     private String password;
 

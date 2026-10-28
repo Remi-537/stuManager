@@ -62,6 +62,10 @@
         SELECT major_name FROM edu_major WHERE college_id = #{collegeId} AND deleted = 0 ORDER BY id
     </select>
 
+    <select id="findMajorNamesByCollegeIdAny" resultType="string">
+        SELECT major_name FROM edu_major WHERE college_id = #{collegeId} ORDER BY id
+    </select>
+
     <!-- 新增：useGeneratedKeys 把自增主键回填到实体 id -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO edu_college (college_code, college_name, sort, status, deleted, create_time)

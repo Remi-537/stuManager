@@ -26,10 +26,12 @@ import {
   type TeacherImportResult,
   type TeacherVO,
 } from '@/api/endpoints/teacher'
+import type { InitialCredential } from '@/api/types'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { formatDateTime } from '@/utils/format'
+import { saveCredentialCsv } from '@/utils/credentials'
 
 const userStore = useUserStore()
 const router = useRouter()
@@ -54,6 +56,8 @@ const fileInput = ref<HTMLInputElement | null>(null)
 
 const dialog = ref<HTMLDialogElement | null>(null)
 const detailDialog = ref<HTMLDialogElement | null>(null)
+const credentialDialog = ref<HTMLDialogElement | null>(null)
+const credential = ref<InitialCredential | null>(null)
 const detailRow = ref<TeacherVO | null>(null)
 const editingId = ref<number | null>(null)
 const saving = ref(false)
@@ -242,17 +246,40 @@ async function save(): Promise<void> {
     if (editingId.value) {
       await updateTeacher(editingId.value, payload)
       toast.success('教师信息已更新')
+      dialog.value?.close()
     } else {
-      await createTeacher(payload)
-      toast.success('教师已新增，初始密码为 123456')
+      // 初始密码统一 123456：当场展示给管理员，不能只用一句 Toast 带过
+      credential.value = await createTeacher(payload)
+      dialog.value?.close()
+      credentialDialog.value?.showModal()
     }
-    dialog.value?.close()
     await load()
   } catch (caught) {
     formError.value = caught instanceof Error ? caught.message : '保存失败'
   } finally {
     saving.value = false
   }
+}
+
+async function copyInitialCredential(): Promise<void> {
+  if (!credential.value) return
+  const text = `登录账号：${credential.value.account}\n初始密码：${credential.value.initialPassword}`
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success('账号与初始密码已复制')
+  } catch {
+    toast.warning('复制失败，请手动选择复制')
+  }
+}
+
+function downloadInitialCredentials(): void {
+  const list = importReport.value?.initialCredentials ?? []
+  if (!list.length) return
+  saveCredentialCsv(
+    '教师初始密码清单.csv',
+    ['工号', '姓名', '初始密码'],
+    list.map((item) => [item.userNo, item.realName ?? '', item.initialPassword]),
+  )
 }
 
 async function remove(row: TeacherVO): Promise<void> {
@@ -345,6 +372,16 @@ onMounted(async () => {
       <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
       <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.userNo}`">第 {{ item.rowNum }} 行 · {{ item.userNo || '无工号' }}：{{ item.reason }}</li></ul>
+      <div v-if="importReport.initialCredentials?.length" class="import-credentials">
+        <p><strong>初始密码（统一 123456）</strong><span>请转交本人；首次登录会强制改密。</span>
+          <AppButton size="s" @click="downloadInitialCredentials">下载初始密码清单</AppButton>
+        </p>
+        <ul class="import-credentials__list">
+          <li v-for="item in importReport.initialCredentials" :key="item.userNo">
+            <span>{{ item.userNo }} · {{ item.realName || '—' }}</span><code>{{ item.initialPassword }}</code>
+          </li>
+        </ul>
+      </div>
     </section>
 
     <AppCard v-if="isManager" class="teacher-list" divided>
@@ -415,6 +452,21 @@ onMounted(async () => {
     <dialog ref="detailDialog" class="teacher-dialog" @close="detailRow = null">
       <template v-if="detailRow"><header><div><h2>教师完整档案</h2><p>查看基础、人事、工作与联系方式，不展示密码等敏感凭据。</p></div><button type="button" aria-label="关闭" @click="detailDialog?.close()">×</button></header><div class="teacher-dialog__body"><div class="teacher-detail__hero"><div class="teacher-detail__photo"><img v-if="detailRow.avatarUrl" :src="detailRow.avatarUrl" alt="个人照" /><AppIcon v-else name="account" :size="30" /></div><div><h3>{{ detailRow.realName }}</h3><p>{{ detailRow.userNo }} · {{ detailRow.roleText || '—' }}</p></div></div><dl class="teacher-detail__grid"><div v-for="item in teacherDetails(detailRow)" :key="item.label"><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div></dl></div><footer><AppButton variant="primary" @click="detailDialog?.close()">关闭</AppButton></footer></template>
     </dialog>
+
+    <dialog ref="credentialDialog" class="teacher-dialog" @close="credential = null">
+      <template v-if="credential">
+        <header><div><h2>教师已新增</h2><p>初始密码统一为 123456，本人首次登录会强制改密。</p></div><button type="button" aria-label="关闭" @click="credentialDialog?.close()">×</button></header>
+        <div class="teacher-dialog__body">
+          <dl class="credential-grid">
+            <div><dt>登录账号</dt><dd>{{ credential.account }}</dd></div>
+            <div><dt>姓名</dt><dd>{{ credential.realName || '—' }}</dd></div>
+            <div><dt>初始密码</dt><dd><code>{{ credential.initialPassword }}</code></dd></div>
+          </dl>
+          <p class="credential-hint">请立即转交本人。首次登录必须先修改密码，修改成功后需重新登录。</p>
+        </div>
+        <footer><AppButton @click="copyInitialCredential">复制账号与密码</AppButton><AppButton variant="primary" @click="credentialDialog?.close()">我已记录</AppButton></footer>
+      </template>
+    </dialog>
   </div>
 </template>
 
@@ -428,7 +480,17 @@ onMounted(async () => {
 .import-report { margin-bottom: var(--space-5); padding: var(--space-3) var(--space-4); color: var(--color-success-text); background: var(--color-success-weak); border: 1px solid var(--color-success-border); border-radius: var(--radius-m); }
 .import-report > div { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .import-report > button { float: right; margin-top: -1.5rem; color: inherit; background: transparent; border: 0; font-size: var(--font-size-xl); }
-.import-report ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--color-danger-text); font-size: var(--font-size-s); }
+.import-report > ul { margin: var(--space-2) 0 0; padding-left: var(--space-5); color: var(--color-danger-text); font-size: var(--font-size-s); }
+.import-report > .import-credentials { display: block; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-success-border); }
+.import-credentials > p { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin: 0 0 var(--space-2); font-size: var(--font-size-s); }
+.import-report .import-credentials__list { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-size: var(--font-size-s); color: var(--color-text-primary); }
+.import-credentials__list li { display: flex; align-items: center; gap: var(--space-3); }
+.import-credentials__list code, .credential-grid code { padding: 1px var(--space-2); font-family: var(--font-family-mono, monospace); background: var(--color-bg-sunken); border-radius: var(--radius-xs); user-select: all; }
+.credential-grid { display: grid; gap: var(--space-3); margin: 0; }
+.credential-grid div { padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
+.credential-grid dt { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
+.credential-grid dd { margin: var(--space-1) 0 0; font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+.credential-hint { margin: var(--space-4) 0 0; color: var(--color-text-secondary); font-size: var(--font-size-s); line-height: var(--line-height-normal); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; min-width: 64rem; }
 th, td { box-sizing: border-box; height: 76px; padding: var(--space-3); text-align: left; vertical-align: middle; border-bottom: 1px solid var(--color-border-subtle); }

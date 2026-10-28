@@ -5,7 +5,7 @@
 
     <!-- 公共查询列片段（<sql>+<include> 可被多处复用） -->
     <sql id="userColumns">
-        id, username, password, real_name, status, user_type, user_no, college_id, phone, email, avatar_url,
+        id, username, password, real_name, status, must_change_password, user_type, user_no, college_id, phone, email, avatar_url,
         gender, birth_date, id_card, department, job_title, hire_date, education, specialty,
         office_location, address, emergency_contact, emergency_phone, deleted, create_time
     </sql>
@@ -101,21 +101,20 @@
         LIMIT 1
     </select>
 
-    <select id="countByUsername" resultType="int">
-        SELECT COUNT(*) FROM sys_user WHERE username = #{username}
-    </select>
-
+    <!-- 只查未删除账号：活跃唯一键（uk_username_active/uk_user_no_active）让软删账号不再占位，
+         回收站恢复时由 findByUsername / findByUserNoActive 另行拦截活跃占用 -->
     <select id="findIdentityOwner" resultType="SysUser">
         SELECT <include refid="userColumns"/> FROM sys_user
-        WHERE ((#{username} IS NOT NULL AND username = #{username})
+        WHERE deleted = 0
+          AND ((#{username} IS NOT NULL AND username = #{username})
             OR (#{userNo} IS NOT NULL AND user_no = #{userNo}))
         <if test="excludeId != null">AND id != #{excludeId}</if>
         LIMIT 1 FOR SHARE
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO sys_user (username, password, real_name, status, user_type, user_no, college_id, phone, email, create_time)
-        VALUES (#{username}, #{password}, #{realName}, #{status}, #{userType}, #{userNo}, #{collegeId}, #{phone}, #{email}, #{createTime})
+        INSERT INTO sys_user (username, password, real_name, status, must_change_password, user_type, user_no, college_id, phone, email, create_time)
+        VALUES (#{username}, #{password}, #{realName}, #{status}, #{mustChangePassword}, #{userType}, #{userNo}, #{collegeId}, #{phone}, #{email}, #{createTime})
     </insert>
 
     <!-- 编辑：动态 SET（<set> 自动处理逗号；字符串判 != null and != ''，数值只判 != null）
@@ -145,6 +144,7 @@
             <if test="emergencyContact != null">emergency_contact = #{emergencyContact},</if>
             <if test="emergencyPhone != null">emergency_phone = #{emergencyPhone},</if>
             <if test="status != null">status = #{status},</if>
+            <if test="mustChangePassword != null">must_change_password = #{mustChangePassword},</if>
         </set>
         WHERE id = #{id} AND deleted = 0
     </update>
@@ -166,10 +166,6 @@
         DELETE FROM sys_user WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </delete>
-
-    <select id="countByUserNo" resultType="int">
-        SELECT COUNT(*) FROM sys_user WHERE user_no = #{userNo}
-    </select>
 
     <!-- ===== 教师管理（第 51 课）=====
          教师 = user_type=1 且 持有 dean/secretary/counselor 任一角色的未删账号（与仪表盘 countTeachers 同口径）。

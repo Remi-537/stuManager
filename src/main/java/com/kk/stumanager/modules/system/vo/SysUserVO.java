@@ -54,6 +54,9 @@ public class SysUserVO {
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 
+    /** 是否必须修改密码：0否 1是（首次登录 / 管理员重置后） */
+    private Integer mustChangePassword;
+
     /** 逻辑删除：0正常 1已删除（前端回收站视图依赖此字段） */
     /** 业务字段：deleted */
     private Integer deleted;

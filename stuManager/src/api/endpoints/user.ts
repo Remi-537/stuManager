@@ -84,6 +84,8 @@ export interface SysUserCreate {
 
 /** 编辑用户入参（SysUserUpdate）。字段均可空，仅更新非 null 项；密码通过「修改密码」单独提交。 */
 export interface SysUserUpdate {
+  /** 登录账号（可修改，须全局唯一）；不传表示不修改。 */
+  username?: string | null
   realName?: string | null
   userType?: number | null
   userNo?: string | null

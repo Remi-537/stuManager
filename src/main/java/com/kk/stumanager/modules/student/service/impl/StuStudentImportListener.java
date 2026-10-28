@@ -14,6 +14,7 @@ import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -154,8 +155,9 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         // ④ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
         //    create() 自带 @Transactional → 这一行要么全部成功提交、要么全部回滚
         try {
-            stuStudentService.create(dto);
+            InitialCredentialVO credential = stuStudentService.createWithCredential(dto);
             result.setSuccess(result.getSuccess() + 1);
+            result.addCredential(no, dto.getName(), credential.getInitialPassword());
         } catch (BusinessException e) {
             // e.getMessage() 就是业务校验的话术（"学号已存在"、"班级不存在"…），直接进错误明细
             fail(excelRowNum, row, e.getMessage());

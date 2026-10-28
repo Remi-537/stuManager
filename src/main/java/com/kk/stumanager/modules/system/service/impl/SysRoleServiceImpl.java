@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.system.service.impl;
 
+import com.kk.stumanager.common.cache.UserPermCache;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.modules.system.dto.SysRoleCreate;
@@ -35,10 +36,12 @@ public class SysRoleServiceImpl implements SysRoleService {
 
     private final SysRoleMapper sysRoleMapper;
     private final SysMenuService sysMenuService;
+    private final UserPermCache permCache;
 
-    public SysRoleServiceImpl(SysRoleMapper sysRoleMapper, SysMenuService sysMenuService) {
+    public SysRoleServiceImpl(SysRoleMapper sysRoleMapper, SysMenuService sysMenuService, UserPermCache permCache) {
         this.sysRoleMapper = sysRoleMapper;
         this.sysMenuService = sysMenuService;
+        this.permCache = permCache;
     }
 
     @Override
@@ -89,6 +92,8 @@ public class SysRoleServiceImpl implements SysRoleService {
         role.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
         role.setRemark(dto.getRemark());
         sysRoleMapper.update(role);
+        // 角色状态/名称变更影响全部持有者的角色聚合 → 全量清缓存
+        permCache.evictAllUsers();
         // 修改时同样支持带权限；menuIds 为空 = 本次不动菜单关联（与专用授权接口「不允许清空」口径一致）
         assignMenusIfPresent(id, dto.getMenuIds());
     }
@@ -119,6 +124,8 @@ public class SysRoleServiceImpl implements SysRoleService {
         findById(id); // 不存在/已软删直接抛 404
         // 软删除：deleted=1（列表、权限聚合等查询自动过滤；关联保留，可恢复）
         sysRoleMapper.softDeleteById(id);
+        // 角色失效影响全部持有者的角色聚合 → 全量清缓存
+        permCache.evictAllUsers();
     }
 
     @Override
@@ -135,6 +142,8 @@ public class SysRoleServiceImpl implements SysRoleService {
         sysRoleMapper.deleteRoleMenuByRoleId(id);
         // 第三步：物理删除角色（事务包住，三步同生共死）
         sysRoleMapper.deleteById(id);
+        // 角色及全部关联被清 → 全量清缓存
+        permCache.evictAllUsers();
     }
 
     @Override
@@ -175,6 +184,8 @@ public class SysRoleServiceImpl implements SysRoleService {
         } catch (DuplicateKeyException e) {
             throw roleCodeConflict(deleted.getRoleCode(), sysRoleMapper.findActiveByCodeForShare(deleted.getRoleCode()));
         }
+        // 恢复后角色重新生效 → 全量清缓存
+        permCache.evictAllUsers();
     }
 
     private BusinessException roleCodeConflict(String code, SysRole owner) {

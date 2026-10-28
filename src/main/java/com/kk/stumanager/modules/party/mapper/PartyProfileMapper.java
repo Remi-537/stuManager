@@ -38,7 +38,7 @@ public interface PartyProfileMapper {
 
     /**
      * F2/M-09 复活式重建入口：不限删除状态查 (studentId, profileType)。
-     * uk_student_type 不含 deleted，软删行仍占键——insert 前必须先看它，命中 deleted=1 时用 restore 复用旧 id。
+     * 活跃唯一键已允许软删后新建；这里仍查软删行，命中时用 restore 复用旧 id 及其发展材料。
      */
     PartyProfile findByStudentAndTypeAny(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
 

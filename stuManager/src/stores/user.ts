@@ -78,6 +78,11 @@ export const useUserStore = defineStore('user', () => {
     user.value = nextUser
   }
 
+  /** 收到 1002 时把本地缓存标成「必须改密」，让守卫与改密页立即生效。 */
+  function markPasswordChangeRequired(): void {
+    if (user.value) user.value = { ...user.value, mustChangePassword: 1 }
+  }
+
   /** 清空本地登录态。真正的凭据失效由服务端负责。 */
   function clear(): void {
     user.value = null
@@ -149,6 +154,7 @@ export const useUserStore = defineStore('user', () => {
     hasAnyPerm,
     login,
     replaceUser,
+    markPasswordChangeRequired,
     clear,
     restore,
     logout,

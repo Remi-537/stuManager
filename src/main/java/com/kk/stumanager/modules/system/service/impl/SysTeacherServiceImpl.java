@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.system.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
+import com.kk.stumanager.common.cache.UserPermCache;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
@@ -23,6 +24,7 @@ import com.kk.stumanager.modules.system.mapper.SysUserMapper;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import com.kk.stumanager.modules.system.service.SysTeacherService;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import com.kk.stumanager.modules.system.vo.TeacherExport;
 import com.kk.stumanager.modules.system.vo.TeacherVO;
 import lombok.extern.slf4j.Slf4j;
@@ -54,23 +56,22 @@ public class SysTeacherServiceImpl implements SysTeacherService {
     /** 教师管理可见的角色池（与仪表盘 countTeachers 同一口径）；顺序即"角色优先级" */
     private static final List<String> TEACHER_ROLES = List.of("dean", "secretary", "counselor");
 
-    /** 教师初始密码：与学生建档同口径（生产应改随机密码 + 首登强制改密，见 docs/23 待办） */
-    private static final String DEFAULT_PASSWORD = "123456";
-
     private final SysUserMapper sysUserMapper;
     private final SysUserService sysUserService;
     private final SysRoleService sysRoleService;
     private final EduCollegeService eduCollegeService;
     private final EduClassService eduClassService;
+    private final UserPermCache permCache;
 
     public SysTeacherServiceImpl(SysUserMapper sysUserMapper, SysUserService sysUserService,
                                  SysRoleService sysRoleService, EduCollegeService eduCollegeService,
-                                 EduClassService eduClassService) {
+                                 EduClassService eduClassService, UserPermCache permCache) {
         this.sysUserMapper = sysUserMapper;
         this.sysUserService = sysUserService;
         this.sysRoleService = sysRoleService;
         this.eduCollegeService = eduCollegeService;
         this.eduClassService = eduClassService;
+        this.permCache = permCache;
     }
     /**
      * 自注入的【代理对象】：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
@@ -116,9 +117,15 @@ public class SysTeacherServiceImpl implements SysTeacherService {
     @Override
     @Transactional
     public Long create(TeacherCreate dto) {
+        return createWithCredential(dto).getId();
+    }
+
+    @Override
+    @Transactional
+    public InitialCredentialVO createWithCredential(TeacherCreate dto) {
         String roleCode = requireTeacherRole(dto.getRoleCode());
         String userNo = dto.getUserNo().trim();
-        // 工号查重（含已删记录：user_no 上有唯一键，软删行仍占键，不先查就会 500）
+        // 工号查重（只查活跃账号：活跃唯一键 uk_user_no_active 允许软删工号复用）
         sysUserService.assertIdentifiersAvailable(userNo, userNo);
         Long collegeId = resolveCollege(dto.getCollegeId(), roleCode);
 
@@ -141,9 +148,10 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         }
         enforceTargetCollege(collegeId);
 
+        String initialPassword = SysUserService.INITIAL_PASSWORD;
         SysUserCreate create = new SysUserCreate();
         create.setUsername(userNo);          // 工号即登录账号（与学生"学号即账号"同口径）
-        create.setPassword(DEFAULT_PASSWORD);
+        create.setPassword(initialPassword);
         create.setRealName(dto.getRealName().trim());
         create.setUserType(1);               // 1=教师/管理岗
         create.setUserNo(userNo);
@@ -160,7 +168,12 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         if (targetClass != null) {
             eduClassService.assignCounselor(targetClass.getId(), userId);
         }
-        return userId;
+        InitialCredentialVO credential = new InitialCredentialVO();
+        credential.setId(userId);
+        credential.setAccount(userNo);
+        credential.setRealName(dto.getRealName().trim());
+        credential.setInitialPassword(initialPassword);
+        return credential;
     }
 
     @Override
@@ -518,6 +531,8 @@ public class SysTeacherServiceImpl implements SysTeacherService {
             sysUserMapper.insertUserRole(userId, keepId);
         }
         sysUserMapper.insertUserRole(userId, roleId);
+        // 角色集发生变化 → 写即删该用户的角色/权限缓存
+        permCache.evictUser(userId);
     }
 
     /** 空串归一成 null：唯一键列（user_no）存空串会让第二条空值记录撞键（第 34 课踩坑） */

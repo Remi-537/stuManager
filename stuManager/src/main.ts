@@ -14,7 +14,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
 import App from './App.vue'
-import { setToastHandler, setUnauthorizedHandler } from '@/api/http'
+import { setPasswordChangeHandler, setToastHandler, setUnauthorizedHandler } from '@/api/http'
 import { useToast } from '@/composables/useToast'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
@@ -82,6 +82,31 @@ setUnauthorizedHandler((reason) => {
     .replace({ path: '/login', query: { redirect: current.fullPath } })
     .finally(() => {
       handlingUnauthorized = false
+    })
+})
+
+// --- 首次登录强制改密 ---------------------------------------------------------
+/**
+ * 1002 统一处理（首次登录 / 管理员重置密码后）：把用户送到改密页，而不是清登录态。
+ *
+ * 守卫会在每次导航时兜底，但"人已停在页面上、管理员刚重置了密码"这种情况
+ * 只有接口回来时的 1002 能感知，所以这里也要处理。
+ */
+let handlingPasswordChange = false
+
+setPasswordChangeHandler(() => {
+  const userStore = useUserStore(pinia)
+  userStore.markPasswordChangeRequired()
+
+  const current = router.currentRoute.value
+  if (current.path === '/change-password' || handlingPasswordChange) return
+
+  handlingPasswordChange = true
+  toast.warning('请先修改初始密码')
+  void router
+    .replace({ path: '/change-password', query: { redirect: current.fullPath } })
+    .finally(() => {
+      handlingPasswordChange = false
     })
 })
 

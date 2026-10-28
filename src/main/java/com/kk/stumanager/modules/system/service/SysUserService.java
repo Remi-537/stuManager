@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.system.service;
 
+import com.kk.stumanager.modules.system.dto.ChangePassword;
 import com.kk.stumanager.modules.system.dto.SysUserLogin;
 import com.kk.stumanager.modules.system.dto.SysUserQuery;
 import com.kk.stumanager.modules.system.dto.SysUserCreate;
@@ -16,6 +17,9 @@ import java.util.List;
  */
 public interface SysUserService {
 
+    /** 新建/导入学生与教师的统一初始密码（本人首次登录被强制改密，改密前无法使用业务功能） */
+    String INITIAL_PASSWORD = "123456";
+
     /** 分页查询用户（条件均可空；返回 total + 当前页数据） */
     PageResult<SysUser> page(SysUserQuery query);
 
@@ -31,7 +35,7 @@ public interface SysUserService {
      */
     List<SysUser> optionsInScope(String keyword, Integer userType);
 
-    /** 管理员编辑用户（账号/密码不可改） */
+    /** 管理员编辑用户（账号可改；密码通过本方法重置后，本人下次请求会被强制改密） */
     void update(Long id, SysUserUpdate dto);
 
     /** 软删除（回收站）：deleted=1，不可登录 */
@@ -69,10 +73,20 @@ public interface SysUserService {
 
     SysUser findByUsername(String username);
 
-    /** 核验账号和学工号的永久占用，含软删账号；用于创建/导入预检。 */
+    /** 核验账号和学工号的活跃占用（软删账号不占位，可复用）；用于创建/导入预检。 */
     void assertIdentifiersAvailable(String username, String userNo);
 
     SysUser login(SysUserLogin dto);   // 整改 C-01：登录双通道（用户名 或 学号/工号）后返回认证实体，供 Controller 直接使用
+
+    /**
+     * 本人修改密码：校验原密码；成功后清除「必须改密」标记并注销该用户全部会话。
+     *
+     * @throws com.kk.stumanager.common.exception.BusinessException 原密码错误或新密码与原密码相同（400）
+     */
+    void changePassword(Long userId, ChangePassword dto);
+
+    /** 标记账号下次请求必须改密（新建学生账号、管理员重置密码后使用）。 */
+    void markMustChangePassword(Long userId);
 
     SysUser getCurrentUser();
 

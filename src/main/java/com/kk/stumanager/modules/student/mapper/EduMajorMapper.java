@@ -42,6 +42,9 @@ public interface EduMajorMapper {
     /** 某专业下未删除的班级名列表（删除专业前提示关联名单用；只统计未删除的） */
     List<String> findClassNamesByMajorId(Long majorId);
 
+    /** 某专业下全部班级名（含已软删；彻底删除专业前检查外键占用） */
+    List<String> findClassNamesByMajorIdAny(Long majorId);
+
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduMajor major);
 

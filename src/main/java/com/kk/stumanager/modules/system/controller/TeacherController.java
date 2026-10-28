@@ -15,6 +15,7 @@ import com.kk.stumanager.modules.system.dto.TeacherImportResult;
 import com.kk.stumanager.modules.system.dto.TeacherQuery;
 import com.kk.stumanager.modules.system.dto.TeacherUpdate;
 import com.kk.stumanager.modules.system.service.SysTeacherService;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import com.kk.stumanager.modules.system.vo.TeacherExport;
 import com.kk.stumanager.modules.system.vo.TeacherVO;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,22 +90,23 @@ public class TeacherController {
         return Result.success(sysTeacherService.findById(id));
     }
 
-    // 权限：需登录且拥有 system:teacher:add 权限。工号即登录账号，初始密码 123456。
+    // 权限：需登录且拥有 system:teacher:add 权限。工号即登录账号，初始密码统一 123456（首次登录强制改密）。
     /**
      * 新增教师
      *
      * @param dto 新增入参 `TeacherCreate`（JSON 请求体，必填）：userNo 工号（必填，2~50 位，同时作为登录账号）、
      *            realName 姓名（必填，最长 50 字符）、roleCode 角色（必填，dean/secretary/counselor）、
      *            collegeId 归属学院（院长/书记必填）、phone 联系电话、email 邮箱、status 状态（0正常/1停用，默认 0）
-     * @return 统一返回体；成功时 code=200 且 data 为新教师账号 ID（Long）；工号已存在或角色/学院非法时 code=400
+     * @return 统一返回体；成功时 code=200 且 data 为 `InitialCredentialVO`（id/account/realName/initialPassword）；
+     *         工号已存在或角色/学院非法时 code=400；本人首次登录会被强制改密
      */
     @SaCheckPermission("system:teacher:add")
     @OperationLog(module = "教师管理", action = "新增教师")
     @PostMapping
-    public Result<Long> create(@RequestBody @Valid TeacherCreate dto, HttpServletRequest request) {
+    public Result<InitialCredentialVO> create(@RequestBody @Valid TeacherCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增教师 工号={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), dto.getUserNo(), IPUtils.getClientIp(request));
-        return Result.success(sysTeacherService.create(dto));
+        return Result.success(sysTeacherService.createWithCredential(dto));
     }
 
     // 权限：需登录且拥有 system:teacher:update 权限。管理岗可改全部字段；教师本人改自己时只放行手机号与邮箱。
@@ -153,7 +155,8 @@ public class TeacherController {
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
      *             单文件 ≤10MB；表头与列含义见「下载教师导入模板」接口
      * @return 统一返回体，data 为 `TeacherImportResult`（total 总行数 / success 成功行数 /
-     *         fail 失败行数 / errors 逐行错误明细：rowNum、userNo、reason）
+     *         fail 失败行数 / errors 逐行错误明细：rowNum、userNo、reason；
+     *         initialCredentials 为成功建号的初始密码：userNo、realName、initialPassword（统一 123456，首次登录强制改密））
      */
     @SaCheckPermission("system:teacher:import")
     @OperationLog(module = "教师管理", action = "批量导入教师")

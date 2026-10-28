@@ -57,6 +57,7 @@ type PendingFn = (pending: number) => void
 
 let toastHandler: ToastFn | null = null
 let unauthorizedHandler: UnauthorizedFn | null = null
+let passwordChangeHandler: (() => void) | null = null
 
 export function setToastHandler(fn: ToastFn | null): void {
   toastHandler = fn
@@ -64,6 +65,11 @@ export function setToastHandler(fn: ToastFn | null): void {
 
 export function setUnauthorizedHandler(fn: UnauthorizedFn | null): void {
   unauthorizedHandler = fn
+}
+
+/** 1002（必须改密）统一处理：由 main.ts 注入"跳转改密页"的副作用。 */
+export function setPasswordChangeHandler(fn: (() => void) | null): void {
+  passwordChangeHandler = fn
 }
 
 /**
@@ -238,6 +244,12 @@ export async function request<T>(
 
   if (result.code !== 200) {
     const bizError = new BizError(result.code, result.msg || '请求失败')
+
+    // 1002「请先修改初始密码」：不能当普通 400 弹提示，必须把用户送到改密页
+    if (result.code === 1002) {
+      passwordChangeHandler?.()
+      throw bizError
+    }
 
     if (result.code === 401) {
       if (authRedirect) {

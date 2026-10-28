@@ -5,6 +5,7 @@ import com.kk.stumanager.modules.system.dto.TeacherCreate;
 import com.kk.stumanager.modules.system.dto.TeacherImportResult;
 import com.kk.stumanager.modules.system.dto.TeacherQuery;
 import com.kk.stumanager.modules.system.dto.TeacherUpdate;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import com.kk.stumanager.modules.system.vo.TeacherExport;
 import com.kk.stumanager.modules.system.vo.TeacherVO;
 
@@ -28,8 +29,14 @@ public interface SysTeacherService {
     /** 按 ID 查询教师详情（不在数据范围内时抛 403，不存在抛 404） */
     TeacherVO findById(Long id);
 
-    /** 新增教师：工号即登录账号，初始密码 123456，并按角色编码绑定角色（同事务） */
+    /** 新增教师：工号即登录账号，初始密码统一 123456（首次登录强制改密），并按角色编码绑定角色（同事务） */
     Long create(TeacherCreate dto);
+
+    /**
+     * 新增教师并返回一次性初始凭据（初始密码只在本响应中出现一次）。
+     * 导入与新增界面用它把密码交给管理员；内部仍复用同一套建档逻辑。
+     */
+    InitialCredentialVO createWithCredential(TeacherCreate dto);
 
     /** 编辑教师（范围内才可改；非管理岗本人编辑时只放行手机号与邮箱） */
     void update(Long id, TeacherUpdate dto);

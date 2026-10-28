@@ -131,12 +131,13 @@ public class SysUserController {
                 .toList());
     }
 
-    // 权限：需登录且拥有 system:user:update 权限。登录账号与密码不可修改。
+    // 权限：需登录且拥有 system:user:update 权限。登录账号可修改（全局唯一）；密码走独立重置流程（重置后强制本人改密）。
     /**
      * 编辑用户
      *
      * @param id  用户 ID（路径参数，必填，必须为正数）
-     * @param dto 编辑入参 `SysUserUpdate`（JSON 请求体，字段均可空，仅更新非 null 字段）：realName 真实姓名（最长 50 字符）、
+     * @param dto 编辑入参 `SysUserUpdate`（JSON 请求体，字段均可空，仅更新非 null 字段）：username 登录账号（可修改，
+     *            3~50 字符且全局唯一，重复时 code=400）、realName 真实姓名（最长 50 字符）、
      *            userType 用户身份（1教师/2学生）、userNo 学号/工号（最长 50 字符）、
      *            collegeId 所属学院 ID（正数）、phone 联系电话（最长 20 字符）、
      *            email 邮箱（最长 100 字符且需符合邮箱格式）、status 状态（0正常/1停用）

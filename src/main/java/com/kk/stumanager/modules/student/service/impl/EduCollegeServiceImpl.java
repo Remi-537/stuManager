@@ -133,11 +133,11 @@ public class EduCollegeServiceImpl implements EduCollegeService {
         if (college == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学院不存在: id=" + id);
         }
-        // ② 引用保护链：同 delete，有未删专业禁止删
-        List<String> majorNames = eduCollegeMapper.findMajorNamesByCollegeId(id);
+        // ② 引用保护链：外键 edu_major.college_id 为 RESTRICT，已软删专业同样占位
+        List<String> majorNames = eduCollegeMapper.findMajorNamesByCollegeIdAny(id);
         if (!majorNames.isEmpty()) {
-            throw new BusinessException("该学院下存在 " + majorNames.size() + " 个专业："
-                    + preview(majorNames) + "，请先删除或转移这些专业");
+            throw new BusinessException("该学院下存在 " + majorNames.size() + " 个专业（含已删除）："
+                    + preview(majorNames) + "，请先在回收站彻底删除这些专业");
         }
         // ③ 物理 DELETE，不可恢复；口径与专业/班级统一：前端弹窗二次确认兜底
         eduCollegeMapper.hardDeleteById(id);

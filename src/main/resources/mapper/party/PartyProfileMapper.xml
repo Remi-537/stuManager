@@ -104,8 +104,7 @@
     </select>
 
     <!-- F2/M-09 复活式重建入口：不限删除状态查 (student_id, profile_type)。
-         uk_student_type 不含 deleted，软删行仍占键——建档/递交前必须看到它，
-         命中 deleted=1 时走 restore 复用旧行 id，否则 insert 必撞唯一键 400（软删后永久死锁）。 -->
+         活跃唯一键已允许软删后新建；这里仍查软删行，命中时走 restore 复用旧行 id 及其发展材料。 -->
     <select id="findByStudentAndTypeAny" resultType="PartyProfile">
         SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
         FROM party_profile

@@ -44,13 +44,20 @@ Write-Host "② 用 init-fullTest.sql 建库（第 2~67 课终态：全部表/�
 # 走 CLI 的 stdin 重定向，兼容所有 MySQL 客户端版本
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 
-Write-Host "②.5 灌入测试最小组织架构（学院/专业/班级 1，以及数据范围用例依赖的外院班级 4）..." -ForegroundColor Cyan
+Write-Host "②.5 灌入测试最小组织架构（与 init.sql 的学院/专业/班级种子一致）..." -ForegroundColor Cyan
 $academicSeed = @"
-INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (1, 'C1', '信息学院', 1, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (1, 'M1', '计算机科学与技术', 1, 1, 0, 0);
-INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (1, 'CL1', 1, 1, '2023', '计算机2301班', 1, 0, 0);
+INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (1, 'CS', '计算机学院', 1, 0, 0);
 INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (2, 'FL', '外国语学院', 2, 0, 0);
+INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (3, 'BS', '商学院', 3, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (1, 'SE', '软件工程', 1, 1, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (2, 'CS', '计算机科学与技术', 1, 2, 0, 0);
 INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (3, 'EN', '英语', 2, 1, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (4, 'JP', '日语', 2, 2, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (5, 'AC', '会计学', 3, 1, 0, 0);
+INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (6, 'MK', '市场营销', 3, 2, 0, 0);
+INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (1, 'SE2401', 1, 1, '2024', '2024级软件工程1班', 1, 0, 0);
+INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (2, 'SE2402', 1, 1, '2024', '2024级软件工程2班', 2, 0, 0);
+INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (3, 'CS2401', 1, 2, '2024', '2024级计算机科学与技术1班', 3, 0, 0);
 INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (4, 'EN2401', 2, 3, '2024', '2024级英语1班', 4, 0, 0);
 "@
 & $MySql --default-character-set=utf8mb4 "-u$User" $dbName -e $academicSeed 2>$null

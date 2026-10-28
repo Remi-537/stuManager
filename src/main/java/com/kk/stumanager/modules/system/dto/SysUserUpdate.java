@@ -11,14 +11,14 @@ import java.time.LocalDate;
  * 管理员编辑用户入参。
  *
  * 设计约定：
- * - 登录账号 username 不可修改（身份标识）；密码走独立的重置流程；
+ * - 登录账号 username 可修改（须全局唯一，重复时 400）；密码走独立的重置流程（重置后强制本人改密）；
  * - userType/userNo 身份信息、status 状态、联系方式均可维护。
  */
 @Data
 public class SysUserUpdate {
 
     /** 登录账号（管理员编辑时可修改，必须唯一）。 */
-    @Size(max = 50, message = "登录账号最长 50 个字符")
+    @Size(min = 3, max = 50, message = "登录账号长度需在 3~50 个字符之间")
     private String username;
 
     /** 新密码（管理员重置时填写；不回显旧密码）。 */

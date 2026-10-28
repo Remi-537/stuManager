@@ -17,6 +17,7 @@ public enum ErrorCode {
     UNAUTHORIZED(401, "未登录或登录已过期"),
     FORBIDDEN(403, "无权限"),
     NOT_FOUND(404, "资源不存在"),
+    TOO_MANY_REQUESTS(429, "请求过于频繁，请稍后再试"),
     ERROR(500, "系统异常"),
 
     /**
@@ -24,7 +25,13 @@ public enum ErrorCode {
      * 取 10xx（系统模块业务码段，见 docs/01 §6.2），刻意不复用 401 ——
      * 401 在前端的语义是「会话失效 → 清登录态跳登录」，而此处用户还没登录，两者不能混。
      */
-    LOGIN_CREDENTIAL_INVALID(1001, "登录凭证已失效，请重新提交");
+    LOGIN_CREDENTIAL_INVALID(1001, "登录凭证已失效，请重新提交"),
+
+    /**
+     * 首次登录 / 管理员重置密码后，必须先修改密码才能访问其它接口。
+     * 前端收到该码后应跳转「修改密码」页，而不是清登录态。
+     */
+    PASSWORD_CHANGE_REQUIRED(1002, "请先修改初始密码");
 
     /** 响应码：200 成功，4xx 客户端错误，5xx 服务端错误 */
     private final int code;

@@ -1,6 +1,7 @@
 package com.kk.stumanager.modules.dashboard.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.cache.RedisCacheStore;
 import com.kk.stumanager.modules.dashboard.mapper.DashboardMapper;
 import com.kk.stumanager.modules.dashboard.service.DashboardService;
 import com.kk.stumanager.modules.dashboard.vo.DashboardVO;
@@ -14,6 +15,7 @@ import com.kk.stumanager.modules.system.service.SysUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -36,6 +38,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final StuStudentService stuStudentService;
     private final NoticeService noticeService;
     private final LeaveFlowLevelService leaveFlowLevelService;
+    private final RedisCacheStore cacheStore;
 
     /** 请假/组织待办的口径分类：一次登录只算一次，两个统计共用 */
     private static final String KIND_ADMIN = "admin";
@@ -43,23 +46,39 @@ public class DashboardServiceImpl implements DashboardService {
     private static final String KIND_COUNSELOR = "counselor";
     private static final String KIND_STUDENT = "student";
 
+    /** 仪表盘统计缓存键前缀与 TTL（P1-2，第 79 课） */
+    private static final String DASHBOARD_SUMMARY_PREFIX = "cache:dashboard:summary:";
+    private static final Duration SUMMARY_TTL = Duration.ofSeconds(60);
+
     @Override
     public DashboardVO summary() {
         Long collegeId = summaryCollegeScope(StpUtil.getLoginIdAsLong());
-        DashboardVO vo = new DashboardVO();
-        vo.setPartyMemberCount(dashboardMapper.countPartyMembers(collegeId));
-        vo.setStudentCount(dashboardMapper.countStudents(collegeId));
-        vo.setTeacherCount(dashboardMapper.countTeachers(collegeId));
-        vo.setStudentGenderStats(dashboardMapper.countStudentsByGender(collegeId));
-        vo.setPartyBranchStats(dashboardMapper.countPartyMembersByBranch(collegeId));
+        // P1-2：数字口径是「按学院」（同院所有人看到同一组数字），按学院维度缓存统计部分，
+        // 几百人同时刷首页只回源一次；统计允许最长 60 秒陈旧（方案确认口径）。
+        // 注意：latestNotices 不进缓存——公告可见范围只认 sys_user.college_id，
+        // 而统计口径会回退「档案→班级→学院」，学生档案回退场景下两者可能不同，缓存整份 VO 会串数据。
+        String cacheKey = DASHBOARD_SUMMARY_PREFIX + (collegeId == null ? "all" : collegeId);
+        DashboardVO vo = cacheStore.get(cacheKey, DashboardVO.class);
+        if (vo == null) {
+            vo = new DashboardVO();
+            vo.setPartyMemberCount(dashboardMapper.countPartyMembers(collegeId));
+            vo.setStudentCount(dashboardMapper.countStudents(collegeId));
+            vo.setTeacherCount(dashboardMapper.countTeachers(collegeId));
+            vo.setStudentGenderStats(dashboardMapper.countStudentsByGender(collegeId));
+            vo.setPartyBranchStats(dashboardMapper.countPartyMembersByBranch(collegeId));
+            cacheStore.put(cacheKey, vo, SUMMARY_TTL);
+        }
+        vo.setLatestNotices(latestNotices());
+        return vo;
+    }
 
-        // 最新公告：复用公告服务的可见性口径（学院过滤、只看已发布），取前 5 条
+    /** 最新公告：复用公告服务的可见性口径（学院过滤、只看已发布），取前 5 条（始终实时） */
+    private List<com.kk.stumanager.modules.notice.vo.NoticeVO> latestNotices() {
         NoticeQuery nq = new NoticeQuery();
         nq.setStatus(1);
         nq.setPageNum(1);
         nq.setPageSize(5);
-        vo.setLatestNotices(noticeService.page(nq).getRecords());
-        return vo;
+        return noticeService.page(nq).getRecords();
     }
 
     /**

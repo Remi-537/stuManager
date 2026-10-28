@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.system.service.impl;
 
+import com.kk.stumanager.common.cache.UserPermCache;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.modules.system.entity.SysMenu;
 import com.kk.stumanager.modules.system.mapper.SysMenuMapper;
@@ -23,9 +24,11 @@ import java.util.Map;
 public class SysMenuServiceImpl implements SysMenuService {
 
     private final SysMenuMapper sysMenuMapper;
+    private final UserPermCache permCache;
 
-    public SysMenuServiceImpl(SysMenuMapper sysMenuMapper) {
+    public SysMenuServiceImpl(SysMenuMapper sysMenuMapper, UserPermCache permCache) {
         this.sysMenuMapper = sysMenuMapper;
+        this.permCache = permCache;
     }
 
     @Override
@@ -68,11 +71,20 @@ public class SysMenuServiceImpl implements SysMenuService {
         for (Long menuId : menuIds) {
             sysMenuMapper.insertRoleMenu(roleId, menuId);    // 第二步：逐条插入新关联
         }
+        // 授权变更影响该角色全部持有者的权限 → 全量清角色/权限缓存
+        permCache.evictAllUsers();
     }
 
     @Override
     public List<String> findPermsByUserId(Long userId) {
-        return sysMenuMapper.findPermsByUserId(userId);      // 转发（StpInterface 数据源）
+        // P1-2：登录响应与鉴权注解校验的高频聚合查询，走缓存（未命中回源后回填）
+        List<String> cached = permCache.getPerms(userId);
+        if (cached != null) {
+            return cached;
+        }
+        List<String> perms = sysMenuMapper.findPermsByUserId(userId);
+        permCache.putPerms(userId, perms);
+        return perms;
     }
 
     @Override
@@ -82,11 +94,25 @@ public class SysMenuServiceImpl implements SysMenuService {
 
     @Override
     public List<String> findPermsByUserIdAlive(Long userId) {
-        return sysMenuMapper.findPermsByUserIdAlive(userId);   // 整改 L-04：一次查询完成权限聚合 + 存活校验
+        // 与 findPermsByUserId 共用缓存键：对存活用户两条 SQL 口径等价（见 UserPermCache 说明）
+        List<String> cached = permCache.getPerms(userId);
+        if (cached != null) {
+            return cached;
+        }
+        List<String> perms = sysMenuMapper.findPermsByUserIdAlive(userId);   // 整改 L-04：一次查询完成权限聚合 + 存活校验
+        permCache.putPerms(userId, perms);
+        return perms;
     }
 
     @Override
     public List<String> findRoleCodesByUserIdAlive(Long userId) {
-        return sysMenuMapper.findRoleCodesByUserIdAlive(userId); // 整改 L-04：一次查询完成角色聚合 + 存活校验
+        // 与 SysUserServiceImpl.findRoleCodes 共用缓存键（SQL 口径等价，见 UserPermCache 说明）
+        List<String> cached = permCache.getRoles(userId);
+        if (cached != null) {
+            return cached;
+        }
+        List<String> roles = sysMenuMapper.findRoleCodesByUserIdAlive(userId); // 整改 L-04：一次查询完成角色聚合 + 存活校验
+        permCache.putRoles(userId, roles);
+        return roles;
     }
 }

@@ -7,6 +7,7 @@ import com.kk.stumanager.modules.student.dto.StuStudentQuery;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 
 import java.io.InputStream;
 import java.util.List;
@@ -47,6 +48,13 @@ public interface StuStudentService {
 
     /** 建档：跨模块事务双写（建登录账号+学生角色+档案），返回档案 ID */
     Long create(StuStudentCreate dto);
+
+    /**
+     * 建档并返回初始凭据（统一初始密码 123456，首次登录强制改密）。
+     *
+     * 未指定密码时使用统一初始密码 123456；无论哪种方式，本人首次登录都必须改密。
+     */
+    InitialCredentialVO createWithCredential(StuStudentCreate dto);
 
     /** 编辑（studentNo/userId 不可改；class_id 可改=转班） */
     void update(Long id, StuStudentCreate dto);

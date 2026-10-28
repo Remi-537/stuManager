@@ -1,5 +1,5 @@
 -- =============================================================================
--- 学工管理系统 · 测试库全量初始化脚本（第 2~67 课终态，2026-10-26 重建；库名由 tools/init-test-db.ps1 替换）
+-- 学工管理系统 · 测试库全量初始化脚本（第 2~77 课终态，2026-10-28 重建；库名由 tools/init-test-db.ps1 替换）
 -- =============================================================================
 -- 目标数据库：stuwork_manager（MySQL 8.0+ / InnoDB / utf8mb4_general_ci）
 -- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 权限/流程基础种子（INSERT IGNORE）
@@ -7,7 +7,10 @@
 --   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
 -- 不含：学生/班级/活动/报名/资助/违纪/评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本。
+-- 结构基线：71 张表；92 个外键；19 组「活跃行生成列唯一键」
+--   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
+-- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
+--   存量库升级执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐，可重复执行）。
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS stuwork_manager
@@ -45,6 +48,8 @@ CREATE TABLE IF NOT EXISTS `act_activity` (
   `checkin_delay_minutes` int NOT NULL DEFAULT '30' COMMENT '可延后签到分钟（相对 end_time）',
   `checkout_advance_minutes` int NOT NULL DEFAULT '0' COMMENT '可提前签退分钟（相对 end_time）',
   `checkout_delay_minutes` int NOT NULL DEFAULT '30' COMMENT '可延后签退分钟（相对 end_time）',
+  CONSTRAINT `fk_act_activity_org_unit_id` FOREIGN KEY (`org_unit_id`) REFERENCES `org_unit` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_act_activity_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_status_start` (`status`,`start_time`),
   KEY `idx_publisher` (`publisher_id`),
@@ -59,6 +64,8 @@ CREATE TABLE IF NOT EXISTS `act_activity_pu_role` (
   `activity_id` bigint NOT NULL COMMENT '活动 ID（→act_activity.id）',
   `pu_role_id` bigint NOT NULL COMMENT '档位 ID（→act_pu_role.id）',
   `pu_score` decimal(4,1) DEFAULT NULL COMMENT '本活动该档位分值（NULL=取档位默认值）',
+  CONSTRAINT `fk_act_activity_pu_role_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_act_activity_pu_role_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_activity_role` (`activity_id`,`pu_role_id`),
   KEY `idx_activity` (`activity_id`)
@@ -74,6 +81,7 @@ CREATE TABLE IF NOT EXISTS `act_checkin_token` (
   `status` tinyint NOT NULL DEFAULT '1' COMMENT '1有效 2已失效（刷新/手动作废）',
   `created_by` bigint NOT NULL COMMENT '生成人（sys_user.id）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_act_checkin_token_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_token` (`token`),
   KEY `idx_activity_status` (`activity_id`,`purpose`,`status`)
@@ -101,6 +109,8 @@ CREATE TABLE IF NOT EXISTS `act_pu_ledger` (
   `mapping_version` varchar(20) DEFAULT NULL COMMENT '映射版本快照',
   `mapping_status` tinyint NOT NULL DEFAULT '0' COMMENT '0待快照 1已归类 2未归类 3非活动来源 4已撤销',
   `snapshot_time` datetime DEFAULT NULL COMMENT '快照时间',
+  CONSTRAINT `fk_act_pu_ledger_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_act_pu_ledger_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_source` (`source_type`,`source_id`,`student_id`),
   KEY `idx_student_year` (`student_id`,`academic_year`,`status`),
@@ -111,6 +121,7 @@ CREATE TABLE IF NOT EXISTS `act_pu_ledger` (
 
 CREATE TABLE IF NOT EXISTS `act_pu_role` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `activity_id` bigint DEFAULT NULL COMMENT '归属活动：NULL=全局模板；非空=该活动自定义身份',
   `role_code` varchar(30) NOT NULL COMMENT '角色编码，如 audience/player/organizer',
   `role_name` varchar(30) NOT NULL COMMENT '角色名称：观众/参赛者/组织者',
   `default_pu` decimal(4,1) NOT NULL DEFAULT '0.0' COMMENT '默认 PU（活动未覆盖时用它）',
@@ -118,8 +129,10 @@ CREATE TABLE IF NOT EXISTS `act_pu_role` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '0启用 1停用',
   `remark` varchar(255) DEFAULT NULL COMMENT '备注',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_act_pu_role_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_role_code` (`role_code`)
+  UNIQUE KEY `uk_role_code` (`role_code`),
+  KEY `idx_pu_role_activity` (`activity_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动 PU 角色档位（管理员配置）';
 
 
@@ -138,8 +151,12 @@ CREATE TABLE IF NOT EXISTS `act_signup` (
   `checkout_time` datetime DEFAULT NULL COMMENT '签退时间',
   `checkout_type` tinyint DEFAULT NULL COMMENT '签退方式：1扫码 2教师补签',
   `pu_score` decimal(4,1) DEFAULT NULL COMMENT '计分快照（按所选档位定格；NULL=未计分）',
+  `uk_activity_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`activity_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃报名唯一键（软删不占位）',
+  UNIQUE KEY `uk_activity_student_active` (`uk_activity_student_active`),
+  CONSTRAINT `fk_act_signup_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_act_signup_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_act_signup_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_activity_student` (`activity_id`,`student_id`),
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动报名';
 
@@ -155,8 +172,12 @@ CREATE TABLE IF NOT EXISTS `aid_application` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态机：0待评议 1待学院审核 2待学校审定 3已通过 4未通过',
   `remark` varchar(500) DEFAULT NULL COMMENT '结论备注',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  `uk_student_fund_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`student_id`, '-', `fund_item_id`), NULL)) VIRTUAL COMMENT '活跃申请唯一键（软删不占位）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_aid_application_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_aid_application_fund_item_id` FOREIGN KEY (`fund_item_id`) REFERENCES `aid_fund_item` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_student_fund_active` (`uk_student_fund_active`),
   KEY `idx_fund_item` (`fund_item_id`),
   KEY `idx_student` (`student_id`),
   KEY `idx_status` (`status`)
@@ -173,6 +194,7 @@ CREATE TABLE IF NOT EXISTS `aid_difficulty_apply` (
   `remark` varchar(500) DEFAULT NULL COMMENT '审核意见',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_aid_difficulty_apply_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_student` (`student_id`),
   KEY `idx_status` (`status`)
@@ -194,6 +216,7 @@ CREATE TABLE IF NOT EXISTS `aid_fund_item` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（第 43 课：资助项目院级化，书记/院长恒本院）',
+  CONSTRAINT `fk_aid_fund_item_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`),
   KEY `idx_fund_type` (`fund_type`),
@@ -223,6 +246,8 @@ CREATE TABLE IF NOT EXISTS `apt_bed` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0可用 1停用',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_apt_bed_room_id` FOREIGN KEY (`room_id`) REFERENCES `apt_room` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_apt_bed_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_apt_bed` (`room_id`,`bed_no`),
   UNIQUE KEY `uk_apt_bed_student` (`student_id`),
@@ -243,8 +268,9 @@ CREATE TABLE IF NOT EXISTS `apt_building` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0否 1是',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `uk_building_code_active` varchar(20) GENERATED ALWAYS AS (IF(`deleted` = 0, `building_code`, NULL)) VIRTUAL COMMENT '活跃楼栋编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_building_code_active` (`uk_building_code_active`),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_apt_building_code` (`building_code`),
   KEY `idx_apt_building_status` (`status`,`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生公寓楼栋';
 
@@ -261,8 +287,10 @@ CREATE TABLE IF NOT EXISTS `apt_room` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0否 1是',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `uk_apt_room_active` varchar(100) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`building_id`, ':', `room_no`), NULL)) VIRTUAL COMMENT '活跃房间唯一键（软删不占位）',
+  UNIQUE KEY `uk_apt_room_active` (`uk_apt_room_active`),
+  CONSTRAINT `fk_apt_room_building_id` FOREIGN KEY (`building_id`) REFERENCES `apt_building` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_apt_room` (`building_id`,`room_no`),
   KEY `idx_apt_room_floor` (`building_id`,`floor_no`,`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生公寓房间';
 
@@ -291,8 +319,9 @@ CREATE TABLE IF NOT EXISTS `assess_indicator` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0正常 1停用',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `uk_code_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `code`, NULL)) VIRTUAL COMMENT '活跃指标编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_code_active` (`uk_code_active`),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_code` (`code`),
   KEY `idx_parent` (`parent_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='测评指标表（树形）';
 
@@ -323,6 +352,9 @@ CREATE TABLE IF NOT EXISTS `assess_record` (
   `remark` varchar(500) DEFAULT NULL COMMENT '评分备注',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间（upsert 时间戳）',
+  CONSTRAINT `fk_assess_record_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_assess_record_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_assess_record_indicator_id` FOREIGN KEY (`indicator_id`) REFERENCES `assess_indicator` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_score` (`scheme_id`,`student_id`,`indicator_id`,`scorer_type`),
   KEY `idx_student` (`student_id`)
@@ -341,8 +373,11 @@ CREATE TABLE IF NOT EXISTS `assess_result` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `model_version` tinyint NOT NULL DEFAULT '1' COMMENT '1旧模型 2PU五维模型',
   `pu_total` decimal(10,2) DEFAULT NULL COMMENT '计入维度的PU合计（不含未归类）',
+  `uk_scheme_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`scheme_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃测评结果唯一键（软删不占位）',
+  UNIQUE KEY `uk_scheme_student_active` (`uk_scheme_student_active`),
+  CONSTRAINT `fk_assess_result_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_assess_result_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_scheme_student` (`scheme_id`,`student_id`),
   KEY `idx_scheme_score` (`scheme_id`,`total_score`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='测评结果表（含排名）';
 
@@ -359,6 +394,8 @@ CREATE TABLE IF NOT EXISTS `assess_result_dimension` (
   `weighted_score` decimal(10,4) NOT NULL DEFAULT '0.0000',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '0正常 1待接入',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_assess_result_dimension_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_assess_result_dimension_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_scheme_student_dim` (`scheme_id`,`student_id`,`dimension_code`),
   KEY `idx_scheme` (`scheme_id`),
@@ -376,6 +413,8 @@ CREATE TABLE IF NOT EXISTS `assess_result_pu_detail` (
   `item_count` int NOT NULL DEFAULT '0',
   `mapping_version` varchar(20) NOT NULL,
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_assess_result_pu_detail_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_assess_result_pu_detail_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_scheme_student_dim_cat` (`scheme_id`,`student_id`,`dimension_code`,`pu_category`),
   KEY `idx_scheme` (`scheme_id`),
@@ -396,6 +435,7 @@ CREATE TABLE IF NOT EXISTS `assess_scheme` (
   `college_id` bigint NOT NULL DEFAULT '1' COMMENT '归属学院（第 43 课：综测方案院级化，维护/可见范围=本院）',
   `model_version` tinyint NOT NULL DEFAULT '1' COMMENT '1旧人工模型 2PU五维模型',
   `pu_mapping_version` varchar(20) DEFAULT NULL COMMENT 'v2方案绑定的PU映射版本',
+  CONSTRAINT `fk_assess_scheme_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_year_term` (`academic_year`,`term`),
   KEY `idx_college` (`college_id`)
@@ -410,6 +450,7 @@ CREATE TABLE IF NOT EXISTS `assess_scheme_dimension` (
   `base_score` decimal(5,2) NOT NULL DEFAULT '60.00' COMMENT '基础分：PU维度固定60；CULTURE为0',
   `score_mode` tinyint NOT NULL DEFAULT '1' COMMENT '1 PU 2 学业成绩(待接入)',
   `sort` int NOT NULL DEFAULT '0',
+  CONSTRAINT `fk_assess_scheme_dimension_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_scheme_dimension` (`scheme_id`,`dimension_code`),
   KEY `idx_scheme` (`scheme_id`)
@@ -421,6 +462,8 @@ CREATE TABLE IF NOT EXISTS `assess_scheme_indicator` (
   `scheme_id` bigint NOT NULL COMMENT '方案ID（→assess_scheme.id）',
   `indicator_id` bigint NOT NULL COMMENT '叶子指标ID（→assess_indicator.id）',
   `weight` decimal(5,2) NOT NULL COMMENT '权重（百分数，全部叶子之和须=100）',
+  CONSTRAINT `fk_assess_scheme_indicator_scheme_id` FOREIGN KEY (`scheme_id`) REFERENCES `assess_scheme` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_assess_scheme_indicator_indicator_id` FOREIGN KEY (`indicator_id`) REFERENCES `assess_indicator` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_scheme_indicator` (`scheme_id`,`indicator_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='方案-指标-权重表';
@@ -443,8 +486,11 @@ CREATE TABLE IF NOT EXISTS `award_application` (
   `apply_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  `uk_item_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`item_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃报名唯一键（软删后可重申）',
+  UNIQUE KEY `uk_item_student_active` (`uk_item_student_active`),
+  CONSTRAINT `fk_award_application_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_award_application_item_id` FOREIGN KEY (`item_id`) REFERENCES `award_item` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_item_student` (`item_id`,`student_id`),
   KEY `idx_item_status` (`item_id`,`status`),
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='评奖评优报名申请';
@@ -474,6 +520,7 @@ CREATE TABLE IF NOT EXISTS `award_item` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  CONSTRAINT `fk_award_item_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_year_status` (`academic_year`,`status`),
   KEY `idx_college` (`college_id`),
@@ -489,6 +536,7 @@ CREATE TABLE IF NOT EXISTS `award_review` (
   `conclusion` tinyint NOT NULL COMMENT '结论：1通过 0驳回',
   `opinion` varchar(500) DEFAULT NULL COMMENT '审核意见',
   `review_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '审核时间',
+  CONSTRAINT `fk_award_review_application_id` FOREIGN KEY (`application_id`) REFERENCES `award_application` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_application` (`application_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='评奖评优审核留痕';
@@ -502,6 +550,7 @@ CREATE TABLE IF NOT EXISTS `crisis_action` (
   `executor_id` bigint NOT NULL COMMENT '执行人用户ID（→sys_user.id）',
   `effect` varchar(500) DEFAULT NULL COMMENT '处置效果',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_crisis_action_incident_id` FOREIGN KEY (`incident_id`) REFERENCES `crisis_incident` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_incident` (`incident_id`,`action_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='危机处置过程表（时间线）';
@@ -526,8 +575,12 @@ CREATE TABLE IF NOT EXISTS `crisis_incident` (
   `conclusion` varchar(500) DEFAULT NULL COMMENT '处置结论',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除（审计数据一般不允许删）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `uk_incident_no_active` varchar(32) GENERATED ALWAYS AS (IF(`deleted` = 0, `incident_no`, NULL)) VIRTUAL COMMENT '活跃事件编号唯一键（软删不占位）',
+  UNIQUE KEY `uk_incident_no_active` (`uk_incident_no_active`),
+  CONSTRAINT `fk_crisis_incident_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_crisis_incident_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_crisis_incident_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_incident_no` (`incident_no`),
   KEY `idx_status` (`status`),
   KEY `idx_level` (`incident_level`),
   KEY `idx_college` (`college_id`),
@@ -547,6 +600,7 @@ CREATE TABLE IF NOT EXISTS `crisis_summary` (
   `summary_by` bigint NOT NULL COMMENT '总结人用户ID',
   `summary_time` datetime NOT NULL COMMENT '总结时间',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_crisis_summary_incident_id` FOREIGN KEY (`incident_id`) REFERENCES `crisis_incident` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_incident` (`incident_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='危机处置总结表';
@@ -560,6 +614,7 @@ CREATE TABLE IF NOT EXISTS `crisis_incident_attachment` (
   `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
   `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_crisis_incident_attachment_incident_id` FOREIGN KEY (`incident_id`) REFERENCES `crisis_incident` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_incident` (`incident_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='危机事件附件';
@@ -582,8 +637,10 @@ CREATE TABLE IF NOT EXISTS `disc_appeal` (
   `handle_time` datetime DEFAULT NULL COMMENT '处理时间',
   `remark` varchar(500) DEFAULT NULL COMMENT '处理意见',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_disc_appeal_decision_id` FOREIGN KEY (`decision_id`) REFERENCES `disc_decision` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_disc_appeal_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  KEY `idx_decision` (`decision_id`),
+  UNIQUE KEY `uk_decision` (`decision_id`),
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='处分申诉表';
 
@@ -598,6 +655,7 @@ CREATE TABLE IF NOT EXISTS `disc_case` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '事件状态：0待处理 1已处分',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_disc_case_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_student` (`student_id`),
   KEY `idx_status` (`status`)
@@ -616,6 +674,8 @@ CREATE TABLE IF NOT EXISTS `disc_decision` (
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `expire_notified` tinyint NOT NULL DEFAULT '0' COMMENT '期满提醒是否已发：0未发 1已发',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_disc_decision_case_id` FOREIGN KEY (`case_id`) REFERENCES `disc_case` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_disc_decision_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_case` (`case_id`),
   KEY `idx_student` (`student_id`)
@@ -632,8 +692,10 @@ CREATE TABLE IF NOT EXISTS `disc_remove` (
   `approve_time` datetime DEFAULT NULL COMMENT '审批时间',
   `remark` varchar(500) DEFAULT NULL COMMENT '审批意见',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_disc_remove_decision_id` FOREIGN KEY (`decision_id`) REFERENCES `disc_decision` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_disc_remove_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  KEY `idx_decision` (`decision_id`),
+  UNIQUE KEY `uk_decision` (`decision_id`),
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='解除处分申请表';
 
@@ -650,8 +712,12 @@ CREATE TABLE IF NOT EXISTS `edu_class` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0正常 1停用',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `uk_class_code_active` varchar(20) GENERATED ALWAYS AS (IF(`deleted` = 0, `class_code`, NULL)) VIRTUAL COMMENT '活跃班级编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_class_code_active` (`uk_class_code_active`),
+  CONSTRAINT `fk_edu_class_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_edu_class_major_id` FOREIGN KEY (`major_id`) REFERENCES `edu_major` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_edu_class_counselor_id` FOREIGN KEY (`counselor_id`) REFERENCES `sys_user` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_class_code` (`class_code`),
   KEY `idx_college` (`college_id`),
   KEY `idx_major` (`major_id`),
   KEY `idx_counselor` (`counselor_id`)
@@ -666,8 +732,9 @@ CREATE TABLE IF NOT EXISTS `edu_college` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0正常 1停用',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_college_code` (`college_code`)
+  `uk_college_code_active` varchar(20) GENERATED ALWAYS AS (IF(`deleted` = 0, `college_code`, NULL)) VIRTUAL COMMENT '活跃学院编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_college_code_active` (`uk_college_code_active`),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学院表';
 
 
@@ -680,8 +747,10 @@ CREATE TABLE IF NOT EXISTS `edu_major` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0正常 1停用',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `uk_major_code_active` varchar(20) GENERATED ALWAYS AS (IF(`deleted` = 0, `major_code`, NULL)) VIRTUAL COMMENT '活跃专业编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_major_code_active` (`uk_major_code_active`),
+  CONSTRAINT `fk_edu_major_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_major_code` (`major_code`),
   KEY `idx_college` (`college_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='专业表';
 
@@ -706,6 +775,9 @@ CREATE TABLE IF NOT EXISTS `employment_info` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  CONSTRAINT `fk_employment_info_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_employment_info_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_employment_info_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_student_year` (`student_id`,`graduate_year`),
   KEY `idx_status` (`status`),
@@ -767,6 +839,9 @@ CREATE TABLE IF NOT EXISTS `enlist_record` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  CONSTRAINT `fk_enlist_record_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_enlist_record_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_enlist_record_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_student_year` (`student_id`,`apply_year`),
   KEY `idx_status` (`status`),
@@ -784,6 +859,7 @@ CREATE TABLE IF NOT EXISTS `enlist_attachment` (
   `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
   `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_enlist_attachment_enlist_id` FOREIGN KEY (`enlist_id`) REFERENCES `enlist_record` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_enlist` (`enlist_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='征兵材料附件';
@@ -797,6 +873,7 @@ CREATE TABLE IF NOT EXISTS `keyed_record` (
   `helper_id` bigint NOT NULL COMMENT '帮扶人用户ID（→sys_user.id）',
   `effect` varchar(500) DEFAULT NULL COMMENT '帮扶效果',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_keyed_record_keyed_id` FOREIGN KEY (`keyed_id`) REFERENCES `keyed_student` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_keyed` (`keyed_id`,`record_time`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点学生跟踪帮扶记录表';
@@ -817,6 +894,9 @@ CREATE TABLE IF NOT EXISTS `keyed_student` (
   `creator_id` bigint NOT NULL COMMENT '建档人用户ID（→sys_user.id）',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_keyed_student_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_keyed_student_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_keyed_student_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_student` (`student_id`),
   KEY `idx_status` (`status`),
@@ -834,6 +914,7 @@ CREATE TABLE IF NOT EXISTS `keyed_case_attachment` (
   `file_size` bigint NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
   `sort_no` int NOT NULL DEFAULT '0' COMMENT '展示顺序',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_keyed_case_attachment_keyed_id` FOREIGN KEY (`keyed_id`) REFERENCES `keyed_student` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_keyed` (`keyed_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='重点档案附件';
@@ -851,6 +932,7 @@ CREATE TABLE IF NOT EXISTS `leave_apply` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `current_level` int NOT NULL DEFAULT '1' COMMENT '当前审批级别（第 57 课：多层级流程；status=1 时有效）',
+  CONSTRAINT `fk_leave_apply_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_student` (`student_id`),
   KEY `idx_status` (`status`)
@@ -865,6 +947,7 @@ CREATE TABLE IF NOT EXISTS `leave_approve` (
   `result` tinyint NOT NULL COMMENT '审批结果：1同意 0驳回',
   `opinion` varchar(500) DEFAULT NULL COMMENT '审批意见',
   `approve_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '审批时间',
+  CONSTRAINT `fk_leave_approve_apply_id` FOREIGN KEY (`apply_id`) REFERENCES `leave_apply` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_apply` (`apply_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='请假审批记录表';
@@ -904,6 +987,8 @@ CREATE TABLE IF NOT EXISTS `media_article` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  CONSTRAINT `fk_media_article_platform_id` FOREIGN KEY (`platform_id`) REFERENCES `media_platform` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_media_article_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_platform` (`platform_id`),
   KEY `idx_college` (`college_id`),
@@ -920,8 +1005,9 @@ CREATE TABLE IF NOT EXISTS `media_platform` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_name` (`name`)
+  `uk_name_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `name`, NULL)) VIRTUAL COMMENT '活跃平台名称唯一键（软删不占位）',
+  UNIQUE KEY `uk_name_active` (`uk_name_active`),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='媒体平台字典表（第 48 课，替代旧 MediaPlatform 枚举）';
 
 
@@ -943,6 +1029,9 @@ CREATE TABLE IF NOT EXISTS `org_apply` (
   `apply_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  CONSTRAINT `fk_org_apply_target_unit_id` FOREIGN KEY (`target_unit_id`) REFERENCES `org_unit` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_org_apply_applicant_student_id` FOREIGN KEY (`applicant_student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_org_apply_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_status_college` (`status`,`college_id`),
   KEY `idx_applicant` (`applicant_student_id`)
@@ -960,8 +1049,11 @@ CREATE TABLE IF NOT EXISTS `org_member` (
   `remark` varchar(255) DEFAULT NULL COMMENT '备注（可记具体称谓，如"宣传部部长"）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  `uk_unit_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`unit_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃成员唯一键（软删不占位）',
+  UNIQUE KEY `uk_unit_student_active` (`uk_unit_student_active`),
+  CONSTRAINT `fk_org_member_unit_id` FOREIGN KEY (`unit_id`) REFERENCES `org_unit` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_org_member_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_unit_student` (`unit_id`,`student_id`),
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='组织成员';
 
@@ -980,6 +1072,8 @@ CREATE TABLE IF NOT EXISTS `org_member_apply` (
   `apply_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  CONSTRAINT `fk_org_member_apply_unit_id` FOREIGN KEY (`unit_id`) REFERENCES `org_unit` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_org_member_apply_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_unit_status` (`unit_id`,`status`),
   KEY `idx_student` (`student_id`)
@@ -1001,8 +1095,10 @@ CREATE TABLE IF NOT EXISTS `org_unit` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  `uk_unit_code_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `unit_code`, NULL)) VIRTUAL COMMENT '活跃组织编号唯一键（软删不占位）',
+  UNIQUE KEY `uk_unit_code_active` (`uk_unit_code_active`),
+  CONSTRAINT `fk_org_unit_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_unit_code` (`unit_code`),
   KEY `idx_parent` (`parent_id`),
   KEY `idx_college` (`college_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生组织（社团/学生会）';
@@ -1022,6 +1118,8 @@ CREATE TABLE IF NOT EXISTS `party_dev_material` (
   `uploader_id` bigint NOT NULL COMMENT '上传人（学生本人或教师代传）',
   `deleted` tinyint NOT NULL DEFAULT '0',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT `fk_party_dev_material_step_id` FOREIGN KEY (`step_id`) REFERENCES `party_dev_step` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_party_dev_material_profile_id` FOREIGN KEY (`profile_id`) REFERENCES `party_profile` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_profile_step` (`profile_id`,`step_id`),
   KEY `idx_audit` (`audit_status`)
@@ -1052,6 +1150,7 @@ CREATE TABLE IF NOT EXISTS `party_process` (
   `approver_id` bigint DEFAULT NULL COMMENT '操作人ID（→sys_user.id）',
   `opinion` varchar(500) DEFAULT NULL COMMENT '阶段意见',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_party_process_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_student_status` (`student_id`,`stage_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入党流程推进记录表';
@@ -1063,14 +1162,19 @@ CREATE TABLE IF NOT EXISTS `party_profile` (
   `person_type` tinyint NOT NULL DEFAULT '2' COMMENT '人员类型：1教师 2学生',
   `user_id` bigint DEFAULT NULL COMMENT '登录账号ID（→sys_user.id；教师档案必填）',
   `profile_type` tinyint NOT NULL DEFAULT '3' COMMENT '档案身份：1党员 2预备党员 3团员（ProfileType 枚举）',
+  `current_stage` tinyint DEFAULT NULL COMMENT '教师档案起始/当前阶段（1~6；学生走 party_process）',
   `branch_name` varchar(100) DEFAULT NULL COMMENT '所在支部，如 计算机学院学生第一党支部',
   `join_date` date DEFAULT NULL COMMENT '入团/入党日期',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_student_type` (`student_id`,`profile_type`),
-  UNIQUE KEY `uk_user_type` (`user_id`,`profile_type`)
+  `uk_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0 AND `student_id` IS NOT NULL, CONCAT(`student_id`, '-', `profile_type`), NULL)) VIRTUAL COMMENT '活跃学生档案唯一键（软删不占位）',
+  `uk_user_active` bigint GENERATED ALWAYS AS (IF(`deleted` = 0, `user_id`, NULL)) VIRTUAL COMMENT '活跃账号唯一键（软删不占位）',
+  UNIQUE KEY `uk_student_active` (`uk_student_active`),
+  UNIQUE KEY `uk_user_active` (`uk_user_active`),
+  CONSTRAINT `fk_party_profile_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_party_profile_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT,
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='党团员档案表';
 
 
@@ -1113,6 +1217,7 @@ CREATE TABLE IF NOT EXISTS `stu_profile_change` (
   `review_remark` varchar(255) DEFAULT NULL COMMENT '审核意见',
   `submit_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `review_time` datetime DEFAULT NULL,
+  CONSTRAINT `fk_stu_profile_change_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_profile_change_student` (`student_id`,`status`),
   KEY `idx_profile_change_status` (`status`,`submit_time`)
@@ -1159,8 +1264,11 @@ CREATE TABLE IF NOT EXISTS `stu_student` (
   `source_province` varchar(50) DEFAULT NULL,
   `high_school` varchar(100) DEFAULT NULL,
   `candidate_no` varchar(50) DEFAULT NULL,
+  `uk_user_id_active` bigint GENERATED ALWAYS AS (IF(`deleted` = 0, `user_id`, NULL)) VIRTUAL COMMENT '活跃学生账号唯一键（软删不占位）',
+  UNIQUE KEY `uk_user_id_active` (`uk_user_id_active`),
+  CONSTRAINT `fk_stu_student_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_stu_student_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_user_id` (`user_id`),
   KEY `idx_class` (`class_id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生档案表';
@@ -1225,6 +1333,7 @@ CREATE TABLE IF NOT EXISTS `sys_message` (
   `content` varchar(500) DEFAULT NULL COMMENT '内容',
   `is_read` tinyint NOT NULL DEFAULT '0' COMMENT '是否已读：0未读 1已读',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_sys_message_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   KEY `idx_user_read` (`user_id`,`is_read`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='站内消息表';
@@ -1241,10 +1350,26 @@ CREATE TABLE IF NOT EXISTS `sys_notice` (
   `publish_time` datetime DEFAULT NULL COMMENT '最近一次发布时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_sys_notice_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_college` (`college_id`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告通知';
+
+
+-- 公告附件：文件本体走 /file/upload（本地 uploads 或 OSS），这里只存展示与下载元数据
+CREATE TABLE IF NOT EXISTS `sys_notice_attachment` (
+  `id`          bigint       NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `notice_id`   bigint       NOT NULL COMMENT '公告 ID（sys_notice.id）',
+  `file_name`   varchar(200) NOT NULL COMMENT '原始文件名（仅展示与下载名）',
+  `file_url`    varchar(500) NOT NULL COMMENT '访问地址（/file/view/... 或 OSS 公网地址）',
+  `file_size`   bigint       NOT NULL DEFAULT '0' COMMENT '文件大小（字节）',
+  `sort_no`     int          NOT NULL DEFAULT '0' COMMENT '展示顺序',
+  `create_time` datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  CONSTRAINT `fk_sys_notice_attachment_notice_id` FOREIGN KEY (`notice_id`) REFERENCES `sys_notice` (`id`) ON DELETE CASCADE,
+  PRIMARY KEY (`id`),
+  KEY `idx_notice` (`notice_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='公告附件';
 
 
 CREATE TABLE IF NOT EXISTS `sys_oper_log` (
@@ -1273,8 +1398,9 @@ CREATE TABLE IF NOT EXISTS `sys_role` (
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `remark` varchar(255) DEFAULT NULL COMMENT '备注',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_role_code` (`role_code`)
+  `uk_role_code_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `role_code`, NULL)) VIRTUAL COMMENT '活跃角色编码唯一键（软删不占位）',
+  UNIQUE KEY `uk_role_code_active` (`uk_role_code_active`),
+  PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='角色表';
 
 
@@ -1282,6 +1408,8 @@ CREATE TABLE IF NOT EXISTS `sys_role_menu` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `role_id` bigint NOT NULL COMMENT '角色ID',
   `menu_id` bigint NOT NULL COMMENT '菜单ID',
+  CONSTRAINT `fk_sys_role_menu_role_id` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sys_role_menu_menu_id` FOREIGN KEY (`menu_id`) REFERENCES `sys_menu` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_role_menu` (`role_id`,`menu_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='角色-菜单关联表';
@@ -1297,6 +1425,7 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `phone` varchar(20) DEFAULT NULL COMMENT '联系电话',
   `email` varchar(100) DEFAULT NULL COMMENT '邮箱',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0正常 1停用',
+  `must_change_password` tinyint NOT NULL DEFAULT '0' COMMENT '是否必须修改密码：0否 1是（首次登录/管理员重置后）',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `college_id` bigint DEFAULT NULL COMMENT '所属学院ID（教师/管理岗归属）',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -1313,9 +1442,12 @@ CREATE TABLE IF NOT EXISTS `sys_user` (
   `address` varchar(200) DEFAULT NULL COMMENT '通讯地址',
   `emergency_contact` varchar(50) DEFAULT NULL COMMENT '紧急联系人',
   `emergency_phone` varchar(20) DEFAULT NULL COMMENT '紧急联系电话',
+  `uk_username_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `username`, NULL)) VIRTUAL COMMENT '活跃登录账号唯一键（软删不占位）',
+  `uk_user_no_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `user_no`, NULL)) VIRTUAL COMMENT '活跃学号工号唯一键（软删不占位）',
+  UNIQUE KEY `uk_username_active` (`uk_username_active`),
+  UNIQUE KEY `uk_user_no_active` (`uk_user_no_active`),
+  CONSTRAINT `fk_sys_user_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_username` (`username`),
-  UNIQUE KEY `uk_user_no` (`user_no`),
   KEY `idx_user_type` (`user_type`),
   KEY `idx_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户表';
@@ -1325,6 +1457,8 @@ CREATE TABLE IF NOT EXISTS `sys_user_role` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id` bigint NOT NULL COMMENT '用户ID',
   `role_id` bigint NOT NULL COMMENT '角色ID',
+  CONSTRAINT `fk_sys_user_role_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sys_user_role_role_id` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_role` (`user_id`,`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='用户-角色关联表';
@@ -1898,7 +2032,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1449,16
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1450,169,114);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1448,169,136);
 
-INSERT  IGNORE INTO `sys_user` (`id`, `username`, `password`, `real_name`, `user_type`, `user_no`, `phone`, `email`, `status`, `deleted`, `college_id`, `create_time`, `avatar_url`, `gender`, `birth_date`, `id_card`, `department`, `job_title`, `hire_date`, `education`, `specialty`, `office_location`, `address`, `emergency_contact`, `emergency_phone`) VALUES (1,'admin','$2a$10$cVVo5U7JIbGf/Sd8kl5bRObbSohlTbyLp88z.w98N1yRyK3rTmHRu','系统管理员',1,'T0001',NULL,NULL,0,0,1,'2026-09-06 20:54:10',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT  IGNORE INTO `sys_user` (`id`, `username`, `password`, `real_name`, `user_type`, `user_no`, `phone`, `email`, `status`, `deleted`, `college_id`, `create_time`, `avatar_url`, `gender`, `birth_date`, `id_card`, `department`, `job_title`, `hire_date`, `education`, `specialty`, `office_location`, `address`, `emergency_contact`, `emergency_phone`) VALUES (1,'admin','$2a$10$cVVo5U7JIbGf/Sd8kl5bRObbSohlTbyLp88z.w98N1yRyK3rTmHRu','系统管理员',1,'T0001',NULL,NULL,0,0,NULL,'2026-09-06 20:54:10',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 
 INSERT  IGNORE INTO `sys_user_role` (`id`, `user_id`, `role_id`) VALUES (1,1,1);
 
@@ -1991,28 +2125,6 @@ INSERT  IGNORE INTO `party_dev_step` (`id`, `stage`, `step_name`, `sort_order`, 
 INSERT  IGNORE INTO `party_dev_step` (`id`, `stage`, `step_name`, `sort_order`, `required`, `time_hint`, `deleted`, `create_time`) VALUES (147,5,'预备党员转正支部党员大会',8,1,NULL,0,'2026-09-17 15:01:27');
 INSERT  IGNORE INTO `party_dev_step` (`id`, `stage`, `step_name`, `sort_order`, `required`, `time_hint`, `deleted`, `create_time`) VALUES (148,5,'党委审批',9,1,'批复日期即转正为正式党员日期',0,'2026-09-17 15:01:27');
 
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (69,669,101,'入党申请书','E2E入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/bd393be983b34c17bea87f3838b39c33.png',0,NULL,NULL,NULL,16557,0,'2026-09-17 17:36:00');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (70,668,101,'入党申请书','入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/a098449ee6b34dd99236cc9a04beb9b4.png',0,NULL,NULL,NULL,2,1,'2026-09-17 17:36:04');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (71,668,101,'入党申请书','入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/e45d399ce6954486950b1dd998a38046.png',0,NULL,NULL,NULL,2,1,'2026-09-17 17:36:06');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (72,668,102,'谈话','谈话','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/c1c3f8a534714f0b92dbcb642a5b93bb.png',1,3909,'2026-09-17 17:36:16',NULL,2,0,'2026-09-17 17:36:07');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (73,668,103,'入党申请人公示','入党申请人公示','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/8a46525288ef46fe8cdb95fcbffe6598.png',1,3909,'2026-09-17 17:36:16',NULL,2,0,'2026-09-17 17:36:08');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (74,668,101,'入党申请书','入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/4748e6fe349c45548bf7f477ef921f98.png',2,3909,'2026-09-17 17:36:15','图片看不清（E2E意见-r-37774442）',2,1,'2026-09-17 17:36:09');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (75,668,101,'入党申请书','入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/ad2e7b67082943d599c5de16930b2f68.png',1,3909,'2026-09-17 17:36:18',NULL,2,0,'2026-09-17 17:36:18');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (76,670,101,'入党申请书','E2E入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/674742f75b2b41069663b38eaff75d51.png',0,NULL,NULL,NULL,16559,0,'2026-09-17 17:43:16');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (77,668,111,'双推会（党员推荐+群众推优）','双推会（党员推荐+群众推优）','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/4ad42999d74948c6916cae3c60e35bd7.png',0,NULL,NULL,NULL,2,1,'2026-09-17 17:43:23');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (78,668,111,'双推会（党员推荐+群众推优）','双推会（党员推荐+群众推优）','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/634dc84530b64a11b5e4d0c9ba46a091.png',0,NULL,NULL,NULL,2,1,'2026-09-17 17:43:26');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (79,668,112,'群众推优报告单','群众推优报告单','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/c5a971b610e1488d82883a475c3432fc.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:27');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (80,668,113,'拟吸收入党积极分子公示','拟吸收入党积极分子公示','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/8035b9065cb0470295f9e469367e267a.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:27');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (81,668,114,'支委会研究确定入党积极分子','支委会研究确定入党积极分子','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/4c3802057b60496dbf35106f3499f04c.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:28');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (82,668,115,'积极分子备案报告','积极分子备案报告','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/da451e5b84204a9195c78349e23e5a2c.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:28');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (83,668,116,'积极分子备案批复','积极分子备案批复','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/9674180b7b994b6baaa0d5313e2f53e1.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:28');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (84,668,117,'指定培养联系人','指定培养联系人','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/ba379768a57d4d05892a1a10f3f14828.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:29');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (85,668,118,'入党积极分子的培养考察','入党积极分子的培养考察','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/57051a0a61b544e19d7e129f084db549.png',1,3909,'2026-09-17 17:43:38',NULL,2,0,'2026-09-17 17:43:29');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (86,668,111,'双推会（党员推荐+群众推优）','双推会（党员推荐+群众推优）','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/e5da34ca25514e5aa6bf4189b3455fe1.png',2,3909,'2026-09-17 17:43:37','图片看不清（E2E意见-r-38217213）',2,1,'2026-09-17 17:43:30');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (87,668,111,'双推会（党员推荐+群众推优）','双推会（党员推荐+群众推优）','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/1730766e1ef74584973ba8e9cf13dfc9.png',1,3909,'2026-09-17 17:43:41',NULL,2,0,'2026-09-17 17:43:41');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (94,674,101,'入党申请书','入党申请书','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/d13aae0a86384c16977dfac3a7b7413d.jpg',1,267,'2026-09-20 17:13:49',NULL,4,0,'2026-09-20 17:11:06');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (95,674,102,'谈话','谈话','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/d20b87d9e0bf40c199b613b7249c1890.jpg',1,267,'2026-09-20 17:13:53',NULL,4,0,'2026-09-20 17:12:19');
-INSERT  IGNORE INTO `party_dev_material` (`id`, `profile_id`, `step_id`, `step_name`, `title`, `image_url`, `audit_status`, `audit_by`, `audit_time`, `audit_opinion`, `uploader_id`, `deleted`, `create_time`) VALUES (96,674,103,'入党申请人公示','入党申请人公示','https://java-ai537.oss-cn-hangzhou.aliyuncs.com/2026/09/70a77ffdaa9f46b3b69270d3f936a410.jpg',1,267,'2026-09-20 17:13:56',NULL,4,0,'2026-09-20 17:12:26');
 
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (1,'外媒',1,1,0,'2026-09-14 18:06:49','2026-09-14 18:06:49');
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (2,'学校网站',2,1,0,'2026-09-14 18:06:49','2026-09-14 18:06:49');

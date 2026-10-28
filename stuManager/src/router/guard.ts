@@ -55,6 +55,10 @@ export function registerGuard(router: Router): void {
     // 2. 公开页
     if (isPublic) {
       if (userStore.isLoggedIn) {
+        // 必须改密的账号不能回仪表盘：先改密，再按 redirect 回到原目标
+        if (userStore.user?.mustChangePassword === 1) {
+          return { path: '/change-password', query: { redirect: sanitizeRedirect(to.query.redirect) ?? undefined } }
+        }
         return sanitizeRedirect(to.query.redirect) ?? '/dashboard'
       }
       // 带着失效原因跳登录页时，把原因补一次提示（用户需要知道为什么被退回）
@@ -67,7 +71,12 @@ export function registerGuard(router: Router): void {
       return { path: '/login', query: { redirect: to.fullPath } }
     }
 
-    // 4. 权限 / 角色
+    // 4. 首次登录 / 管理员重置密码后：只能待在改密页（后端其余接口一律 1002）
+    if (userStore.user?.mustChangePassword === 1 && to.path !== '/change-password') {
+      return { path: '/change-password', query: { redirect: to.fullPath } }
+    }
+
+    // 5. 权限 / 角色
     if (to.meta.perm && !userStore.hasPerm(to.meta.perm)) {
       return { path: '/403', query: { from: to.fullPath } }
     }

@@ -131,6 +131,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '登录', public: true, breadcrumb: [] },
   },
   {
+    // 首次登录强制改密页：不挂管理外壳（外壳会拉取待办/消息，1002 期间必然失败）
+    path: '/change-password',
+    name: 'change-password',
+    component: () => import('@/views/ChangePasswordView.vue'),
+    meta: { title: '修改密码', breadcrumb: [] },
+  },
+  {
     // 手机扫码落地的 H5 页：不挂管理外壳；未登录时守卫会先送登录并带回 ?t=
     path: '/checkin',
     name: 'checkin',

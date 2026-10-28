@@ -247,7 +247,13 @@ async function saveForm(): Promise<void> {
       toast.success('用户已新增')
     } else {
       formError.value = ''
+      const username = form.username.trim()
+      if (!username) {
+        formError.value = '请填写登录账号'
+        return
+      }
       await updateUser(editingId.value, {
+        username,
         realName: form.realName.trim() || null,
         userType: form.userType,
         userNo: form.userNo.trim() || null,
@@ -483,7 +489,7 @@ onMounted(() => {
           <div>
             <h2 class="crud-dialog__title">{{ editingId === null ? '新增用户' : '编辑用户' }}</h2>
             <p class="crud-dialog__desc">
-              {{ editingId === null ? '账号与初始密码创建后由本人修改；可同时指定初始角色。' : '登录账号不可在此修改；密码请使用「修改密码」。' }}
+              {{ editingId === null ? '账号与初始密码创建后由本人首次登录时修改；可同时指定初始角色。' : '登录账号可修改（全局唯一，修改后本人需用新账号重新登录）；密码请使用「修改密码」。' }}
             </p>
           </div>
           <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeForm">×</button>
@@ -491,9 +497,9 @@ onMounted(() => {
 
         <div class="crud-form">
           <AppInput v-model="form.username" label="登录账号" required :maxlength="50"
-            :disabled="editingId !== null" hint="3~50 位，唯一" />
+            hint="3~50 位，唯一；修改后本人需用新账号重新登录" />
           <AppInput v-if="editingId === null" v-model="form.password" label="初始密码" type="password"
-            required revealable :maxlength="100" hint="至少 6 位" />
+            required revealable :maxlength="100" hint="至少 6 位；本人首次登录会强制改密" />
           <AppInput v-model="form.realName" label="真实姓名" :maxlength="50" />
           <label class="crud-field">
             <span>身份</span>

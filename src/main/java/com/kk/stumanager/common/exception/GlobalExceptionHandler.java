@@ -192,8 +192,25 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public Result<Void> handleIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
-        String detail = e.getMostSpecificCause() == null ? e.getMessage() : e.getMostSpecificCause().getMessage();
+        Throwable cause = e.getMostSpecificCause();
+        String detail = cause == null ? e.getMessage() : cause.getMessage();
         log.warn("数据完整性冲突: {}", detail);
+        // 外键与唯一键分类翻译：直接返回"数据冲突"会让用户不知道是"删不掉"还是"重复提交"
+        if (cause instanceof java.sql.SQLException sqlException) {
+            switch (sqlException.getErrorCode()) {
+                case 1451 -> {
+                    return Result.error(ErrorCode.BAD_REQUEST.getCode(), "该记录仍被其他业务数据引用，无法删除");
+                }
+                case 1452 -> {
+                    return Result.error(ErrorCode.BAD_REQUEST.getCode(), "关联记录不存在，请刷新后重试");
+                }
+                case 1062 -> {
+                    return Result.error(ErrorCode.BAD_REQUEST.getCode(), "数据已存在，请勿重复提交");
+                }
+                default -> {
+                }
+            }
+        }
         return Result.error(ErrorCode.BAD_REQUEST.getCode(), "数据冲突或取值非法，请检查后重试");
     }
 

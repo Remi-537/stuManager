@@ -1,6 +1,6 @@
 /** 教师管理接口。 */
 import { downloadFile, http } from '../http'
-import type { PageQuery, PageResult } from '../types'
+import type { InitialCredential, PageQuery, PageResult } from '../types'
 
 export interface TeacherVO {
   id: number
@@ -67,6 +67,8 @@ export interface TeacherImportResult {
   success: number
   fail: number
   errors: Array<{ rowNum: number; userNo: string | null; reason: string }>
+  /** 成功建号的初始密码（统一 123456；校验（dry-run）时为空数组） */
+  initialCredentials?: Array<{ userNo: string; realName: string | null; initialPassword: string }>
 }
 
 export interface CollegeOption {
@@ -84,8 +86,8 @@ export function fetchTeacher(id: number): Promise<TeacherVO> {
   return http.get<TeacherVO>(`/system/teacher/${id}`)
 }
 
-export function createTeacher(data: TeacherForm): Promise<number> {
-  return http.post<number>('/system/teacher', { data })
+export function createTeacher(data: TeacherForm): Promise<InitialCredential> {
+  return http.post<InitialCredential>('/system/teacher', { data })
 }
 
 export function updateTeacher(id: number, data: TeacherForm): Promise<null> {

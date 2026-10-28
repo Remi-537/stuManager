@@ -89,6 +89,11 @@ function openProfile(): void {
   })
 }
 
+function openChangePassword(): void {
+  closeMenu(false)
+  void router.push('/change-password')
+}
+
 function closeProfile(): void {
   profileDialogRef.value?.close()
   profileOpen.value = false
@@ -177,6 +182,17 @@ async function onAvatarSelected(event: Event): Promise<void> {
           >
             <AppIcon name="account" :size="18" />
             <span>查看资料</span>
+          </button>
+        </li>
+        <li role="none">
+          <button
+            class="user-menu__item"
+            type="button"
+            role="menuitem"
+            @click="openChangePassword"
+          >
+            <AppIcon name="lock" :size="18" />
+            <span>修改密码</span>
           </button>
         </li>
         <li role="none">

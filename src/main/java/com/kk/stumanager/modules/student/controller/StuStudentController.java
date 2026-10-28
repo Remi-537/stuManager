@@ -16,6 +16,7 @@ import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -94,18 +95,19 @@ public class StuStudentController {
      * 同时自动创建登录账号、学生角色与档案（跨模块事务双写）。
      *
      * @param dto 建档入参（JSON，字段详见 `StuStudentCreate`）：studentNo 学号（必填，3~50 位，
-     *            同时作为登录账号 username，初始密码 123456）；name 姓名（必填，≤50 字）；
-     *            gender 性别（0未知 1男 2女，默认 0）；classId 班级 ID（可空，空=未分班）；
+     *            同时作为登录账号 username）；password 初始密码（可空，留空则使用统一初始密码 123456）；
+     *            name 姓名（必填，≤50 字）；gender 性别（0未知 1男 2女，默认 0）；classId 班级 ID（可空，空=未分班）；
      *            classCode 班级编码（可空，与 classId 二选一，classId 优先）；status 学籍状态（0~4，默认 0）；
      *            其余 birthDate/idCard/phone 等字段均可空
-     * @return 统一返回体，data 为新档案 ID；学号重复/班级不存在时 code=400
+     * @return 统一返回体，data 为 `InitialCredentialVO`（id/account/realName/initialPassword）；
+     *         学号重复/班级不存在时 code=400；本人首次登录会被强制改密
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "建档")
     @PostMapping
-    public Result<Long> create(@RequestBody @Valid StuStudentCreate dto, HttpServletRequest request) {
+    public Result<InitialCredentialVO> create(@RequestBody @Valid StuStudentCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[建档 学号={}], IP地址为 {}", StpUtil.getLoginIdAsString(), dto.getStudentNo(), IPUtils.getClientIp(request));
-        return Result.success(stuStudentService.create(dto));
+        return Result.success(stuStudentService.createWithCredential(dto));
     }
 
     // 权限：需登录且拥有 system:student:update 权限。学号/账号不可修改，班级可改（转班）。越权时 code=403。
@@ -173,7 +175,8 @@ public class StuStudentController {
      * @param file Excel 文件（multipart/form-data，表单字段名 file，必填）：仅支持 .xlsx/.xls，
      *             单文件 ≤10MB；表头与列含义见「下载导入模板」接口
      * @return 统一返回体，data 为 `StuStudentImportResult`（total 总行数 / success 成功行数 /
-     *         fail 失败行数 / errors 逐行错误明细：rowNum、studentNo、reason）
+     *         fail 失败行数 / errors 逐行错误明细：rowNum、studentNo、reason；
+     *         initialCredentials 为成功建档的初始密码：studentNo、name、initialPassword（统一 123456，首次登录强制改密））
      */
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "批量导入")

@@ -12,6 +12,7 @@ import com.kk.stumanager.modules.system.dto.TeacherImport;
 import com.kk.stumanager.modules.system.dto.TeacherImportResult;
 import com.kk.stumanager.modules.system.mapper.SysUserMapper;
 import com.kk.stumanager.modules.system.service.SysTeacherService;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -134,11 +135,11 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
             classId = targetClass.getId();
         }
 
-        // ⑥ 账号查重（dry-run 与正式导入同一套规则：已存在的工号必须出现在校验报告里）
+        // ⑥ 账号查重（dry-run 与正式导入同一套规则：已存在的活跃工号必须出现在校验报告里；
+        //    软删账号不占位，允许重新建档）
         SysUser owner = sysUserMapper.findIdentityOwner(userNo, userNo, null);
         if (owner != null) {
-            fail(excelRowNum, userNo, Integer.valueOf(1).equals(owner.getDeleted())
-                    ? "该工号属于已删除的账号，可在回收站恢复" : "该工号已存在");
+            fail(excelRowNum, userNo, "该工号已存在");
             return;
         }
 
@@ -158,8 +159,9 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
         dto.setEmail(trim(row.getEmail()));
         dto.setStatus("停用".equals(trim(row.getStatusText())) ? 1 : 0);
         try {
-            sysTeacherService.create(dto);
+            InitialCredentialVO credential = sysTeacherService.createWithCredential(dto);
             result.setSuccess(result.getSuccess() + 1);
+            result.addCredential(userNo, realName, credential.getInitialPassword());
         } catch (BusinessException e) {
             fail(excelRowNum, userNo, e.getMessage());
         }

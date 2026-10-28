@@ -35,6 +35,9 @@ public interface EduCollegeMapper {
     /** 某学院下未删除的专业名列表（删除学院前提示关联名单用；只统计未删除的） */
     List<String> findMajorNamesByCollegeId(Long collegeId);
 
+    /** 某学院下全部专业名（含已软删；彻底删除学院前检查外键占用） */
+    List<String> findMajorNamesByCollegeIdAny(Long collegeId);
+
     /** 新增（useGeneratedKeys 回填主键） */
     int insert(EduCollege college);
 

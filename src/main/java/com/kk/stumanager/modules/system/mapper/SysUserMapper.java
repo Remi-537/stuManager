@@ -66,13 +66,7 @@ public interface SysUserMapper {
      */
     SysUser findByLoginAccount(String account);
 
-    /** 统计账号占用（含已删） */
-    int countByUsername(String username);
-
-    /** 统计工号占用（含已删：user_no 唯一键不含 deleted，软删行仍占键，教师建档前必须查） */
-    int countByUserNo(@Param("userNo") String userNo);
-
-    /** 身份占用检查，包含已删；排除本人并使用当前读定位并发冲突。 */
+    /** 活跃身份占用检查（只查未删账号）；排除本人并使用当前读定位并发冲突。 */
     SysUser findIdentityOwner(@Param("username") String username, @Param("userNo") String userNo,
                               @Param("excludeId") Long excludeId);
 

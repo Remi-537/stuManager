@@ -23,6 +23,9 @@ public class StuStudentImportResult {
     /** 失败明细列表，无失败时为空列表 */
     private List<ImportError> errors = new ArrayList<>();
 
+    /** 成功建档的初始凭据（仅正式导入返回；dry-run 为空） */
+    private List<InitialCredential> initialCredentials = new ArrayList<>();
+
     /** 记一行导入错误 */
     public void addError(int rowNum, String studentNo, String reason) {
         ImportError e = new ImportError();
@@ -30,6 +33,29 @@ public class StuStudentImportResult {
         e.setStudentNo(studentNo);
         e.setReason(reason);
         this.errors.add(e);
+    }
+
+    /** 记一条成功建档的初始凭据（提示管理员告知本人） */
+    public void addCredential(String studentNo, String name, String initialPassword) {
+        InitialCredential credential = new InitialCredential();
+        credential.setStudentNo(studentNo);
+        credential.setName(name);
+        credential.setInitialPassword(initialPassword);
+        this.initialCredentials.add(credential);
+    }
+
+    /** 一条初始凭据：学号 / 姓名 / 初始密码（统一 123456） */
+    @Data
+    public static class InitialCredential {
+
+        @ExcelProperty("学号")
+        private String studentNo;
+
+        @ExcelProperty("姓名")
+        private String name;
+
+        @ExcelProperty("初始密码")
+        private String initialPassword;
     }
 
     /**

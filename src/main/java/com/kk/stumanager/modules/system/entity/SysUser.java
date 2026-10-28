@@ -72,6 +72,9 @@ public class SysUser {
     /** 状态：0正常 1停用 */
     private Integer status;
 
+    /** 是否必须修改密码：0否 1是（新建账号/管理员重置后强制本人改密） */
+    private Integer mustChangePassword;
+
     /** 逻辑删除：0正常 1已删除（回收站，不可登录、列表默认隐藏） */
     private Integer deleted;
 

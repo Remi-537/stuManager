@@ -67,12 +67,13 @@ class DashboardServiceTest {
     @DisplayName("普通账号-只统计本学院，别院学生不可见")
     void collegeUser_shouldOnlySeeOwnCollege() {
         // 班级 4 属于学院 2；造一名该学院学生，验证过滤不是"一律 0"
-        jdbcTemplate.update("INSERT INTO stu_student (user_id, name, gender, class_id, status, deleted) VALUES (?, ?, ?, ?, ?, ?)",
-                990001L, "跨院测试生", 2, 4L, 0, 0);
+        // 先建账号再建档案：stu_student.user_id 有外键，档案不能指向不存在的账号
         jdbcTemplate.update("INSERT INTO sys_user (username, password, real_name, status, user_type, college_id) VALUES (?, ?, ?, ?, ?, ?)",
                 "dash_college2", "x", "仪表盘二院账号", 0, 1, 2L);
         Long userId = jdbcTemplate.queryForObject(
                 "SELECT id FROM sys_user WHERE username = 'dash_college2'", Long.class);
+        jdbcTemplate.update("INSERT INTO stu_student (user_id, name, gender, class_id, status, deleted) VALUES (?, ?, ?, ?, ?, ?)",
+                userId, "跨院测试生", 2, 4L, 0, 0);
 
         StpUtil.login(userId);
         DashboardVO vo = dashboardService.summary();

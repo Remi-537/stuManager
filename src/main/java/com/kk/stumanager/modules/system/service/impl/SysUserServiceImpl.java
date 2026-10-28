@@ -2,10 +2,12 @@ package com.kk.stumanager.modules.system.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
+import com.kk.stumanager.common.cache.UserPermCache;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.utils.MaskUtils;
+import com.kk.stumanager.modules.system.dto.ChangePassword;
 import com.kk.stumanager.modules.system.dto.SysUserCreate;
 import com.kk.stumanager.modules.system.dto.SysUserLogin;
 import com.kk.stumanager.modules.system.dto.SysUserQuery;
@@ -33,9 +35,11 @@ public class SysUserServiceImpl implements SysUserService {
     private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
     private final SysUserMapper sysUserMapper;
+    private final UserPermCache permCache;
 
-    public SysUserServiceImpl(SysUserMapper sysUserMapper) {
+    public SysUserServiceImpl(SysUserMapper sysUserMapper, UserPermCache permCache) {
         this.sysUserMapper = sysUserMapper;
+        this.permCache = permCache;
     }
 
     @Override
@@ -60,7 +64,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     public List<SysUser> optionsInScope(String keyword, Integer userType) {
         Long uid = StpUtil.getLoginIdAsLong();
-        List<String> roles = sysUserMapper.findRoleCodesByUserId(uid);
+        List<String> roles = findRoleCodes(uid);
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         int type = userType == null ? 1 : userType;   // 与旧接口一致：不传默认查教师
         SysUser me = sysUserMapper.findById(uid);
@@ -105,6 +109,8 @@ public class SysUserServiceImpl implements SysUserService {
         }
         if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
             user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
+            // 管理员重置密码后，本人下一次请求即被强制改密（不在此处注销会话：Service 层可能无 Web 上下文）
+            user.setMustChangePassword(1);
         }
         if (dto.getRealName() != null) user.setRealName(dto.getRealName());
         if (dto.getUserType() != null) user.setUserType(dto.getUserType());
@@ -138,12 +144,15 @@ public class SysUserServiceImpl implements SysUserService {
             assertIdentityAvailable(user.getUsername(), user.getUserNo(), id);
             throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学工号已被占用，请刷新后重试");
         }
+        // 停用/启用等状态变化影响权限聚合的存活口径 → 写即删该用户的角色/权限缓存
+        permCache.evictUser(id);
     }
 
     @Override
     public void deleteSoft(Long id) {
         findById(id); // 已删除/不存在 → 404
         sysUserMapper.softDeleteById(id);
+        permCache.evictUser(id);
     }
 
     @Override
@@ -152,6 +161,7 @@ public class SysUserServiceImpl implements SysUserService {
             throw new BusinessException("请至少选择一个用户");
         }
         sysUserMapper.softDeleteByIds(ids);
+        ids.forEach(permCache::evictUser);
     }
 
     @Override
@@ -164,6 +174,7 @@ public class SysUserServiceImpl implements SysUserService {
         // 无需先软删，直接物理删除；两步：先清理角色关联，再物理删除（事务包住）
         sysUserMapper.deleteUserRoles(id);
         sysUserMapper.hardDeleteById(id);
+        permCache.evictUser(id);
     }
 
     @Override
@@ -175,6 +186,7 @@ public class SysUserServiceImpl implements SysUserService {
         // 无需先软删，批量物理删除（事务包住）
         sysUserMapper.deleteUserRolesByIds(ids);
         sysUserMapper.hardDeleteByIds(ids);
+        ids.forEach(permCache::evictUser);
     }
 
     @Override
@@ -201,6 +213,8 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
         user.setRealName(dto.getRealName());
         user.setStatus(0);
+        // 自助注册由本人设置密码，无需强制修改
+        user.setMustChangePassword(0);
         user.setUserType(2);                       // 自助注册默认学生（老师账号由管理员建）
         user.setPhone(blankToNull(dto.getPhone()));
         user.setEmail(blankToNull(dto.getEmail()));
@@ -246,6 +260,8 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPhone(blankToNull(dto.getPhone()));
         user.setEmail(blankToNull(dto.getEmail()));
         user.setStatus(dto.getStatus() == null ? 0 : dto.getStatus());
+        // 管理员代建账号：初始密码由管理员掌握，本人首次登录必须修改
+        user.setMustChangePassword(1);
         user.setCreateTime(LocalDateTime.now());
         try {
             sysUserMapper.insert(user);
@@ -285,6 +301,33 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    @Transactional
+    public void changePassword(Long userId, ChangePassword dto) {
+        SysUser user = findById(userId);
+        if (!PASSWORD_ENCODER.matches(dto.getOldPassword(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "原密码不正确");
+        }
+        if (PASSWORD_ENCODER.matches(dto.getNewPassword(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "新密码不能与原密码相同");
+        }
+        SysUser patch = new SysUser();
+        patch.setId(userId);
+        patch.setPassword(PASSWORD_ENCODER.encode(dto.getNewPassword()));
+        patch.setMustChangePassword(0);
+        sysUserMapper.update(patch);
+        // 改密成功后所有端重新登录，避免旧会话继续使用
+        StpUtil.logout(userId);
+    }
+
+    @Override
+    public void markMustChangePassword(Long userId) {
+        SysUser patch = new SysUser();
+        patch.setId(userId);
+        patch.setMustChangePassword(1);
+        sysUserMapper.update(patch);
+    }
+
+    @Override
     public SysUser getCurrentUser() {
         long userId = StpUtil.getLoginIdAsLong();
         return findById(userId);
@@ -292,7 +335,14 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public List<String> findRoleCodes(Long userId) {
-        return sysUserMapper.findRoleCodesByUserId(userId);
+        // P1-2：业务层一个请求内会反复调用本方法（activity/aid/disc 等模块 3~5 次），走缓存
+        List<String> cached = permCache.getRoles(userId);
+        if (cached != null) {
+            return cached;
+        }
+        List<String> roles = sysUserMapper.findRoleCodesByUserId(userId);
+        permCache.putRoles(userId, roles);
+        return roles;
     }
 
     @Override
@@ -331,6 +381,8 @@ public class SysUserServiceImpl implements SysUserService {
         for (Long roleId : roleIds) {
             sysUserMapper.insertUserRole(userId, roleId);
         }
+        // 覆盖式分配后写即删该用户的角色/权限缓存
+        permCache.evictUser(userId);
     }
 
     /**
@@ -357,6 +409,8 @@ public class SysUserServiceImpl implements SysUserService {
         }
         // INSERT IGNORE：并发下另一方已插入时静默忽略，不会 500
         sysUserMapper.insertUserRoleIgnore(userId, roleId);
+        // 新角色生效 → 写即删该用户的角色/权限缓存
+        permCache.evictUser(userId);
     }
 
     // ============================================================
@@ -410,6 +464,8 @@ public class SysUserServiceImpl implements SysUserService {
             }
             throw new BusinessException(ErrorCode.BAD_REQUEST, "账号或学号/工号已被占用，无法恢复；请刷新后重试");
         }
+        // 恢复后角色/权限重新生效 → 写即删
+        permCache.evictUser(id);
     }
 
 
@@ -418,15 +474,10 @@ public class SysUserServiceImpl implements SysUserService {
         assertIdentityAvailable(username, userNo, null);
     }
 
-    /** 仅返回占用状态，不向调用方泄露其他账号姓名、ID或凭据。 */
+    /** 仅返回活跃账号占用状态（软删账号由活跃唯一键让位），不泄露其他账号姓名、ID或凭据。 */
     private void assertIdentityAvailable(String username, String userNo, Long excludeId) {
         SysUser owner = sysUserMapper.findIdentityOwner(blankToNull(username), blankToNull(userNo), excludeId);
         if (owner == null) return;
-        if (Integer.valueOf(1).equals(owner.getDeleted())) {
-            String identity = userNo != null && userNo.equals(username) ? "学号/工号" : "账号/学号/工号";
-            throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "该" + identity + "属于已删除的账号，可在回收站恢复；请联系管理员，不能重复创建");
-        }
         if (userNo != null && userNo.equals(username)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "学号已存在，不能重复创建");
         }

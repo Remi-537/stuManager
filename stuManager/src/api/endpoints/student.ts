@@ -98,6 +98,8 @@ export interface StudentImportResult {
   success: number
   fail: number
   errors: Array<{ rowNum: number; studentNo: string; reason: string }>
+  /** 成功建档的初始密码（统一 123456；校验（dry-run）时为空数组） */
+  initialCredentials?: Array<{ studentNo: string; name: string; initialPassword: string }>
 }
 
 export function importStudents(file: File): Promise<StudentImportResult> {

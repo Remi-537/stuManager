@@ -113,3 +113,13 @@ export function fetchMe(options?: { signal?: AbortSignal; silent?: boolean }): P
 export function logout(): Promise<null> {
   return http.post<null>('/auth/logout', { silent: true })
 }
+
+/**
+ * 修改本人密码（首次登录强制改密 / 日常自助改密）。
+ *
+ * 成功时服务端清除「必须改密」标记并注销该用户**全部会话**（含当前端），
+ * 因此调用方随后必须清本地登录态并回到登录页，用新密码重新登录。
+ */
+export function changePassword(data: { oldPassword: string; newPassword: string }): Promise<null> {
+  return http.post<null>('/auth/change-password', { data, silent: true })
+}

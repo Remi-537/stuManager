@@ -25,6 +25,7 @@ import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysRole;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -157,20 +158,30 @@ public class StuStudentServiceImpl implements StuStudentService {
     @Override
     @Transactional
     public Long create(StuStudentCreate dto) {
+        return createWithCredential(dto).getId();
+    }
+
+    @Override
+    @Transactional
+    public InitialCredentialVO createWithCredential(StuStudentCreate dto) {
         // ① 学号查重（学号=登录账号 username，sys_user 全局唯一）
         sysUserService.assertIdentifiersAvailable(dto.getStudentNo(), dto.getStudentNo());
         // ② 跨模块建登录账号（复用 system 模块的注册逻辑；事务传播 REQUIRED → 与档案写入同一事务）
+        String initialPassword = dto.getPassword() == null || dto.getPassword().isBlank()
+                ? SysUserService.INITIAL_PASSWORD : dto.getPassword();
         SysUserRegister reg = new SysUserRegister();
         reg.setUsername(dto.getStudentNo());
-        reg.setPassword("123456");   // 初始密码（生产环境应发随机初始密码并强制首登修改）
+        reg.setPassword(initialPassword);
         reg.setRealName(dto.getName());
         Long userId;
         try {
             userId = sysUserService.register(reg);
         } catch (DuplicateKeyException e) {
-            // 并发同号建档：预检查双双通过后撞 uk_username，把数据库异常翻译成业务 400（评审修复）
+            // 并发同号建档：预检查双双通过后撞 uk_username_active，把数据库异常翻译成业务 400（评审修复）
             throw new BusinessException("学号已存在: " + dto.getStudentNo());
         }
+        // ②.5 新生账号首次登录必须改密；初始密码在创建响应中提示（统一 123456）
+        sysUserService.markMustChangePassword(userId);
         // ③ 回填业务编号（学号唯一主权在 sys_user.user_no，档案表不重复存学号——素材 3.3）
         SysUserUpdate upd = new SysUserUpdate();
         upd.setUserNo(dto.getStudentNo());
@@ -227,7 +238,12 @@ public class StuStudentServiceImpl implements StuStudentService {
         stuStudentMapper.insert(s);
         // ⑦ 宿舍文本自动落到公寓模块：楼栋/房间不存在则创建，并分配首个空床位（同一事务，失败整行回滚）
         apartmentService.autoBindDorm(s.getId(), dto.getDormBuilding(), dto.getDormRoom());
-        return s.getId();
+        InitialCredentialVO credential = new InitialCredentialVO();
+        credential.setId(s.getId());
+        credential.setAccount(dto.getStudentNo());
+        credential.setRealName(dto.getName());
+        credential.setInitialPassword(initialPassword);
+        return credential;
     }
 
     @Override
@@ -338,7 +354,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(s.getId(), s.getUserId(), s.getClassId());
         // ② 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
-        //    且学号被 uk_username/uk_user_no 唯一索引占用，必须一并删除才能复用）
+        //    关联业务表为 RESTRICT 外键时删除会被拒绝，需先彻底删除关联记录）
         stuStudentMapper.hardDeleteById(id);
         // 【第 36 课修正】原来用 try-catch 吞掉 BusinessException 来表达"账号已被先删就跳过"：
         //   sysUserService.deleteHard 带 @Transactional(REQUIRED)，会加入当前物理事务；

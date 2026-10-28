@@ -78,6 +78,10 @@
         SELECT class_name FROM edu_class WHERE major_id = #{majorId} AND deleted = 0 ORDER BY id
     </select>
 
+    <select id="findClassNamesByMajorIdAny" resultType="string">
+        SELECT class_name FROM edu_class WHERE major_id = #{majorId} ORDER BY id
+    </select>
+
     <!-- 新增 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO edu_major (major_code, major_name, college_id, sort, status, deleted, create_time)

@@ -100,6 +100,19 @@
             <version>1.46.0</version>
         </dependency>
 
+        <!-- Redis：Sa-Token 会话、登录 nonce、登录失败计数统一跨实例共享。
+             sa-token-redis-template 只依赖 RedisTemplate，不额外绑定 Jackson 2，
+             JSON 序列化沿用 Boot 4 Starter 提供的 Jackson 3 实现。 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-redis-template</artifactId>
+            <version>1.46.0</version>
+        </dependency>
+
         <!-- Slf4j日志 -->
         <dependency>
             <groupId>org.slf4j</groupId>
