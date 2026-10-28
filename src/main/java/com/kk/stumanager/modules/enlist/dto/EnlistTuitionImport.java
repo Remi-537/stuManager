@@ -1,5 +1,6 @@
 package com.kk.stumanager.modules.enlist.dto;
 
+import com.alibaba.excel.annotation.ExcelIgnore;
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
@@ -75,4 +76,66 @@ public class EnlistTuitionImport {
 
     @ExcelProperty(value = "开户行（填写到支行）", index = 20)
     private String bankBranch;
+
+    // ===== 第 81 课：真实汇总表的补偿/助学金布局字段（导入改按表头名匹配，注解仅防模板写出） =====
+
+    /** 手机号码（助学金布局） */
+    @ExcelIgnore
+    private String contactPhone;
+
+    /** 学费补偿金额（补偿布局） */
+    @ExcelIgnore
+    private String compensationAmount;
+
+    /** 补偿明细（补偿布局） */
+    @ExcelIgnore
+    private String compensationDetail;
+
+    /** 与学生关系（补偿布局） */
+    @ExcelIgnore
+    private String relationship;
+
+    /** 持卡人手机号（补偿布局） */
+    @ExcelIgnore
+    private String cardHolderPhone;
+
+    /** 联系人手机号（补偿布局） */
+    @ExcelIgnore
+    private String contactPersonPhone;
+
+    /** 在校就读时间（助学金布局） */
+    @ExcelIgnore
+    private String studyDuration;
+
+    /** 退役身份：士兵/士官/军官（助学金布局） */
+    @ExcelIgnore
+    private String retireIdentity;
+
+    /** 参加何种考试考入本校（助学金布局） */
+    @ExcelIgnore
+    private String entranceExam;
+
+    /** 退役证书编号（助学金布局） */
+    @ExcelIgnore
+    private String retireCertNo;
+
+    /** 助学金档次（助学金布局） */
+    @ExcelIgnore
+    private String grantLevel;
+
+    /** 助学金学年（助学金布局） */
+    @ExcelIgnore
+    private String grantYear;
+
+    /** 助学金学期（助学金布局） */
+    @ExcelIgnore
+    private String grantTerm;
+
+    /** 助学金金额（助学金布局） */
+    @ExcelIgnore
+    private String grantAmount;
+
+    /** 备注（补偿布局） */
+    @ExcelIgnore
+    private String remark;
 }

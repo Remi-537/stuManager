@@ -352,10 +352,10 @@ class KeyedServiceTest {
         assertThat(ex.getErrorCode().getCode()).isEqualTo(400);
     }
 
-    // ===== 四、软删除 =====
+    // ===== 四、逻辑删除 =====
 
     @Test
-    @DisplayName("软删除-列表不再展示（dean 操作）")
+    @DisplayName("逻辑删除-列表不再展示（dean 操作）")
     void delete_shouldSoftDelete() {
         loginDean();
         Long studentId = createStudent(1L);

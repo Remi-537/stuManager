@@ -56,11 +56,6 @@ public class SysUserServiceImpl implements SysUserService {
         return new PageResult<>(total, records);
     }
 
-    /**
-     * 用户下拉选项数据范围收口（整改 H-20）：把「当前登录者能看哪些账号」翻译成 SQL 范围参数。
-     *
-     * 安全底线：任何分支都不得返回全量——范围取不到时返回空列表（空范围 ≠ 全范围，踩坑 #22）。
-     */
     @Override
     public List<SysUser> optionsInScope(String keyword, Integer userType) {
         Long uid = StpUtil.getLoginIdAsLong();
@@ -233,13 +228,6 @@ public class SysUserServiceImpl implements SysUserService {
         return sysUserMapper.findByUsername(username);
     }
 
-    /**
-     * 管理员新增用户（第 27 课补齐）。
-     *
-     * 【知识点：为什么"建用户 + 绑角色"要放一个事务】
-     *   用户行和用户-角色关联行必须同时成功：只建了用户没绑角色，会出现"能登录但什么都看不到"
-     *   的半成品账号；只绑角色没建用户更不可能。@Transactional 把两步绑成一个原子操作。
-     */
     @Override
     @Transactional
     public Long create(SysUserCreate dto) {
@@ -251,9 +239,7 @@ public class SysUserServiceImpl implements SysUserService {
         user.setPassword(PASSWORD_ENCODER.encode(dto.getPassword()));
         user.setRealName(dto.getRealName());
         user.setUserType(dto.getUserType() == null ? 1 : dto.getUserType());   // 默认教师
-        // ⚠️ 可选字段必须把「空串」归一成 null：user_no 上有唯一键 uk_user_no，
-        // 前端不填工号时传的是 ''（不是 null），第一次插入存进 ''，
-        // 第二个不填工号的用户就会撞唯一键 → 500 系统异常（第 34 课 E2E 挖出）
+
         assertIdentifiersAvailable(dto.getUsername(), blankToNull(dto.getUserNo()));
         user.setUserNo(blankToNull(dto.getUserNo()));
         user.setCollegeId(dto.getCollegeId());
@@ -283,7 +269,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public SysUser login(SysUserLogin dto) {
-        // 第 44 课：登录账号 = 用户名 或 学号/工号（user_no）——学生用学号、教师用工号登录，admin 仍用用户名。
         // "查不到"与"密码错"共用一句提示（防账号枚举）。
         SysUser user = sysUserMapper.findByLoginAccount(dto.getUsername());
         if (user == null || !PASSWORD_ENCODER.matches(dto.getPassword(), user.getPassword())) {
@@ -295,7 +280,6 @@ public class SysUserServiceImpl implements SysUserService {
         // Sa-Token 官方“记住我”模式：持久 Cookie 可跨浏览器重启保留，会话 Cookie 关闭浏览器即失效。
         StpUtil.login(user.getId(), SaLoginParameter.create()
                 .setIsLastingCookie(Boolean.TRUE.equals(dto.getRememberMe())));
-        // 整改 C-01：返回已认证实体。绝不能让调用方再按 username 回查——
         // 用学号/工号登录时 username 列并不等于入参，回查必为 null。
         return user;
     }
@@ -335,7 +319,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public List<String> findRoleCodes(Long userId) {
-        // P1-2：业务层一个请求内会反复调用本方法（activity/aid/disc 等模块 3~5 次），走缓存
         List<String> cached = permCache.getRoles(userId);
         if (cached != null) {
             return cached;
@@ -347,7 +330,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public List<Long> findUserIdsByRoleCode(String roleCode) {
-        // 跨模块能力（第 26 课加）：危机事件按等级即时通知书记/管理员，需要"角色 → 用户"反查。
         // 只做转发，不掺业务判断——"该通知谁"是调用方（crisis）的规则。
         return sysUserMapper.findUserIdsByRoleCode(roleCode);
     }
@@ -359,14 +341,6 @@ public class SysUserServiceImpl implements SysUserService {
         return sysUserMapper.findRoleUsers(roleCodes, collegeId);
     }
 
-    /**
-     * 为用户分配角色（覆盖式分配）。
-     *
-     * 第 5 课知识点（事务 @Transactional —— 项目第一次使用）：
-     * "清空旧角色 + 插入新角色"是两步数据库写操作，
-     * 必须原子执行：任何一步失败，两步一起回滚，
-     * 否则会出现"旧角色删了、新角色没插上"的数据不一致。
-     */
     @Override
     @Transactional
     public void assignRoles(Long userId, List<Long> roleIds) {
@@ -385,13 +359,6 @@ public class SysUserServiceImpl implements SysUserService {
         permCache.evictUser(userId);
     }
 
-    /**
-     * 追加一个角色（幂等，M-18）。
-     *
-     * 【与 assignRoles 的区别】assignRoles 是"清空 + 重插"的覆盖式，两个并发调用
-     * 会互相删除对方刚插的角色（丢角色）；本方法只做"缺则补插"，
-     * 对已有角色零删除，配合 INSERT IGNORE 保证并发安全。
-     */
     @Override
     @Transactional
     public void addRoleIfAbsent(Long userId, String roleCode) {
@@ -412,10 +379,6 @@ public class SysUserServiceImpl implements SysUserService {
         // 新角色生效 → 写即删该用户的角色/权限缓存
         permCache.evictUser(userId);
     }
-
-    // ============================================================
-    // 管理员回收站：已软删数据查看与恢复
-    // ============================================================
 
     @Override
     public PageResult<SysUser> recyclePage(int pageNum, int pageSize) {

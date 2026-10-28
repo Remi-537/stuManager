@@ -51,7 +51,7 @@ public interface EduMajorMapper {
     /** 编辑（majorCode 不可改；collegeId 可改=调整院系） */
     int update(EduMajor major);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     int softDeleteById(Long id);
 
     /** 彻底删除（物理 DELETE） */

@@ -67,7 +67,7 @@ public interface ActActivityMapper {
      */
     int decreaseSignupCount(Long id);
 
-    /** 软删除（仅草稿活动允许，由 Service 校验） */
+    /** 逻辑删除（仅草稿活动允许，由 Service 校验） */
     int softDeleteById(Long id);
     int hardDeleteById(@Param("id") Long id);
 

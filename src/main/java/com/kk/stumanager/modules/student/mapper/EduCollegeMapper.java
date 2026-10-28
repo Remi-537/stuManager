@@ -44,7 +44,7 @@ public interface EduCollegeMapper {
     /** 编辑（collegeCode 不可改） */
     int update(EduCollege college);
 
-    /** 软删除：deleted 置 1 */
+    /** 逻辑删除：deleted 置 1 */
     int softDeleteById(Long id);
 
     /** 不限删除状态查询（彻底删除前校验"是否已先软删"用） */

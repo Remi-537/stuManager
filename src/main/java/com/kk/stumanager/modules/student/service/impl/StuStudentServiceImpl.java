@@ -140,6 +140,12 @@ public class StuStudentServiceImpl implements StuStudentService {
     }
 
     @Override
+    public List<StuStudent> findByName(String name) {
+        // 跨模块面门（第 81 课加）：征兵导入行缺身份证号时按姓名兜底匹配。只做转发。
+        return stuStudentMapper.findByName(name);
+    }
+
+    @Override
     public StuStudent findByIdAny(Long id) {
         // 跨模块面门（第 12 课加）：审批/销假要拿到"档案的 userId/classId"做范围校验与发消息，
         // 不能用带数据权限的 findById（那会先抛 403，范围校验反而没法自己做）。只做转发。
@@ -292,9 +298,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setClassId(dto.getClassId());
         s.setEnrollYear(dto.getEnrollYear());
         s.setStatus(dto.getStatus());
-        s.setDormBuilding(dto.getDormBuilding());
-        s.setDormRoom(dto.getDormRoom());
         // ④ 动态 UPDATE：文本列 null=保持原值、''=清空；日期/数值列 null=清空（整表单 PUT 语义）
+        //    宿舍两列不再直写（第 80 课）：dorm_building/dorm_room 由公寓模块单点维护，
+        //    见下方 syncDormEdit——避免"档案文本改了、apt_bed 没动"的双事实源漂移
         stuStudentMapper.update(s);
         // ⑤ 姓名同步（评审修复）：档案改名时联动登录账号 real_name，防两处姓名漂移
         if (!vo.getName().equals(dto.getName())) {
@@ -302,6 +308,8 @@ public class StuStudentServiceImpl implements StuStudentService {
             nameUpd.setRealName(dto.getName());
             sysUserService.update(s.getUserId(), nameUpd);
         }
+        // ⑥ 宿舍同步（第 80 课，编辑口径 = 文本优先）：按文本绑床/换床，清空则退床；文本由床位回写
+        apartmentService.syncDormEdit(id, dto.getDormBuilding(), dto.getDormRoom());
     }
 
     /** 将管理员可维护的完整学生档案字段写入实体。 */
@@ -339,7 +347,10 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
-        // ② 软删档案 + 停用账号（评审修复：档案软删后账号必须同步停用，防"已删学生"仍可登录）
+        // ② 先退床再软删（第 80 课）：软删后 apt_bed.student_id 仍指向本行，
+        //    外键 ON DELETE SET NULL 只在物理删除时生效——不退床会出现"床位占用但入住人已删"的幽灵占用
+        apartmentService.releaseBed(id);
+        // ③ 软删档案 + 停用账号（评审修复：档案软删后账号必须同步停用，防"已删学生"仍可登录）
         stuStudentMapper.softDeleteById(id);
         SysUserUpdate disable = new SysUserUpdate();
         disable.setStatus(1);
@@ -353,7 +364,10 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudent s = stuStudentMapper.findByIdAny(id);
         if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(s.getId(), s.getUserId(), s.getClassId());
-        // ② 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
+        // ② 先退床再物理删（第 80 课）：显式退床不依赖外键 ON DELETE SET NULL，
+        //    外键未迁移的库上也能保证 apt_bed 不留孤儿占用
+        apartmentService.releaseBed(id);
+        // ③ 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
         //    关联业务表为 RESTRICT 外键时删除会被拒绝，需先彻底删除关联记录）
         stuStudentMapper.hardDeleteById(id);
         // 【第 36 课修正】原来用 try-catch 吞掉 BusinessException 来表达"账号已被先删就跳过"：

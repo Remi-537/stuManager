@@ -227,6 +227,22 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // 教师端：政审统计（从征兵管理页「政审统计」按钮进入，不占侧边栏菜单）
+        path: 'enlist-admin/political',
+        name: 'enlist-political',
+        component: () => import('@/views/enlist/EnlistPoliticalView.vue'),
+        meta: {
+          title: '政审统计',
+          perm: 'enlist:record:list',
+          module: 'M12',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '征兵管理', to: '/enlist-admin' },
+            { label: '政审统计' },
+          ],
+        },
+      },
+      {
         // 奖助学金管理：教师发布项目/审核；学生申请项目/困难认定、查看进度
         path: 'aid',
         name: 'aid',

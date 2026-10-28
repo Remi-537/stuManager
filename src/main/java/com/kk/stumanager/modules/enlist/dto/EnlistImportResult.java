@@ -28,7 +28,13 @@ public class EnlistImportResult {
 
     /** 记一行导入错误 */
     public void addError(int rowNum, String studentNo, String idCard, String reason) {
+        addError(null, rowNum, studentNo, idCard, reason);
+    }
+
+    /** 记一行导入错误（带 Sheet 名，多 Sheet 文件定位用） */
+    public void addError(String sheetName, int rowNum, String studentNo, String idCard, String reason) {
         ImportError error = new ImportError();
+        error.setSheetName(sheetName);
         error.setRowNum(rowNum);
         error.setStudentNo(studentNo);
         error.setIdCard(idCard);
@@ -39,6 +45,10 @@ public class EnlistImportResult {
     /** 一行导入错误。 */
     @Data
     public static class ImportError {
+
+        /** Sheet 名（多 Sheet 工作簿定位用；单表文件为 null） */
+        @ExcelProperty("Sheet")
+        private String sheetName;
 
         /** Excel 行号（表头第 1 行，数据从第 2 行起） */
         @ExcelProperty("行号")

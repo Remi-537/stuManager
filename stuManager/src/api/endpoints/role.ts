@@ -48,7 +48,7 @@ export function updateRole(id: number, dto: RoleSave): Promise<null> {
   return http.put<null>(`/system/role/${id}`, { data: dto })
 }
 
-/** 软删除角色：DELETE /system/role/{id}。删除后该角色的权限立即失效。 */
+/** 逻辑删除角色：DELETE /system/role/{id}。删除后该角色的权限立即失效。 */
 export function removeRole(id: number): Promise<null> {
   return http.del<null>(`/system/role/${id}`)
 }

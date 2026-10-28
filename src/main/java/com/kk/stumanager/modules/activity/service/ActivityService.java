@@ -65,7 +65,7 @@ public interface ActivityService {
     void cancel(Long id);
 
     /**
-     * 软删除活动（仅草稿可删；已发布的活动请用"取消"）。
+     * 逻辑删除活动（仅草稿可删；已发布的活动请用"取消"）。
      *
      * @param id 活动 ID
      */

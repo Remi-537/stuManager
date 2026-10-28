@@ -50,6 +50,15 @@ public interface EnlistRecordMapper {
     /** 学费资助导入更新：只覆盖资助/复学字段，保留花名册联系人字段 */
     int updateTuitionImport(EnlistRecord record);
 
+    /** 学费补偿导入更新：只覆盖补偿/持卡字段（第 81 课） */
+    int updateCompensationImport(EnlistRecord record);
+
+    /** 助学金导入更新：只覆盖助学金/退役身份字段（第 81 课） */
+    int updateGrantImport(EnlistRecord record);
+
+    /** 信息采集表导入更新：只覆盖家长/优待金字段（第 81 课） */
+    int updateFamilyImport(EnlistRecord record);
+
     /** 初审：0→1 + 初审信息一次写入（CAS：WHERE status=0） */
     int updateConfirmed(@Param("id") Long id, @Param("confirmBy") Long confirmBy, @Param("opinion") String opinion);
 

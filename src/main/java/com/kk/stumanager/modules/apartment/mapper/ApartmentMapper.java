@@ -83,5 +83,7 @@ public interface ApartmentMapper {
     int updateStudentDorm(@Param("studentId") Long studentId,
                           @Param("buildingName") String buildingName,
                           @Param("roomNo") String roomNo);
+    /** 清空学生的冗余宿舍文本（退床/删档时调用；本列由公寓模块单点维护，第 80 课） */
+    int clearStudentDorm(@Param("studentId") Long studentId);
     List<ApartmentBedExport> buildExportRows(@Param("buildingId") Long buildingId);
 }

@@ -94,6 +94,40 @@ export interface EnlistRecordVO {
   tuitionCompensated: number | null
   tuitionCompensatedText: string | null
   compensationAmount: number | null
+  /** 补偿明细（第 81 课） */
+  compensationDetail: string | null
+  /** 与学生关系（第 81 课） */
+  relationship: string | null
+  /** 持卡人手机号（第 81 课） */
+  cardHolderPhone: string | null
+  /** 联系人手机号（第 81 课） */
+  contactPersonPhone: string | null
+  /** 复学就读学制/在校就读时间（第 81 课） */
+  studyDuration: string | null
+  /** 退役身份：士兵/士官/军官（第 81 课） */
+  retireIdentity: string | null
+  /** 参加何种考试考入本校（第 81 课） */
+  entranceExam: string | null
+  /** 退役证书编号（第 81 课） */
+  retireCertNo: string | null
+  /** 助学金档次（第 81 课） */
+  grantLevel: string | null
+  /** 助学金学年（第 81 课） */
+  grantYear: string | null
+  /** 助学金学期（第 81 课） */
+  grantTerm: string | null
+  /** 父亲姓名（第 81 课） */
+  fatherName: string | null
+  /** 父亲身份证号（第 81 课） */
+  fatherIdCard: string | null
+  /** 母亲姓名（第 81 课） */
+  motherName: string | null
+  /** 母亲身份证号（第 81 课） */
+  motherIdCard: string | null
+  /** 家庭优待金称谓（第 81 课） */
+  preferentialTitle: string | null
+  /** 家庭优待金姓名（第 81 课） */
+  preferentialName: string | null
   cardHolder: string | null
   bankCardNo: string | null
   bankBranch: string | null
@@ -164,9 +198,54 @@ export interface EnlistEditForm {
   grantAmount: number | null
   tuitionCompensated: number | null
   compensationAmount: number | null
+  // ===== 第 81 课新增 =====
+  compensationDetail: string | null
+  relationship: string | null
+  cardHolderPhone: string | null
+  contactPersonPhone: string | null
+  studyDuration: string | null
+  retireIdentity: string | null
+  entranceExam: string | null
+  retireCertNo: string | null
+  grantLevel: string | null
+  grantYear: string | null
+  grantTerm: string | null
+  fatherName: string | null
+  fatherIdCard: string | null
+  motherName: string | null
+  motherIdCard: string | null
+  preferentialTitle: string | null
+  preferentialName: string | null
   cardHolder: string | null
   bankCardNo: string | null
   bankBranch: string | null
+}
+
+/** 政审统计行（第 81 课，/enlist/political/page）。 */
+export interface EnlistPoliticalVO {
+  id: number
+  applyYear: string
+  batch: string | null
+  collegeName: string | null
+  className: string | null
+  classTeacher: string | null
+  reviewStudents: string | null
+  educationStatus: string | null
+  schoolingYears: string | null
+  trackingNo: string | null
+  receiver: string | null
+  receiverAddress: string | null
+  sender: string | null
+  remark: string | null
+  createTime: string | null
+  updateTime: string | null
+}
+
+export interface EnlistPoliticalQuery {
+  applyYear?: string
+  keyword?: string
+  pageNum?: number
+  pageSize?: number
 }
 
 /** 附件元数据：由 /file/upload 原样返回，前端不得改写 url。 */
@@ -177,6 +256,7 @@ export interface EnlistAttachmentPayload {
 }
 
 export interface EnlistImportError {
+  sheetName?: string
   rowNum: number
   studentNo: string | null
   idCard: string | null
@@ -292,6 +372,25 @@ export function exportEnlistRoster(query: EnlistRecordQuery): Promise<Blob> {
   return downloadFile('/enlist/export/roster', { ...query })
 }
 
+/** 学费资助汇总导出：一个文件三 Sheet（补偿/减免/助学金），按数据归属自动归类 */
 export function exportEnlistTuition(query: EnlistRecordQuery): Promise<Blob> {
   return downloadFile('/enlist/export/tuition', { ...query })
+}
+
+/** 信息采集表导出（含家长/优待金字段，双层表头） */
+export function exportEnlistFamily(query: EnlistRecordQuery): Promise<Blob> {
+  return downloadFile('/enlist/export/family', { ...query })
+}
+
+export function pageEnlistPolitical(
+  query: EnlistPoliticalQuery = {},
+): Promise<PageResult<EnlistPoliticalVO>> {
+  return http.get<PageResult<EnlistPoliticalVO>>('/enlist/political/page', {
+    params: { ...query },
+    silent: true,
+  })
+}
+
+export function exportEnlistPolitical(query: EnlistPoliticalQuery): Promise<Blob> {
+  return downloadFile('/enlist/political/export', { ...query })
 }

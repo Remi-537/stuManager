@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.enlist.mapper.EnlistPoliticalReviewMapper">
+
+    <!-- 第 81 课：政审统计导入落库（无学生主键，按批次/学院/班级登记寄件信息） -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO enlist_political_review (apply_year, batch, college_name, class_name,
+                                             class_teacher, review_students, education_status,
+                                             schooling_years, tracking_no, receiver,
+                                             receiver_address, sender, remark, deleted, create_time)
+        VALUES (#{applyYear}, #{batch}, #{collegeName}, #{className},
+                #{classTeacher}, #{reviewStudents}, #{educationStatus},
+                #{schoolingYears}, #{trackingNo}, #{receiver},
+                #{receiverAddress}, #{sender}, #{remark}, 0, NOW())
+    </insert>
+
+    <!-- 政审统计分页（第 81 课配套查询）：年份 + 关键词 + 数据范围（辅导员按班级名、书记/院长按学院名） -->
+    <sql id="politicalWhere">
+        WHERE deleted = 0
+        <if test="applyYear != null and applyYear != ''">
+            AND apply_year = #{applyYear}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (college_name LIKE CONCAT('%', #{keyword}, '%')
+              OR class_name LIKE CONCAT('%', #{keyword}, '%')
+              OR class_teacher LIKE CONCAT('%', #{keyword}, '%')
+              OR review_students LIKE CONCAT('%', #{keyword}, '%')
+              OR tracking_no LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="collegeName != null and collegeName != ''">
+            AND college_name = #{collegeName}
+        </if>
+        <if test="classNames != null and classNames.size() > 0">
+            AND class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        </if>
+    </sql>
+
+    <select id="findByQuery" resultType="com.kk.stumanager.modules.enlist.vo.EnlistPoliticalVO">
+        SELECT * FROM enlist_political_review
+        <include refid="politicalWhere"/>
+        ORDER BY apply_year DESC, id ASC
+        <if test="offset != null and pageSize != null">
+            LIMIT #{offset}, #{pageSize}
+        </if>
+    </select>
+
+    <select id="findCountByQuery" resultType="long">
+        SELECT COUNT(*) FROM enlist_political_review
+        <include refid="politicalWhere"/>
+    </select>
+
+</mapper>

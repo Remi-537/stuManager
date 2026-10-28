@@ -31,7 +31,7 @@ public interface KeyedService {
     /** 解除（在档 → 已解除，CAS 防并发双击），需写解除原因 */
     void resolve(Long id, KeyedResolveCreate dto);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     void delete(Long id);
 
     /** 追加跟踪帮扶记录（append-only；仅"在档"可追加），返回记录 ID */

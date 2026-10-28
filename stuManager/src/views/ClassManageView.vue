@@ -4,7 +4,7 @@
  *
  * 【只动前端】复用 /edu/class/*、/edu/college/options、/edu/major/page（按学院取专业）、
  *   /system/user/options?userType=1（选辅导员，只需登录且按数据范围收口）。
- * 【删除口径】软删除；班级下仍有未删除学生时后端 400，msg 已含学生名单，由全局 Toast 展示。
+ * 【删除口径】逻辑删除；班级下仍有未删除学生时后端 400，msg 已含学生名单，由全局 Toast 展示。
  * 【依赖】选专业必须先选学院（学院 → 专业 是父子关系），切换学院会清空已选专业。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'

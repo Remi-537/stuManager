@@ -122,7 +122,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Override
     public void delete(Long id) {
         findById(id); // 不存在/已软删直接抛 404
-        // 软删除：deleted=1（列表、权限聚合等查询自动过滤；关联保留，可恢复）
+        // 逻辑删除：deleted=1（列表、权限聚合等查询自动过滤；关联保留，可恢复）
         sysRoleMapper.softDeleteById(id);
         // 角色失效影响全部持有者的角色聚合 → 全量清缓存
         permCache.evictAllUsers();

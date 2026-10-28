@@ -37,6 +37,9 @@ public interface StuStudentMapper {
     /** 按身份证号查档案（第 75 课：学费资助汇总按身份证号匹配；X 大小写不敏感） */
     StuStudent findByIdCard(@Param("idCard") String idCard);
 
+    /** 按姓名查档案列表（第 81 课：征兵导入兜底匹配；可能多条，调用方处理重名） */
+    List<StuStudent> findByName(@Param("name") String name);
+
     /**
      * 按主键批量查档案（第 36 课：消除综测计算/打分导入的 N+1）。
      *
@@ -53,7 +56,7 @@ public interface StuStudentMapper {
     /** 编辑（userId/studentNo 不可改——引用键契约） */
     int update(StuStudent student);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     int softDeleteById(Long id);
 
     /** 彻底删除（物理 DELETE） */

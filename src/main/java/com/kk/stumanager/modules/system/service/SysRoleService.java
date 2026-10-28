@@ -23,7 +23,7 @@ public interface SysRoleService {
     /** 修改角色（编码不可改；dto.menuIds 非空时覆盖式更新菜单授权，为空则保持原关联） */
     void update(Long id, SysRoleCreate dto);
 
-    /** 删除角色（软删除：deleted=1，权限查询自动过滤） */
+    /** 删除角色（逻辑删除：deleted=1，权限查询自动过滤） */
     void delete(Long id);
 
     /** 彻底删除角色（物理删除，无需先软删；连同用户-角色关联清理） */

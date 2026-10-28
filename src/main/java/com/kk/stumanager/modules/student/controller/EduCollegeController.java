@@ -133,7 +133,7 @@ public class EduCollegeController {
 
     // 权限：需登录且拥有 system:college:delete 权限。学院下存在专业时 code=400。
     /**
-     * 软删除学院
+     * 逻辑删除学院
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
      *
@@ -153,7 +153,7 @@ public class EduCollegeController {
     /**
      * 彻底删除学院
      *
-     * 物理删除，无需先软删除。
+     * 物理删除，无需先逻辑删除。
      *
      * @param id 学院 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

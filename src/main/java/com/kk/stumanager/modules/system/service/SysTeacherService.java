@@ -41,7 +41,7 @@ public interface SysTeacherService {
     /** 编辑教师（范围内才可改；非管理岗本人编辑时只放行手机号与邮箱） */
     void update(Long id, TeacherUpdate dto);
 
-    /** 软删除教师（保留登录账号生命周期独立的项目惯例） */
+    /** 逻辑删除教师（保留登录账号生命周期独立的项目惯例） */
     void delete(Long id);
 
     /** 正式导入：逐行建档、逐行容错，返回成功/失败与逐行原因 */

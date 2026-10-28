@@ -44,13 +44,37 @@ public class EnlistEditDTO {
     @Size(max = 20, message = "本人电话最长 20 个字符")
     private String contactPhone;
 
+    /** 父亲电话 */
+    @Size(max = 20, message = "父亲电话最长 20 个字符")
+    private String fatherPhone;
+
+    /** 父亲姓名 */
+    @Size(max = 50, message = "父亲姓名最长 50 个字符")
+    private String fatherName;
+
+    /** 父亲身份证号 */
+    @Size(max = 18, message = "父亲身份证号最长 18 个字符")
+    private String fatherIdCard;
+
     /** 母亲号码 */
     @Size(max = 20, message = "母亲号码最长 20 个字符")
     private String motherPhone;
 
-    /** 父亲电话 */
-    @Size(max = 20, message = "父亲电话最长 20 个字符")
-    private String fatherPhone;
+    /** 母亲姓名 */
+    @Size(max = 50, message = "母亲姓名最长 50 个字符")
+    private String motherName;
+
+    /** 母亲身份证号 */
+    @Size(max = 18, message = "母亲身份证号最长 18 个字符")
+    private String motherIdCard;
+
+    /** 家庭优待金领取人称谓 */
+    @Size(max = 20, message = "优待金领取人称谓最长 20 个字符")
+    private String preferentialTitle;
+
+    /** 家庭优待金领取人姓名 */
+    @Size(max = 50, message = "优待金领取人姓名最长 50 个字符")
+    private String preferentialName;
 
     /** 家庭详细地址 */
     @Size(max = 200, message = "家庭详细地址最长 200 个字符")
@@ -111,6 +135,22 @@ public class EnlistEditDTO {
     @Size(max = 30, message = "复学就读学历层次最长 30 个字符")
     private String resumeEducationLevel;
 
+    /** 在校就读时间（助学金：1个月/2个月等） */
+    @Size(max = 50, message = "在校就读时间最长 50 个字符")
+    private String studyDuration;
+
+    /** 退役身份：士兵/士官/军官 */
+    @Size(max = 20, message = "退役身份最长 20 个字符")
+    private String retireIdentity;
+
+    /** 参加何种考试考入本校 */
+    @Size(max = 50, message = "参加何种考试最长 50 个字符")
+    private String entranceExam;
+
+    /** 退役证书编号 */
+    @Size(max = 50, message = "退役证书编号最长 50 个字符")
+    private String retireCertNo;
+
     /** 退役复学应缴学费 */
     @DecimalMin(value = "0", message = "退役复学应缴学费不能为负数")
     @Digits(integer = 10, fraction = 2, message = "退役复学应缴学费最多 10 位整数、2 位小数")
@@ -140,6 +180,18 @@ public class EnlistEditDTO {
     @Digits(integer = 10, fraction = 2, message = "助学金金额最多 10 位整数、2 位小数")
     private BigDecimal grantAmount;
 
+    /** 助学金档次：一档/二档/三档 */
+    @Size(max = 20, message = "助学金档次最长 20 个字符")
+    private String grantLevel;
+
+    /** 助学金学年（如 2025-2026） */
+    @Size(max = 20, message = "助学金学年最长 20 个字符")
+    private String grantYear;
+
+    /** 助学金学期：秋季学期/春季学期 */
+    @Size(max = 20, message = "助学金学期最长 20 个字符")
+    private String grantTerm;
+
     /** 学费是否补偿：0否 1是 */
     @Min(value = 0, message = "学费是否补偿只能是 0否 1是")
     @Max(value = 1, message = "学费是否补偿只能是 0否 1是")
@@ -149,6 +201,22 @@ public class EnlistEditDTO {
     @DecimalMin(value = "0", message = "学费补偿金额不能为负数")
     @Digits(integer = 10, fraction = 2, message = "学费补偿金额最多 10 位整数、2 位小数")
     private BigDecimal compensationAmount;
+
+    /** 补偿明细 */
+    @Size(max = 500, message = "补偿明细最长 500 个字符")
+    private String compensationDetail;
+
+    /** 与学生关系（持卡人） */
+    @Size(max = 50, message = "与学生关系最长 50 个字符")
+    private String relationship;
+
+    /** 持卡人手机号 */
+    @Size(max = 20, message = "持卡人手机号最长 20 个字符")
+    private String cardHolderPhone;
+
+    /** 联系人手机号 */
+    @Size(max = 20, message = "联系人手机号最长 20 个字符")
+    private String contactPersonPhone;
 
     /** 持卡人姓名 */
     @Size(max = 50, message = "持卡人姓名最长 50 个字符")

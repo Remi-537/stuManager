@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 管理员回收站：按业务切换软删除记录并执行恢复。 */
+/** 管理员回收站：按业务切换逻辑删除记录并执行恢复。 */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'
@@ -85,7 +85,7 @@ async function load(): Promise<void> {
 }
 
 async function restore(row: RecycleRow): Promise<void> {
-  if (!await confirm.ask({ title: '恢复记录', message: '确定恢复这条软删除记录吗？恢复后将重新出现在原业务列表。', confirmText: '恢复' })) return
+  if (!await confirm.ask({ title: '恢复记录', message: '确定恢复这条逻辑删除记录吗？恢复后将重新出现在原业务列表。', confirmText: '恢复' })) return
   await restoreRecycle(tab.value, row.id)
   toast.success('记录已恢复')
   await load()
@@ -152,16 +152,16 @@ function searchAccounts() { void router.replace({ query: { ...route.query, tab: 
 
 <template>
   <div class="recycle-page">
-    <AppPageHeader title="回收站" description="管理员可按业务切换查看软删除记录并恢复。" />
+    <AppPageHeader title="回收站" description="管理员可按业务切换查看逻辑删除记录并恢复。" />
     <AppCard class="recycle-tabs" compact><div role="tablist" aria-label="回收站业务"><button v-for="item in RECYCLE_TABS" :key="item.key" type="button" :class="{ 'is-active': item.key === tab.key }" @click="tab = item">{{ item.label }}</button></div></AppCard>
     <form v-if="tab.key === 'user'" class="recycle-search" @submit.prevent="searchAccounts"><AppInput v-model="keyword" label="搜索已删除账号" placeholder="账号、姓名或学号/工号" /><AppButton type="submit" variant="secondary">搜索</AppButton></form>
     <AppCard divided>
       <template #title>{{ tab.label }}</template>
-      <template #description>共 {{ total }} 条软删除记录</template>
+      <template #description>共 {{ total }} 条逻辑删除记录</template>
       <template #actions><AppButton v-if="selectedIds.length" size="s" variant="danger" :loading="deleting" @click="hardDeleteSelected">彻底删除所选（{{ selectedIds.length }}）</AppButton></template>
       <AppSkeleton v-if="loading" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="回收站加载失败" @retry="load" />
-      <AppEmptyState v-else-if="!rows.length" compact icon="inbox" title="暂无软删除记录" description="当前业务没有可恢复的数据。" />
+      <AppEmptyState v-else-if="!rows.length" compact icon="inbox" title="暂无逻辑删除记录" description="当前业务没有可恢复的数据。" />
       <div v-else>
         <label class="recycle-select-all"><input type="checkbox" :checked="allVisibleSelected" :disabled="deleting" @change="toggleVisible(($event.target as HTMLInputElement).checked)">选择当前页</label>
         <div class="recycle-list"><div v-for="row in rows" :key="row.id" class="recycle-row">

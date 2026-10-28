@@ -475,13 +475,67 @@ public class ApartmentServiceImpl implements ApartmentService {
         // 非在读学生不占床位；宿舍文本仍保留在学生档案里
         ApartmentStudentOptionVO student = apartmentMapper.findStudentOptionById(studentId);
         if (student == null) return;
+        bindDorm(studentId, student.getGender(), buildingName, roomNo, false);
+    }
 
+    @Override
+    @Transactional
+    public void syncDormEdit(Long studentId, String dormBuilding, String dormRoom) {
+        if (studentId == null) return;
+        // 学生编辑的 PUT 语义：null=本次未改宿舍（保持原状）；空串=清空（退床）；非空=按文本绑床/换床
+        String rawBuilding = dormBuilding == null ? null : dormBuilding.trim();
+        String rawRoom = dormRoom == null ? null : dormRoom.trim();
+        if (rawBuilding == null && rawRoom == null) return;
+        boolean buildingGiven = rawBuilding != null && !rawBuilding.isEmpty();
+        boolean roomGiven = rawRoom != null && !rawRoom.isEmpty();
+        if (buildingGiven != roomGiven) {
+            throw new BusinessException("宿舍楼栋与房间号需同时填写或同时清空");
+        }
+        ApartmentBedDetailVO current = apartmentMapper.findBedByStudent(studentId);
+        if (!buildingGiven) {
+            // 清空宿舍：退床 + 清档案冗余文本（文本列由本模块单点维护，学生编辑不再直写）
+            if (current != null && apartmentMapper.unassignBed(current.getBedId(), studentId) == 0) {
+                throw new BusinessException("床位释放失败，请刷新后重试");
+            }
+            apartmentMapper.clearStudentDorm(studentId);
+            return;
+        }
+        // 编辑口径与导入相反：文本优先，床位不一致时换床（relocate=true）
+        ApartmentStudentOptionVO student = apartmentMapper.findStudentOptionById(studentId);
+        if (student == null) {
+            // 非在读（停用/软删）学生不占床位：只保留档案文本，不动床位
+            apartmentMapper.updateStudentDorm(studentId, rawBuilding, rawRoom);
+            return;
+        }
+        bindDorm(studentId, student.getGender(), rawBuilding, rawRoom, true);
+    }
+
+    @Override
+    @Transactional
+    public void releaseBed(Long studentId) {
+        if (studentId == null) return;
+        ApartmentBedDetailVO bed = apartmentMapper.findBedByStudent(studentId);
+        if (bed != null && apartmentMapper.unassignBed(bed.getBedId(), studentId) == 0) {
+            throw new BusinessException("床位释放失败，请刷新后重试");
+        }
+        apartmentMapper.clearStudentDorm(studentId);
+    }
+
+    /**
+     * 床位绑定公共链路：楼栋/房间不存在则自动创建 → 校验停用与性别限制 →
+     * （relocate 时）退旧床 → 占新床 → 把楼栋/房间文本回写学生档案。
+     *
+     * @param relocate 已有床位但与目标房间不一致时是否换床：
+     *                 false = 导入/建档口径「床位为准」不动已办入住；
+     *                 true  = 学生编辑口径「文本为准」跟随文本搬迁。
+     */
+    private void bindDorm(Long studentId, Integer gender, String buildingName, String roomNo, boolean relocate) {
         int floorNo = inferFloor(roomNo);
         ApartmentBuilding building = findOrCreateBuilding(buildingName, floorNo);
         if (Integer.valueOf(1).equals(building.getStatus())) {
             throw new BusinessException("楼栋「" + building.getBuildingName() + "」已停用，无法自动分配宿舍");
         }
-        if (!genderAllowed(building.getGenderLimit(), student.getGender())) {
+        if (!genderAllowed(building.getGenderLimit(), gender)) {
             throw new BusinessException("学生性别与楼栋「" + building.getBuildingName() + "」的入住限制不符");
         }
         ApartmentRoom room = findOrCreateDormRoom(building, roomNo, floorNo);
@@ -491,13 +545,18 @@ public class ApartmentServiceImpl implements ApartmentService {
 
         ApartmentBedDetailVO current = apartmentMapper.findBedByStudent(studentId);
         if (current != null) {
-            // 已在公寓模块办理过入住：以床位安排为准，不自动搬迁
             if (current.getRoomId().equals(room.getId())) {
                 apartmentMapper.updateStudentDorm(studentId, building.getBuildingName(), room.getRoomNo());
+                return;
             }
-            return;
+            if (!relocate) {
+                // 已在公寓模块办理过入住：以床位安排为准，不自动搬迁
+                return;
+            }
+            if (apartmentMapper.unassignBed(current.getBedId(), studentId) == 0) {
+                throw new BusinessException("原床位释放失败，请刷新后重试");
+            }
         }
-
         Long bedId = apartmentMapper.findFirstVacantBedId(room.getId());
         if (bedId == null) bedId = appendBed(room);
         if (bedId == null || apartmentMapper.assignBed(bedId, studentId) == 0) {

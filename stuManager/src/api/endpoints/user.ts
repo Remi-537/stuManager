@@ -130,7 +130,7 @@ export function updateUser(id: number, dto: SysUserUpdate): Promise<null> {
   return http.put<null>(`/system/user/${id}`, { data: dto })
 }
 
-/** 软删除用户：DELETE /system/user/{id}（进回收站，可恢复）。 */
+/** 逻辑删除用户：DELETE /system/user/{id}（进回收站，可恢复）。 */
 export function removeUser(id: number): Promise<null> {
   return http.del<null>(`/system/user/${id}`)
 }
@@ -140,7 +140,7 @@ export function removeUserHard(id: number): Promise<null> {
   return http.del<null>(`/system/user/${id}/hard`)
 }
 
-/** 批量软删除：DELETE /system/user/batch（ID 含当前登录用户时整体拒绝）。 */
+/** 批量逻辑删除：DELETE /system/user/batch（ID 含当前登录用户时整体拒绝）。 */
 export function batchRemoveUsers(ids: number[]): Promise<null> {
   return http.del<null>('/system/user/batch', { data: ids })
 }

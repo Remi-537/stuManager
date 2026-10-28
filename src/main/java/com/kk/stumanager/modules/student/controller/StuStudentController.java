@@ -130,7 +130,7 @@ public class StuStudentController {
 
     // 权限：需登录且拥有 system:student:delete 权限。越权时 code=403。
     /**
-     * 软删除学生
+     * 逻辑删除学生
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
      *

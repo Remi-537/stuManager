@@ -92,10 +92,10 @@ public interface SysUserMapper {
     /** 管理员编辑（账号/密码不在本更新内） */
     int update(SysUser user);
 
-    /** 软删除（回收站） */
+    /** 逻辑删除（回收站） */
     int softDeleteById(Long id);
 
-    /** 批量软删除 */
+    /** 批量逻辑删除 */
     int softDeleteByIds(@Param("ids") List<Long> ids);
 
     /** 彻底删除（物理删除，无需先软删） */

@@ -117,7 +117,7 @@ public class AidController {
     /**
      * 删除资助项目
      *
-     * 软删除；已有学生申请该项目时禁止删除。
+     * 逻辑删除；已有学生申请该项目时禁止删除。
      *
      * @param id 项目 ID（必填，路径参数，取值 ≥1）
      * @return 统一返回体（data 恒为 null）；已有学生申请该项目时 code=400，项目不存在时 code=404

@@ -49,7 +49,7 @@
         WHERE id = #{id}
     </update>
 
-    <!-- 软删除：deleted=1（列表/权限聚合自动过滤） -->
+    <!-- 逻辑删除：deleted=1（列表/权限聚合自动过滤） -->
     <update id="softDeleteById">
         UPDATE sys_role SET deleted = 1 WHERE id = #{id}
     </update>

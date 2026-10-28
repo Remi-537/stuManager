@@ -83,7 +83,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 软删除：逻辑删除（与 sys_user 同一套回收站语义） -->
+    <!-- 逻辑删除：逻辑删除（与 sys_user 同一套回收站语义） -->
     <update id="softDeleteById">
         UPDATE edu_college SET deleted = 1 WHERE id = #{id}
     </update>

@@ -57,7 +57,7 @@ public interface PartyService {
     /** 编辑发展材料（换图自动重置待审；学生限当前阶段未过审材料） */
     void updateMaterial(Long id, PartyMaterialUpdate dto);
 
-    /** 软删除发展材料（学生限当前阶段未过审材料） */
+    /** 逻辑删除发展材料（学生限当前阶段未过审材料） */
     void deleteMaterial(Long id);
 
     /** 审核发展材料：打回必填意见；任一材料被打回 → 所属阶段 1→0 联动回"进行中" */
@@ -66,7 +66,7 @@ public interface PartyService {
     /** 编辑档案（类型/支部/日期/备注；2 预备党员禁止；第 29 课整改 17） */
     void updateProfile(Long id, PartyProfileCreate dto);
 
-    /** 软删除档案（第 29 课整改 17） */
+    /** 逻辑删除档案（第 29 课整改 17） */
     void deleteProfile(Long id);
 
     /** 彻底删除档案（第 29 课整改 17） */

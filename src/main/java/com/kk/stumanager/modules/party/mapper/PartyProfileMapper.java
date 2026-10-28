@@ -61,7 +61,7 @@ public interface PartyProfileMapper {
     /** 编辑档案（身份/支部/日期/备注；第 29 课整改 17） */
     int update(PartyProfile profile);
 
-    /** 软删除（第 29 课整改 17） */
+    /** 逻辑删除（第 29 课整改 17） */
     int softDelete(Long id);
 
     /** 彻底删除（第 29 课整改 17） */

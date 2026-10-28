@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 /**
  * 学费资助汇总导出模型（21 列，顺序与需求给定表头一致）。
  *
- * 金额写数值单元格（BigDecimal），日期统一 yyyy-MM-dd 文本。
+ * 金额写数值单元格（BigDecimal），日期统一 yyyyMMdd 文本（与真实工作文件一致）。
  *
  * @ignore
  */
@@ -60,10 +60,10 @@ public class EnlistTuitionExport {
     @ExcelProperty(value = "复学就读学历层次（填写专科（高职）、专升本、本科中的一种）", index = 14)
     private String resumeEducationLevel;
 
-    @ExcelProperty(value = "退役复学应缴学费", index = 15)
+    @ExcelProperty(value = "应缴学费", index = 15)
     private BigDecimal retireTuitionDue;
 
-    @ExcelProperty(value = "学费资助金额", index = 16)
+    @ExcelProperty(value = "退役复学学费资助金额", index = 16)
     private BigDecimal tuitionAidAmount;
 
     @ExcelProperty(value = "减免明细", index = 17)

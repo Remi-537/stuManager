@@ -82,7 +82,7 @@ export function revokeNotice(id: number): Promise<null> {
   return http.put<null>(`/notice/${id}/revoke`, { data: {} })
 }
 
-/** 删除草稿（软删除）。权限：notice:manage；已发布须先撤回。 */
+/** 删除草稿（逻辑删除）。权限：notice:manage；已发布须先撤回。 */
 export function deleteNotice(id: number): Promise<null> {
   return http.del<null>(`/notice/${id}`)
 }

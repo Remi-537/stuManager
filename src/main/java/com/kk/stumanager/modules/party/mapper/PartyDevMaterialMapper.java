@@ -63,7 +63,7 @@ public interface PartyDevMaterialMapper {
                     @Param("auditTime") LocalDateTime auditTime,
                     @Param("expectedImageUrl") String expectedImageUrl);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     int softDelete(@Param("id") Long id);
 
     /** 回收站分页：只查已软删（deleted=1）记录 */

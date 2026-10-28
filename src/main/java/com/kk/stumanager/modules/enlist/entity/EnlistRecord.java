@@ -49,11 +49,29 @@ public class EnlistRecord {
     /** 联系电话（可空） */
     private String contactPhone;
 
+    /** 父亲电话 */
+    private String fatherPhone;
+
+    /** 父亲姓名（信息采集表导入） */
+    private String fatherName;
+
+    /** 父亲身份证号 */
+    private String fatherIdCard;
+
     /** 母亲号码 */
     private String motherPhone;
 
-    /** 父亲电话 */
-    private String fatherPhone;
+    /** 母亲姓名（信息采集表导入） */
+    private String motherName;
+
+    /** 母亲身份证号 */
+    private String motherIdCard;
+
+    /** 家庭优待金领取人称谓 */
+    private String preferentialTitle;
+
+    /** 家庭优待金领取人姓名 */
+    private String preferentialName;
 
     /** 家庭详细地址 */
     private String homeAddress;
@@ -133,6 +151,18 @@ public class EnlistRecord {
     /** 复学就读学历层次 */
     private String resumeEducationLevel;
 
+    /** 在校就读时间（助学金：1个月/2个月等） */
+    private String studyDuration;
+
+    /** 退役身份：士兵/士官/军官 */
+    private String retireIdentity;
+
+    /** 参加何种考试考入本校（高考/对口升学/单招等） */
+    private String entranceExam;
+
+    /** 退役证书编号 */
+    private String retireCertNo;
+
     /** 退役复学应缴学费 */
     private BigDecimal retireTuitionDue;
 
@@ -141,6 +171,15 @@ public class EnlistRecord {
 
     /** 减免明细 */
     private String tuitionReduceDetail;
+
+    /** 助学金档次：一档/二档/三档 */
+    private String grantLevel;
+
+    /** 助学金学年（如 2025-2026） */
+    private String grantYear;
+
+    /** 助学金学期：秋季学期/春季学期 */
+    private String grantTerm;
 
     /** 学费减免表格是否寄送：0否 1是 */
     private Integer tuitionReduceFormSent;
@@ -156,6 +195,18 @@ public class EnlistRecord {
 
     /** 学费补偿金额 */
     private BigDecimal compensationAmount;
+
+    /** 补偿明细 */
+    private String compensationDetail;
+
+    /** 与学生关系（持卡人） */
+    private String relationship;
+
+    /** 持卡人手机号 */
+    private String cardHolderPhone;
+
+    /** 联系人手机号 */
+    private String contactPersonPhone;
 
     /** 持卡人姓名 */
     private String cardHolder;

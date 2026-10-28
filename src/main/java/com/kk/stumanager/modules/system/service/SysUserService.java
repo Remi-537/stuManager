@@ -38,10 +38,10 @@ public interface SysUserService {
     /** 管理员编辑用户（账号可改；密码通过本方法重置后，本人下次请求会被强制改密） */
     void update(Long id, SysUserUpdate dto);
 
-    /** 软删除（回收站）：deleted=1，不可登录 */
+    /** 逻辑删除（回收站）：deleted=1，不可登录 */
     void deleteSoft(Long id);
 
-    /** 批量软删除 */
+    /** 批量逻辑删除 */
     void deleteSoft(List<Long> ids);
 
     /** 彻底删除：仅允许对已软删用户执行（先删后清） */

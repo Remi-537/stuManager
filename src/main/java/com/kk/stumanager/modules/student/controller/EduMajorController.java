@@ -110,7 +110,7 @@ public class EduMajorController {
 
     // 权限：需登录且拥有 system:major:delete 权限。专业下存在班级时 code=400。
     /**
-     * 软删除专业
+     * 逻辑删除专业
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
      *
@@ -130,7 +130,7 @@ public class EduMajorController {
     /**
      * 彻底删除专业
      *
-     * 物理删除，无需先软删除。
+     * 物理删除，无需先逻辑删除。
      *
      * @param id 专业 ID（路径参数，必须为正整数）
      * @return 统一返回体（data 恒为 null）；不存在时 code=404

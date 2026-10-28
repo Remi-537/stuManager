@@ -161,7 +161,7 @@ public class KeyedController {
     /**
      * 删除重点档案
      *
-     * 软删除（deleted=1），列表不再展示。
+     * 逻辑删除（deleted=1），列表不再展示。
      *
      * @param id 档案 ID（路径参数，必填，≥1）
      * @return 统一返回体（data 恒为 null）；档案不存在 code=404

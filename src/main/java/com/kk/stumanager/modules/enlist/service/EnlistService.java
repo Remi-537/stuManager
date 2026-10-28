@@ -4,12 +4,20 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.enlist.dto.EnlistApplyCreate;
 import com.kk.stumanager.modules.enlist.dto.EnlistAttachmentInput;
 import com.kk.stumanager.modules.enlist.dto.EnlistEditDTO;
+import com.kk.stumanager.modules.enlist.dto.EnlistFamilyImport;
 import com.kk.stumanager.modules.enlist.dto.EnlistImportResult;
+import com.kk.stumanager.modules.enlist.dto.EnlistPoliticalQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRecordQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRejectCreate;
 import com.kk.stumanager.modules.enlist.dto.EnlistRosterImport;
 import com.kk.stumanager.modules.enlist.dto.EnlistTuitionImport;
+import com.kk.stumanager.modules.enlist.entity.EnlistPoliticalReview;
 import com.kk.stumanager.modules.enlist.vo.EnlistAttachmentVO;
+import com.kk.stumanager.modules.enlist.vo.EnlistCompensationExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistFamilyExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistGrantExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistPoliticalExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistPoliticalVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRecordVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRosterExport;
 import com.kk.stumanager.modules.enlist.vo.EnlistTuitionExport;
@@ -46,23 +54,50 @@ public interface EnlistService {
     /** 删除材料附件（学生本人或范围内教师） */
     void deleteAttachment(Long id, Long attachmentId);
 
-    /** 导入花名册（按学号匹配学生），返回逐行结果 */
+    /** 导入花名册（按学号匹配学生；多 Sheet 自动识别花名册/政审统计/信息采集表），返回逐行结果 */
     EnlistImportResult importRoster(InputStream inputStream, Integer source, String applyYear);
 
-    /** 导入学费资助汇总（按身份证号匹配学生），返回逐行结果 */
+    /** 导入学费资助汇总（按身份证号匹配学生；多 Sheet 自动识别减免/补偿/助学金布局），返回逐行结果 */
     EnlistImportResult importTuition(InputStream inputStream, Integer source, String applyYear);
 
-    /** 花名册单行落库（监听器经代理调用，每行一个事务） */
+    /** 花名册单行落库（导入循环经代理调用，每行一个事务） */
     void importRosterRow(EnlistRosterImport row, Integer source, String applyYear);
 
-    /** 学费资助单行落库（监听器经代理调用，每行一个事务） */
+    /** 学费资助单行落库（导入循环经代理调用，每行一个事务） */
     void importTuitionRow(EnlistTuitionImport row, Integer source, String applyYear);
+
+    /** 学费补偿单行落库（第 81 课，每行一个事务） */
+    void importCompensationRow(EnlistTuitionImport row, Integer source, String applyYear);
+
+    /** 助学金单行落库（第 81 课，每行一个事务） */
+    void importGrantRow(EnlistTuitionImport row, Integer source, String applyYear);
+
+    /** 信息采集表单行落库：只覆盖家长/优待金字段（第 81 课，每行一个事务） */
+    void importFamilyRow(EnlistFamilyImport row, String applyYear);
+
+    /** 政审统计单行落库（第 81 课，每行一个事务） */
+    void importPoliticalRow(EnlistPoliticalReview review, String applyYear);
 
     /** 花名册导出数据（数据范围与分页一致，全量不分页） */
     List<EnlistRosterExport> buildRosterExportRows(EnlistRecordQuery query);
 
-    /** 学费资助汇总导出数据（数据范围与分页一致，全量不分页） */
+    /** 学费减免汇总导出数据（数据范围与分页一致，全量不分页；仅含有减免数据的记录） */
     List<EnlistTuitionExport> buildTuitionExportRows(EnlistRecordQuery query);
+
+    /** 学费补偿汇总导出数据（第 81 课；仅含有补偿数据的记录） */
+    List<EnlistCompensationExport> buildCompensationExportRows(EnlistRecordQuery query);
+
+    /** 助学金汇总导出数据（第 81 课；仅含有助学金数据的记录） */
+    List<EnlistGrantExport> buildGrantExportRows(EnlistRecordQuery query);
+
+    /** 信息采集表导出数据（第 81 课；含家长/优待金字段，全部范围内记录） */
+    List<EnlistFamilyExport> buildFamilyExportRows(EnlistRecordQuery query);
+
+    /** 政审统计分页（admin 全量、书记/院长本院、辅导员本班，按导入行的班级/学院文本匹配） */
+    PageResult<EnlistPoliticalVO> pagePolitical(EnlistPoliticalQuery query);
+
+    /** 政审统计导出数据（数据范围与分页一致，全量不分页） */
+    List<EnlistPoliticalExport> buildPoliticalExportRows(EnlistPoliticalQuery query);
 
     /** 辅导员初审（已登记 → 初审通过） */
     void confirm(Long id, String opinion);

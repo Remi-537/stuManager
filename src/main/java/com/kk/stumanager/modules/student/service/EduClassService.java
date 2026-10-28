@@ -49,7 +49,7 @@ public interface EduClassService {
     /** 解除班级当前绑定的辅导员；重复解绑保持幂等。 */
     void unbindCounselor(Long id);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     void delete(Long id);
 
     /** 彻底删除（三模块口径统一：直接物理删除，前端弹窗二次确认兜底） */

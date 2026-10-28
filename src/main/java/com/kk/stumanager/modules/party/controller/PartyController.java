@@ -187,7 +187,7 @@ public class PartyController {
     /**
      * 删除发展材料
      *
-     * 软删除，审核痕迹留在库里可追溯。
+     * 逻辑删除，审核痕迹留在库里可追溯。
      *
      * @param id 材料 ID（路径参数，必填，≥1）
      * @return 统一返回体（data 恒为 null）；材料/档案不存在或越权 code=404；
@@ -356,7 +356,7 @@ public class PartyController {
 
     // 权限：需登录且拥有 party:profile:delete 权限。
     /**
-     * 软删除党团档案
+     * 逻辑删除党团档案
      *
      * @param id 档案 ID（路径参数，必填，≥1）
      * @return 统一返回体（data 恒为 null）；档案不存在或已删除 code=404，超出数据范围 code=403

@@ -13,12 +13,18 @@ import com.kk.stumanager.modules.enlist.dto.EnlistApplyCreate;
 import com.kk.stumanager.modules.enlist.dto.EnlistAttachmentInput;
 import com.kk.stumanager.modules.enlist.dto.EnlistEditDTO;
 import com.kk.stumanager.modules.enlist.dto.EnlistImportResult;
+import com.kk.stumanager.modules.enlist.dto.EnlistPoliticalQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRecordQuery;
 import com.kk.stumanager.modules.enlist.dto.EnlistRejectCreate;
 import com.kk.stumanager.modules.enlist.dto.EnlistRosterImport;
 import com.kk.stumanager.modules.enlist.dto.EnlistTuitionImport;
 import com.kk.stumanager.modules.enlist.service.EnlistService;
 import com.kk.stumanager.modules.enlist.vo.EnlistAttachmentVO;
+import com.kk.stumanager.modules.enlist.vo.EnlistCompensationExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistFamilyExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistGrantExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistPoliticalExport;
+import com.kk.stumanager.modules.enlist.vo.EnlistPoliticalVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRecordVO;
 import com.kk.stumanager.modules.enlist.vo.EnlistRosterExport;
 import com.kk.stumanager.modules.enlist.vo.EnlistTuitionExport;
@@ -222,13 +228,15 @@ public class EnlistController {
     /**
      * 导入花名册
      *
-     * 表头与「花名册」导出文件一致，按学号匹配学生；导入后记录状态为「已入伍」。
-     * 每行独立事务，失败行不影响其他行，错误明细随响应返回。
+     * 多 Sheet 自动识别（第 81 课）：花名册（按学号匹配）、政审统计（寄件记录落
+     * enlist_political_review）、信息采集表（只覆盖家长/优待金字段）三类 Sheet
+     * 各自导入；带标题行/表头不在首行的文件自动定位表头；Excel 串行日期（45536）可解析。
+     * 花名册导入后记录状态为「已入伍」。每行独立事务，失败行不影响其他行，错误明细随响应返回。
      *
      * @param file      Excel 文件（multipart/form-data，表单字段名 file，必填）：.xlsx/.xls，≤10MB
      * @param source    入伍来源（query 参数，可空，默认 1）：1地方入伍 2学校入伍
      * @param applyYear 入伍年份（query 参数，必填，yyyy）
-     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors）
+     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors，错误含 Sheet 名）
      */
     @SaCheckPermission("enlist:record:import")
     @OperationLog(module = "征兵入伍", action = "导入花名册")
@@ -247,13 +255,15 @@ public class EnlistController {
     /**
      * 导入学费资助汇总
      *
-     * 表头与「学费资助汇总」导出文件一致，按身份证号匹配学生；导入后记录状态为「已入伍」。
+     * 多 Sheet 自动识别（第 81 课）：按表头关键词区分退役复学学费减免（原学费资助）、
+     * 应征入伍学费补偿、退役学生助学金三种布局，全部按身份证号匹配学生（缺身份证号
+     * 按姓名兜底，重名需补身份证号）；各自只更新本布局字段，互不覆盖。
      * 每行独立事务，失败行不影响其他行，错误明细随响应返回。
      *
      * @param file      Excel 文件（multipart/form-data，表单字段名 file，必填）：.xlsx/.xls，≤10MB
      * @param source    入伍来源（query 参数，可空，默认 1）：1地方入伍 2学校入伍
      * @param applyYear 入伍年份（query 参数，必填，yyyy）
-     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors）
+     * @return 统一返回体，data 为 EnlistImportResult（total/success/fail/errors，错误含 Sheet 名）
      */
     @SaCheckPermission("enlist:record:import")
     @OperationLog(module = "征兵入伍", action = "导入学费资助")
@@ -367,13 +377,15 @@ public class EnlistController {
 
     // 权限：需拥有 enlist:record:export 权限。
     /**
-     * 导出学费资助汇总
+     * 导出学费资助汇总（一个文件三个 Sheet，与真实汇总表结构一致）
      *
-     * 导出范围与分页查询一致（院长/书记本院、辅导员本班），按条件全量导出。
+     * Sheet1 应征入伍学费补偿汇总 / Sheet2 退役复学学费减免汇总 / Sheet3 退役学生助学金汇总，
+     * 记录按数据归属自动归类（有补偿金额进补偿表、有资助金额进减免表、有助学金进助学金表，
+     * 一条记录可同时出现在多个 Sheet），表头与真实文件逐列一致，导出文件可直接回灌导入。
      *
      * @param query 导出筛选条件（URL 查询串，全部可空）：applyYear、branch、source、batch、status、
      *              keyword、filterCollegeId、filterClassId；忽略 pageNum/pageSize
-     * @return 无统一返回体：直接输出 Excel 文件流，文件名「学费资助汇总.xlsx」
+     * @return 无统一返回体：直接输出 Excel 文件流，文件名「退役复学汇总表.xlsx」
      */
     @SaCheckPermission("enlist:record:export")
     @GetMapping("/export/tuition")
@@ -382,8 +394,84 @@ public class EnlistController {
                               HttpServletResponse response) throws IOException {
         log.info("用户[{}] 请求[导出学费资助汇总 条件={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
-        List<EnlistTuitionExport> rows = enlistService.buildTuitionExportRows(query);
-        writeExcel(response, "学费资助汇总.xlsx", "学费资助汇总", EnlistTuitionExport.class, rows);
+        List<EnlistCompensationExport> compensationRows = enlistService.buildCompensationExportRows(query);
+        List<EnlistTuitionExport> reduceRows = enlistService.buildTuitionExportRows(query);
+        List<EnlistGrantExport> grantRows = enlistService.buildGrantExportRows(query);
+
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String encoded = URLEncoder.encode("退役复学汇总表.xlsx", StandardCharsets.UTF_8).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=utf-8''" + encoded);
+        try (var writer = EasyExcel.write(response.getOutputStream()).build()) {
+            var compensationSheet = EasyExcel.writerSheet(0, "应征入伍学费补偿汇总")
+                    .head(EnlistCompensationExport.class).build();
+            var reduceSheet = EasyExcel.writerSheet(1, "退役复学学费减免汇总")
+                    .head(EnlistTuitionExport.class).build();
+            var grantSheet = EasyExcel.writerSheet(2, "退役学生助学金汇总")
+                    .head(EnlistGrantExport.class).build();
+            writer.write(compensationRows, compensationSheet);
+            writer.write(reduceRows, reduceSheet);
+            writer.write(grantRows, grantSheet);
+        }
+    }
+
+    // 权限：需拥有 enlist:record:export 权限。
+    /**
+     * 导出信息采集表（第 81 课）
+     *
+     * 列结构与「征兵工作资料」信息采集表逐列一致（含父亲信息/母亲信息/家庭优待金双层表头），
+     * 家长数据取自 enlist_record 维护字段，导出文件可回灌导入。
+     *
+     * @param query 导出筛选条件（同 /export/tuition）
+     * @return 无统一返回体：直接输出 Excel 文件流，文件名「信息采集表.xlsx」
+     */
+    @SaCheckPermission("enlist:record:export")
+    @GetMapping("/export/family")
+    public void exportFamily(@ModelAttribute EnlistRecordQuery query,
+                             HttpServletRequest request,
+                             HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出信息采集表 条件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        List<EnlistFamilyExport> rows = enlistService.buildFamilyExportRows(query);
+        writeExcel(response, "信息采集表.xlsx", "信息采集表", EnlistFamilyExport.class, rows);
+    }
+
+    // 权限：需拥有 enlist:record:list 权限。
+    /**
+     * 政审统计分页（第 81 课）
+     *
+     * admin 全量、书记/院长本院、辅导员本班（按导入行的班级/学院文本匹配）。
+     *
+     * @param query 查询条件：applyYear、keyword、pageNum、pageSize（范围字段服务端重写，传入无效）
+     * @return 统一返回体：政审统计分页
+     */
+    @SaCheckPermission(value = {"enlist:record:list"}, mode = SaMode.OR)
+    @GetMapping("/political/page")
+    public Result<PageResult<EnlistPoliticalVO>> pagePolitical(@ModelAttribute EnlistPoliticalQuery query,
+                                                               HttpServletRequest request) {
+        log.info("用户[{}] 请求[政审统计分页 条件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        return Result.success(enlistService.pagePolitical(query));
+    }
+
+    // 权限：需拥有 enlist:record:export 权限。
+    /**
+     * 导出政审统计（第 81 课）
+     *
+     * 列结构与「征兵工作资料」政审统计 Sheet 逐列一致，导出文件可回灌导入。
+     *
+     * @param query 查询条件：applyYear、keyword（忽略分页参数；范围字段服务端重写）
+     * @return 无统一返回体：直接输出 Excel 文件流，文件名「政审统计.xlsx」
+     */
+    @SaCheckPermission("enlist:record:export")
+    @GetMapping("/political/export")
+    public void exportPolitical(@ModelAttribute EnlistPoliticalQuery query,
+                                HttpServletRequest request,
+                                HttpServletResponse response) throws IOException {
+        log.info("用户[{}] 请求[导出政审统计 条件={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        List<EnlistPoliticalExport> rows = enlistService.buildPoliticalExportRows(query);
+        writeExcel(response, "政审统计.xlsx", "政审统计", EnlistPoliticalExport.class, rows);
     }
 
     // 权限：需登录且拥有 enlist:record:confirm 权限（辅导员本班）。

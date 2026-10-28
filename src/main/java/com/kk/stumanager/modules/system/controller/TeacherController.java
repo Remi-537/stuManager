@@ -128,7 +128,7 @@ public class TeacherController {
         return Result.success();
     }
 
-    // 权限：需登录且拥有 system:teacher:delete 权限。软删除，可在回收站恢复；越权时 code=403。
+    // 权限：需登录且拥有 system:teacher:delete 权限。逻辑删除，可在回收站恢复；越权时 code=403。
     /**
      * 删除教师
      *

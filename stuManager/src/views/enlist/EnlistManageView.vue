@@ -8,6 +8,7 @@
  * 支持 Excel 导入（按学号 / 身份证号匹配）、模板下载与按筛选导出。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -28,6 +29,7 @@ import {
   downloadEnlistTuitionTemplate,
   exportEnlistRoster,
   exportEnlistTuition,
+  exportEnlistFamily,
   fetchEnlistDetail,
   importEnlistRoster,
   importEnlistTuition,
@@ -92,6 +94,7 @@ const CURRENT_YEAR = String(new Date().getFullYear())
 const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
+const router = useRouter()
 
 const canEdit = computed(() => userStore.hasPerm('enlist:record:edit'))
 const canImport = computed(() => userStore.hasPerm('enlist:record:import'))
@@ -393,6 +396,23 @@ interface EditFormState {
   grantAmount: string
   tuitionCompensated: string
   compensationAmount: string
+  compensationDetail: string
+  relationship: string
+  cardHolderPhone: string
+  contactPersonPhone: string
+  studyDuration: string
+  retireIdentity: string
+  entranceExam: string
+  retireCertNo: string
+  grantLevel: string
+  grantYear: string
+  grantTerm: string
+  fatherName: string
+  fatherIdCard: string
+  motherName: string
+  motherIdCard: string
+  preferentialTitle: string
+  preferentialName: string
   cardHolder: string
   bankCardNo: string
   bankBranch: string
@@ -431,6 +451,23 @@ function emptyEditForm(): EditFormState {
     grantAmount: '',
     tuitionCompensated: '',
     compensationAmount: '',
+    compensationDetail: '',
+    relationship: '',
+    cardHolderPhone: '',
+    contactPersonPhone: '',
+    studyDuration: '',
+    retireIdentity: '',
+    entranceExam: '',
+    retireCertNo: '',
+    grantLevel: '',
+    grantYear: '',
+    grantTerm: '',
+    fatherName: '',
+    fatherIdCard: '',
+    motherName: '',
+    motherIdCard: '',
+    preferentialTitle: '',
+    preferentialName: '',
     cardHolder: '',
     bankCardNo: '',
     bankBranch: '',
@@ -485,6 +522,23 @@ function openEdit(row: EnlistRecordVO): void {
     grantAmount: numberValue(row.grantAmount),
     tuitionCompensated: numberValue(row.tuitionCompensated),
     compensationAmount: numberValue(row.compensationAmount),
+    compensationDetail: row.compensationDetail ?? '',
+    relationship: row.relationship ?? '',
+    cardHolderPhone: row.cardHolderPhone ?? '',
+    contactPersonPhone: row.contactPersonPhone ?? '',
+    studyDuration: row.studyDuration ?? '',
+    retireIdentity: row.retireIdentity ?? '',
+    entranceExam: row.entranceExam ?? '',
+    retireCertNo: row.retireCertNo ?? '',
+    grantLevel: row.grantLevel ?? '',
+    grantYear: row.grantYear ?? '',
+    grantTerm: row.grantTerm ?? '',
+    fatherName: row.fatherName ?? '',
+    fatherIdCard: row.fatherIdCard ?? '',
+    motherName: row.motherName ?? '',
+    motherIdCard: row.motherIdCard ?? '',
+    preferentialTitle: row.preferentialTitle ?? '',
+    preferentialName: row.preferentialName ?? '',
     cardHolder: row.cardHolder ?? '',
     bankCardNo: row.bankCardNo ?? '',
     bankBranch: row.bankBranch ?? '',
@@ -556,6 +610,23 @@ async function submitEdit(): Promise<void> {
       grantAmount: amountToNumber(editForm.grantAmount, '助学金金额'),
       tuitionCompensated: yesNoToNumber(editForm.tuitionCompensated),
       compensationAmount: amountToNumber(editForm.compensationAmount, '学费补偿金额'),
+      compensationDetail: blankToNull(editForm.compensationDetail),
+      relationship: blankToNull(editForm.relationship),
+      cardHolderPhone: blankToNull(editForm.cardHolderPhone),
+      contactPersonPhone: blankToNull(editForm.contactPersonPhone),
+      studyDuration: blankToNull(editForm.studyDuration),
+      retireIdentity: blankToNull(editForm.retireIdentity),
+      entranceExam: blankToNull(editForm.entranceExam),
+      retireCertNo: blankToNull(editForm.retireCertNo),
+      grantLevel: blankToNull(editForm.grantLevel),
+      grantYear: blankToNull(editForm.grantYear),
+      grantTerm: blankToNull(editForm.grantTerm),
+      fatherName: blankToNull(editForm.fatherName),
+      fatherIdCard: blankToNull(editForm.fatherIdCard),
+      motherName: blankToNull(editForm.motherName),
+      motherIdCard: blankToNull(editForm.motherIdCard),
+      preferentialTitle: blankToNull(editForm.preferentialTitle),
+      preferentialName: blankToNull(editForm.preferentialName),
       cardHolder: blankToNull(editForm.cardHolder),
       bankCardNo: blankToNull(editForm.bankCardNo),
       bankBranch: blankToNull(editForm.bankBranch),
@@ -789,13 +860,29 @@ async function exportCurrent(): Promise<void> {
     const year = filters.applyYear.trim() || '全部'
     const name = tab.value === 'roster'
       ? `征兵花名册_${year}.xlsx`
-      : `学费资助汇总_${year}.xlsx`
+      : `退役复学汇总表_${year}.xlsx`
     saveBlob(blob, name)
     toast.success('导出完成')
   } catch (caught) {
     toast.error(caught instanceof Error ? caught.message : '导出失败')
   } finally {
     exporting.value = false
+  }
+}
+
+const exportingFamily = ref(false)
+
+async function exportFamily(): Promise<void> {
+  exportingFamily.value = true
+  try {
+    const blob = await exportEnlistFamily(queryParams(false))
+    const year = filters.applyYear.trim() || '全部'
+    saveBlob(blob, `信息采集表_${year}.xlsx`)
+    toast.success('导出完成')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导出失败')
+  } finally {
+    exportingFamily.value = false
   }
 }
 
@@ -829,9 +916,13 @@ onMounted(() => {
       <template #actions>
         <AppButton v-if="canImport" icon="plus" @click="openImport">导入</AppButton>
         <AppButton v-if="canImport" @click="downloadCurrentTemplate">下载模板</AppButton>
+        <AppButton v-if="canExport" :loading="exportingFamily" @click="exportFamily">
+          导出信息采集表
+        </AppButton>
         <AppButton v-if="canExport" variant="primary" :loading="exporting" @click="exportCurrent">
           导出当前页签
         </AppButton>
+        <AppButton @click="router.push('/enlist-admin/political')">政审统计</AppButton>
       </template>
     </AppPageHeader>
 
@@ -844,8 +935,8 @@ onMounted(() => {
       </div>
       <button type="button" aria-label="关闭导入结果" @click="dismissImport">×</button>
       <ul v-if="lastImport.errors.length">
-        <li v-for="item in lastImport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}-${item.idCard}`">
-          第 {{ item.rowNum }} 行
+        <li v-for="item in lastImport.errors.slice(0, 8)" :key="`${item.sheetName ?? ''}-${item.rowNum}-${item.studentNo}-${item.idCard}`">
+          <template v-if="item.sheetName">{{ item.sheetName }} </template>第 {{ item.rowNum }} 行
           <template v-if="item.studentNo"> · 学号 {{ item.studentNo }}</template>
           <template v-else-if="item.idCard"> · 身份证 {{ item.idCard }}</template>
           ：{{ item.reason }}
@@ -1173,10 +1264,33 @@ onMounted(() => {
               <div><dt>助学金金额</dt><dd>{{ detail.grantAmount === null ? '—' : `¥ ${amountText(detail.grantAmount)}` }}</dd></div>
               <div><dt>学费是否补偿</dt><dd>{{ detail.tuitionCompensatedText || '未登记' }}</dd></div>
               <div><dt>学费补偿金额</dt><dd>{{ detail.compensationAmount === null ? '—' : `¥ ${amountText(detail.compensationAmount)}` }}</dd></div>
+              <div><dt>与学生关系</dt><dd>{{ detail.relationship || '—' }}</dd></div>
+              <div><dt>持卡人手机号</dt><dd>{{ detail.cardHolderPhone || '—' }}</dd></div>
+              <div><dt>联系人手机号</dt><dd>{{ detail.contactPersonPhone || '—' }}</dd></div>
+              <div><dt>助学金档次</dt><dd>{{ detail.grantLevel || '—' }}</dd></div>
+              <div><dt>助学金学年</dt><dd>{{ detail.grantYear || '—' }}</dd></div>
+              <div><dt>助学金学期</dt><dd>{{ detail.grantTerm || '—' }}</dd></div>
+              <div><dt>在校就读时间</dt><dd>{{ detail.studyDuration || '—' }}</dd></div>
+              <div><dt>退役身份</dt><dd>{{ detail.retireIdentity || '—' }}</dd></div>
+              <div><dt>参加何种考试考入本校</dt><dd>{{ detail.entranceExam || '—' }}</dd></div>
+              <div><dt>退役证书编号</dt><dd>{{ detail.retireCertNo || '—' }}</dd></div>
               <div class="enlist-info__wide"><dt>减免明细</dt><dd>{{ detail.tuitionReduceDetail || '—' }}</dd></div>
+              <div class="enlist-info__wide"><dt>补偿明细</dt><dd>{{ detail.compensationDetail || '—' }}</dd></div>
               <div><dt>持卡人</dt><dd>{{ detail.cardHolder || '—' }}</dd></div>
               <div><dt>银行卡号</dt><dd>{{ detail.bankCardNo || '—' }}</dd></div>
               <div class="enlist-info__wide"><dt>开户行</dt><dd>{{ detail.bankBranch || '—' }}</dd></div>
+            </dl>
+          </section>
+
+          <section class="enlist-section">
+            <h3>家庭信息与优待金</h3>
+            <dl class="enlist-info">
+              <div><dt>父亲姓名</dt><dd>{{ detail.fatherName || '—' }}</dd></div>
+              <div><dt>父亲身份证号</dt><dd>{{ detail.fatherIdCard || '—' }}</dd></div>
+              <div><dt>母亲姓名</dt><dd>{{ detail.motherName || '—' }}</dd></div>
+              <div><dt>母亲身份证号</dt><dd>{{ detail.motherIdCard || '—' }}</dd></div>
+              <div><dt>优待金称谓</dt><dd>{{ detail.preferentialTitle || '—' }}</dd></div>
+              <div><dt>优待金姓名</dt><dd>{{ detail.preferentialName || '—' }}</dd></div>
             </dl>
           </section>
 
@@ -1439,6 +1553,42 @@ onMounted(() => {
                 <span>学费补偿金额</span>
                 <input v-model="editForm.compensationAmount" type="number" min="0" step="0.01" />
               </label>
+              <label class="crud-field">
+                <span>与学生关系</span>
+                <input v-model="editForm.relationship" maxlength="20" placeholder="如 学生本人/父亲" />
+              </label>
+              <label class="crud-field">
+                <span>助学金档次</span>
+                <input v-model="editForm.grantLevel" maxlength="20" placeholder="如 一档" />
+              </label>
+              <label class="crud-field">
+                <span>助学金学年</span>
+                <input v-model="editForm.grantYear" maxlength="20" placeholder="如 2025-2026" />
+              </label>
+              <label class="crud-field">
+                <span>助学金学期</span>
+                <input v-model="editForm.grantTerm" maxlength="20" placeholder="如 秋季学期" />
+              </label>
+              <label class="crud-field">
+                <span>在校就读时间</span>
+                <input v-model="editForm.studyDuration" maxlength="20" placeholder="如 5个月" />
+              </label>
+              <label class="crud-field">
+                <span>退役身份</span>
+                <input v-model="editForm.retireIdentity" maxlength="20" placeholder="士兵/士官/军官" />
+              </label>
+              <label class="crud-field">
+                <span>参加何种考试考入本校</span>
+                <input v-model="editForm.entranceExam" maxlength="30" placeholder="高考/对口升学/单招" />
+              </label>
+              <label class="crud-field">
+                <span>退役证书编号</span>
+                <input v-model="editForm.retireCertNo" maxlength="50" />
+              </label>
+              <label class="crud-field enlist-form-wide">
+                <span>补偿明细</span>
+                <textarea v-model="editForm.compensationDetail" rows="2" maxlength="500" />
+              </label>
               <label class="crud-field enlist-form-wide">
                 <span>减免明细</span>
                 <textarea v-model="editForm.tuitionReduceDetail" rows="2" maxlength="500" />
@@ -1454,6 +1604,14 @@ onMounted(() => {
                 <input v-model="editForm.cardHolder" maxlength="50" />
               </label>
               <label class="crud-field">
+                <span>持卡人手机号</span>
+                <input v-model="editForm.cardHolderPhone" maxlength="20" inputmode="tel" />
+              </label>
+              <label class="crud-field">
+                <span>联系人手机号</span>
+                <input v-model="editForm.contactPersonPhone" maxlength="20" inputmode="tel" />
+              </label>
+              <label class="crud-field">
                 <span>银行卡号</span>
                 <input v-model="editForm.bankCardNo" maxlength="50" inputmode="numeric" />
               </label>
@@ -1463,6 +1621,37 @@ onMounted(() => {
               </label>
             </div>
             <p class="crud-hint">建议填写本人名下工商银行一类卡，开户行写到支行。</p>
+          </section>
+
+          <section class="enlist-form-section">
+            <h3>家庭信息（信息采集表）</h3>
+            <div class="enlist-form-grid">
+              <label class="crud-field">
+                <span>父亲姓名</span>
+                <input v-model="editForm.fatherName" maxlength="30" />
+              </label>
+              <label class="crud-field">
+                <span>父亲身份证号</span>
+                <input v-model="editForm.fatherIdCard" maxlength="18" />
+              </label>
+              <label class="crud-field">
+                <span>母亲姓名</span>
+                <input v-model="editForm.motherName" maxlength="30" />
+              </label>
+              <label class="crud-field">
+                <span>母亲身份证号</span>
+                <input v-model="editForm.motherIdCard" maxlength="18" />
+              </label>
+              <label class="crud-field">
+                <span>家庭优待金称谓</span>
+                <input v-model="editForm.preferentialTitle" maxlength="20" placeholder="如 父亲/母亲" />
+              </label>
+              <label class="crud-field">
+                <span>家庭优待金姓名</span>
+                <input v-model="editForm.preferentialName" maxlength="30" />
+              </label>
+            </div>
+            <p class="crud-hint">父母电话在上方「花名册」区维护；优待金发至父母时填称谓与姓名。</p>
           </section>
 
           <p v-if="editError" class="crud-form-error" role="alert">{{ editError }}</p>

@@ -3,7 +3,7 @@
  * 专业管理（系统管理 → 专业，M3）。
  *
  * 【只动前端】复用 /edu/major/* 与 /edu/college/options。
- * 【删除口径】软删除；专业下仍有班级时后端 400（msg 含班级名），由全局 Toast 展示。
+ * 【删除口径】逻辑删除；专业下仍有班级时后端 400（msg 含班级名），由全局 Toast 展示。
  * 【状态文案】EduMajorVO 暂无 statusText，这里本地兜底（后端补齐后替换）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'

@@ -258,7 +258,7 @@ public class KeyedServiceImpl implements KeyedService {
     }
 
     // ============================================================
-    // 方法 6：delete —— 软删除
+    // 方法 6：delete —— 逻辑删除
     // ============================================================
     @Override
     @Transactional

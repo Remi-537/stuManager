@@ -116,6 +116,13 @@
         LIMIT 1
     </select>
 
+    <!-- 第 81 课：按姓名查未删档案（征兵导入无身份证号时的兜底匹配；调用方需处理重名） -->
+    <select id="findByName" resultType="StuStudent">
+        SELECT s.*
+        FROM stu_student s
+        WHERE s.name = #{name} AND s.deleted = 0
+    </select>
+
     <!-- 删除班级前的引用检查：该班级下未删学生姓名（阻止删除并提示名单） -->
     <select id="findStudentNamesByClassId" resultType="string">
         SELECT name FROM stu_student WHERE class_id = #{classId} AND deleted = 0 ORDER BY id
@@ -180,13 +187,13 @@
             class_id = #{classId},
             <if test="enrollYear != null">enroll_year = NULLIF(#{enrollYear}, ''),</if>
             <if test="status != null">status = #{status},</if>
-            <if test="dormBuilding != null">dorm_building = NULLIF(#{dormBuilding}, ''),</if>
-            <if test="dormRoom != null">dorm_room = NULLIF(#{dormRoom}, ''),</if>
+            <!-- dorm_building/dorm_room 不在此更新（第 80 课）：由公寓模块 syncDormEdit/releaseBed 单点维护，
+                 防止"档案文本改了、apt_bed 没动"的双事实源漂移 -->
         </set>
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 软删除 -->
+    <!-- 逻辑删除 -->
     <update id="softDeleteById">
         UPDATE stu_student SET deleted = 1 WHERE id = #{id}
     </update>

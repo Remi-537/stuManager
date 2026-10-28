@@ -45,7 +45,7 @@ public interface KeyedStudentMapper {
     int updateResolved(@Param("id") Long id, @Param("resolveReason") String resolveReason,
                        @Param("resolveBy") Long resolveBy);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     int updateDeleted(@Param("id") Long id);
 
     /** 回收站分页：只查已软删（deleted=1）记录 */

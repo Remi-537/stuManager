@@ -29,7 +29,7 @@ public interface EduCollegeService {
     /** 编辑（collegeCode 不可改） */
     void update(Long id, EduCollegeCreate dto);
 
-    /** 软删除（deleted=1） */
+    /** 逻辑删除（deleted=1） */
     void delete(Long id);
 
     /** 彻底删除（仅限已软删学院：先删后清，防误删） */

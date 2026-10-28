@@ -46,5 +46,16 @@ public interface ApartmentService {
      * 楼栋按名称（或编码）匹配，房间按楼栋内房间号匹配；楼层由房间号前缀推断。
      */
     void autoBindDorm(Long studentId, String dormBuilding, String dormRoom);
+    /**
+     * 学生编辑档案时的宿舍同步（第 80 课，单一写入口）。
+     * 编辑口径与导入相反：**文本优先**——按文本绑床/换床/退床，再由床位回写档案冗余文本。
+     * 两个入参都为 null 表示本次未改宿舍（不动床位）；都为空串表示清空（退床并清文本）。
+     */
+    void syncDormEdit(Long studentId, String dormBuilding, String dormRoom);
+    /**
+     * 释放学生的床位并清空档案冗余宿舍文本（学生软删/硬删前调用）。
+     * 软删时外键 ON DELETE SET NULL 帮不上忙（行还在），必须应用层退床。
+     */
+    void releaseBed(Long studentId);
     List<ApartmentBedExport> buildExportRows(Long buildingId);
 }

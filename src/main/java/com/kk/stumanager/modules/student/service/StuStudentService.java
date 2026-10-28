@@ -35,6 +35,9 @@ public interface StuStudentService {
     /** 按身份证号查档案（跨模块业务用：征兵学费资助汇总按身份证号匹配；不存在返回 null） */
     StuStudent findByIdCard(String idCard);
 
+    /** 按姓名查档案列表（跨模块业务用：征兵导入无身份证号时的兜底匹配；可能多条，调用方处理重名） */
+    List<StuStudent> findByName(String name);
+
     /** 按档案 ID 查实体（不限删除状态；第 12 课加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
     StuStudent findByIdAny(Long id);
 
@@ -59,7 +62,7 @@ public interface StuStudentService {
     /** 编辑（studentNo/userId 不可改；class_id 可改=转班） */
     void update(Long id, StuStudentCreate dto);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     void delete(Long id);
 
     /** 彻底删除（物理 DELETE） */

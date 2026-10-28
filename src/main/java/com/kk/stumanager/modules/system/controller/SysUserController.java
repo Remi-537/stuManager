@@ -154,7 +154,7 @@ public class SysUserController {
 
     // 权限：需登录且拥有 system:user:delete 权限。不能删除当前登录用户。
     /**
-     * 软删除用户
+     * 逻辑删除用户
      *
      * 删除后进回收站，数据保留可恢复。
      *
@@ -166,7 +166,7 @@ public class SysUserController {
     @DeleteMapping("/user/{id}")
     public Result<Void> deleteSoft(@PathVariable @Min(1) Long id, HttpServletRequest request) {
         checkNotSelf(id);
-        log.info("用户[{}] 请求[软删除用户 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        log.info("用户[{}] 请求[逻辑删除用户 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         sysUserService.deleteSoft(id);
         return Result.success();
     }
@@ -175,7 +175,7 @@ public class SysUserController {
     /**
      * 彻底删除用户
      *
-     * 物理删除，无需先软删除。
+     * 物理删除，无需先逻辑删除。
      *
      * @param id 用户 ID（路径参数，必填，必须为正数）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色关联）；用户不存在时 code=404，删除对象为当前登录用户时 code=400
@@ -192,7 +192,7 @@ public class SysUserController {
 
     // 权限：需登录且拥有 system:user:delete 权限。ID 列表包含当前登录用户时整体拒绝。
     /**
-     * 批量软删除
+     * 批量逻辑删除
      *
      * @param ids 用户 ID 列表（JSON 请求体数组，必填且不能为空）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null；数组为空时 code=400，ID 列表包含当前登录用户时 code=400
@@ -202,7 +202,7 @@ public class SysUserController {
     @DeleteMapping("/user/batch")
     public Result<Void> deleteSoftBatch(@RequestBody List<Long> ids, HttpServletRequest request) {
         checkNotSelfAny(ids);
-        log.info("用户[{}] 请求[批量软删除 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), ids, IPUtils.getClientIp(request));
+        log.info("用户[{}] 请求[批量逻辑删除 {}], IP地址为 {}", StpUtil.getLoginIdAsString(), ids, IPUtils.getClientIp(request));
         sysUserService.deleteSoft(ids);
         return Result.success();
     }
@@ -211,7 +211,7 @@ public class SysUserController {
     /**
      * 批量彻底删除用户
      *
-     * 物理删除，无需先软删除。
+     * 物理删除，无需先逻辑删除。
      *
      * @param ids 用户 ID 列表（JSON 请求体数组，必填且不能为空）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色关联）；数组为空时 code=400，ID 列表包含当前登录用户时 code=400

@@ -23,7 +23,7 @@ public interface EduMajorService {
     /** 编辑（majorCode 不可改；collegeId 可改） */
     void update(Long id, EduMajorCreate dto);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     void delete(Long id);
 
     /** 彻底删除（仅限已软删） */

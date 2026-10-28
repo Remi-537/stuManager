@@ -69,7 +69,7 @@ public interface EduClassMapper {
     /** 显式解除班级与辅导员的关联。 */
     int clearCounselorById(Long id);
 
-    /** 软删除 */
+    /** 逻辑删除 */
     int softDeleteById(Long id);
 
     /** 彻底删除（物理 DELETE） */

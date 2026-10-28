@@ -96,7 +96,7 @@ export function updateCollege(id: number, dto: EduCollegeSave): Promise<null> {
   return http.put<null>(`/edu/college/${id}`, { data: dto })
 }
 
-/** 软删除学院：DELETE /edu/college/{id}（需 system:college:delete）。学院下存在专业时 400。 */
+/** 逻辑删除学院：DELETE /edu/college/{id}（需 system:college:delete）。学院下存在专业时 400。 */
 export function removeCollege(id: number): Promise<null> {
   return http.del<null>(`/edu/college/${id}`)
 }
@@ -166,7 +166,7 @@ export function updateMajor(id: number, dto: EduMajorSave): Promise<null> {
   return http.put<null>(`/edu/major/${id}`, { data: dto })
 }
 
-/** 软删除专业：DELETE /edu/major/{id}。专业下存在班级时 400。 */
+/** 逻辑删除专业：DELETE /edu/major/{id}。专业下存在班级时 400。 */
 export function removeMajor(id: number): Promise<null> {
   return http.del<null>(`/edu/major/${id}`)
 }
@@ -258,7 +258,7 @@ export function unbindClassCounselor(id: number): Promise<null> {
   return http.put<null>(`/edu/class/${id}/counselor/unbind`)
 }
 
-/** 软删除班级：DELETE /edu/class/{id}。班级下存在未删除学生时 400（msg 含学生名单）。 */
+/** 逻辑删除班级：DELETE /edu/class/{id}。班级下存在未删除学生时 400（msg 含学生名单）。 */
 export function removeClass(id: number): Promise<null> {
   return http.del<null>(`/edu/class/${id}`)
 }

@@ -1,4 +1,4 @@
--- 第 61 课：学院 / 专业 / 班级软删除后允许复用编码。
+-- 第 61 课：学院 / 专业 / 班级逻辑删除后允许复用编码。
 -- 执行（mysql CLI，DELIMITER 不能交给普通 JDBC 执行）：
 --   mysql --default-character-set=utf8mb4 -u root -p stuwork_manager < src/main/resources/db/lesson61-reuse-soft-deleted-code.sql
 -- 先备份目标数据库；不要使用 --force，任何结构异常或活跃重复都应中止。

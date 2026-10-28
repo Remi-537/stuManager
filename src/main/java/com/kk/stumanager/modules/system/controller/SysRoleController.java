@@ -114,7 +114,7 @@ public class SysRoleController {
     /**
      * 删除角色
      *
-     * 软删除，角色数据保留可恢复。
+     * 逻辑删除，角色数据保留可恢复。
      *
      * @param id 角色 ID（路径参数，必填）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（关联的用户-角色数据保留，可恢复）；角色不存在或已软删时 code=404
@@ -132,7 +132,7 @@ public class SysRoleController {
     /**
      * 彻底删除角色
      *
-     * 物理删除，无需先软删除。
+     * 物理删除，无需先逻辑删除。
      *
      * @param id 角色 ID（路径参数，必填，无论是否已软删都可彻底删除）
      * @return 统一返回体；成功时 code=200 且 data 恒为 null（同时清理用户-角色、角色-菜单关联）；角色不存在时 code=404

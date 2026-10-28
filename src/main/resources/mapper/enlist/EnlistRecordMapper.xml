@@ -43,6 +43,8 @@
         cl.class_name, co.college_name, m.major_name,
         e.apply_year, e.branch, e.source, e.batch, e.native_place,
         e.contact_phone, e.mother_phone, e.father_phone, e.home_address,
+        e.father_name, e.father_id_card, e.mother_name, e.mother_id_card,
+        e.preferential_title, e.preferential_name,
         e.enroll_date, e.expected_graduate_date, e.education_level, e.suspended,
         e.enlist_place, e.notice_no, e.material_status, e.schooling_years,
         e.remark, e.status,
@@ -50,9 +52,12 @@
         au.real_name AS audit_by_name, e.audit_time, e.audit_opinion,
         e.reject_reason, e.enlist_time, e.retire_time, e.resume_time, e.graduate_time,
         e.resume_years, e.resume_education_level,
+        e.study_duration, e.retire_identity, e.entrance_exam, e.retire_cert_no,
         e.retire_tuition_due, e.tuition_aid_amount, e.tuition_reduce_detail,
         e.tuition_reduce_form_sent, e.grant_paid, e.grant_amount,
+        e.grant_level, e.grant_year, e.grant_term,
         e.tuition_compensated, e.compensation_amount,
+        e.compensation_detail, e.relationship, e.card_holder_phone, e.contact_person_phone,
         e.card_holder, e.bank_card_no, e.bank_branch,
         e.create_time, e.update_time
     </sql>
@@ -75,24 +80,36 @@
                 COALESCE(#{source}, 1), #{contactPhone}, #{remark}, 0, 0, #{createTime})
     </insert>
 
-    <!-- 导入落库：花名册/资助字段全量写入，状态固定 3 已入伍 -->
+    <!-- 导入落库：花名册/资助/家长字段全量写入，状态固定 3 已入伍 -->
     <insert id="insertImported" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO enlist_record (student_id, class_id, college_id, apply_year, branch, source,
                                    batch, native_place, contact_phone, mother_phone, father_phone,
+                                   father_name, father_id_card, mother_name, mother_id_card,
+                                   preferential_title, preferential_name,
                                    home_address, enroll_date, expected_graduate_date, education_level,
                                    suspended, enlist_place, notice_no, material_status, schooling_years,
                                    remark, status, enlist_time, retire_time, resume_time, graduate_time,
-                                   resume_years, resume_education_level, retire_tuition_due,
-                                   tuition_aid_amount, tuition_reduce_detail, card_holder, bank_card_no,
-                                   bank_branch, deleted, create_time)
+                                   resume_years, resume_education_level,
+                                   study_duration, retire_identity, entrance_exam, retire_cert_no,
+                                   retire_tuition_due, tuition_aid_amount, tuition_reduce_detail,
+                                   grant_level, grant_year, grant_term,
+                                   tuition_compensated, compensation_amount, compensation_detail,
+                                   relationship, card_holder_phone, contact_person_phone,
+                                   card_holder, bank_card_no, bank_branch, deleted, create_time)
         VALUES (#{studentId}, #{classId}, #{collegeId}, #{applyYear}, #{branch},
                 COALESCE(#{source}, 1), #{batch}, #{nativePlace}, #{contactPhone}, #{motherPhone},
-                #{fatherPhone}, #{homeAddress}, #{enrollDate}, #{expectedGraduateDate},
+                #{fatherPhone}, #{fatherName}, #{fatherIdCard}, #{motherName}, #{motherIdCard},
+                #{preferentialTitle}, #{preferentialName},
+                #{homeAddress}, #{enrollDate}, #{expectedGraduateDate},
                 #{educationLevel}, #{suspended}, #{enlistPlace}, #{noticeNo}, #{materialStatus},
                 #{schoolingYears}, #{remark}, 3, #{enlistTime}, #{retireTime}, #{resumeTime},
-                #{graduateTime}, #{resumeYears}, #{resumeEducationLevel}, #{retireTuitionDue},
-                #{tuitionAidAmount}, #{tuitionReduceDetail}, #{cardHolder}, #{bankCardNo},
-                #{bankBranch}, 0, #{createTime})
+                #{graduateTime}, #{resumeYears}, #{resumeEducationLevel},
+                #{studyDuration}, #{retireIdentity}, #{entranceExam}, #{retireCertNo},
+                #{retireTuitionDue}, #{tuitionAidAmount}, #{tuitionReduceDetail},
+                #{grantLevel}, #{grantYear}, #{grantTerm},
+                #{tuitionCompensated}, #{compensationAmount}, #{compensationDetail},
+                #{relationship}, #{cardHolderPhone}, #{contactPersonPhone},
+                #{cardHolder}, #{bankCardNo}, #{bankBranch}, 0, #{createTime})
     </insert>
 
     <select id="findById" resultType="EnlistRecord">
@@ -158,8 +175,16 @@
             tuition_reduce_detail = #{tuitionReduceDetail},
             tuition_reduce_form_sent = #{tuitionReduceFormSent},
             grant_paid = #{grantPaid}, grant_amount = #{grantAmount},
+            grant_level = #{grantLevel}, grant_year = #{grantYear}, grant_term = #{grantTerm},
+            study_duration = #{studyDuration}, retire_identity = #{retireIdentity},
+            entrance_exam = #{entranceExam}, retire_cert_no = #{retireCertNo},
             tuition_compensated = #{tuitionCompensated}, compensation_amount = #{compensationAmount},
+            compensation_detail = #{compensationDetail}, relationship = #{relationship},
+            card_holder_phone = #{cardHolderPhone}, contact_person_phone = #{contactPersonPhone},
             card_holder = #{cardHolder}, bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch},
+            father_name = #{fatherName}, father_id_card = #{fatherIdCard},
+            mother_name = #{motherName}, mother_id_card = #{motherIdCard},
+            preferential_title = #{preferentialTitle}, preferential_name = #{preferentialName},
             update_time = NOW()
         WHERE id = #{id} AND deleted = 0
     </update>
@@ -189,6 +214,47 @@
             retire_tuition_due = #{retireTuitionDue}, tuition_aid_amount = #{tuitionAidAmount},
             tuition_reduce_detail = #{tuitionReduceDetail}, card_holder = #{cardHolder},
             bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 第 81 课 学费补偿导入：只覆盖补偿/持卡字段，保留复学减免与花名册字段 -->
+    <update id="updateCompensationImport">
+        UPDATE enlist_record SET
+            class_id = #{classId}, college_id = #{collegeId}, source = #{source},
+            schooling_years = #{schoolingYears}, enroll_date = #{enrollDate},
+            status = 3, enlist_time = COALESCE(#{enlistTime}, enlist_time),
+            graduate_time = #{graduateTime},
+            retire_tuition_due = #{retireTuitionDue},
+            tuition_compensated = 1, compensation_amount = #{compensationAmount},
+            compensation_detail = #{compensationDetail}, relationship = #{relationship},
+            card_holder_phone = #{cardHolderPhone}, contact_person_phone = #{contactPersonPhone},
+            card_holder = #{cardHolder}, bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch},
+            remark = #{remark}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 第 81 课 助学金导入：只覆盖助学金/退役身份字段，保留补偿与花名册字段 -->
+    <update id="updateGrantImport">
+        UPDATE enlist_record SET
+            class_id = #{classId}, college_id = #{collegeId}, source = #{source},
+            status = 3, enlist_time = COALESCE(#{enlistTime}, enlist_time),
+            enroll_date = #{enrollDate}, retire_time = #{retireTime}, resume_time = #{resumeTime},
+            study_duration = #{studyDuration}, retire_identity = #{retireIdentity},
+            entrance_exam = #{entranceExam}, retire_cert_no = #{retireCertNo},
+            contact_phone = #{contactPhone},
+            grant_paid = 1, grant_amount = #{grantAmount},
+            grant_level = #{grantLevel}, grant_year = #{grantYear}, grant_term = #{grantTerm},
+            bank_card_no = #{bankCardNo}, bank_branch = #{bankBranch}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 第 81 课 信息采集表导入：只覆盖家长/优待金字段，不动其他字段 -->
+    <update id="updateFamilyImport">
+        UPDATE enlist_record SET
+            father_name = #{fatherName}, father_id_card = #{fatherIdCard}, father_phone = #{fatherPhone},
+            mother_name = #{motherName}, mother_id_card = #{motherIdCard}, mother_phone = #{motherPhone},
+            preferential_title = #{preferentialTitle}, preferential_name = #{preferentialName},
+            update_time = NOW()
         WHERE id = #{id} AND deleted = 0
     </update>
 

@@ -29,7 +29,7 @@ public interface SysRoleMapper {
 
     int update(SysRole role);
 
-    /** 软删除（deleted=1） */
+    /** 逻辑删除（deleted=1） */
     int softDeleteById(Long id);
 
     /** 物理删除（彻底删除用） */

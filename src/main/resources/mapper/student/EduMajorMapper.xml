@@ -100,7 +100,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 软删除 -->
+    <!-- 逻辑删除 -->
     <update id="softDeleteById">
         UPDATE edu_major SET deleted = 1 WHERE id = #{id}
     </update>

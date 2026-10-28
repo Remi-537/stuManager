@@ -167,7 +167,7 @@ public class EduClassController {
 
     // 权限：需登录且拥有 system:class:delete 权限。班级下存在未删除的学生时 code=400（返回学生名单）。
     /**
-     * 软删除班级
+     * 逻辑删除班级
      *
      * 逻辑删除：仅标记删除状态，记录仍保留。
      *
