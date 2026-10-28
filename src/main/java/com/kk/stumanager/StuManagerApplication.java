@@ -13,7 +13,7 @@ public class StuManagerApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(StuManagerApplication.class, args);
-        log.info("启动成功，Sa-Token 配置如下：{}", SaManager.getConfig());
+        // log.info("启动成功，Sa-Token 配置如下：{}", SaManager.getConfig());
     }
 
 }

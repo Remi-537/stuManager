@@ -91,6 +91,7 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'my-activity' ||
       item.key === 'org' ||
       item.key === 'my-org' ||
+      item.key === 'media' ||
       item.key === 'sys-org-import'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
@@ -240,6 +241,19 @@ export const routes: RouteRecordRaw[] = [
             { label: '征兵管理', to: '/enlist-admin' },
             { label: '政审统计' },
           ],
+        },
+      },
+      {
+        // 媒体宣传：作品台账 + 平台字典 + 统计分析三页签；教师本院范围，学生无入口
+        path: 'media',
+        name: 'media',
+        component: () => import('@/views/media/MediaManageView.vue'),
+        meta: {
+          title: '媒体宣传',
+          perm: 'media:article:list',
+          module: 'M13',
+          navKey: 'media',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '媒体宣传' }],
         },
       },
       {
