@@ -760,13 +760,19 @@ CREATE TABLE IF NOT EXISTS `employment_info` (
   `student_id` bigint NOT NULL COMMENT '学生档案ID（→stu_student.id）',
   `class_id` bigint DEFAULT NULL COMMENT '班级ID（冗余）',
   `college_id` bigint DEFAULT NULL COMMENT '学院ID（冗余）',
-  `graduate_year` varchar(4) NOT NULL COMMENT '毕业年份（yyyy，一人一年一条）',
-  `destination_type` tinyint NOT NULL COMMENT '去向类型：1就业 2升学 3考公 4创业 5待就业 6其他',
+  `graduate_year` varchar(4) NOT NULL COMMENT '毕业年份（yyyy）',
+  `agreement_type` tinyint NOT NULL COMMENT '去向类型：1升学 2入伍 3已就业 4考公 5未就业',
   `company_name` varchar(200) DEFAULT NULL COMMENT '单位名称',
   `position` varchar(100) DEFAULT NULL COMMENT '职位',
   `school_name` varchar(200) DEFAULT NULL COMMENT '录取院校',
   `major` varchar(100) DEFAULT NULL COMMENT '录取专业',
   `salary` decimal(10,2) DEFAULT NULL COMMENT '薪资（元/月）',
+  `stage` tinyint DEFAULT NULL COMMENT '协议阶段：1已申请纸质协议 2网签完成；NULL=不适用',
+  `employer_nature` tinyint DEFAULT NULL COMMENT '单位性质：1个体工商户 2企业 3机关事业单位 4其他',
+  `apply_date` date DEFAULT NULL COMMENT '纸质协议申请日期',
+  `stamp_date` date DEFAULT NULL COMMENT '盖章上传日期（有值即网签完成）',
+  `teacher_name` varchar(50) DEFAULT NULL COMMENT '校内指导老师',
+  `invalid` tinyint NOT NULL DEFAULT '0' COMMENT '作废：0正常 1已作废',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态机：0待确认 1已确认 2已驳回',
   `confirm_by` bigint DEFAULT NULL COMMENT '确认人用户ID',
   `confirm_time` datetime DEFAULT NULL COMMENT '确认时间',
@@ -780,6 +786,7 @@ CREATE TABLE IF NOT EXISTS `employment_info` (
   CONSTRAINT `fk_employment_info_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_student_year` (`student_id`,`graduate_year`),
+  KEY `idx_year_student` (`graduate_year`,`student_id`),
   KEY `idx_status` (`status`),
   KEY `idx_college` (`college_id`),
   KEY `idx_class` (`class_id`)
@@ -1620,6 +1627,9 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (109,0,'就业升学填报','C','/employment','employment:fill',15,0,'2026-09-11 15:41:39');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (110,0,'就业升学管理','C','/employment-admin','employment:list',16,0,'2026-09-11 15:41:39');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (111,110,'确认','F',NULL,'employment:confirm',1,0,'2026-09-11 15:41:39');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (194,110,'信息维护','F',NULL,'employment:edit',2,0,'2026-10-29 09:00:00');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (195,110,'就业导入','F',NULL,'employment:import',3,0,'2026-10-29 09:00:00');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (196,110,'就业导出','F',NULL,'employment:export',4,0,'2026-10-29 09:00:00');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (112,104,'平台查看','F',NULL,'media:platform:list',4,0,'2026-09-14 18:06:49');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (113,0,'公告通知','C','/notice','notice:list',17,0,'2026-09-11 21:41:30');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (114,113,'公告管理','F',NULL,'notice:manage',1,0,'2026-09-11 21:41:30');
@@ -1754,6 +1764,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1023,1,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (908,1,109);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (912,1,110);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (914,1,111);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1600,1,194);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1601,1,195);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1602,1,196);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1027,1,112);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (991,1,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (992,1,114);
@@ -1834,6 +1847,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1014,2,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1018,2,107);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1021,2,108);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (911,2,110);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1606,2,196);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1024,2,112);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1046,2,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1048,2,114);
@@ -1898,6 +1912,9 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1012,3,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1016,3,106);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (910,3,110);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (913,3,111);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1603,3,194);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1604,3,195);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1605,3,196);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1026,3,112);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1045,3,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1326,3,121);
@@ -2037,6 +2054,7 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1015,11
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1019,11,107);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1022,11,108);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (909,11,110);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1607,11,196);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1025,11,112);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1042,11,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1047,11,114);

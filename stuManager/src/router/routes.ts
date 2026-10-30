@@ -92,6 +92,8 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'org' ||
       item.key === 'my-org' ||
       item.key === 'media' ||
+      item.key === 'my-employment' ||
+      item.key === 'employment-admin' ||
       item.key === 'sys-org-import'
     ) continue
     for (const ctx of [teacherCtx, studentCtx]) {
@@ -241,6 +243,32 @@ export const routes: RouteRecordRaw[] = [
             { label: '征兵管理', to: '/enlist-admin' },
             { label: '政审统计' },
           ],
+        },
+      },
+      {
+        // 学生端：填报本人的毕业去向与就业协议（一人一年可多条）
+        path: 'employment',
+        name: 'my-employment',
+        component: () => import('@/views/employment/MyEmploymentView.vue'),
+        meta: {
+          title: '就业升学填报',
+          perm: 'employment:fill',
+          module: 'M12',
+          navKey: 'my-employment',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '就业升学填报' }],
+        },
+      },
+      {
+        // 教师端：班级总览 / 协议明细 / 去向统计 + 导入导出
+        path: 'employment-admin',
+        name: 'employment-admin',
+        component: () => import('@/views/employment/EmploymentAdminView.vue'),
+        meta: {
+          title: '就业升学管理',
+          perm: 'employment:list',
+          module: 'M12',
+          navKey: 'employment-admin',
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '就业升学管理' }],
         },
       },
       {

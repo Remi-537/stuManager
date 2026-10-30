@@ -5,7 +5,10 @@
     <sql id="scope">
         AND e.deleted = 0
         <if test="graduateYear != null and graduateYear != ''"> AND e.graduate_year = #{graduateYear}</if>
-        <if test="destinationType != null"> AND e.destination_type = #{destinationType}</if>
+        <if test="agreementType != null"> AND e.agreement_type = #{agreementType}</if>
+        <if test="stage != null"> AND e.stage = #{stage}</if>
+        <if test="employerNature != null"> AND e.employer_nature = #{employerNature}</if>
+        <if test="invalid != null"> AND e.invalid = #{invalid}</if>
         <if test="status != null"> AND e.status = #{status}</if>
         <if test="keyword != null and keyword != ''">
             AND (s.name LIKE CONCAT('%', #{keyword}, '%')
@@ -21,39 +24,53 @@
         </if>
     </sql>
 
+    <sql id="recordColumns">
+        e.id, e.student_id, s.name AS student_name, su.user_no AS student_no,
+        cl.class_name, co.college_name,
+        e.graduate_year, e.agreement_type, e.stage, e.employer_nature,
+        e.company_name, e.position, e.school_name, e.major, e.salary,
+        e.apply_date, e.stamp_date, e.teacher_name, e.invalid,
+        e.status, cu.real_name AS confirm_by_name, e.confirm_time,
+        e.reject_reason, e.remark, e.create_time
+    </sql>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO employment_info (student_id, class_id, college_id, graduate_year, destination_type,
-                                     company_name, position, school_name, major, salary, status, remark,
-                                     deleted, create_time)
-        VALUES (#{studentId}, #{classId}, #{collegeId}, #{graduateYear}, #{destinationType},
-                #{companyName}, #{position}, #{schoolName}, #{major}, #{salary}, 0, #{remark},
-                0, #{createTime})
+        INSERT INTO employment_info (student_id, class_id, college_id, graduate_year, agreement_type,
+                                     company_name, position, school_name, major, salary,
+                                     stage, employer_nature, apply_date, stamp_date, teacher_name, invalid,
+                                     status, confirm_by, confirm_time, remark, deleted, create_time)
+        VALUES (#{studentId}, #{classId}, #{collegeId}, #{graduateYear}, #{agreementType},
+                #{companyName}, #{position}, #{schoolName}, #{major}, #{salary},
+                #{stage}, #{employerNature}, #{applyDate}, #{stampDate}, #{teacherName}, 0,
+                #{status}, #{confirmBy}, #{confirmTime}, #{remark}, 0, #{createTime})
     </insert>
 
     <select id="findById" resultType="EmploymentInfo">
-        SELECT id, student_id, class_id, college_id, graduate_year, destination_type, company_name,
-               position, school_name, major, salary, status, confirm_by, confirm_time, reject_reason,
+        SELECT id, student_id, class_id, college_id, graduate_year, agreement_type, company_name,
+               position, school_name, major, salary, stage, employer_nature, apply_date, stamp_date,
+               teacher_name, invalid, status, confirm_by, confirm_time, reject_reason,
                remark, deleted, create_time, update_time
         FROM employment_info
         WHERE id = #{id} AND deleted = 0
     </select>
 
-    <select id="findActiveByStudentAndYear" resultType="EmploymentInfo">
-        SELECT id, student_id, class_id, college_id, graduate_year, destination_type, company_name,
-               position, school_name, major, salary, status, confirm_by, confirm_time, reject_reason,
+    <select id="findDuplicate" resultType="EmploymentInfo">
+        SELECT id, student_id, class_id, college_id, graduate_year, agreement_type, company_name,
+               position, school_name, major, salary, stage, employer_nature, apply_date, stamp_date,
+               teacher_name, invalid, status, confirm_by, confirm_time, reject_reason,
                remark, deleted, create_time, update_time
         FROM employment_info
-        WHERE student_id = #{studentId} AND graduate_year = #{graduateYear}
-          AND status != 2 AND deleted = 0
+        WHERE student_id = #{studentId}
+          AND graduate_year = #{graduateYear}
+          AND agreement_type = #{agreementType}
+          AND company_name &lt;=&gt; #{companyName}
+          AND apply_date &lt;=&gt; #{applyDate}
+          AND invalid = 0 AND deleted = 0
         LIMIT 1
     </select>
 
     <select id="findByQuery" resultType="com.kk.stumanager.modules.employment.vo.EmploymentRecordVO">
-        SELECT e.id, e.student_id, s.name AS student_name, su.user_no AS student_no,
-               cl.class_name, co.college_name,
-               e.graduate_year, e.destination_type, e.company_name, e.position, e.school_name,
-               e.major, e.salary, e.status, cu.real_name AS confirm_by_name, e.confirm_time,
-               e.reject_reason, e.remark, e.create_time
+        SELECT <include refid="recordColumns"/>
         FROM employment_info e
         LEFT JOIN stu_student s ON s.id = e.student_id
         LEFT JOIN sys_user su ON su.id = s.user_id
@@ -77,29 +94,116 @@
         </where>
     </select>
 
+    <select id="findForExport" resultType="com.kk.stumanager.modules.employment.vo.EmploymentRecordVO">
+        SELECT <include refid="recordColumns"/>
+        FROM employment_info e
+        LEFT JOIN stu_student s ON s.id = e.student_id
+        LEFT JOIN sys_user su ON su.id = s.user_id
+        LEFT JOIN edu_class cl ON cl.id = e.class_id
+        LEFT JOIN edu_college co ON co.id = e.college_id
+        LEFT JOIN sys_user cu ON cu.id = e.confirm_by
+        <where>
+            <include refid="scope"/>
+        </where>
+        ORDER BY cl.class_name, su.user_no, e.id
+    </select>
+
+    <update id="updateRecord">
+        UPDATE employment_info
+        <set>
+            graduate_year = #{graduateYear},
+            agreement_type = #{agreementType},
+            stage = #{stage},
+            company_name = #{companyName},
+            position = #{position},
+            school_name = #{schoolName},
+            major = #{major},
+            salary = #{salary},
+            employer_nature = #{employerNature},
+            apply_date = #{applyDate},
+            stamp_date = #{stampDate},
+            teacher_name = #{teacherName},
+            remark = #{remark},
+            update_time = NOW(),
+            <if test="status != null">
+                status = #{status},
+                confirm_by = #{confirmBy},
+                confirm_time = #{confirmTime},
+                reject_reason = NULL,
+            </if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateInvalid">
+        UPDATE employment_info SET invalid = #{invalid}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
     <update id="updateConfirmed">
-        UPDATE employment_info SET status = 1, confirm_by = #{confirmBy}, confirm_time = NOW()
+        UPDATE employment_info SET status = 1, confirm_by = #{confirmBy}, confirm_time = NOW(), update_time = NOW()
         WHERE id = #{id} AND status = 0 AND deleted = 0
     </update>
 
     <update id="updateRejected">
         UPDATE employment_info SET status = 2, confirm_by = #{confirmBy}, confirm_time = NOW(),
-                                    reject_reason = #{rejectReason}
+                                    reject_reason = #{rejectReason}, update_time = NOW()
         WHERE id = #{id} AND status = 0 AND deleted = 0
     </update>
 
-    <select id="statsByDestinationType" resultType="com.kk.stumanager.modules.employment.vo.EmploymentStatsVO">
-        SELECT e.destination_type, COUNT(*) AS count
-        FROM employment_info e
-        WHERE e.deleted = 0 AND e.status = 1
-        <if test="graduateYear != null and graduateYear != ''"> AND e.graduate_year = #{graduateYear}</if>
-        <if test="collegeId != null"> AND e.college_id = #{collegeId}</if>
+    <select id="statsByAgreementType" resultType="com.kk.stumanager.modules.employment.vo.EmploymentStatsVO">
+        SELECT t.agreement_type, COUNT(*) AS count
+        FROM (
+            SELECT e.agreement_type,
+                   ROW_NUMBER() OVER (PARTITION BY e.student_id
+                                      ORDER BY COALESCE(e.apply_date, DATE(e.create_time)) DESC, e.id DESC) AS rn
+            FROM employment_info e
+            WHERE e.deleted = 0 AND e.invalid = 0 AND e.status = 1
+            <if test="graduateYear != null and graduateYear != ''"> AND e.graduate_year = #{graduateYear}</if>
+            <if test="collegeId != null"> AND e.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND e.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        ) t
+        WHERE t.rn = 1
+        GROUP BY t.agreement_type
+        ORDER BY t.agreement_type
+    </select>
+
+    <select id="classOverview" resultType="com.kk.stumanager.modules.employment.vo.EmploymentClassOverviewVO">
+        SELECT c.id AS class_id,
+               c.class_name,
+               u.real_name AS counselor_name,
+               COUNT(DISTINCT s.id) AS student_count,
+               COALESCE(SUM(CASE WHEN le.stage &gt;= 1 THEN 1 ELSE 0 END), 0) AS applied_count,
+               COALESCE(SUM(CASE WHEN le.stage = 2 THEN 1 ELSE 0 END), 0) AS completed_count,
+               COALESCE(SUM(CASE WHEN le.stage = 2 AND le.employer_nature = 1 THEN 1 ELSE 0 END), 0) AS individual_count
+        FROM edu_class c
+        LEFT JOIN sys_user u ON u.id = c.counselor_id
+        LEFT JOIN stu_student s ON s.class_id = c.id AND s.deleted = 0
+        LEFT JOIN (
+            SELECT t.student_id, t.stage, t.employer_nature
+            FROM (
+                SELECT e.student_id, e.stage, e.employer_nature,
+                       ROW_NUMBER() OVER (PARTITION BY e.student_id
+                                          ORDER BY COALESCE(e.apply_date, DATE(e.create_time)) DESC, e.id DESC) AS rn
+                FROM employment_info e
+                WHERE e.deleted = 0 AND e.invalid = 0 AND e.status = 1
+                <if test="graduateYear != null and graduateYear != ''"> AND e.graduate_year = #{graduateYear}</if>
+            ) t
+            WHERE t.rn = 1
+        ) le ON le.student_id = s.id
+        WHERE c.deleted = 0
+        <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+        <if test="filterCollegeId != null"> AND c.college_id = #{filterCollegeId}</if>
+        <if test="filterClassId != null"> AND c.id = #{filterClassId}</if>
         <if test="classIds != null and classIds.size() > 0">
-            AND e.class_id IN
+            AND c.id IN
             <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
         </if>
-        GROUP BY e.destination_type
-        ORDER BY e.destination_type
+        GROUP BY c.id, c.class_name, u.real_name
+        ORDER BY c.sort, c.id
     </select>
 
 </mapper>

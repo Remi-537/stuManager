@@ -14,9 +14,17 @@ public class EmploymentRecordQuery {
     /** 业务字段：graduateYear */
     private String graduateYear;
 
-    /** 去向类型：1就业 2升学 3考公 4创业 5待就业 6其他；null=全部 */
-    /** 业务字段：destinationType */
-    private Integer destinationType;
+    /** 去向类型：1升学 2入伍 3已就业 4考公 5未就业；null=全部 */
+    private Integer agreementType;
+
+    /** 协议阶段：1已申请纸质协议 2网签完成；null=全部 */
+    private Integer stage;
+
+    /** 单位性质：1个体工商户 2企业 3机关事业单位 4其他；null=全部 */
+    private Integer employerNature;
+
+    /** 作废：0正常 1已作废；null=全部 */
+    private Integer invalid;
 
     /** 状态：0待确认 1已确认 2已驳回；null=全部 */
     /** 状态编码，按当前业务字典取值 */
