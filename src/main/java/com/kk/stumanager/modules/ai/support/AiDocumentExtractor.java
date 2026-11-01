@@ -5,6 +5,8 @@ import com.kk.stumanager.common.exception.BusinessException;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.poi.hwpf.HWPFDocument;
+import org.apache.poi.hwpf.extractor.WordExtractor;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayInputStream;
@@ -24,9 +26,8 @@ import java.util.zip.ZipInputStream;
  *  - 纯文本：txt / md / markdown / csv / json / log
  *  - 表格：xlsx / xls（EasyExcel 逐行读，拼成 "单元格 | 单元格" 的文本）
  *  - Word：docx（docx 本质是 zip，直接读 word/document.xml，避免额外引 POI）
+ *          doc（Word 97-2003 二进制，用 POI HWPF 抽取）
  *  - PDF：pdf（PDFBox 抽取文字层；扫描件无文字层会解析为空并给出明确提示）
- *
- * .doc（旧二进制 Word）不支持：提示用户另存为 .docx。
  */
 @Component
 public class AiDocumentExtractor {
@@ -37,8 +38,11 @@ public class AiDocumentExtractor {
     /** Excel 扩展名 */
     public static final Set<String> EXCEL_EXT = Set.of("xlsx", "xls");
 
-    /** Word 扩展名 */
+    /** Word 扩展名（docx 走 zip 解析，doc 走 POI HWPF） */
     public static final Set<String> WORD_EXT = Set.of("docx");
+
+    /** 旧版二进制 Word */
+    public static final Set<String> WORD_BINARY_EXT = Set.of("doc");
 
     /** PDF 扩展名 */
     public static final Set<String> PDF_EXT = Set.of("pdf");
@@ -59,11 +63,11 @@ public class AiDocumentExtractor {
         if (WORD_EXT.contains(type)) {
             return docxText(bytes);
         }
+        if (WORD_BINARY_EXT.contains(type)) {
+            return docText(bytes);
+        }
         if (PDF_EXT.contains(type)) {
             return pdfText(bytes);
-        }
-        if ("doc".equals(type)) {
-            throw new BusinessException("暂不支持 .doc，请用 Word 另存为 .docx 后上传");
         }
         throw new BusinessException("不支持的文件类型：" + ext);
     }
@@ -146,6 +150,25 @@ public class AiDocumentExtractor {
             throw new BusinessException("Word 中没有可解析的文字内容（可能只含图片或文本框）");
         }
         return content;
+    }
+
+    /**
+     * doc（Word 97-2003 二进制）：POI HWPF 抽取正文。
+     * 注意：加密文档会抛异常，这里统一转成可读提示。
+     */
+    private String docText(byte[] bytes) {
+        try (HWPFDocument document = new HWPFDocument(new ByteArrayInputStream(bytes))) {
+            String text = new WordExtractor(document).getText();
+            String content = normalize(text);
+            if (content.isBlank()) {
+                throw new BusinessException("Word 中没有可解析的文字内容（可能只含图片或文本框）");
+            }
+            return content;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException("Word(.doc) 解析失败，请确认文件未加密或另存为 .docx 后上传");
+        }
     }
 
     /** PDF：只抽文字层；扫描件没有文字层，解析为空并提示 */

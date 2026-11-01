@@ -51,9 +51,9 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
 
     private static final Logger log = LoggerFactory.getLogger(AiKnowledgeServiceImpl.class);
 
-    /** 允许的扩展名：纯文本 + Excel + Word(docx) + PDF（不做图片理解） */
+    /** 允许的扩展名：纯文本 + Excel + Word(docx/doc) + PDF（不做图片理解） */
     private static final Set<String> ALLOWED_EXT = Set.of(
-            "txt", "md", "markdown", "csv", "json", "log", "xlsx", "xls", "docx", "pdf");
+            "txt", "md", "markdown", "csv", "json", "log", "xlsx", "xls", "docx", "doc", "pdf");
 
     /** 单文件字符上限：防止一次上传把线程池与向量接口打满 */
     private static final int MAX_CHARS = 200_000;
@@ -100,8 +100,8 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         String fileName = sanitizeName(file.getOriginalFilename());
         String ext = extensionOf(fileName);
         if (!ALLOWED_EXT.contains(ext)) {
-            throw new BusinessException("支持 txt / md / csv / json / log / xlsx / xls / docx / pdf；"
-                    + ".doc 请另存为 .docx，扫描件 PDF 暂不支持（不做图片识别）");
+            throw new BusinessException("支持 txt / md / csv / json / log / xlsx / xls / docx / doc / pdf；"
+                    + "扫描件 PDF 暂不支持（不做图片识别）");
         }
 
         byte[] bytes;

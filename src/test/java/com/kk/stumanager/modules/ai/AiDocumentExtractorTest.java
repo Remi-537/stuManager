@@ -79,11 +79,11 @@ class AiDocumentExtractorTest {
     }
 
     @Test
-    @DisplayName("旧版 .doc 与未知类型给出可读提示")
-    void rejectUnsupported() {
+    @DisplayName(".doc 已支持；损坏或加密的 doc 给出可读提示；未知类型明确拒绝")
+    void docAndUnsupported() {
         assertThatThrownBy(() -> extractor.extract("doc", new byte[] {1}))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("另存为 .docx");
+                .hasMessageContaining("解析失败");
         assertThatThrownBy(() -> extractor.extract("zip", new byte[] {1}))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不支持的文件类型");
