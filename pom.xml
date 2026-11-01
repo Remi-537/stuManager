@@ -72,6 +72,14 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- PDFBox：知识库上传 PDF 时抽取文本（仅文本，不做 OCR/图片理解）。
+             版本固定在 3.0.x：3.x 的入口是 Loader.loadPDF(byte[])，与 2.x 的 PDDocument.load 不同。 -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.5</version>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

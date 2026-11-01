@@ -11,6 +11,7 @@ import com.kk.stumanager.modules.ai.mapper.AiKnowledgeChunkMapper;
 import com.kk.stumanager.modules.ai.mapper.AiKnowledgeDocMapper;
 import com.kk.stumanager.modules.ai.service.AiKnowledgeService;
 import com.kk.stumanager.modules.ai.service.AiProviderService;
+import com.kk.stumanager.modules.ai.support.AiDocumentExtractor;
 import com.kk.stumanager.modules.ai.support.AiTextChunker;
 import com.kk.stumanager.modules.ai.support.AiVectors;
 import com.kk.stumanager.modules.ai.vector.AiVectorStore;
@@ -50,8 +51,9 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
 
     private static final Logger log = LoggerFactory.getLogger(AiKnowledgeServiceImpl.class);
 
-    /** 允许的纯文本扩展名（PDF/Word 需先转文本，避免引入解析依赖与版式噪声） */
-    private static final Set<String> ALLOWED_EXT = Set.of("txt", "md", "markdown", "csv", "json", "log");
+    /** 允许的扩展名：纯文本 + Excel + Word(docx) + PDF（不做图片理解） */
+    private static final Set<String> ALLOWED_EXT = Set.of(
+            "txt", "md", "markdown", "csv", "json", "log", "xlsx", "xls", "docx", "pdf");
 
     /** 单文件字符上限：防止一次上传把线程池与向量接口打满 */
     private static final int MAX_CHARS = 200_000;
@@ -67,6 +69,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     private final AiProviderService providerService;
     private final AiEmbeddingClient embeddingClient;
     private final AiVectorStore vectorStore;
+    private final AiDocumentExtractor documentExtractor;
     private final TaskExecutor executor;
 
     public AiKnowledgeServiceImpl(AiKnowledgeDocMapper docMapper,
@@ -74,12 +77,14 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
                                   AiProviderService providerService,
                                   AiEmbeddingClient embeddingClient,
                                   AiVectorStore vectorStore,
+                                  AiDocumentExtractor documentExtractor,
                                   @Qualifier("aiTaskExecutor") TaskExecutor executor) {
         this.docMapper = docMapper;
         this.chunkMapper = chunkMapper;
         this.providerService = providerService;
         this.embeddingClient = embeddingClient;
         this.vectorStore = vectorStore;
+        this.documentExtractor = documentExtractor;
         this.executor = executor;
     }
 
@@ -95,20 +100,20 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         String fileName = sanitizeName(file.getOriginalFilename());
         String ext = extensionOf(fileName);
         if (!ALLOWED_EXT.contains(ext)) {
-            throw new BusinessException("仅支持纯文本知识库文件（" + String.join(" / ", ALLOWED_EXT) + "），PDF、Word 请先转成文本");
+            throw new BusinessException("支持 txt / md / csv / json / log / xlsx / xls / docx / pdf；"
+                    + ".doc 请另存为 .docx，扫描件 PDF 暂不支持（不做图片识别）");
         }
 
-        String content;
+        byte[] bytes;
         try {
-            content = new String(file.getBytes(), StandardCharsets.UTF_8);
+            bytes = file.getBytes();
         } catch (Exception e) {
             throw new BusinessException("文件读取失败，请重试");
         }
-        if (looksBinary(content)) {
-            throw new BusinessException("文件内容不是可读文本，请确认编码为 UTF-8");
-        }
+        // 按扩展名抽取文本：Excel 逐行、Word 读 document.xml、PDF 抽文字层
+        String content = documentExtractor.extract(ext, bytes);
         if (content.length() > MAX_CHARS) {
-            throw new BusinessException("文档过大（超过 " + MAX_CHARS + " 字），请拆分后分批上传");
+            throw new BusinessException("文档内容过长（超过 " + MAX_CHARS + " 字），请拆分后分批上传");
         }
 
         String hash = sha256(content);
@@ -418,20 +423,6 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
             return null;
         }
         return longest.length() > 20 ? longest.substring(0, 20) : longest;
-    }
-
-    /** 二进制噪声检测：UTF-8 解码后大量替换字符说明不是文本 */
-    private static boolean looksBinary(String content) {
-        if (content.isEmpty()) {
-            return true;
-        }
-        int replacement = 0;
-        for (int i = 0; i < content.length(); i++) {
-            if (content.charAt(i) == '\uFFFD') {
-                replacement++;
-            }
-        }
-        return replacement > content.length() / 10;
     }
 
     private static String extensionOf(String fileName) {

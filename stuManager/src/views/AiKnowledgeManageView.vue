@@ -24,8 +24,8 @@ import {
   type AiKnowledgeDoc,
 } from '@/api/endpoints/ai'
 
-const ALLOWED_EXT = ['txt', 'md', 'markdown', 'csv', 'json', 'log']
-const MAX_SIZE = 5 * 1024 * 1024
+const ALLOWED_EXT = ['txt', 'md', 'markdown', 'csv', 'json', 'log', 'xlsx', 'xls', 'docx', 'pdf']
+const MAX_SIZE = 10 * 1024 * 1024
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -125,11 +125,11 @@ async function upload(file: File): Promise<void> {
   if (uploading.value) return
   const ext = extOf(file.name)
   if (!ALLOWED_EXT.includes(ext)) {
-    toast.warning('仅支持 txt / md / csv / json / log 文本文件，PDF、Word 请先转成文本')
+    toast.warning('支持 txt / md / csv / json / log / xlsx / xls / docx / pdf；.doc 请另存为 .docx，扫描件 PDF 暂不支持')
     return
   }
   if (file.size > MAX_SIZE) {
-    toast.warning('文件超过 5MB，请拆分后上传')
+    toast.warning('文件超过 10MB，请拆分后上传')
     return
   }
 
@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
         ref="fileInput"
         class="hidden-file"
         type="file"
-        accept=".txt,.md,.markdown,.csv,.json,.log"
+        accept=".txt,.md,.markdown,.csv,.json,.log,.xlsx,.xls,.docx,.pdf"
         @change="onFileChange"
       />
 
