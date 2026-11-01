@@ -1,16 +1,18 @@
 -- =============================================================================
--- 学工管理系统 · 全量初始化脚本（第 2~77 课终态，2026-10-28 重建）
+-- 学工管理系统 · 全量初始化脚本（第 2~83 课终态，2026-11-01 同步）
 -- =============================================================================
 -- 目标数据库：stuwork_manager（MySQL 8.0+ / InnoDB / utf8mb4_general_ci）
--- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 权限/流程基础种子（INSERT IGNORE）
---   基础种子 = 角色、菜单、角色-菜单授权、admin 账号、字典、参数、
+-- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 基础种子（INSERT IGNORE）
+--   基础种子 = 学院/专业/班级最小组织架构、角色、菜单、角色-菜单授权、admin 账号、字典、参数、
 --   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
--- 不含：学生/班级/活动/报名/资助/违纪/评奖等业务数据（由系统上线后录入）。
+-- 不含：学生档案、活动、报名、资助、违纪、评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 结构基线：71 张表；92 个外键；19 组「活跃行生成列唯一键」
+-- 结构基线：72 张表；92 个外键；20 组「活跃行生成列唯一键」
 --   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
 -- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
---   存量库升级执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐，可重复执行）。
+--   存量库升级依次执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐）、
+--   lesson81-enlist-import-real.sql（征兵扩展列与菜单）、lesson83-employment-agreement.sql（就业协议台账与菜单），
+--   三个脚本均可重复执行。
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS stuwork_manager
@@ -1514,6 +1516,27 @@ CREATE TABLE IF NOT EXISTS `sys_user_role` (
 -- =============================================================================
 -- 基础种子
 -- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 组织架构最小种子（第 9/10/11 课）：空库初始化后即可直接建账号、分班级、录学生。
+-- 显式主键固定，保证 edu_major.college_id / edu_class.major_id 的引用长期稳定。
+-- 顺序必须为 学院 → 专业 → 班级，避免引用未建的上级。
+-- -----------------------------------------------------------------------------
+INSERT  IGNORE INTO `edu_college` (`id`, `college_code`, `college_name`, `sort`, `status`, `deleted`) VALUES (1,'CS','计算机学院',1,0,0);
+INSERT  IGNORE INTO `edu_college` (`id`, `college_code`, `college_name`, `sort`, `status`, `deleted`) VALUES (2,'FL','外国语学院',2,0,0);
+INSERT  IGNORE INTO `edu_college` (`id`, `college_code`, `college_name`, `sort`, `status`, `deleted`) VALUES (3,'BS','商学院',3,0,0);
+
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (1,'SE','软件工程',1,1,0,0);
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (2,'CS','计算机科学与技术',1,2,0,0);
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (3,'EN','英语',2,1,0,0);
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (4,'JP','日语',2,2,0,0);
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (5,'AC','会计学',3,1,0,0);
+INSERT  IGNORE INTO `edu_major` (`id`, `major_code`, `major_name`, `college_id`, `sort`, `status`, `deleted`) VALUES (6,'MK','市场营销',3,2,0,0);
+
+INSERT  IGNORE INTO `edu_class` (`id`, `class_code`, `college_id`, `major_id`, `grade`, `class_name`, `sort`, `status`, `deleted`) VALUES (1,'SE2401',1,1,'2024','2024级软件工程1班',1,0,0);
+INSERT  IGNORE INTO `edu_class` (`id`, `class_code`, `college_id`, `major_id`, `grade`, `class_name`, `sort`, `status`, `deleted`) VALUES (2,'SE2402',1,1,'2024','2024级软件工程2班',2,0,0);
+INSERT  IGNORE INTO `edu_class` (`id`, `class_code`, `college_id`, `major_id`, `grade`, `class_name`, `sort`, `status`, `deleted`) VALUES (3,'CS2401',1,2,'2024','2024级计算机科学与技术1班',3,0,0);
+INSERT  IGNORE INTO `edu_class` (`id`, `class_code`, `college_id`, `major_id`, `grade`, `class_name`, `sort`, `status`, `deleted`) VALUES (4,'EN2401',2,3,'2024','2024级英语1班',4,0,0);
 
 INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (1,'admin','管理员',1,0,0,NULL,'2026-09-06 20:54:10');
 INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (2,'secretary','学工书记',2,0,0,NULL,'2026-09-06 20:54:10');

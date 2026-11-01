@@ -2,7 +2,7 @@
 # ============================================================
 # 背景：审查发现所有 @SpringBootTest 都直连开发库 stuwork_manager，
 #       测试数据与开发数据互相污染，换机器/CI 上必然整片红。
-# 做法：用 db/init-fullTest.sql（当前全量终态，含第 60/65/66/67 课）建一个同结构的隔离库，
+# 做法：用 db/init-fullTest.sql（当前全量终态，第 2~83 课）建一个同结构的隔离库，
 #       跑测试时切到 test profile：$env:SPRING_PROFILES_ACTIVE='test'; mvn test
 #
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File tools/init-test-db.ps1
@@ -40,7 +40,7 @@ $text = $text -replace '(?m)^USE stuwork_manager;', "USE $dbName;"
 Write-Host "① 删除旧的测试库（如果存在）..." -ForegroundColor Cyan
 & $MySql --default-character-set=utf8mb4 "-u$User" -e "DROP DATABASE IF EXISTS $dbName;" 2>$null
 
-Write-Host "② 用 init-fullTest.sql 建库（第 2~67 课终态：全部表/菜单/基础种子/索引）..." -ForegroundColor Cyan
+Write-Host "② 用 init-fullTest.sql 建库（第 2~83 课终态：全部表/菜单/基础种子/索引）..." -ForegroundColor Cyan
 # 走 CLI 的 stdin 重定向，兼容所有 MySQL 客户端版本
 cmd /c "`"$MySql`" --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 
