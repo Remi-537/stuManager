@@ -54,6 +54,8 @@ export const SYSTEM_GROUP_PERMS = [
   'system:college:list',
   'system:major:list',
   'system:class:list',
+  'ai:model:list',
+  'ai:knowledge:list',
 ] as const
 
 /** 主区条目（顺序沿用旧前端，保证用户肌肉记忆连续）。 */
@@ -356,6 +358,22 @@ const SYSTEM_ITEMS: NavItem[] = [
     icon: 'activity',
     perm: 'activity:pu:role',
     module: 'M2',
+  },
+  {
+    key: 'sys-ai-model',
+    label: () => '模型管理',
+    to: () => '/ai-model',
+    icon: 'aiModel',
+    perm: 'ai:model:list',
+    module: 'M15',
+  },
+  {
+    key: 'sys-ai-knowledge',
+    label: () => '知识库管理',
+    to: () => '/ai-knowledge',
+    icon: 'knowledge',
+    perm: 'ai:knowledge:list',
+    module: 'M15',
   },
   {
     key: 'sys-recycle',

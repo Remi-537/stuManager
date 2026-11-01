@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.ai.tool.AiLeaveQueryMapper">
+
+    <!-- 学生本人档案：只认未删除档案；不是学生则查不到 → 工具返回"无权限" -->
+    <select id="findStudentIdByUserId" resultType="long">
+        SELECT s.id
+        FROM stu_student s
+        WHERE s.user_id = #{userId} AND s.deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- 辅导员带班范围：edu_class.counselor_id 指向当前用户 -->
+    <select id="findCounselorClassIds" resultType="long">
+        SELECT c.id
+        FROM edu_class c
+        WHERE c.counselor_id = #{userId} AND c.deleted = 0
+        ORDER BY c.id
+    </select>
+
+    <!--
+      AI 请假查询：白名单投影 + 数据范围收口。
+      安全设计：
+        1) 只查 姓名/学号/班级/学院/类型/状态/时间/天数，绝不 SELECT phone/id_card/reason；
+        2) 范围用 choose 单分支，空白范围走 otherwise 的 1=0（空范围 ≠ 全范围）。
+    -->
+    <select id="findLeaves" resultType="java.util.Map">
+        SELECT s.name        AS studentName,
+               u.user_no     AS studentNo,
+               c.class_name  AS className,
+               co.college_name AS collegeName,
+               d.dict_label  AS leaveTypeText,
+               l.status      AS status,
+               l.start_time  AS startTime,
+               l.end_time    AS endTime,
+               l.days        AS days
+        FROM leave_apply l
+        JOIN stu_student s ON s.id = l.student_id AND s.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN sys_dict_data d ON d.dict_code = 'leave_type' AND d.dict_value = l.leave_type
+        <where>
+            l.deleted = 0
+            <if test="status != null"> AND l.status = #{status}</if>
+            <if test="studentName != null and studentName != ''">
+                AND s.name LIKE CONCAT('%', #{studentName}, '%')
+            </if>
+            <if test="className != null and className != ''">
+                AND c.class_name LIKE CONCAT('%', #{className}, '%')
+            </if>
+            <choose>
+                <when test="allScope"></when>
+                <when test="studentId != null"> AND s.id = #{studentId}</when>
+                <when test="classIds != null and classIds.size() > 0">
+                    AND s.class_id IN
+                    <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+                </when>
+                <when test="collegeId != null"> AND c.college_id = #{collegeId}</when>
+                <otherwise> AND 1 = 0</otherwise>
+            </choose>
+        </where>
+        ORDER BY l.id DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.ai.mapper.AiProviderMapper">
+
+    <sql id="columns">
+        id, provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model,
+        embedding_base_url, embedding_api_key, embedding_model, embedding_dim,
+        default_thinking, enabled, is_default, sort, remark, deleted, create_time, update_time
+    </sql>
+
+    <select id="findAll" resultType="com.kk.stumanager.modules.ai.entity.AiProvider">
+        SELECT <include refid="columns"/> FROM ai_provider
+        WHERE deleted = 0
+        <if test="kind != null and kind != ''"> AND provider_kind = #{kind}</if>
+        ORDER BY sort ASC, id ASC
+    </select>
+
+    <select id="findById" resultType="com.kk.stumanager.modules.ai.entity.AiProvider">
+        SELECT <include refid="columns"/> FROM ai_provider WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByCode" resultType="com.kk.stumanager.modules.ai.entity.AiProvider">
+        SELECT <include refid="columns"/> FROM ai_provider WHERE provider_code = #{providerCode}
+        ORDER BY deleted ASC, id ASC LIMIT 1
+    </select>
+
+    <!-- 默认配置按用途各自唯一：聊天找不到时不会退到向量配置上 -->
+    <select id="findDefault" resultType="com.kk.stumanager.modules.ai.entity.AiProvider">
+        SELECT <include refid="columns"/> FROM ai_provider
+        WHERE deleted = 0 AND enabled = 1 AND provider_kind = #{kind}
+        ORDER BY is_default DESC, sort ASC, id ASC
+        LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_provider (provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model,
+            embedding_base_url, embedding_api_key, embedding_model, embedding_dim, default_thinking,
+            enabled, is_default, sort, remark, deleted, create_time)
+        VALUES (#{providerCode}, #{providerKind}, #{providerName}, #{apiType}, #{baseUrl}, #{apiKey}, #{chatModel},
+            #{embeddingBaseUrl}, #{embeddingApiKey}, #{embeddingModel}, #{embeddingDim}, #{defaultThinking},
+            #{enabled}, #{isDefault}, #{sort}, #{remark}, 0, #{createTime})
+    </insert>
+
+    <update id="update">
+        UPDATE ai_provider
+        SET provider_code = #{providerCode},
+            provider_kind = #{providerKind},
+            provider_name = #{providerName},
+            api_type = #{apiType},
+            base_url = #{baseUrl},
+            api_key = #{apiKey},
+            chat_model = #{chatModel},
+            embedding_base_url = #{embeddingBaseUrl},
+            embedding_api_key = #{embeddingApiKey},
+            embedding_model = #{embeddingModel},
+            embedding_dim = #{embeddingDim},
+            default_thinking = #{defaultThinking},
+            enabled = #{enabled},
+            is_default = #{isDefault},
+            sort = #{sort},
+            remark = #{remark},
+            update_time = #{updateTime}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE ai_provider SET deleted = 1, is_default = 0, update_time = NOW() WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="clearDefaultExcept">
+        UPDATE ai_provider
+        SET is_default = 0
+        WHERE deleted = 0 AND provider_kind = #{kind} AND id &lt;&gt; #{id} AND is_default = 1
+    </update>
+
+    <!-- 复活软删行：编码不变，清空删除标记并更新配置 -->
+    <update id="revive">
+        UPDATE ai_provider
+        SET deleted = 0,
+            provider_kind = #{providerKind},
+            provider_name = #{providerName},
+            api_type = #{apiType},
+            base_url = #{baseUrl},
+            api_key = #{apiKey},
+            chat_model = #{chatModel},
+            embedding_base_url = #{embeddingBaseUrl},
+            embedding_api_key = #{embeddingApiKey},
+            embedding_model = #{embeddingModel},
+            embedding_dim = #{embeddingDim},
+            default_thinking = #{defaultThinking},
+            enabled = #{enabled},
+            is_default = #{isDefault},
+            sort = #{sort},
+            remark = #{remark},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

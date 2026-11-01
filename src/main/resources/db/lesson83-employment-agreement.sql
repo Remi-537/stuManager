@@ -13,6 +13,8 @@
 --   - 一人一年可多条协议，统计按学生最新一条未作废记录去重
 -- ============================================================
 
+use stuwork_manager_test;
+
 ALTER TABLE employment_info
     CHANGE COLUMN destination_type agreement_type TINYINT NOT NULL
         COMMENT '去向类型：1升学 2入伍 3已就业 4考公 5未就业',

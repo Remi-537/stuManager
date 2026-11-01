@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.ai.mapper.AiKnowledgeChunkMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_knowledge_chunk (doc_id, chunk_index, content, char_count, vector_id,
+            embedding, embedding_status, deleted, create_time)
+        VALUES (#{docId}, #{chunkIndex}, #{content}, #{charCount}, #{vectorId},
+            #{embedding}, #{embeddingStatus}, 0, #{createTime})
+    </insert>
+
+    <select id="findByDocId" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted, create_time
+        FROM ai_knowledge_chunk
+        WHERE doc_id = #{docId} AND deleted = 0
+        ORDER BY chunk_index ASC
+    </select>
+
+    <!-- 本地余弦检索素材：只取有向量的块；不带 content 无法回答，故一并查出 -->
+    <select id="findVectors" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted = 0 AND embedding IS NOT NULL
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findByIds" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted = 0 AND id IN
+        <foreach collection="ids" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+    </select>
+
+    <select id="searchByKeyword" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted = 0 AND content LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="softDeleteByDocId">
+        UPDATE ai_knowledge_chunk SET deleted = 1 WHERE doc_id = #{docId} AND deleted = 0
+    </update>
+
+    <update id="updateEmbedding">
+        UPDATE ai_knowledge_chunk
+        SET embedding = #{embedding},
+            vector_id = #{vectorId},
+            embedding_status = #{embeddingStatus}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

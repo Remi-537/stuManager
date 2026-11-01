@@ -1,5 +1,5 @@
 -- =============================================================================
--- 学工管理系统 · 全量初始化脚本（第 2~83 课终态，2026-11-01 同步）
+-- 学工管理系统 · 全量初始化脚本（第 2~84 课终态，2026-11-01 同步）
 -- =============================================================================
 -- 目标数据库：stuwork_manager（MySQL 8.0+ / InnoDB / utf8mb4_general_ci）
 -- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 基础种子（INSERT IGNORE）
@@ -7,7 +7,7 @@
 --   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
 -- 不含：学生档案、活动、报名、资助、违纪、评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 结构基线：72 张表；92 个外键；20 组「活跃行生成列唯一键」
+-- 结构基线：75 张表；92 个外键；20 组「活跃行生成列唯一键」
 --   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
 -- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
 --   存量库升级依次执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐）、
@@ -2214,6 +2214,94 @@ INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `del
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (4,'抖音、视频号',4,1,0,'2026-09-14 18:06:49','2026-09-14 18:06:49');
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (5,'云尚信息原创推文',5,1,0,'2026-09-14 18:06:49','2026-09-14 18:06:49');
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (19,'验收临时平台1136670708改',98,1,1,'2026-09-14 18:29:37','2026-09-14 18:29:37');
+-- =============================================================================
+-- 第 84 课：AI 智能辅助（模型配置 / 知识库 / 分块向量）
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS `ai_provider` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `provider_code` varchar(50) NOT NULL COMMENT '调用标识（业务唯一，如 deepseek / qwen）',
+  `provider_kind` varchar(20) NOT NULL DEFAULT 'CHAT' COMMENT '用途：CHAT 聊天模型 / EMBEDDING 向量模型',
+  `provider_name` varchar(50) NOT NULL COMMENT '显示名称',
+  `api_type` varchar(20) NOT NULL DEFAULT 'CHAT_COMPLETIONS' COMMENT '协议类型：CHAT_COMPLETIONS/RESPONSES/DASHSCOPE',
+  `base_url` varchar(200) NOT NULL COMMENT '对话接口基址',
+  `api_key` varchar(500) DEFAULT NULL COMMENT '对话 API Key（接口永不回传明文）',
+  `chat_model` varchar(100) DEFAULT NULL COMMENT '对话模型名（如 deepseek-v4-flash）',
+  `embedding_base_url` varchar(200) DEFAULT NULL COMMENT '向量接口基址',
+  `embedding_api_key` varchar(500) DEFAULT NULL COMMENT '向量 API Key',
+  `embedding_model` varchar(100) DEFAULT NULL COMMENT '向量模型名（如 text-embedding-v4）',
+  `embedding_dim` int NOT NULL DEFAULT 1024 COMMENT '向量维度',
+  `default_thinking` varchar(10) NOT NULL DEFAULT 'high' COMMENT '默认思考强度：none/low/high/max',
+  `enabled` tinyint NOT NULL DEFAULT 1 COMMENT '启用：0停用 1启用',
+  `is_default` tinyint NOT NULL DEFAULT 0 COMMENT '默认调用：0否 1是',
+  `sort` int NOT NULL DEFAULT 0 COMMENT '显示排序',
+  `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+  `deleted` tinyint NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1已删除',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  `uk_provider_code_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `provider_code`, NULL)) VIRTUAL COMMENT '活跃调用标识唯一键（软删不占位）',
+  UNIQUE KEY `uk_provider_code_active` (`uk_provider_code_active`),
+  PRIMARY KEY (`id`),
+  KEY `idx_enabled` (`enabled`,`is_default`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='AI 模型调用配置表';
+
+CREATE TABLE IF NOT EXISTS `ai_knowledge_doc` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `doc_name` varchar(200) NOT NULL COMMENT '文档显示名称',
+  `file_name` varchar(200) NOT NULL COMMENT '原始文件名',
+  `file_ext` varchar(20) NOT NULL COMMENT '扩展名（小写，不含点）',
+  `file_size` bigint NOT NULL DEFAULT 0 COMMENT '文件字节数',
+  `content_hash` char(64) DEFAULT NULL COMMENT 'SHA-256（重复上传检测）',
+  `chunk_count` int NOT NULL DEFAULT 0 COMMENT '分块数',
+  `char_count` int NOT NULL DEFAULT 0 COMMENT '正文字符数',
+  `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态：0待处理 1解析中 2已入库 3失败',
+  `error_msg` varchar(500) DEFAULT NULL COMMENT '失败原因（status=3）',
+  `uploader_id` bigint NOT NULL COMMENT '上传人（sys_user.id）',
+  `deleted` tinyint NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1已删除',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `update_time` datetime DEFAULT NULL COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_status` (`status`),
+  KEY `idx_hash` (`content_hash`),
+  KEY `idx_uploader` (`uploader_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='AI 知识库文档表';
+
+CREATE TABLE IF NOT EXISTS `ai_knowledge_chunk` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `doc_id` bigint NOT NULL COMMENT '所属文档（→ai_knowledge_doc.id）',
+  `chunk_index` int NOT NULL COMMENT '块序号（从 0 开始）',
+  `content` text NOT NULL COMMENT '分块原文',
+  `char_count` int NOT NULL DEFAULT 0 COMMENT '本块字符数',
+  `vector_id` varchar(120) DEFAULT NULL COMMENT 'Redis Vector Set 元素名（chunk:{id}）',
+  `embedding` varbinary(16384) DEFAULT NULL COMMENT 'float32 向量（本地余弦兜底）',
+  `embedding_status` tinyint NOT NULL DEFAULT 0 COMMENT '向量化状态：0未向量化 1已向量化 2失败',
+  `deleted` tinyint NOT NULL DEFAULT 0 COMMENT '逻辑删除：0正常 1已删除',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_doc` (`doc_id`,`chunk_index`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='AI 知识库分块表';
+
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (197,1,'模型管理','C','/system/ai-model','ai:model:list',11,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (198,197,'模型新增','F',NULL,'ai:model:add',1,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (199,197,'模型修改','F',NULL,'ai:model:update',2,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (200,197,'模型删除','F',NULL,'ai:model:delete',3,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (201,1,'知识库管理','C','/system/ai-knowledge','ai:knowledge:list',12,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (202,201,'知识库上传','F',NULL,'ai:knowledge:upload',1,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (203,201,'知识库删除','F',NULL,'ai:knowledge:delete',2,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (204,201,'知识库检索','F',NULL,'ai:knowledge:search',3,0,'2026-11-01 10:00:00');
+
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`) VALUES (1,197),(1,198),(1,199),(1,200),(1,201),(1,202),(1,203),(1,204);
+
+INSERT IGNORE INTO `ai_provider` (`id`, `provider_code`, `provider_name`, `provider_kind`, `api_type`, `base_url`, `chat_model`,
+    `embedding_base_url`, `embedding_model`, `embedding_dim`, `default_thinking`, `enabled`, `is_default`, `sort`, `remark`, `deleted`, `create_time`)
+VALUES (1,'deepseek-v4-flash','DeepSeek V4 Flash','CHAT','CHAT_COMPLETIONS','https://api.deepseek.com','deepseek-v4-flash',
+    NULL,NULL,1024,'high',1,1,1,'默认对话模型：DeepSeek 官方 OpenAI 兼容接口',0,'2026-11-01 10:00:00');
+
+INSERT IGNORE INTO `ai_provider` (`id`, `provider_code`, `provider_name`, `provider_kind`, `api_type`, `base_url`, `chat_model`,
+    `embedding_base_url`, `embedding_model`, `embedding_dim`, `default_thinking`, `enabled`, `is_default`, `sort`, `remark`, `deleted`, `create_time`)
+VALUES (2,'aliyun-embedding','阿里百炼向量','EMBEDDING','EMBEDDING','https://dashscope.aliyuncs.com/compatible-mode/v1',NULL,
+    'https://dashscope.aliyuncs.com/compatible-mode/v1','text-embedding-v4',1024,'none',1,1,10,
+    '知识库向量模型：text-embedding-v4（1024 维），API Key 请在模型管理中填写',0,'2026-11-01 10:00:00');
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =============================================================================

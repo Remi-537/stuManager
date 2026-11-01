@@ -40,6 +40,8 @@ const SYSTEM_GROUP_KEYS = new Set([
   'sys-class',
   'sys-pu-role',
   'sys-recycle',
+  'sys-ai-model',
+  'sys-ai-knowledge',
 ])
 
 const ORG_GROUP_KEYS = new Set(['org', 'activity'])
@@ -85,6 +87,8 @@ function buildPlaceholderRoutes(): RouteRecordRaw[] {
       item.key === 'sys-role' ||
       item.key === 'sys-menu' ||
       item.key === 'sys-pu-role' ||
+      item.key === 'sys-ai-model' ||
+      item.key === 'sys-ai-knowledge' ||
       item.key === 'notice' ||
       item.key === 'message' ||
       item.key === 'activity' ||
@@ -693,6 +697,40 @@ export const routes: RouteRecordRaw[] = [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
             { label: '菜单权限' },
+          ],
+        },
+      },
+      {
+        // 模型管理：三类协议 + 思考等级 + 对话/向量两条链路
+        path: 'ai-model',
+        name: 'ai-model',
+        component: () => import('@/views/AiModelManageView.vue'),
+        meta: {
+          title: '模型管理',
+          perm: 'ai:model:list',
+          module: 'M15',
+          navKey: 'sys-ai-model',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '模型管理' },
+          ],
+        },
+      },
+      {
+        // 知识库管理：上传（含进度与解析状态动画）、列表、检索测试
+        path: 'ai-knowledge',
+        name: 'ai-knowledge',
+        component: () => import('@/views/AiKnowledgeManageView.vue'),
+        meta: {
+          title: '知识库管理',
+          perm: 'ai:knowledge:list',
+          module: 'M15',
+          navKey: 'sys-ai-knowledge',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '系统管理' },
+            { label: '知识库管理' },
           ],
         },
       },

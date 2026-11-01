@@ -6,8 +6,14 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
+  # 流式对话：SseEmitter 是异步请求，默认 30s 超时会把长回答直接掐断
+  mvc:
+    async:
+      request-timeout: 300s
   data:
     redis:
+      # 显式锁定 Lettuce：项目又引入了 Jedis（仅 AI 向量命令用），避免自动配置改走 Jedis
+      client-type: lettuce
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
@@ -93,6 +99,12 @@ app:
   # 之所以编成链接而不是裸 token：手机自带相机/微信扫一扫也能直接跳到 H5 签到页，
   # 小程序侧 extractToken() 同时支持"裸 token"与"带 t= 参数的链接"两种内容。
   checkin-base-url: ${APP_CHECKIN_BASE_URL:http://localhost:5173}
+
+  # AI 向量存储（Redis 8 Vector Set）：未部署 Redis 8 时自动降级为 MySQL 本地余弦/关键词检索
+  ai:
+    vector:
+      enabled: ${APP_AI_VECTOR_ENABLED:true}
+      key: ${APP_AI_VECTOR_KEY:ai:kb:vectors}
 
 # ===== MyBatis-Plus 全局默认 =====
 mybatis-plus:

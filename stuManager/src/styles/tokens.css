@@ -170,6 +170,8 @@
   --z-sticky: 10;
   --z-dropdown: 1000;
   --z-drawer: 1100;
+  /* AI 悬浮助手：高于抽屉、低于 Toast —— 面板不应盖住全局提示 */
+  --z-ai: 1150;
   --z-toast: 1200;
 
   --sidebar-width-expanded: 15rem; /* 240px */

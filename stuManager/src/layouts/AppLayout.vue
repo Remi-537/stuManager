@@ -15,6 +15,7 @@ import AppBottomNav from './AppBottomNav.vue'
 import AppDrawer from './AppDrawer.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
+import AiAssistant from './AiAssistant.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
@@ -96,6 +97,9 @@ onBeforeUnmount(() => {
 
       <AppBottomNav v-if="isMobile" />
     </div>
+
+    <!-- 右下角智能助手：固定在视口右上角层级，不随内容滚动 -->
+    <AiAssistant />
   </div>
 </template>
 
