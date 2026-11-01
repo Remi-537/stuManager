@@ -31,6 +31,8 @@ public interface AiLeaveQueryMapper {
     List<Map<String, Object>> findLeaves(@Param("studentName") String studentName,
                                          @Param("className") String className,
                                          @Param("status") Integer status,
+                                         @Param("startDate") String startDate,
+                                         @Param("endDate") String endDate,
                                          @Param("allScope") boolean allScope,
                                          @Param("collegeId") Long collegeId,
                                          @Param("classIds") List<Long> classIds,

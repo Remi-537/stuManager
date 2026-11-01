@@ -11,12 +11,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * 请假查询工具（AI 只读，含数据范围与隐私白名单）。
  *
  * 【安全模型】
- *  1. 工具是后端函数，不是"让模型写 SQL"：模型只能提交 姓名/班级/状态/条数 四个参数；
+ *  1. 工具是后端函数，不是"让模型写 SQL"：模型只能提交 姓名/班级/状态/日期/条数 参数；
  *  2. SQL 在 Mapper 层只投影白名单列，手机号/身份证/住址/事由根本不查；
  *  3. 数据范围按角色换算（admin 全量 / 院长书记本院 / 辅导员本班 / 学生本人），
  *     空白范围一律按"查不到"处理，避免"空集合 = 全量"的老坑；
@@ -32,6 +33,9 @@ public class AiLeaveToolService {
     private static final int DEFAULT_LIMIT = 10;
     private static final int MAX_LIMIT = 20;
 
+    /** 只接受 yyyy-MM-dd，避免把任意字符串拼进 SQL 条件 */
+    private static final Pattern DATE_PATTERN = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
     private final AiLeaveQueryMapper leaveQueryMapper;
     private final SysUserService sysUserService;
 
@@ -40,15 +44,6 @@ public class AiLeaveToolService {
     public AiLeaveToolService(AiLeaveQueryMapper leaveQueryMapper, SysUserService sysUserService) {
         this.leaveQueryMapper = leaveQueryMapper;
         this.sysUserService = sysUserService;
-    }
-
-    /** 工具名 → 界面展示名 */
-    public static String labelOf(String name) {
-        return TOOL_QUERY_LEAVES.equals(name) ? "查询请假记录" : name;
-    }
-
-    /** 工具执行结果：label 给界面展示，summary 一句话，json 回喂模型 */
-    public record ToolOutcome(String label, String summary, String json) {
     }
 
     /** 提供给模型的工具清单（OpenAI function calling 结构） */
@@ -63,6 +58,12 @@ public class AiLeaveToolService {
         properties.put("status", Map.of(
                 "type", "integer",
                 "description", "请假状态：0草稿 1审批中 3已批准 4已驳回 7已撤销；不填表示全部"));
+        properties.put("startDate", Map.of(
+                "type", "string",
+                "description", "查询起始日期（含），格式 yyyy-MM-dd；问「今天/本周」时结合当前日期换算"));
+        properties.put("endDate", Map.of(
+                "type", "string",
+                "description", "查询截止日期（含），格式 yyyy-MM-dd"));
 
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("type", "object");
@@ -81,24 +82,27 @@ public class AiLeaveToolService {
     /**
      * 执行工具。未知工具名返回明确错误，不抛异常打断对话。
      */
-    public ToolOutcome execute(String name, String argumentsJson, AiToolContext ctx) {
+    public AiToolResult execute(String name, String argumentsJson, AiToolContext ctx) {
         if (!TOOL_QUERY_LEAVES.equals(name)) {
-            return new ToolOutcome("未知工具", "不支持的工具", "{\"error\":\"unsupported tool\"}");
+            return new AiToolResult("未知工具", "不支持的工具", "{\"error\":\"unsupported tool\"}");
         }
         Map<String, Object> args = parseArgs(argumentsJson);
         String studentName = text(args.get("studentName"));
         String className = text(args.get("className"));
         Integer status = status(args.get("status"));
+        String startDate = date(args.get("startDate"));
+        String endDate = date(args.get("endDate"));
         int limit = limit(args.get("limit"));
 
         Scope scope = resolveScope(ctx);
         if (scope.denied) {
-            return new ToolOutcome("查询请假记录", "无数据范围", "{\"total\":0,\"records\":[],\"note\":\"当前账号没有可查询的请假范围\"}");
+            return new AiToolResult("查询请假记录", "无数据范围",
+                    "{\"total\":0,\"records\":[],\"note\":\"当前账号没有可查询的请假范围\"}");
         }
 
         List<Map<String, Object>> rows = leaveQueryMapper.findLeaves(
-                studentName, className, status, scope.allScope, scope.collegeId, scope.classIds,
-                scope.studentId, limit);
+                studentName, className, status, startDate, endDate,
+                scope.allScope, scope.collegeId, scope.classIds, scope.studentId, limit);
 
         List<Map<String, Object>> safeRows = new ArrayList<>(rows.size());
         for (Map<String, Object> row : rows) {
@@ -109,10 +113,10 @@ public class AiLeaveToolService {
         result.put("total", safeRows.size());
         result.put("records", safeRows);
         result.put("note", "结果已按数据范围过滤，且不含手机号/身份证等隐私字段");
-        log.info("AI工具调用 userId={} tool={} studentName={} className={} status={} rows={}",
-                ctx.userId(), name, studentName, className, status, safeRows.size());
+        log.info("AI工具调用 userId={} tool={} studentName={} className={} status={} dateRange={}~{} rows={}",
+                ctx.userId(), name, studentName, className, status, startDate, endDate, safeRows.size());
 
-        return new ToolOutcome("查询请假记录",
+        return new AiToolResult("查询请假记录",
                 safeRows.isEmpty() ? "未命中" : safeRows.size() + " 条",
                 writeJson(result));
     }
@@ -196,6 +200,15 @@ public class AiLeaveToolService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /** 日期只接受 yyyy-MM-dd，非法值直接当未传（不拼进 SQL） */
+    private static String date(Object value) {
+        String text = text(value);
+        if (text == null || !DATE_PATTERN.matcher(text).matches()) {
+            return null;
+        }
+        return text;
     }
 
     private static int limit(Object value) {

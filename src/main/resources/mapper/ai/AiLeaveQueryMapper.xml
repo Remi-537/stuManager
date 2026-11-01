@@ -43,6 +43,13 @@
         <where>
             l.deleted = 0
             <if test="status != null"> AND l.status = #{status}</if>
+            <!-- 日期区间：按"与区间有交集"判断，含首尾当天 -->
+            <if test="startDate != null and startDate != ''">
+                AND l.end_time &gt;= CONCAT(#{startDate}, ' 00:00:00')
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND l.start_time &lt;= CONCAT(#{endDate}, ' 23:59:59')
+            </if>
             <if test="studentName != null and studentName != ''">
                 AND s.name LIKE CONCAT('%', #{studentName}, '%')
             </if>

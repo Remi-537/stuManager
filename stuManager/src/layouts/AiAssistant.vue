@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
                   </template>
                   <p v-else-if="step.key === 'think'" class="step__reasoning">{{ message.reasoning || '（无思考内容）' }}</p>
                   <p v-else class="step__tool">
-                    只读查询：已按当前账号的数据范围过滤，结果不含手机号、身份证等隐私字段。
+                    工具执行完成，结果仅用于生成回答；涉及学生信息时已按数据范围过滤并剔除隐私字段。
                   </p>
                 </div>
               </details>
@@ -1128,6 +1128,36 @@ onBeforeUnmount(() => {
   color: var(--color-brand);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* 表格：窄屏横向滚动，表头与正文用 Token 分隔线，不挤成竖排 */
+.md :deep(.md-table-wrap) {
+  margin: 0 0 var(--space-2);
+  overflow-x: auto;
+}
+
+.md :deep(.md-table) {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-xs);
+}
+
+.md :deep(.md-table th),
+.md :deep(.md-table td) {
+  padding: 4px var(--space-2);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.md :deep(.md-table th) {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+}
+
+.md :deep(.md-table tbody tr:last-child td) {
+  border-bottom: 0;
 }
 
 /* --- 输入区 --- */

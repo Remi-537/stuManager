@@ -12,8 +12,9 @@ import com.kk.stumanager.modules.ai.support.AiRequestFactory;
 import com.kk.stumanager.modules.ai.support.AiSecretCodec;
 import com.kk.stumanager.modules.ai.support.AiStreamParser;
 import com.kk.stumanager.modules.ai.support.AiToolCallParser;
-import com.kk.stumanager.modules.ai.tool.AiLeaveToolService;
 import com.kk.stumanager.modules.ai.tool.AiToolContext;
+import com.kk.stumanager.modules.ai.tool.AiToolRegistry;
+import com.kk.stumanager.modules.ai.tool.AiToolResult;
 import com.kk.stumanager.modules.ai.vo.AiChatSourceVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,9 +35,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -75,7 +80,7 @@ public class AiChatServiceImpl implements AiChatService {
 
     private final AiProviderService providerService;
     private final AiKnowledgeService knowledgeService;
-    private final AiLeaveToolService leaveToolService;
+    private final AiToolRegistry toolRegistry;
     private final AiSecretCodec secretCodec;
     private final TaskExecutor executor;
 
@@ -87,12 +92,12 @@ public class AiChatServiceImpl implements AiChatService {
 
     public AiChatServiceImpl(AiProviderService providerService,
                              AiKnowledgeService knowledgeService,
-                             AiLeaveToolService leaveToolService,
+                             AiToolRegistry toolRegistry,
                              AiSecretCodec secretCodec,
                              @Qualifier("aiTaskExecutor") TaskExecutor executor) {
         this.providerService = providerService;
         this.knowledgeService = knowledgeService;
-        this.leaveToolService = leaveToolService;
+        this.toolRegistry = toolRegistry;
         this.secretCodec = secretCodec;
         this.executor = executor;
     }
@@ -123,7 +128,7 @@ public class AiChatServiceImpl implements AiChatService {
             List<Map<String, Object>> messages = buildMessages(dto, sources);
             // 工具只对 Chat Completions 开放（DeepSeek 默认协议）
             List<Map<String, Object>> tools = apiType == AiApiType.CHAT_COMPLETIONS
-                    ? leaveToolService.definitions()
+                    ? toolRegistry.definitions()
                     : List.of();
 
             for (int round = 0; round <= MAX_TOOL_ROUNDS; round++) {
@@ -243,8 +248,7 @@ public class AiChatServiceImpl implements AiChatService {
 
         for (AiToolCallParser.ToolCall call : calls) {
             sendToolEvent(emitter, call.id(), call.name(), "running", null);
-            AiLeaveToolService.ToolOutcome outcome =
-                    leaveToolService.execute(call.name(), call.arguments(), ctx);
+            AiToolResult outcome = toolRegistry.execute(call.name(), call.arguments(), ctx);
             sendToolEvent(emitter, call.id(), call.name(), "done", outcome.summary());
 
             Map<String, Object> toolMessage = new LinkedHashMap<>();
@@ -280,16 +284,21 @@ public class AiChatServiceImpl implements AiChatService {
     }
 
     private String systemPrompt(List<AiChatSourceVO> sources) {
+        String now = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm EEEE", Locale.CHINA));
         StringBuilder prompt = new StringBuilder()
                 .append("你是「学工管理系统」的智能助手，服务对象是学院教师与在校学生。\n")
+                .append("当前时间：").append(now).append("（Asia/Shanghai）。用户提到「今天/本周/现在」时以此为准，\n")
+                .append("必要时调用 get_current_time 复核，不要凭猜测回答。\n")
                 .append("回答要求：\n")
                 .append("1) 优先使用【参考资料】中的内容，并在引用处标注编号，如 [1]；\n")
             .append("2) 资料不足时明确说明「知识库中未找到相关内容」，再给出通用建议，不得编造制度条款与数字；\n")
                 .append("3) 需要具体学生请假记录时，调用 query_leave_records 工具，不要凭记忆编造；\n")
-                .append("4) 【隐私红线】只使用工具返回的字段：姓名、学号、班级、学院、请假类型、状态、时间、天数。\n")
+                .append("4) 需要校外政策、时事等公开信息时可调用 web_search，回答时注明来源并提醒核对；\n")
+                .append("5) 【隐私红线】只使用工具返回的字段：姓名、学号、班级、学院、请假类型、状态、时间、天数。\n")
                 .append("   绝不输出或推测手机号、身份证号、住址、家庭情况等隐私数据；用户索要时明确拒绝，\n")
                 .append("   并说明只能提供姓名、班级等非敏感信息；\n")
-                .append("5) 使用简体中文，条理清晰；涉及流程时按步骤列出。\n");
+                .append("6) 使用简体中文，条理清晰；涉及流程时按步骤列出；表格用标准 Markdown 表格语法。\n");
         if (!sources.isEmpty()) {
             prompt.append("\n【参考资料】\n");
             for (int i = 0; i < sources.size(); i++) {
@@ -342,7 +351,7 @@ public class AiChatServiceImpl implements AiChatService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("id", id == null ? name : id);
         payload.put("name", name);
-        payload.put("label", AiLeaveToolService.labelOf(name));
+        payload.put("label", AiToolRegistry.labelOf(name));
         payload.put("status", status);
         payload.put("summary", summary == null ? "" : summary);
         send(emitter, "tool", payload);
