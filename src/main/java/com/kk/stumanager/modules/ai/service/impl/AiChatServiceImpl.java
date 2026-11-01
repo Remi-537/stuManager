@@ -73,7 +73,8 @@ public class AiChatServiceImpl implements AiChatService {
 
     private static final Duration UPSTREAM_TIMEOUT = Duration.ofSeconds(120);
 
-    private static final int MAX_HISTORY = 10;
+    /** 历史消息上限：与前端一致，避免一次请求把上下文撑爆 */
+    private static final int MAX_HISTORY = 20;
 
     /** 工具调用最大轮次：防止模型反复调用 */
     private static final int MAX_TOOL_ROUNDS = 3;

@@ -73,6 +73,10 @@ const inputEl = ref<HTMLTextAreaElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 
+/** 会话历史缓存键：用 sessionStorage（关闭标签页即清），不污染 localStorage 白名单 */
+const SESSION_KEY = 'stu-manager:ai-chat'
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+
 /** 用户拖拽后的窗口尺寸（px）；null = 使用 CSS 默认尺寸 */
 const size = ref<{ width: number | null; height: number | null }>({ width: null, height: null })
 const resizing = ref(false)
@@ -165,6 +169,68 @@ function bump(): void {
     const el = listEl.value
     if (el) el.scrollTop = el.scrollHeight
   })
+  scheduleSave()
+}
+
+/** 会话持久化：只存最近 20 条，流式期间做 400ms 防抖，避免每个 token 都写一次 */
+function scheduleSave(): void {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(persist, 400)
+}
+
+function persist(): void {
+  try {
+    const plain = messages.value.slice(-20).map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      reasoning: message.reasoning ?? '',
+      steps: message.steps ?? [],
+    }))
+    if (plain.length) {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(plain))
+    } else {
+      window.sessionStorage.removeItem(SESSION_KEY)
+    }
+  } catch {
+    // 存储不可用（隐私模式等）时静默忽略：会话缓存是便利功能
+  }
+}
+
+function restoreSession(): void {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY)
+    if (!raw) return
+    const list = JSON.parse(raw) as Array<Partial<ChatMessage>>
+    const restored: ChatMessage[] = []
+    for (const item of list) {
+      if (!item || item.role !== 'user' && item.role !== 'assistant') continue
+      restored.push(reactive<ChatMessage>({
+        id: Number(item.id) || ++seq,
+        role: item.role,
+        content: String(item.content ?? ''),
+        reasoning: String(item.reasoning ?? ''),
+        steps: (item.steps as ChatStep[]) ?? [],
+        streaming: false,
+      }))
+    }
+    messages.value = restored
+    seq = Math.max(seq, ...restored.map((item) => item.id))
+  } catch {
+    messages.value = []
+  }
+}
+
+/** 清空当前会话：正在生成时先停止，再清空列表与缓存 */
+function clearChat(): void {
+  controller?.abort()
+  messages.value = []
+  try {
+    window.sessionStorage.removeItem(SESSION_KEY)
+  } catch {
+    // 忽略
+  }
+  toast.info('已清空当前会话')
 }
 
 async function toggle(): Promise<void> {
@@ -255,10 +321,11 @@ async function send(preset?: string): Promise<void> {
   streaming.value = true
   bump()
 
+  // 历史只带"已完成"的过往轮次：先去掉本轮提问与占位回复，再过滤失败/空消息
   const history: AiChatHistoryItem[] = messages.value
-    .filter((item) => !item.streaming && !item.error && item.content.trim().length > 0)
     .slice(0, -2)
-    .slice(-8)
+    .filter((item) => !item.error && item.content.trim().length > 0)
+    .slice(-10)
     .map((item) => ({ role: item.role, content: item.content }))
 
   controller = new AbortController()
@@ -369,7 +436,12 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onDocumentKeydown)
   controller?.abort()
   if (burstTimer) clearTimeout(burstTimer)
+  if (saveTimer) clearTimeout(saveTimer)
+  persist()
 })
+
+// 组件初始化时恢复本次标签页的会话历史
+restoreSession()
 </script>
 
 <template>
@@ -393,6 +465,16 @@ onBeforeUnmount(() => {
           <AiMark :size="18" :thinking="streaming" />
         </span>
         <strong class="assistant__title">智枢</strong>
+        <button
+          v-if="messages.length"
+          type="button"
+          class="assistant__clear"
+          aria-label="清空当前会话"
+          title="清空当前会话"
+          @click="clearChat"
+        >
+          清空
+        </button>
         <button type="button" class="assistant__close" aria-label="收起助手" @click="open = false">×</button>
       </header>
 
@@ -770,6 +852,25 @@ onBeforeUnmount(() => {
 
 .assistant__close:hover {
   background: var(--color-bg-hover);
+}
+
+.assistant__clear {
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition:
+    color var(--duration-instant) var(--curve-standard),
+    background-color var(--duration-instant) var(--curve-standard);
+}
+
+.assistant__clear:hover {
+  color: var(--color-danger-text);
+  background: var(--color-danger-weak);
 }
 
 /* --- 控制条：一行放下，去掉多余标签 --- */

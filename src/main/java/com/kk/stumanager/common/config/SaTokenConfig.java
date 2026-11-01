@@ -26,8 +26,16 @@ public class SaTokenConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 第一道：Sa-Token 注解校验
-        registry.addInterceptor(new SaInterceptor()).addPathPatterns("/**").order(1);
+        // /error 必须排除：错误转发（ERROR dispatch）时 Sa-Token 上下文未初始化，
+        // 拦截器再调 StpUtil 会抛 SaTokenContextException，把真正的业务异常盖住。
+        registry.addInterceptor(new SaInterceptor())
+                .addPathPatterns("/**")
+                .excludePathPatterns("/error")
+                .order(1);
         // 第二道：软删用户残留会话兜底（晚于 SaInterceptor 执行）
-        registry.addInterceptor(userStatusInterceptor).addPathPatterns("/**").order(2);
+        registry.addInterceptor(userStatusInterceptor)
+                .addPathPatterns("/**")
+                .excludePathPatterns("/error")
+                .order(2);
     }
 }

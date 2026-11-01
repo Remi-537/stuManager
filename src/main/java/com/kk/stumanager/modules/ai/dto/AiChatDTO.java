@@ -30,8 +30,8 @@ public class AiChatDTO {
     /** 是否启用知识库检索（默认 true） */
     private Boolean useKnowledge;
 
-    /** 最近若干轮历史（最多 10 条，只保留 user/assistant 角色） */
+    /** 最近若干轮历史（最多 20 条，只保留 user/assistant 角色） */
     @Valid
-    @Size(max = 10, message = "最多携带 10 条历史消息")
+    @Size(max = 20, message = "最多携带 20 条历史消息")
     private List<AiMessageDTO> history;
 }
