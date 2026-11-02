@@ -25,6 +25,11 @@ public interface AiKnowledgeChunkMapper {
     /** 按 id 批量取（Redis 命中后回表拿原文） */
     List<AiKnowledgeChunk> findByIds(@Param("ids") List<Long> ids);
 
+    /** 邻块扩展：取同文档指定序号区间的块（small-to-big） */
+    List<AiKnowledgeChunk> findByDocIdAndIndexRange(@Param("docId") Long docId,
+                                                    @Param("startIndex") int startIndex,
+                                                    @Param("endIndex") int endIndex);
+
     /** 关键词兜底检索（未配置向量模型时仍可用） */
     List<AiKnowledgeChunk> searchByKeyword(@Param("keyword") String keyword, @Param("limit") Integer limit);
 

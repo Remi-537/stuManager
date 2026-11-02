@@ -31,6 +31,11 @@ export function renderMarkdown(source: string): string {
       /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
     )
+    // 引用编号 [1] → 圈数字（data-cite 供面板做悬浮提示与预览）
+    .replace(
+      /\[(\d{1,2})\]/g,
+      '<span class="md-cite" data-cite="$1" role="button" tabindex="0">$1</span>',
+    )
 
   // 4) 还原代码块
   text = text.replace(/MDCODE(\d+)TOKEN/g, (_whole, index: string) => codeBlocks[Number(index)] ?? '')

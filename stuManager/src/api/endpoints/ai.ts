@@ -95,6 +95,8 @@ export interface AiChatSource {
   docId: number
   docName: string
   snippet: string
+  /** 预览正文（后端做了邻块合并，最多 800 字） */
+  content?: string
   score: number
 }
 

@@ -288,6 +288,58 @@ function finishRetrieve(reply: ChatMessage, items: AiChatSource[]): void {
   step.detail = items.length ? `${items.length} 条` : '未命中'
 }
 
+/** 某条回答的引用文档列表（编号 [1] 对应数组下标 0） */
+function sourcesOf(message: ChatMessage): AiChatSource[] {
+  return message.steps?.find((step) => step.key === 'retrieve')?.sources ?? []
+}
+
+const previewSource = ref<AiChatSource | null>(null)
+const citeTip = ref<{ text: string; left: number; top: number } | null>(null)
+
+/** 从点击/悬浮目标反查：哪条消息、第几个引用 */
+function citeAnchor(target: EventTarget | null): { message: ChatMessage; index: number } | null {
+  const element = (target as HTMLElement | null)?.closest?.('.md-cite') as HTMLElement | null
+  if (!element) return null
+  const host = element.closest('.message') as HTMLElement | null
+  const messageId = Number(host?.dataset.messageId)
+  const index = Number(element.dataset.cite)
+  if (!messageId || !index) return null
+  const message = messages.value.find((item) => item.id === messageId)
+  if (!message) return null
+  return sourcesOf(message)[index - 1] ? { message, index } : null
+}
+
+function onCiteOver(event: MouseEvent): void {
+  const anchor = citeAnchor(event.target)
+  if (!anchor) return
+  const source = sourcesOf(anchor.message)[anchor.index - 1]
+  citeTip.value = {
+    text: `《${source.docName}》 · 点击预览`,
+    left: event.clientX + 12,
+    top: event.clientY + 16,
+  }
+}
+
+function onCiteMove(event: MouseEvent): void {
+  if (!citeTip.value) return
+  citeTip.value = { ...citeTip.value, left: event.clientX + 12, top: event.clientY + 16 }
+}
+
+function onCiteLeave(): void {
+  citeTip.value = null
+}
+
+function onMessagesClick(event: MouseEvent): void {
+  const anchor = citeAnchor(event.target)
+  if (!anchor) return
+  previewSource.value = sourcesOf(anchor.message)[anchor.index - 1] ?? null
+}
+
+/** 底部"引用文档"列表点击预览 */
+function openSource(message: ChatMessage, index: number): void {
+  previewSource.value = sourcesOf(message)[index] ?? null
+}
+
 function ensureThinkStep(reply: ChatMessage): ChatStep {
   reply.steps = reply.steps ?? []
   let step = reply.steps.find((item) => item.key === 'think')
@@ -419,7 +471,12 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && open.value) {
+  if (event.key !== 'Escape') return
+  if (previewSource.value) {
+    previewSource.value = null
+    return
+  }
+  if (open.value) {
     open.value = false
   }
 }
@@ -506,7 +563,15 @@ restoreSession()
         </select>
       </div>
 
-      <div ref="listEl" class="assistant__messages" aria-live="polite">
+      <div
+        ref="listEl"
+        class="assistant__messages"
+        aria-live="polite"
+        @click="onMessagesClick"
+        @mouseover="onCiteOver"
+        @mousemove="onCiteMove"
+        @mouseleave="onCiteLeave"
+      >
         <div v-if="!messages.length" class="assistant__empty">
           <p class="assistant__empty-title">查制度、理流程、写说明</p>
           <div class="assistant__chips">
@@ -516,7 +581,13 @@ restoreSession()
           </div>
         </div>
 
-        <div v-for="message in messages" :key="message.id" class="message" :class="`message--${message.role}`">
+        <div
+          v-for="message in messages"
+          :key="message.id"
+          class="message"
+          :class="`message--${message.role}`"
+          :data-message-id="message.id"
+        >
           <div class="message__body">
             <!-- 过程：扁平可折叠（检索 / 思考） -->
             <div v-if="message.steps && message.steps.length" class="steps">
@@ -556,6 +627,22 @@ restoreSession()
             </p>
 
             <p v-if="message.error" class="message__error">{{ message.error }}</p>
+
+            <!-- 引用文档：底部编号列表，点击预览（正文里的圈数字也指向这里） -->
+            <div v-if="message.role === 'assistant' && sourcesOf(message).length" class="cites">
+              <span class="cites__label">引用文档</span>
+              <button
+                v-for="(source, index) in sourcesOf(message)"
+                :key="`${source.docId}-${index}`"
+                type="button"
+                class="cites__item"
+                :title="`预览《${source.docName}》`"
+                @click="openSource(message, index)"
+              >
+                <span class="cites__num">{{ index + 1 }}</span>
+                <span class="cites__doc">{{ source.docName }}</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -586,6 +673,41 @@ restoreSession()
           <span aria-hidden="true" />
         </button>
       </div>
+
+      <Teleport to="body">
+        <div
+          v-if="citeTip"
+          class="cite-tip"
+          :style="{ left: `${citeTip.left}px`, top: `${citeTip.top}px` }"
+        >
+          {{ citeTip.text }}
+        </div>
+
+        <div
+          v-if="previewSource"
+          class="cite-preview"
+          role="dialog"
+          aria-modal="true"
+          aria-label="引用文档预览"
+          @click.self="previewSource = null"
+        >
+          <article class="cite-preview__panel">
+            <header class="cite-preview__head">
+              <div>
+                <p class="cite-preview__kicker">引用文档</p>
+                <h3 class="cite-preview__title">《{{ previewSource.docName }}》</h3>
+              </div>
+              <button type="button" class="cite-preview__close" aria-label="关闭预览" @click="previewSource = null">
+                ×
+              </button>
+            </header>
+            <p v-if="previewSource.score" class="cite-preview__meta">
+              相关度 {{ Math.round((previewSource.score ?? 0) * 100) }}%
+            </p>
+            <div class="cite-preview__body">{{ previewSource.content || previewSource.snippet }}</div>
+          </article>
+        </div>
+      </Teleport>
     </section>
   </Transition>
 
@@ -1229,6 +1351,168 @@ restoreSession()
   color: var(--color-brand);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* 正文引用编号：圈数字，悬浮高亮；点击由面板事件委托打开预览 */
+.md :deep(.md-cite) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15em;
+  height: 1.15em;
+  margin: 0 1px;
+  padding: 0 0.18em;
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-pill);
+  color: var(--color-brand);
+  font-size: 0.72em;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  vertical-align: super;
+  cursor: pointer;
+  transition:
+    color var(--duration-instant) var(--curve-standard),
+    background-color var(--duration-instant) var(--curve-standard);
+}
+
+.md :deep(.md-cite:hover),
+.md :deep(.md-cite:focus-visible) {
+  color: var(--color-text-inverse);
+  background: var(--color-brand);
+  outline: none;
+}
+
+/* 回答底部：引用文档清单 */
+.cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--color-border-subtle);
+}
+
+.cites__label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.cites__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: background-color var(--duration-instant) var(--curve-standard);
+}
+
+.cites__item:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-brand);
+}
+
+.cites__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2em;
+  height: 1.2em;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.cites__doc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 悬浮提示：跟随鼠标，显示被引文档名 */
+.cite-tip {
+  position: fixed;
+  z-index: 2000;
+  max-width: 20rem;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  box-shadow: var(--elevation-2);
+  pointer-events: none;
+}
+
+/* 引用预览 */
+.cite-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 2001;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 42%);
+}
+
+.cite-preview__panel {
+  width: min(36rem, 100vw - 2rem);
+  max-height: 74vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--color-bg-base, #fff);
+  box-shadow: var(--elevation-3);
+}
+
+.cite-preview__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cite-preview__kicker {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.cite-preview__title {
+  margin: 2px 0 0;
+  font-size: var(--font-size-l);
+  color: var(--color-text-primary);
+}
+
+.cite-preview__close {
+  border: 0;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-l);
+  cursor: pointer;
+}
+
+.cite-preview__meta {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.cite-preview__body {
+  margin-top: var(--space-3);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: var(--font-size-s);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
 }
 
 /* 表格：窄屏横向滚动，表头与正文用 Token 分隔线，不挤成竖排 */

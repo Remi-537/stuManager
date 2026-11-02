@@ -105,6 +105,21 @@ app:
     vector:
       enabled: ${APP_AI_VECTOR_ENABLED:true}
       key: ${APP_AI_VECTOR_KEY:ai:kb:vectors}
+    # 检索质量参数：阈值过松会引入噪声，过紧会漏召回；建议用评估集校准
+    rag:
+      # 查询改写：用默认聊天模型把口语化问题改写成检索式（失败自动退回原句）
+      rewrite-enabled: ${APP_AI_RAG_REWRITE_ENABLED:true}
+      # 向量召回候选数（阈值/去重/邻块扩展都在候选集内进行）
+      recall-size: ${APP_AI_RAG_RECALL_SIZE:20}
+      # 绝对阈值：余弦相似度低于该值直接丢弃
+      min-score: ${APP_AI_RAG_MIN_SCORE:0.40}
+      # 相对阈值：低于最高分 * 该比例的结果丢弃（防单一弱命中带偏）
+      relative-ratio: ${APP_AI_RAG_RELATIVE_RATIO:0.65}
+      # 同一文档最多保留几块（多样性）
+      max-per-doc: ${APP_AI_RAG_MAX_PER_DOC:2}
+      # 邻块扩展窗口（命中块前后各取几块，0 表示关闭）
+      neighbor-window: ${APP_AI_RAG_NEIGHBOR_WINDOW:1}
+
     # 联网搜索：DeepSeek 官方 Search API（复用默认聊天模型 Key，无需单独配置）
     web-search:
       enabled: ${APP_AI_WEB_SEARCH_ENABLED:true}

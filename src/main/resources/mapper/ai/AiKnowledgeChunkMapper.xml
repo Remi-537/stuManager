@@ -32,6 +32,15 @@
         <foreach collection="ids" item="cid" open="(" separator="," close=")">#{cid}</foreach>
     </select>
 
+    <!-- 邻块扩展：命中块前后 N 块，按序号返回 -->
+    <select id="findByDocIdAndIndexRange" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted = 0 AND doc_id = #{docId}
+          AND chunk_index &gt;= #{startIndex} AND chunk_index &lt;= #{endIndex}
+        ORDER BY chunk_index ASC
+    </select>
+
     <select id="searchByKeyword" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
         SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
         FROM ai_knowledge_chunk

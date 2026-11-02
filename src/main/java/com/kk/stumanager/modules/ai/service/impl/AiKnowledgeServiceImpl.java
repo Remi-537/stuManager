@@ -12,6 +12,7 @@ import com.kk.stumanager.modules.ai.mapper.AiKnowledgeDocMapper;
 import com.kk.stumanager.modules.ai.service.AiKnowledgeService;
 import com.kk.stumanager.modules.ai.service.AiProviderService;
 import com.kk.stumanager.modules.ai.support.AiDocumentExtractor;
+import com.kk.stumanager.modules.ai.support.AiQueryRewriter;
 import com.kk.stumanager.modules.ai.support.AiTextChunker;
 import com.kk.stumanager.modules.ai.support.AiVectors;
 import com.kk.stumanager.modules.ai.vector.AiVectorStore;
@@ -20,6 +21,7 @@ import com.kk.stumanager.modules.ai.vo.AiKnowledgeDocVO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -70,7 +73,23 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
     private final AiEmbeddingClient embeddingClient;
     private final AiVectorStore vectorStore;
     private final AiDocumentExtractor documentExtractor;
+    private final AiQueryRewriter queryRewriter;
     private final TaskExecutor executor;
+
+    /** 向量召回候选数（阈值/去重/邻块扩展都在候选集内进行） */
+    private final int recallSize;
+
+    /** 余弦相似度绝对下限 */
+    private final double minScore;
+
+    /** 相对阈值：低于最高分 * 该比例的结果丢弃 */
+    private final double relativeRatio;
+
+    /** 同一文档最多保留块数 */
+    private final int maxPerDoc;
+
+    /** 邻块扩展窗口（前后各几块，0 关闭） */
+    private final int neighborWindow;
 
     public AiKnowledgeServiceImpl(AiKnowledgeDocMapper docMapper,
                                   AiKnowledgeChunkMapper chunkMapper,
@@ -78,14 +97,26 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
                                   AiEmbeddingClient embeddingClient,
                                   AiVectorStore vectorStore,
                                   AiDocumentExtractor documentExtractor,
-                                  @Qualifier("aiTaskExecutor") TaskExecutor executor) {
+                                  AiQueryRewriter queryRewriter,
+                                  @Qualifier("aiTaskExecutor") TaskExecutor executor,
+                                  @Value("${app.ai.rag.recall-size:20}") int recallSize,
+                                  @Value("${app.ai.rag.min-score:0.40}") double minScore,
+                                  @Value("${app.ai.rag.relative-ratio:0.65}") double relativeRatio,
+                                  @Value("${app.ai.rag.max-per-doc:2}") int maxPerDoc,
+                                  @Value("${app.ai.rag.neighbor-window:1}") int neighborWindow) {
         this.docMapper = docMapper;
         this.chunkMapper = chunkMapper;
         this.providerService = providerService;
         this.embeddingClient = embeddingClient;
         this.vectorStore = vectorStore;
         this.documentExtractor = documentExtractor;
+        this.queryRewriter = queryRewriter;
         this.executor = executor;
+        this.recallSize = Math.max(5, Math.min(50, recallSize));
+        this.minScore = Math.max(0, Math.min(0.9, minScore));
+        this.relativeRatio = Math.max(0.3, Math.min(0.95, relativeRatio));
+        this.maxPerDoc = Math.max(1, Math.min(5, maxPerDoc));
+        this.neighborWindow = Math.max(0, Math.min(3, neighborWindow));
     }
 
     // ------------------------------------------------------------------
@@ -152,7 +183,8 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         }
         try {
             docMapper.updateStatus(docId, 1, null, 0, content.length());
-            List<String> texts = AiTextChunker.split(content);
+            // 上下文化分块：每块前缀「文档名 · 章节标题」
+            List<String> texts = AiTextChunker.split(content, doc.getDocName());
             if (texts.isEmpty()) {
                 docMapper.updateStatus(docId, 3, "未解析到有效文本内容", 0, 0);
                 return;
@@ -280,13 +312,21 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         int limit = Math.max(1, Math.min(topK, 8));
         AiProvider provider = providerService.findEmbeddingProvider();
         if (provider != null) {
+            // 查询改写：口语化问题 → 检索式；返回 null 表示未改写，直接用原句
+            String rewritten = queryRewriter.rewrite(question);
+            String retrievalQuery = rewritten == null ? question.trim() : rewritten;
             try {
-                List<float[]> vectors = embeddingClient.embed(provider, List.of(question.trim()),
-                        provider.getEmbeddingDim());
-                float[] queryVector = vectors.get(0);
-                List<AiVectorStore.Hit> hits = vectorStore.search(queryVector, limit);
+                float[] queryVector = embed(provider, retrievalQuery);
+                List<AiVectorStore.Hit> hits = vectorStore.search(queryVector, recallSize);
                 if (hits != null) {
-                    return sourcesFromHits(hits, limit);
+                    List<AiChatSourceVO> sources = rankHits(hits, limit);
+                    if (!sources.isEmpty() || rewritten == null) {
+                        return sources;
+                    }
+                    // 改写后阈值过滤仍为空：退回原句再检索一次，避免改写跑偏导致"查不到"
+                    float[] fallbackVector = embed(provider, question.trim());
+                    List<AiVectorStore.Hit> fallback = vectorStore.search(fallbackVector, recallSize);
+                    return fallback != null ? rankHits(fallback, limit) : localCosine(fallbackVector, limit);
                 }
                 return localCosine(queryVector, limit);
             } catch (Exception e) {
@@ -296,49 +336,87 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         return keywordSearch(question, limit);
     }
 
+    private float[] embed(AiProvider provider, String text) {
+        List<float[]> vectors = embeddingClient.embed(provider, List.of(text), provider.getEmbeddingDim());
+        return vectors.get(0);
+    }
+
     @Override
     public List<AiChatSourceVO> search(String keyword, int topK) {
         return retrieve(keyword, topK);
     }
 
-    /** Redis 命中：元素名形如 chunk:{id}，回表拿原文与文档名 */
-    private List<AiChatSourceVO> sourcesFromHits(List<AiVectorStore.Hit> hits, int limit) {
-        List<Long> ids = new ArrayList<>();
+    /**
+     * Redis 命中的后处理：阈值过滤 → 同文档多样性 → 分数降序。
+     * 阈值过滤后可能为空，这是"允许没检索到"的关键：宁可让模型说未找到，也不塞噪声。
+     */
+    private List<AiChatSourceVO> rankHits(List<AiVectorStore.Hit> hits, int limit) {
         Map<Long, Double> scores = new HashMap<>();
         for (AiVectorStore.Hit hit : hits) {
             Long chunkId = parseChunkId(hit.element());
             if (chunkId != null) {
-                ids.add(chunkId);
-                scores.put(chunkId, hit.score());
+                scores.merge(chunkId, hit.score(), Math::max);
             }
         }
-        if (ids.isEmpty()) {
+        if (scores.isEmpty()) {
             return List.of();
         }
-        List<AiKnowledgeChunk> chunks = chunkMapper.findByIds(ids);
-        // 按命中顺序（相似度降序）重排
-        List<AiKnowledgeChunk> ordered = new ArrayList<>(chunks);
-        ordered.sort(Comparator.comparingDouble(c -> -scores.getOrDefault(c.getId(), 0d)));
-        return toSources(ordered, scores, limit);
+        List<AiKnowledgeChunk> chunks = chunkMapper.findByIds(new ArrayList<>(scores.keySet()));
+        if (chunks.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, AiKnowledgeChunk> byId = new HashMap<>();
+        for (AiKnowledgeChunk chunk : chunks) {
+            byId.put(chunk.getId(), chunk);
+        }
+
+        double top = 0d;
+        for (Map.Entry<Long, Double> entry : scores.entrySet()) {
+            if (byId.containsKey(entry.getKey())) {
+                top = Math.max(top, entry.getValue());
+            }
+        }
+        List<Map.Entry<Long, Double>> entries = new ArrayList<>(scores.entrySet());
+        entries.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+
+        List<AiKnowledgeChunk> ordered = new ArrayList<>();
+        for (Map.Entry<Long, Double> entry : entries) {
+            AiKnowledgeChunk chunk = byId.get(entry.getKey());
+            if (chunk == null) {
+                continue;
+            }
+            double score = entry.getValue();
+            if (score < minScore || score < top * relativeRatio) {
+                continue;
+            }
+            ordered.add(chunk);
+        }
+        return buildSources(ordered, scores, limit);
     }
 
-    /** 本地余弦：Redis 不可用时的主力路径（扫描上限 3000 块） */
+    /** 本地余弦：Redis 不可用时的主力路径（扫描上限 3000 块），阈值与多样性同样生效 */
     private List<AiChatSourceVO> localCosine(float[] queryVector, int limit) {
         List<AiKnowledgeChunk> chunks = chunkMapper.findVectors(LOCAL_SCAN_LIMIT);
         if (chunks.isEmpty()) {
             return List.of();
         }
-        List<AiKnowledgeChunk> scored = new ArrayList<>(chunks);
-        // 按相似度降序：余弦值越大越相关
-        scored.sort((a, b) -> Double.compare(
-                AiVectors.cosine(queryVector, AiVectors.fromBytes(b.getEmbedding())),
-                AiVectors.cosine(queryVector, AiVectors.fromBytes(a.getEmbedding()))));
-        List<AiKnowledgeChunk> top = scored.subList(0, Math.min(limit, scored.size()));
         Map<Long, Double> scores = new HashMap<>();
-        for (AiKnowledgeChunk chunk : top) {
-            scores.put(chunk.getId(), AiVectors.cosine(queryVector, AiVectors.fromBytes(chunk.getEmbedding())));
+        double top = 0d;
+        for (AiKnowledgeChunk chunk : chunks) {
+            double cosine = AiVectors.cosine(queryVector, AiVectors.fromBytes(chunk.getEmbedding()));
+            scores.put(chunk.getId(), cosine);
+            top = Math.max(top, cosine);
         }
-        return toSources(top, scores, limit);
+        List<AiKnowledgeChunk> ordered = new ArrayList<>();
+        for (AiKnowledgeChunk chunk : chunks) {
+            double score = scores.get(chunk.getId());
+            if (score < minScore || score < top * relativeRatio) {
+                continue;
+            }
+            ordered.add(chunk);
+        }
+        ordered.sort((a, b) -> Double.compare(scores.get(b.getId()), scores.get(a.getId())));
+        return buildSources(ordered, scores, limit);
     }
 
     /** 关键词兜底：取问句里最长的一段做 LIKE（整句做 LIKE 命中率极低） */
@@ -347,7 +425,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         if (keyword == null) {
             return List.of();
         }
-        List<AiKnowledgeChunk> chunks = chunkMapper.searchByKeyword(keyword, limit);
+        List<AiKnowledgeChunk> chunks = chunkMapper.searchByKeyword(keyword, limit * 2);
         if (chunks.isEmpty()) {
             return List.of();
         }
@@ -355,25 +433,106 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         for (AiKnowledgeChunk chunk : chunks) {
             scores.put(chunk.getId(), 0d);
         }
-        return toSources(chunks, scores, limit);
+        return buildSources(chunks, scores, limit);
     }
 
-    private List<AiChatSourceVO> toSources(List<AiKnowledgeChunk> chunks, Map<Long, Double> scores, int limit) {
-        Map<Long, String> docNames = new HashMap<>();
-        List<AiChatSourceVO> sources = new ArrayList<>();
-        for (AiKnowledgeChunk chunk : chunks) {
-            if (sources.size() >= limit) {
+    /**
+     * 生成最终参考资料：同文档去重（最多 maxPerDoc 块）、邻块扩展（small-to-big）、分数排序。
+     *
+     * 【为什么邻块扩展】命中块常缺上下文（如"由班主任审批"不知是谁的事），
+     * 把前后各 N 块一起给模型，能显著减少断章取义；合并后的文本也用于引用预览。
+     */
+    private List<AiChatSourceVO> buildSources(List<AiKnowledgeChunk> ordered,
+                                              Map<Long, Double> scores,
+                                              int limit) {
+        List<AiKnowledgeChunk> selected = new ArrayList<>();
+        Map<Long, Integer> perDoc = new HashMap<>();
+        Map<Long, Set<Integer>> covered = new HashMap<>();
+        for (AiKnowledgeChunk chunk : ordered) {
+            if (selected.size() >= limit) {
                 break;
             }
+            Long docId = chunk.getDocId();
+            int used = perDoc.getOrDefault(docId, 0);
+            if (used >= maxPerDoc) {
+                continue;
+            }
+            int index = chunk.getChunkIndex() == null ? 0 : chunk.getChunkIndex();
+            Set<Integer> cover = covered.computeIfAbsent(docId, key -> new HashSet<>());
+            if (cover.contains(index)) {
+                continue;
+            }
+            perDoc.put(docId, used + 1);
+            for (int i = Math.max(0, index - neighborWindow); i <= index + neighborWindow; i++) {
+                cover.add(i);
+            }
+            selected.add(chunk);
+        }
+        if (selected.isEmpty()) {
+            return List.of();
+        }
+
+        // 邻块：每个文档只查一次包络区间，查询失败则退回单块内容
+        Map<Long, List<AiKnowledgeChunk>> docWindows = new HashMap<>();
+        if (neighborWindow > 0) {
+            Map<Long, int[]> bounds = new HashMap<>();
+            for (AiKnowledgeChunk chunk : selected) {
+                int index = chunk.getChunkIndex() == null ? 0 : chunk.getChunkIndex();
+                int[] range = bounds.computeIfAbsent(chunk.getDocId(), key -> new int[] {index, index});
+                range[0] = Math.min(range[0], index);
+                range[1] = Math.max(range[1], index);
+            }
+            for (Map.Entry<Long, int[]> entry : bounds.entrySet()) {
+                try {
+                    docWindows.put(entry.getKey(), chunkMapper.findByDocIdAndIndexRange(
+                            entry.getKey(),
+                            Math.max(0, entry.getValue()[0] - neighborWindow),
+                            entry.getValue()[1] + neighborWindow));
+                } catch (Exception e) {
+                    log.warn("邻块查询失败，退回单块内容: {}", e.getMessage());
+                }
+            }
+        }
+
+        Map<Long, String> docNames = new HashMap<>();
+        List<AiChatSourceVO> sources = new ArrayList<>(selected.size());
+        for (AiKnowledgeChunk chunk : selected) {
             String docName = docNames.computeIfAbsent(chunk.getDocId(), this::docName);
+            String merged = mergeWindow(docWindows.get(chunk.getDocId()), chunk);
             AiChatSourceVO source = new AiChatSourceVO();
             source.setDocId(chunk.getDocId());
             source.setDocName(docName);
-            source.setSnippet(snippet(chunk.getContent()));
+            source.setSnippet(snippet(merged));
+            source.setContent(preview(merged));
             source.setScore(round(scores.getOrDefault(chunk.getId(), 0d)));
             sources.add(source);
         }
         return sources;
+    }
+
+    /** 合并命中块前后各 neighborWindow 块（按序号拼接），窗口为空时用单块 */
+    private String mergeWindow(List<AiKnowledgeChunk> window, AiKnowledgeChunk hit) {
+        String single = hit.getContent() == null ? "" : hit.getContent();
+        if (window == null || window.isEmpty()) {
+            return single;
+        }
+        int index = hit.getChunkIndex() == null ? 0 : hit.getChunkIndex();
+        StringBuilder builder = new StringBuilder();
+        for (AiKnowledgeChunk chunk : window) {
+            int current = chunk.getChunkIndex() == null ? 0 : chunk.getChunkIndex();
+            if (Math.abs(current - index) > neighborWindow) {
+                continue;
+            }
+            String content = chunk.getContent();
+            if (content == null || content.isBlank()) {
+                continue;
+            }
+            if (builder.length() > 0) {
+                builder.append('\n');
+            }
+            builder.append(content.trim());
+        }
+        return builder.length() == 0 ? single : builder.toString();
     }
 
     private String docName(Long docId) {
@@ -397,13 +556,19 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         }
     }
 
-    /** 片段截断：界面只展示 120 字，避免长条文把对话气泡撑爆 */
+    /** 列表摘要：压掉空白后截到 200 字（含邻块合并内容） */
     private static String snippet(String content) {
+        String value = content == null ? "" : content.replaceAll("\\s+", " ").trim();
+        return value.length() > 200 ? value.substring(0, 200) + "…" : value;
+    }
+
+    /** 预览正文：保留换行，截到 800 字 */
+    private static String preview(String content) {
         if (content == null) {
             return "";
         }
-        String value = content.replaceAll("\\s+", " ").trim();
-        return value.length() > 120 ? value.substring(0, 120) + "…" : value;
+        String value = content.trim();
+        return value.length() > 800 ? value.substring(0, 800) + "…" : value;
     }
 
     private static double round(double value) {
