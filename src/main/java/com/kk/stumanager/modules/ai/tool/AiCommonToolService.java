@@ -315,6 +315,11 @@ public class AiCommonToolService {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    }
+
     private static String text(Object value) {
         if (value == null) {
             return null;
