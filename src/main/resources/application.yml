@@ -105,13 +105,9 @@ app:
     vector:
       enabled: ${APP_AI_VECTOR_ENABLED:true}
       key: ${APP_AI_VECTOR_KEY:ai:kb:vectors}
-    # 联网搜索：不配置 Key 时不向模型暴露 web_search 工具（避免"承诺了却查不了"）
+    # 联网搜索：DeepSeek 官方 Search API（复用默认聊天模型 Key，无需单独配置）
     web-search:
       enabled: ${APP_AI_WEB_SEARCH_ENABLED:true}
-      # bocha（博查）或 tavily，返回结构已做兼容
-      provider: ${APP_AI_WEB_SEARCH_PROVIDER:bocha}
-      endpoint: ${APP_AI_WEB_SEARCH_ENDPOINT:}
-      api-key: ${APP_AI_WEB_SEARCH_API_KEY:}
       max-results: ${APP_AI_WEB_SEARCH_MAX_RESULTS:5}
       timeout-ms: ${APP_AI_WEB_SEARCH_TIMEOUT_MS:15000}
 

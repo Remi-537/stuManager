@@ -1,5 +1,8 @@
 package com.kk.stumanager.modules.ai.tool;
 
+import com.kk.stumanager.modules.ai.entity.AiProvider;
+import com.kk.stumanager.modules.ai.service.AiProviderService;
+import com.kk.stumanager.modules.ai.support.AiSecretCodec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,8 +31,9 @@ import java.util.Map;
  * 【为什么需要时间工具】模型自身不知道"今天"是哪天，回答"今天有哪些请假"必然出错；
  * 因此既提供 get_current_time，又在系统提示词里直接注入当前时间（双保险）。
  *
- * 【联网搜索】走可配置的第三方搜索 API（博查 / Tavily），默认关闭到"未配置 Key 就不暴露工具"，
- * 避免模型对用户承诺了却查不了。搜索结果仅回标题/链接/摘要，不抓正文，成本与风险都可控。
+ * 【联网搜索】调用 DeepSeek 官方 Search API（POST {baseUrl}/v1/tools/search），
+ * 复用默认聊天模型的 Key；默认聊天模型不可用时不向模型暴露该工具，
+ * 避免"承诺了却查不了"。结果只回标题/链接/摘要，不抓正文。
  */
 @Component
 public class AiCommonToolService {
@@ -38,9 +42,6 @@ public class AiCommonToolService {
 
     public static final String TOOL_TIME = "get_current_time";
     public static final String TOOL_WEB_SEARCH = "web_search";
-
-    private static final String PROVIDER_BOCHA = "bocha";
-    private static final String PROVIDER_TAVILY = "tavily";
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
@@ -52,15 +53,13 @@ public class AiCommonToolService {
 
     private final boolean webEnabled;
 
-    private final String webProvider;
-
-    private final String webEndpoint;
-
-    private final String webApiKey;
-
     private final int maxResults;
 
     private final int timeoutMs;
+
+    private final AiProviderService providerService;
+
+    private final AiSecretCodec secretCodec;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -69,17 +68,15 @@ public class AiCommonToolService {
             .build();
 
     public AiCommonToolService(@Value("${app.ai.web-search.enabled:true}") boolean webEnabled,
-                               @Value("${app.ai.web-search.provider:bocha}") String webProvider,
-                               @Value("${app.ai.web-search.endpoint:}") String webEndpoint,
-                               @Value("${app.ai.web-search.api-key:}") String webApiKey,
                                @Value("${app.ai.web-search.max-results:5}") int maxResults,
-                               @Value("${app.ai.web-search.timeout-ms:15000}") int timeoutMs) {
+                               @Value("${app.ai.web-search.timeout-ms:15000}") int timeoutMs,
+                               AiProviderService providerService,
+                               AiSecretCodec secretCodec) {
         this.webEnabled = webEnabled;
-        this.webProvider = webProvider == null ? PROVIDER_BOCHA : webProvider.trim().toLowerCase(Locale.ROOT);
-        this.webEndpoint = webEndpoint;
-        this.webApiKey = webApiKey;
         this.maxResults = Math.max(1, Math.min(8, maxResults));
         this.timeoutMs = Math.max(3000, timeoutMs);
+        this.providerService = providerService;
+        this.secretCodec = secretCodec;
     }
 
     /** 工具定义：时间始终提供；联网搜索仅在配置了 Key 时才暴露 */
@@ -125,23 +122,45 @@ public class AiCommonToolService {
             return new AiToolResult("联网搜索", "缺少查询词", "{\"error\":\"query 不能为空\"}");
         }
         String trimmed = query.length() > MAX_QUERY_LENGTH ? query.substring(0, MAX_QUERY_LENGTH) : query;
+        return deepseekSearch(trimmed);
+    }
 
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("query", trimmed);
-        if (PROVIDER_TAVILY.equals(webProvider)) {
-            body.put("max_results", maxResults);
-            body.put("include_answer", false);
-        } else {
-            body.put("count", maxResults);
-            body.put("summary", true);
-            body.put("freshness", "noLimit");
+    /**
+     * DeepSeek 官方 Search API：POST {baseUrl}/v1/tools/search。
+     *
+     * 与聊天接口共用同一把 Bearer Key；返回的 results[].summary 是写给模型读的长摘要，
+     * 比 snippet 信息量更大，优先使用。按请求次数计费（$0.75 / 千次），空结果不计费。
+     */
+    private AiToolResult deepseekSearch(String query) {
+        String apiKey;
+        String baseUrl;
+        try {
+            AiProvider provider = providerService.requireDefault();
+            apiKey = secretCodec.decode(provider.getApiKey());
+            baseUrl = provider.getBaseUrl();
+        } catch (Exception e) {
+            return new AiToolResult("联网搜索", "未配置模型",
+                    "{\"error\":\"未配置可用的 DeepSeek 聊天模型，无法调用官方搜索\"}");
+        }
+        if (apiKey == null || apiKey.isBlank()) {
+            return new AiToolResult("联网搜索", "未配置密钥",
+                    "{\"error\":\"DeepSeek Key 未配置，无法调用官方搜索\"}");
         }
 
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", query);
+        body.put("count", maxResults);
+        body.put("need_content", false);
+        return executeSearch(query, resolveDeepSeekEndpoint(baseUrl), apiKey, body);
+    }
+
+    /** 统一的搜索请求与结果整理 */
+    private AiToolResult executeSearch(String query, String endpoint, String apiKey, Map<String, Object> body) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(resolveEndpoint()))
+            HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))
                     .timeout(Duration.ofMillis(timeoutMs))
                     .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + webApiKey.trim())
+                    .header("Authorization", "Bearer " + apiKey.trim())
                     .POST(HttpRequest.BodyPublishers.ofString(
                             objectMapper.writeValueAsString(body), StandardCharsets.UTF_8))
                     .build();
@@ -149,37 +168,35 @@ public class AiCommonToolService {
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
             if (response.statusCode() != 200) {
-                log.warn("联网搜索失败: provider={} status={}", webProvider, response.statusCode());
-                return new AiToolResult("联网搜索", "搜索失败",
-                        "{\"error\":\"搜索服务返回 HTTP " + response.statusCode() + "\"}");
+                log.warn("联网搜索失败: status={}", response.statusCode());
+                String hint = response.statusCode() == 402
+                        ? "搜索服务账户余额不足"
+                        : "搜索服务返回 HTTP " + response.statusCode();
+                return new AiToolResult("联网搜索", "搜索失败", writeJson(Map.of("error", hint)));
             }
+
             List<Map<String, Object>> items = parseSearchResults(response.body());
             Map<String, Object> result = new LinkedHashMap<>();
-            result.put("query", trimmed);
+            result.put("query", query);
             result.put("results", items);
-            result.put("note", "内容来自互联网，可能不准确，回答时需提示用户核对来源");
-            log.info("AI工具调用 tool={} query={} results={}", TOOL_WEB_SEARCH, trimmed, items.size());
+            result.put("note", "内容来自互联网搜索，可能不准确，回答时需提示用户核对来源");
+            log.info("AI工具调用 tool={} query={} results={}", TOOL_WEB_SEARCH, query, items.size());
             return new AiToolResult("联网搜索",
                     items.isEmpty() ? "无结果" : items.size() + " 条",
                     writeJson(result));
         } catch (Exception e) {
-            log.warn("联网搜索异常: {}", e.toString());
+            log.warn("联网搜索异常: error={}", e.toString());
             return new AiToolResult("联网搜索", "搜索失败", "{\"error\":\"联网搜索暂时不可用\"}");
         }
     }
 
-    /** 兼容博查与 Tavily 两种返回结构，统一成 {title,url,snippet} */
+    /** 兼容 DeepSeek 官方 Search 返回结构，统一成 {title,url,snippet} */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> parseSearchResults(String json) {
         List<Map<String, Object>> items = new ArrayList<>();
         try {
             Map<String, Object> root = objectMapper.readValue(json, Map.class);
             Object results = root.get("results");
-            if (!(results instanceof List<?> list)) {
-                Map<String, Object> data = asMap(root.get("data"));
-                Map<String, Object> webPages = asMap(data.get("webPages"));
-                results = webPages.get("value");
-            }
             if (!(results instanceof List<?> list)) {
                 return items;
             }
@@ -193,12 +210,13 @@ public class AiCommonToolService {
                     title = text(row.get("name"));
                 }
                 String url = text(row.get("url"));
-                String snippet = text(row.get("content"));
+                // summary 是给模型读的长摘要（约 600~800 字），优先；snippet 面向 UI；content 需 need_content
+                String snippet = text(row.get("summary"));
                 if (snippet == null) {
                     snippet = text(row.get("snippet"));
                 }
                 if (snippet == null) {
-                    snippet = text(row.get("summary"));
+                    snippet = text(row.get("content"));
                 }
                 if (title == null && url == null) {
                     continue;
@@ -207,6 +225,14 @@ public class AiCommonToolService {
                 item.put("title", title == null ? "" : stripHtml(title));
                 item.put("url", url == null ? "" : url);
                 item.put("snippet", snippet == null ? "" : shorten(stripHtml(snippet)));
+                String date = text(row.get("date"));
+                if (date != null) {
+                    item.put("date", date);
+                }
+                String site = text(row.get("site_name"));
+                if (site != null) {
+                    item.put("site", site);
+                }
                 items.add(item);
             }
         } catch (Exception e) {
@@ -215,17 +241,25 @@ public class AiCommonToolService {
         return items;
     }
 
-    private String resolveEndpoint() {
-        if (webEndpoint != null && !webEndpoint.isBlank()) {
-            return webEndpoint.trim();
-        }
-        return PROVIDER_TAVILY.equals(webProvider)
-                ? "https://api.tavily.com/search"
-                : "https://api.bochaai.com/v1/web-search";
+    /** DeepSeek 官方搜索地址：兼容 baseUrl 是否已带 /v1 */
+    private String resolveDeepSeekEndpoint(String baseUrl) {
+        String base = (baseUrl == null || baseUrl.isBlank()) ? "https://api.deepseek.com" : baseUrl.trim();
+        base = base.replaceAll("/+$", "");
+        return base.endsWith("/v1") ? base + "/tools/search" : base + "/v1/tools/search";
     }
 
     private boolean webSearchReady() {
-        return webEnabled && webApiKey != null && !webApiKey.isBlank();
+        if (!webEnabled) {
+            return false;
+        }
+        // 官方搜索复用聊天模型 Key：默认聊天模型不可用就不暴露工具
+        try {
+            AiProvider provider = providerService.requireDefault();
+            String key = secretCodec.decode(provider.getApiKey());
+            return key != null && !key.isBlank();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------
@@ -281,11 +315,6 @@ public class AiCommonToolService {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object value) {
-        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
-    }
-
     private static String text(Object value) {
         if (value == null) {
             return null;
@@ -299,7 +328,7 @@ public class AiCommonToolService {
     }
 
     private static String shorten(String value) {
-        return value.length() > 200 ? value.substring(0, 200) + "…" : value;
+        return value.length() > 300 ? value.substring(0, 300) + "…" : value;
     }
 
     private String writeJson(Object value) {
