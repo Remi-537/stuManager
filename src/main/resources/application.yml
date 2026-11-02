@@ -14,7 +14,7 @@ spring:
     redis:
       # 显式锁定 Lettuce：项目又引入了 Jedis（仅 AI 向量命令用），避免自动配置改走 Jedis
       client-type: lettuce
-      host: ${REDIS_HOST:localhost}
+      host: ${REDIS_HOST:49.235.108.240}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       database: ${REDIS_DATABASE:0}
