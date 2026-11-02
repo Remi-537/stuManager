@@ -41,7 +41,7 @@ const THINKING: Array<{ value: AiThinkingCode; label: string }> = [
   { value: 'none', label: '关闭思考' },
   { value: 'low', label: '低强度' },
   { value: 'high', label: '高强度' },
-  { value: 'max', label: '极高强度' },
+  { value: 'max', label: '极高' },
 ]
 
 const toast = useToast()
