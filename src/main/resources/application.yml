@@ -86,6 +86,8 @@ file:
 logging:
   level:
     root: info
+    # POI 5.2.5 未实现节属性 sprmSClm(0x32)，解析 .doc 时会打 INFO；只影响版面属性，不影响正文
+    org.apache.poi.hwpf.sprm: WARN
   file:
     path: logs/stuManagerLogs
 

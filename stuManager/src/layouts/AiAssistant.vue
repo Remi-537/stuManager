@@ -325,7 +325,12 @@ function onCiteMove(event: MouseEvent): void {
   citeTip.value = { ...citeTip.value, left: event.clientX + 12, top: event.clientY + 16 }
 }
 
-function onCiteLeave(): void {
+/** 移出引用圆圈时立即收起提示；mouseout 会冒泡，用事件委托覆盖动态生成的 v-html 内容 */
+function onCiteOut(event: MouseEvent): void {
+  const element = (event.target as HTMLElement | null)?.closest?.('.md-cite')
+  if (!element) return
+  const related = event.relatedTarget
+  if (related instanceof Node && element.contains(related)) return
   citeTip.value = null
 }
 
@@ -570,7 +575,7 @@ restoreSession()
         @click="onMessagesClick"
         @mouseover="onCiteOver"
         @mousemove="onCiteMove"
-        @mouseleave="onCiteLeave"
+        @mouseout="onCiteOut"
       >
         <div v-if="!messages.length" class="assistant__empty">
           <p class="assistant__empty-title">查制度、理流程、写说明</p>

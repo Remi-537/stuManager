@@ -25,6 +25,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
@@ -216,12 +218,22 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
             } else {
                 try {
                     List<float[]> vectors = embeddingClient.embed(provider, texts, provider.getEmbeddingDim());
+                    int pushed = 0;
                     for (int i = 0; i < chunks.size(); i++) {
                         AiKnowledgeChunk chunk = chunks.get(i);
                         float[] vector = vectors.get(i);
                         String element = "chunk:" + chunk.getId();
+                        // 本地向量一定入库（Redis 挂了也能走余弦检索），Redis 写入结果单独统计
                         chunkMapper.updateEmbedding(chunk.getId(), AiVectors.toBytes(vector), element, 1);
-                        vectorStore.push(element, vector);
+                        if (vectorStore.push(element, vector)) {
+                            pushed++;
+                        }
+                    }
+                    if (pushed < chunks.size()) {
+                        warning = (pushed == 0
+                                ? "Redis 向量写入失败，已降级为本地余弦检索"
+                                : "部分向量写入 Redis 失败，检索可能降级")
+                                + "（本地向量已入库，功能可用）";
                     }
                 } catch (Exception e) {
                     log.warn("文档[{}] 向量化失败，降级关键词检索", docId, e);
@@ -296,8 +308,25 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         }
         chunkMapper.softDeleteByDocId(id);
         docMapper.softDelete(id);
-        // Redis 清理是尽力而为：失败也不回滚数据库软删
-        vectorStore.remove(elements);
+        // Redis 清理是尽力而为：但必须等数据库提交成功后再删，避免提交失败导致"库还在、向量已丢"
+        removeVectorsAfterCommit(elements);
+    }
+
+    /** 事务提交后再清理向量；非事务调用（单测/直连）则立即执行 */
+    private void removeVectorsAfterCommit(List<String> elements) {
+        if (elements.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    vectorStore.remove(elements);
+                }
+            });
+        } else {
+            vectorStore.remove(elements);
+        }
     }
 
     // ------------------------------------------------------------------
