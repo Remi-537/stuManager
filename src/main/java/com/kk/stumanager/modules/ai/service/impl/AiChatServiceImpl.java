@@ -12,7 +12,6 @@ import com.kk.stumanager.modules.ai.support.AiRequestFactory;
 import com.kk.stumanager.modules.ai.support.AiSecretCodec;
 import com.kk.stumanager.modules.ai.support.AiStreamParser;
 import com.kk.stumanager.modules.ai.support.AiToolCallParser;
-import com.kk.stumanager.modules.ai.tool.AiToolContext;
 import com.kk.stumanager.modules.ai.tool.AiToolRegistry;
 import com.kk.stumanager.modules.ai.tool.AiToolResult;
 import com.kk.stumanager.modules.ai.vo.AiChatSourceVO;
@@ -49,7 +48,7 @@ import java.util.Optional;
  * 流式对话实现（含只读工具调用）。
  *
  * 【线程模型】Controller 立刻返回 SseEmitter，上游调用放在 aiTaskExecutor：
- * 请求线程不被长时间流占住；登录身份（userId/roles）在请求线程解析后显式传入，
+ * 请求线程不被长时间流占住；登录用户 id（userId）在请求线程解析后显式传入，
  * 因为 Sa-Token 的 ThreadLocal 不会跨线程传递。
  *
  * 【工具调用】只对 Chat Completions 启用（其余协议结构不同，未验证不放开）：
@@ -104,15 +103,15 @@ public class AiChatServiceImpl implements AiChatService {
     }
 
     @Override
-    public SseEmitter stream(AiChatDTO dto, Long userId, List<String> roles) {
+    public SseEmitter stream(AiChatDTO dto, Long userId) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> log.debug("SSE 连接异常: userId={}", userId, error));
-        executor.execute(() -> doStream(dto, new AiToolContext(userId, roles), emitter));
+        executor.execute(() -> doStream(dto, userId, emitter));
         return emitter;
     }
 
-    private void doStream(AiChatDTO dto, AiToolContext ctx, SseEmitter emitter) {
+    private void doStream(AiChatDTO dto, Long userId, SseEmitter emitter) {
         try {
             AiProvider provider = providerService.requireUsable(dto.getProviderId());
             AiApiType apiType = AiApiType.of(provider.getApiType());
@@ -152,13 +151,13 @@ public class AiChatServiceImpl implements AiChatService {
                     sendError(emitter, "工具调用轮次过多，已停止");
                     return;
                 }
-                executeToolRound(accumulator.calls(), messages, ctx, emitter);
+                executeToolRound(accumulator.calls(), messages, emitter);
             }
         } catch (IOException e) {
-            log.debug("SSE 客户端已断开: userId={}", ctx.userId());
+            log.debug("SSE 客户端已断开: userId={}", userId);
             emitter.complete();
         } catch (Exception e) {
-            log.warn("AI 对话失败: userId={}", ctx.userId(), e);
+            log.warn("AI 对话失败: userId={}", userId, e);
             sendError(emitter, brief(e.getMessage() == null ? "对话失败，请稍后重试" : e.getMessage()));
         }
     }
@@ -228,7 +227,6 @@ public class AiChatServiceImpl implements AiChatService {
     /** 执行本轮全部工具调用，并把结果作为 tool 消息回喂模型 */
     private void executeToolRound(List<AiToolCallParser.ToolCall> calls,
                                   List<Map<String, Object>> messages,
-                                  AiToolContext ctx,
                                   SseEmitter emitter) throws IOException {
         List<Map<String, Object>> toolCalls = new ArrayList<>(calls.size());
         for (AiToolCallParser.ToolCall call : calls) {
@@ -249,7 +247,7 @@ public class AiChatServiceImpl implements AiChatService {
 
         for (AiToolCallParser.ToolCall call : calls) {
             sendToolEvent(emitter, call.id(), call.name(), "running", null);
-            AiToolResult outcome = toolRegistry.execute(call.name(), call.arguments(), ctx);
+            AiToolResult outcome = toolRegistry.execute(call.name(), call.arguments());
             sendToolEvent(emitter, call.id(), call.name(), "done", outcome.summary());
 
             Map<String, Object> toolMessage = new LinkedHashMap<>();
@@ -293,17 +291,15 @@ public class AiChatServiceImpl implements AiChatService {
                 .append("必要时调用 get_current_time 复核，不要凭猜测回答。\n")
                 .append("回答要求：\n")
                 .append("1) 优先使用【参考资料】中的内容，并在引用处标注编号，如 [1]；\n")
-            .append("2) 资料不足时明确说明「知识库中未找到相关内容」，再给出通用建议，不得编造制度条款与数字；\n")
-                .append("3) 需要具体学生请假记录时，调用 query_leave_records 工具，不要凭记忆编造；\n")
-                .append("4) 需要校外政策、时事等公开信息时可调用 web_search，回答时注明来源并提醒核对；\n")
-                .append("5) 【隐私红线】只使用工具返回的字段：姓名、学号、班级、学院、请假类型、状态、时间、天数。\n")
-                .append("   绝不输出或推测手机号、身份证号、住址、家庭情况等隐私数据；用户索要时明确拒绝，\n")
-                .append("   并说明只能提供姓名、班级等非敏感信息；\n")
-                .append("6) 【引用规范】结论后紧跟方括号编号标注来源，如 [1]，编号只能来自【参考资料】；\n")
+                .append("2) 资料不足时明确说明「知识库中未找到相关内容」，再给出通用建议，不得编造制度条款与数字；\n")
+                .append("3) 需要校外政策、时事等公开信息时可调用 web_search，回答时注明来源并提醒核对；\n")
+                .append("4) 【隐私红线】只使用工具返回的字段，绝不输出或推测手机号、身份证号、住址、家庭情况等隐私数据；\n")
+                .append("   用户索要时明确拒绝，并说明只能提供非敏感信息；\n")
+                .append("5) 【引用规范】结论后紧跟方括号编号标注来源，如 [1]，编号只能来自【参考资料】；\n")
                 .append("   不得编造编号或制度名称，同一结论最多引 2 个来源；\n")
-                .append("7) 【允许没检索到】若【参考资料】为空，或与问题无关，直接回答「知识库中未找到相关内容」，\n")
+                .append("6) 【允许没检索到】若【参考资料】为空，或与问题无关，直接回答「知识库中未找到相关内容」，\n")
                 .append("   不要用「根据规定/根据制度」开头硬编，也不要拿常识冒充分院制度；\n")
-                .append("8) 使用简体中文，条理清晰；涉及流程时按步骤列出；表格用标准 Markdown 表格语法。\n");
+                .append("7) 使用简体中文，条理清晰；涉及流程时按步骤列出；表格用标准 Markdown 表格语法。\n");
         if (!sources.isEmpty()) {
             prompt.append("\n【参考资料】\n");
             for (int i = 0; i < sources.size(); i++) {
@@ -350,7 +346,7 @@ public class AiChatServiceImpl implements AiChatService {
                 .data(objectMapper.writeValueAsString(Map.of("text", text)), MediaType.TEXT_PLAIN));
     }
 
-    /** 工具调用过程事件：前端显示为一行可折叠的"查询请假记录" */
+    /** 工具调用过程事件：前端显示为一行可折叠的工具执行状态 */
     private void sendToolEvent(SseEmitter emitter, String id, String name, String status, String summary)
             throws IOException {
         Map<String, Object> payload = new LinkedHashMap<>();

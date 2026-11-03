@@ -25,18 +25,18 @@ class AiToolCallParserTest {
 
         AiToolCallParser.parse(TYPE,
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_a\","
-                        + "\"function\":{\"name\":\"query_leave_records\",\"arguments\":\"\"}}]}}]}")
+                        + "\"function\":{\"name\":\"get_current_time\",\"arguments\":\"\"}}]}}]}")
                 .ifPresent(accumulator::accept);
         AiToolCallParser.parse(TYPE,
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,"
-                        + "\"function\":{\"arguments\":\"{\\\"studentName\\\":\\\"张三\\\"}\"}}]}}]}")
+                        + "\"function\":{\"arguments\":\"{\\\"timezone\\\":\\\"Asia/Shanghai\\\"}\"}}]}}]}")
                 .ifPresent(accumulator::accept);
 
         List<AiToolCallParser.ToolCall> calls = accumulator.calls();
         assertThat(calls).hasSize(1);
         assertThat(calls.get(0).id()).isEqualTo("call_a");
-        assertThat(calls.get(0).name()).isEqualTo("query_leave_records");
-        assertThat(calls.get(0).arguments()).isEqualTo("{\"studentName\":\"张三\"}");
+        assertThat(calls.get(0).name()).isEqualTo("get_current_time");
+        assertThat(calls.get(0).arguments()).isEqualTo("{\"timezone\":\"Asia/Shanghai\"}");
     }
 
     @Test

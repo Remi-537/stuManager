@@ -33,7 +33,7 @@ public class AiChatController {
     @SaCheckLogin
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody AiChatDTO dto) {
-        // 登录身份与角色必须在请求线程取好：SSE 转发在异步线程执行，拿不到 Sa-Token 的 ThreadLocal
-        return chatService.stream(dto, StpUtil.getLoginIdAsLong(), StpUtil.getRoleList());
+        // 登录身份必须在请求线程取好：SSE 转发在异步线程执行，拿不到 Sa-Token 的 ThreadLocal
+        return chatService.stream(dto, StpUtil.getLoginIdAsLong());
     }
 }
