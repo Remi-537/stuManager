@@ -37,7 +37,7 @@ import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
-import { formatDateTime, toCount } from '@/utils/format'
+import { formatDateTime, toCount, toNullableNumber } from '@/utils/format'
 import { CATEGORY_OPTIONS, fromLocalInput, toLocalInput } from '@/views/activity/utils'
 
 type TabKey = 'config' | 'review'
@@ -252,11 +252,6 @@ function closeItemDialog(): void {
   itemDialog.value?.close()
 }
 
-function toNumberOrNull(value: string): number | null {
-  if (!value.trim()) return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
 
 async function submitItem(): Promise<void> {
   formError.value = ''
@@ -276,16 +271,16 @@ async function submitItem(): Promise<void> {
     itemName: form.itemName.trim(),
     itemType: form.itemType,
     academicYear: form.academicYear,
-    quota: toNumberOrNull(form.quota) ?? 0,
-    amount: toNumberOrNull(form.amount),
+    quota: toNullableNumber(form.quota) ?? 0,
+    amount: toNullableNumber(form.amount),
     applyStart: fromLocalInput(form.applyStart),
     applyEnd: fromLocalInput(form.applyEnd),
-    minPu: toNumberOrNull(form.minPu),
-    requireActivityCategory: toNumberOrNull(form.requireActivityCategory),
-    requireActivityCount: toNumberOrNull(form.requireActivityCount),
-    requireOrgRole: toNumberOrNull(form.requireOrgRole),
-    requireAssessRankType: toNumberOrNull(form.requireAssessRankType),
-    requireAssessRank: toNumberOrNull(form.requireAssessRank),
+    minPu: toNullableNumber(form.minPu),
+    requireActivityCategory: toNullableNumber(form.requireActivityCategory),
+    requireActivityCount: toNullableNumber(form.requireActivityCount),
+    requireOrgRole: toNullableNumber(form.requireOrgRole),
+    requireAssessRankType: toNullableNumber(form.requireAssessRankType),
+    requireAssessRank: toNullableNumber(form.requireAssessRank),
     requireDifficultyLevel: form.requireDifficultyLevel.trim() || null,
     requireNoDiscipline: form.requireNoDiscipline ? 1 : 0,
     remark: form.remark.trim() || null,

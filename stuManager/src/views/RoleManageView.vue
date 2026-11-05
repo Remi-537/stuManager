@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enabledStatusText } from '@/utils/format'
 /**
  * 角色管理（M2）：角色编码 / 名称 / 排序 / 状态 / 备注。
  *
@@ -50,9 +51,6 @@ async function load(): Promise<void> {
   }
 }
 
-function statusText(status: number | null): string {
-  return status === 1 ? '停用' : '正常'
-}
 
 // --- 新增 / 编辑 -------------------------------------------------------------
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -203,7 +201,7 @@ onMounted(load)
               <td>{{ row.roleCode }}</td>
               <td><strong>{{ row.roleName }}</strong></td>
               <td>{{ row.sort ?? '—' }}</td>
-              <td>{{ statusText(row.status) }}</td>
+              <td>{{ enabledStatusText(row.status) }}</td>
               <td>{{ row.remark ?? '—' }}</td>
               <td>
                 <div class="crud-row-actions">

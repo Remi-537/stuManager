@@ -341,7 +341,7 @@
         UPDATE stu_student SET dorm_building = NULL, dorm_room = NULL WHERE id = #{studentId}
     </update>
 
-    <select id="buildExportRows" resultType="com.kk.stumanager.modules.apartment.vo.ApartmentBedExport">
+    <select id="buildExportRows" resultType="com.kk.stumanager.modules.apartment.dto.ApartmentBedRow">
         SELECT u.user_no AS student_no, s.name AS student_name,
                CONCAT(b.building_name, '-', r.floor_no, '-', r.room_no, '-', bed.bed_no, '号床') AS address,
                b.building_name AS building, CAST(r.floor_no AS CHAR) AS floor,

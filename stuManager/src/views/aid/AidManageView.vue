@@ -46,7 +46,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
-import { formatDate, formatDateTime, toCount } from '@/utils/format'
+import { formatDate, formatDateTime, toCount, toNullableNumber } from '@/utils/format'
 import {
   downloadUrl,
   fileExt,
@@ -230,11 +230,6 @@ function closeFundDialog(): void {
   fundDialog.value?.close()
 }
 
-function toNumberOrNull(value: string): number | null {
-  if (!value.trim()) return null
-  const number = Number(value)
-  return Number.isFinite(number) ? number : null
-}
 
 async function submitFund(): Promise<void> {
   fundFormError.value = ''
@@ -250,12 +245,12 @@ async function submitFund(): Promise<void> {
     fundFormError.value = '申请截止日期不能早于开始日期'
     return
   }
-  const amount = toNumberOrNull(fundForm.amount)
+  const amount = toNullableNumber(fundForm.amount)
   if (amount === null || amount <= 0) {
     fundFormError.value = '请填写人均金额（必须大于 0）'
     return
   }
-  const quota = toNumberOrNull(fundForm.quota)
+  const quota = toNullableNumber(fundForm.quota)
   if (quota === null || quota < 0) {
     fundFormError.value = '名额不能为负数（0 = 不限）'
     return

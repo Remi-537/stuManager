@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enabledStatusText } from '@/utils/format'
 /**
  * 班级管理（系统管理 → 班级，M3）。
  *
@@ -125,9 +126,6 @@ function onPageSize(next: number): void {
   void load()
 }
 
-function statusText(status: number | null): string {
-  return status === 1 ? '停用' : '正常'
-}
 
 /** 年级下拉：以今年为基准生成近 6 届，避免自由输入造成 "20245" 这类脏值。 */
 const currentYear = new Date().getFullYear()
@@ -421,7 +419,7 @@ onMounted(() => {
                 <small>{{ row.majorName ?? '—' }}</small>
               </td>
               <td>{{ row.counselorName ?? '未绑定' }}</td>
-              <td>{{ statusText(row.status) }}</td>
+              <td>{{ enabledStatusText(row.status) }}</td>
               <td>
                 <div class="crud-row-actions">
                   <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>

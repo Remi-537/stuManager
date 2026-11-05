@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enabledStatusText } from '@/utils/format'
 /**
  * 用户管理（M2）：账号、身份、归属学院、状态与角色分配。
  *
@@ -140,9 +141,6 @@ function userTypeText(type: number | null): string {
   return '教师'
 }
 
-function statusText(status: number | null): string {
-  return status === 1 ? '停用' : '正常'
-}
 
 function collegeName(id: number | null): string {
   if (id === null) return '—'
@@ -460,7 +458,7 @@ onMounted(() => {
               <td>{{ userTypeText(row.userType) }}</td>
               <td>{{ row.userNo ?? '—' }}</td>
               <td>{{ collegeName(row.collegeId) }}</td>
-              <td>{{ statusText(row.status) }}</td>
+              <td>{{ enabledStatusText(row.status) }}</td>
               <td>{{ roleLabel(row.roles) }}</td>
               <td>
                 <div class="crud-row-actions">

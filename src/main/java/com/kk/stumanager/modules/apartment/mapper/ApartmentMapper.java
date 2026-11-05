@@ -1,9 +1,9 @@
 package com.kk.stumanager.modules.apartment.mapper;
 
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedRow;
 import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
 import com.kk.stumanager.modules.apartment.entity.ApartmentRoom;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO;
-import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBuildingVO;
@@ -84,5 +84,5 @@ public interface ApartmentMapper {
                           @Param("roomNo") String roomNo);
     /** 清空学生的冗余宿舍文本（退床/删档时调用；本列由公寓模块单点维护，） */
     int clearStudentDorm(@Param("studentId") Long studentId);
-    List<ApartmentBedExport> buildExportRows(@Param("buildingId") Long buildingId);
+    List<ApartmentBedRow> buildExportRows(@Param("buildingId") Long buildingId);
 }

@@ -6,7 +6,7 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
-import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedRow;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
 import com.kk.stumanager.modules.apartment.dto.ApartmentImportResult;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRelocate;
@@ -16,7 +16,6 @@ import com.kk.stumanager.modules.apartment.entity.ApartmentRoom;
 import com.kk.stumanager.modules.apartment.mapper.ApartmentMapper;
 import com.kk.stumanager.modules.apartment.service.ApartmentService;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedDetailVO;
-import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBuildingVO;
@@ -404,9 +403,9 @@ public class ApartmentServiceImpl implements ApartmentService {
 
     @Override
     public ApartmentImportResult importExcel(InputStream inputStream) {
-        List<ApartmentBedImport> rows;
+        List<ApartmentBedRow> rows;
         try {
-            rows = EasyExcel.read(inputStream).head(ApartmentBedImport.class).sheet().doReadSync();
+            rows = EasyExcel.read(inputStream).head(ApartmentBedRow.class).sheet().doReadSync();
         } catch (Exception e) {
             throw new BusinessException("Excel 读取失败，请确认使用床位安排入住模板");
         }
@@ -414,7 +413,7 @@ public class ApartmentServiceImpl implements ApartmentService {
 
         ApartmentImportResult result = new ApartmentImportResult();
         for (int index = 0; index < rows.size(); index++) {
-            ApartmentBedImport row = rows.get(index);
+            ApartmentBedRow row = rows.get(index);
             result.setTotal(result.getTotal() + 1);
             try {
                 apartmentService.importOne(row);
@@ -432,7 +431,7 @@ public class ApartmentServiceImpl implements ApartmentService {
 
     @Override
     @Transactional
-    public void importOne(ApartmentBedImport row) {
+    public void importOne(ApartmentBedRow row) {
         String studentNo = requireText(row.getStudentNo(), "学工号不能为空");
         ApartmentStudentOptionVO student = apartmentMapper.findStudentOptionByNo(studentNo);
         if (student == null) throw new BusinessException("未找到在读学生: " + studentNo);
@@ -565,7 +564,7 @@ public class ApartmentServiceImpl implements ApartmentService {
     }
 
     @Override
-    public List<ApartmentBedExport> buildExportRows(Long buildingId) {
+    public List<ApartmentBedRow> buildExportRows(Long buildingId) {
         if (buildingId != null) requireBuilding(buildingId);
         return apartmentMapper.buildExportRows(buildingId);
     }
@@ -700,7 +699,7 @@ public class ApartmentServiceImpl implements ApartmentService {
         return floor >= 1 && floor <= 50 ? (int) floor : 1;
     }
 
-    private ImportLocation parseLocation(ApartmentBedImport row) {
+    private ImportLocation parseLocation(ApartmentBedRow row) {
         String building = blankToNull(row.getBuilding());
         String floor = blankToNull(row.getFloor());
         String room = blankToNull(row.getRoom());

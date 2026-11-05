@@ -43,3 +43,15 @@ export function formatBadgeCount(value: number | null | undefined, max = 99): st
   if (count <= 0) return ''
   return count > max ? `${max}+` : String(count)
 }
+
+/** 系统管理列表中的 0/空值为正常、1 为停用；学籍状态不得使用此映射。 */
+export function enabledStatusText(status: number | null): string {
+  return status === 1 ? '停用' : '正常'
+}
+
+/** 表单可选数字：空值或非法数字都按未填写处理。活动表单采用 NaN 校验，不使用本函数。 */
+export function toNullableNumber(value: string): number | null {
+  if (!value.trim()) return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}

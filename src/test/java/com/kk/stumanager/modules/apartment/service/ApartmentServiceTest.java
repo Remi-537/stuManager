@@ -1,6 +1,6 @@
 package com.kk.stumanager.modules.apartment.service;
 
-import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedRow;
 import com.kk.stumanager.modules.apartment.entity.ApartmentBuilding;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRoomSave;
@@ -34,7 +34,7 @@ class ApartmentServiceTest {
                 .findFirst().orElseThrow();
         String buildingName = "自动导入测试楼" + System.currentTimeMillis();
 
-        ApartmentBedImport row = new ApartmentBedImport();
+        ApartmentBedRow row = new ApartmentBedRow();
         row.setStudentNo(student.getStudentNo());
         row.setStudentName(student.getName());
         row.setBuilding(buildingName);

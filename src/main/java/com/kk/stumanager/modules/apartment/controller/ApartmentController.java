@@ -8,13 +8,12 @@ import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
-import com.kk.stumanager.modules.apartment.dto.ApartmentBedImport;
+import com.kk.stumanager.modules.apartment.dto.ApartmentBedRow;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
 import com.kk.stumanager.modules.apartment.dto.ApartmentImportResult;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRelocate;
 import com.kk.stumanager.modules.apartment.dto.ApartmentRoomSave;
 import com.kk.stumanager.modules.apartment.service.ApartmentService;
-import com.kk.stumanager.modules.apartment.vo.ApartmentBedExport;
 import com.kk.stumanager.modules.apartment.vo.ApartmentBedOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentOverviewVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
@@ -155,7 +154,7 @@ public class ApartmentController {
     @SaCheckPermission("apartment:list")
     @GetMapping("/import-template")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        ApartmentBedImport sample = new ApartmentBedImport();
+        ApartmentBedRow sample = new ApartmentBedRow();
         sample.setStudentNo("20230001");
         sample.setStudentName("张三");
         sample.setExpectedCheckIn("2026-09-01");
@@ -166,7 +165,7 @@ public class ApartmentController {
         sample.setRoom("205");
         sample.setBed("2号床");
         ExcelTemplateUtils.writeSingleSheet(response, "床位安排入住模板.xlsx", "床位安排",
-                ApartmentBedImport.class, List.of(sample), importReferenceService.list());
+                ApartmentBedRow.class, List.of(sample), importReferenceService.list());
     }
 
         // 权限：需 apartment:list，导出范围由 Service 校验。
@@ -183,8 +182,8 @@ public class ApartmentController {
     @GetMapping("/export")
     public void export(@RequestParam(required = false) Long buildingId,
                        HttpServletResponse response) throws IOException {
-        List<ApartmentBedExport> rows = apartmentService.buildExportRows(buildingId);
-        writeExcel(response, "床位安排.xlsx", ApartmentBedExport.class, rows);
+        List<ApartmentBedRow> rows = apartmentService.buildExportRows(buildingId);
+        writeExcel(response, "床位安排.xlsx", ApartmentBedRow.class, rows);
     }
 
     // 权限：需 apartment:manage。

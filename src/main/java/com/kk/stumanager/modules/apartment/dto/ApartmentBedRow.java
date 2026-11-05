@@ -1,15 +1,15 @@
-package com.kk.stumanager.modules.apartment.vo;
+package com.kk.stumanager.modules.apartment.dto;
 
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
 /**
- * 公寓床位导出 Excel 行模型，列顺序与导入模板一致。
+ * 床位安排导入与导出共用的 Excel 行模型；列名及索引是外部文件契约，修改需同步验证模板、导入与导出。
  *
  * @ignore
  */
 @Data
-public class ApartmentBedExport {
+public class ApartmentBedRow {
     @ExcelProperty(value = "学工号", index = 0)
     private String studentNo;
     @ExcelProperty(value = "姓名", index = 1)

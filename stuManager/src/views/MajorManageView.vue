@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enabledStatusText } from '@/utils/format'
 /**
  * 专业管理（系统管理 → 专业，M3）。
  *
@@ -107,9 +108,6 @@ function onPageSize(next: number): void {
   void load()
 }
 
-function statusText(status: number | null): string {
-  return status === 1 ? '停用' : '正常'
-}
 
 // --- 新增 / 编辑 -------------------------------------------------------------
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -269,7 +267,7 @@ onMounted(() => {
               <td><strong>{{ row.majorName }}</strong></td>
               <td>{{ row.collegeName ?? '—' }}</td>
               <td>{{ row.sort ?? '—' }}</td>
-              <td>{{ statusText(row.status) }}</td>
+              <td>{{ enabledStatusText(row.status) }}</td>
               <td>
                 <div class="crud-row-actions">
                   <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>

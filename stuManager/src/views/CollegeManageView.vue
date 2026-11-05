@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { enabledStatusText } from '@/utils/format'
 /**
  * 学院管理（系统管理 → 学院，M3）。
  *
@@ -93,11 +94,6 @@ function onPageSize(next: number): void {
   void load()
 }
 
-/** 状态文案兜底（见文件头 TODO：后端补 statusText 后替换）。 */
-function statusText(status: number | null): string {
-  if (status === 1) return '停用'
-  return '正常'
-}
 
 // --- 新增 / 编辑 -------------------------------------------------------------
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -232,7 +228,7 @@ onMounted(load)
               <td>{{ row.collegeCode }}</td>
               <td><strong>{{ row.collegeName }}</strong></td>
               <td>{{ row.sort ?? '—' }}</td>
-              <td>{{ statusText(row.status) }}</td>
+              <td>{{ enabledStatusText(row.status) }}</td>
               <td>{{ row.createTime ?? '—' }}</td>
               <td>
                 <div class="crud-row-actions">
