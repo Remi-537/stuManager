@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.student.mapper.StuArchiveLogMapper">
+
+    <!-- 批量写归档日志：单条归档与整班归档共用 -->
+    <insert id="insertBatch">
+        INSERT INTO stu_archive_log
+            (batch_no, student_id, student_name, student_no, class_id, class_name, before_status,
+             archive_by, archive_by_name, archive_time, archive_reason, source)
+        VALUES
+        <foreach collection="logs" item="log" separator=",">
+            (#{log.batchNo}, #{log.studentId}, #{log.studentName}, #{log.studentNo}, #{log.classId},
+             #{log.className}, #{log.beforeStatus}, #{log.archiveBy}, #{log.archiveByName},
+             #{log.archiveTime}, #{log.archiveReason}, #{log.source})
+        </foreach>
+    </insert>
+
+    <select id="findByStudentId" resultType="com.kk.stumanager.modules.student.vo.StuArchiveLogVO">
+        SELECT id, batch_no AS batchNo, student_id AS studentId, student_name AS studentName,
+               student_no AS studentNo, class_name AS className, before_status AS beforeStatus,
+               archive_by AS archiveBy, archive_by_name AS archiveByName,
+               archive_time AS archiveTime, archive_reason AS archiveReason, source
+        FROM stu_archive_log
+        WHERE student_id = #{studentId}
+        ORDER BY id DESC
+    </select>
+
+</mapper>

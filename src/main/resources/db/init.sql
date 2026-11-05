@@ -1289,6 +1289,11 @@ CREATE TABLE IF NOT EXISTS `stu_student` (
   `dorm_building` varchar(50) DEFAULT NULL COMMENT '宿舍楼',
   `dorm_room` varchar(50) DEFAULT NULL COMMENT '宿舍号',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
+  `archived` tinyint NOT NULL DEFAULT '0' COMMENT '归档状态：0未归档 1已归档',
+  `archive_time` datetime DEFAULT NULL COMMENT '归档时间',
+  `archive_by` bigint DEFAULT NULL COMMENT '归档操作人ID',
+  `archive_reason` varchar(500) DEFAULT NULL COMMENT '归档原因',
+  `archive_batch_no` varchar(64) DEFAULT NULL COMMENT '归档批次号',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `former_name` varchar(50) DEFAULT NULL,
   `english_name` varchar(100) DEFAULT NULL,
@@ -1320,8 +1325,30 @@ CREATE TABLE IF NOT EXISTS `stu_student` (
   CONSTRAINT `fk_stu_student_class_id` FOREIGN KEY (`class_id`) REFERENCES `edu_class` (`id`) ON DELETE SET NULL,
   PRIMARY KEY (`id`),
   KEY `idx_class` (`class_id`),
-  KEY `idx_status` (`status`)
+  KEY `idx_status` (`status`),
+  KEY `idx_archive` (`archived`, `deleted`, `class_id`, `status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生档案表';
+
+CREATE TABLE IF NOT EXISTS `stu_archive_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `batch_no` varchar(64) NOT NULL COMMENT '归档批次号',
+  `student_id` bigint NOT NULL COMMENT '学生档案ID',
+  `student_name` varchar(50) DEFAULT NULL COMMENT '归档时姓名快照',
+  `student_no` varchar(50) DEFAULT NULL COMMENT '归档时学号快照',
+  `class_id` bigint DEFAULT NULL COMMENT '归档时班级ID',
+  `class_name` varchar(100) DEFAULT NULL COMMENT '归档时班级名称快照',
+  `before_status` tinyint NOT NULL COMMENT '归档前学籍状态：1休学 2退学 3毕业',
+  `archive_by` bigint NOT NULL COMMENT '操作人ID',
+  `archive_by_name` varchar(50) DEFAULT NULL COMMENT '操作人姓名快照',
+  `archive_time` datetime NOT NULL COMMENT '操作时间',
+  `archive_reason` varchar(500) NOT NULL COMMENT '归档原因',
+  `source` varchar(16) NOT NULL COMMENT '操作来源：SINGLE单条 CLASS整班',
+  PRIMARY KEY (`id`),
+  KEY `idx_student` (`student_id`),
+  KEY `idx_batch` (`batch_no`),
+  KEY `idx_time` (`archive_time`),
+  CONSTRAINT `fk_stu_archive_log_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生归档操作日志表';
 
 
 CREATE TABLE IF NOT EXISTS `sys_config` (
@@ -2301,6 +2328,15 @@ INSERT IGNORE INTO `ai_provider` (`id`, `provider_code`, `provider_name`, `provi
 VALUES (2,'aliyun-embedding','阿里百炼向量','EMBEDDING','EMBEDDING','https://dashscope.aliyuncs.com/compatible-mode/v1',NULL,
     'https://dashscope.aliyuncs.com/compatible-mode/v1','text-embedding-v4',1024,'none',1,1,10,
     '知识库向量模型：text-embedding-v4（1024 维），API Key 请在模型管理中填写',0,'2026-11-01 10:00:00');
+
+-- 学生归档权限（仅 admin 默认授权；扩展角色时补 sys_role_menu）
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`)
+VALUES (205, 33, '归档数据', 'F', NULL, 'system:student:archive:list', 4, 0, '2026-11-03 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`)
+VALUES (206, 33, '执行归档', 'F', NULL, 'system:student:archive:manage', 5, 0, '2026-11-03 10:00:00');
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
+SELECT r.id, m.id FROM `sys_role` r, `sys_menu` m
+WHERE r.deleted = 0 AND r.role_code = 'admin' AND m.id IN (205, 206);
 
 SET FOREIGN_KEY_CHECKS = 1;
 

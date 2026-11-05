@@ -11,6 +11,8 @@
         s.study_length, s.enrollment_type, s.contact_address, s.home_phone, s.postal_code, s.qq,
         s.marital_status, s.height_cm, s.weight_kg, s.health_status, s.religion, s.source_province,
         s.high_school, s.candidate_no, s.deleted, s.create_time,
+        s.archived, s.archive_time, s.archive_by, s.archive_reason, s.archive_batch_no,
+        au.real_name AS archiveByName,
         u.username, u.user_no, u.avatar_url, u.email,
         c.class_name, c.college_id, co.college_name, c.major_id, m.major_name
     </sql>
@@ -23,6 +25,7 @@
         LEFT JOIN edu_class c ON c.id = s.class_id
         LEFT JOIN edu_college co ON co.id = c.college_id
         LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user au ON au.id = s.archive_by
         <where>
             <if test="keyword != null and keyword != ''">
                 AND (s.name LIKE CONCAT('%', #{keyword}, '%')
@@ -40,8 +43,16 @@
                 <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
             <if test="deleted != null"> AND s.deleted = #{deleted}</if>
+            <if test="archived != null"> AND s.archived = #{archived}</if>
         </where>
-        ORDER BY s.id ASC
+        <choose>
+            <when test="archived != null and archived == 1">
+                ORDER BY s.archive_time DESC, s.id DESC
+            </when>
+            <otherwise>
+                ORDER BY s.id ASC
+            </otherwise>
+        </choose>
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
     </select>
 
@@ -67,10 +78,11 @@
                 <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
             <if test="deleted != null"> AND s.deleted = #{deleted}</if>
+            <if test="archived != null"> AND s.archived = #{archived}</if>
         </where>
     </select>
 
-    <!-- 按主键查询（五表 JOIN，只查未删除） -->
+    <!-- 按主键查询（五表 JOIN，只查未删除；归档数据仍可查看/编辑） -->
     <select id="findById" resultType="com.kk.stumanager.modules.student.vo.StuStudentVO">
         SELECT <include refid="studentVoColumns"/>
         FROM stu_student s
@@ -78,7 +90,24 @@
         LEFT JOIN edu_class c ON c.id = s.class_id
         LEFT JOIN edu_college co ON co.id = c.college_id
         LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user au ON au.id = s.archive_by
         WHERE s.id = #{id} AND s.deleted = 0
+    </select>
+
+    <!-- 整班归档前名单：只查本班“毕业 + 未归档 + 未删除”的学生 -->
+    <select id="findArchiveCandidates" resultType="com.kk.stumanager.modules.student.vo.StuStudentVO">
+        SELECT <include refid="studentVoColumns"/>
+        FROM stu_student s
+        LEFT JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN edu_college co ON co.id = c.college_id
+        LEFT JOIN edu_major m ON m.id = c.major_id
+        LEFT JOIN sys_user au ON au.id = s.archive_by
+        WHERE s.deleted = 0
+          AND s.archived = 0
+          AND s.status = 3
+          AND s.class_id = #{classId}
+        ORDER BY s.id ASC
     </select>
 
     <!-- 不限删除状态查询（编辑/删除前校验用，返回实体） -->
@@ -193,14 +222,26 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 逻辑删除 -->
-    <update id="softDeleteById">
-        UPDATE stu_student SET deleted = 1 WHERE id = #{id}
+    <!-- 归档：CAS 更新，已归档/已删除的记录不会被重复归档 -->
+    <update id="archiveById">
+        UPDATE stu_student
+        SET archived = 1,
+            status = #{status},
+            archive_time = #{archiveTime},
+            archive_by = #{archiveBy},
+            archive_reason = #{archiveReason},
+            archive_batch_no = #{archiveBatchNo}
+        WHERE id = #{id} AND deleted = 0 AND archived = 0
     </update>
 
-    <!-- 彻底删除（物理 DELETE） -->
+    <!-- 逻辑删除：归档数据不可删除（Service 已拦，SQL 再加一层 CAS 兜底） -->
+    <update id="softDeleteById">
+        UPDATE stu_student SET deleted = 1 WHERE id = #{id} AND deleted = 0 AND archived = 0
+    </update>
+
+    <!-- 彻底删除（物理 DELETE）：归档数据不可物理删除 -->
     <delete id="hardDeleteById">
-        DELETE FROM stu_student WHERE id = #{id}
+        DELETE FROM stu_student WHERE id = #{id} AND archived = 0
     </delete>
 
 

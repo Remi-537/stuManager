@@ -1,10 +1,12 @@
 package com.kk.stumanager.modules.student.service;
 
 import com.kk.stumanager.common.result.PageResult;
+import com.kk.stumanager.modules.student.dto.StuStudentArchiveBatch;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
 import com.kk.stumanager.modules.student.entity.StuStudent;
+import com.kk.stumanager.modules.student.vo.StuArchiveLogVO;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
 import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
@@ -84,5 +86,26 @@ public interface StuStudentService {
 
     /** 从回收站恢复（管理员）：deleted=1 → 0；记录不存在或未被删除抛 404 */
     void restoreStuStudent(Long id);
+
+    // ===== 学生数据归档 =====
+
+    /** 归档数据分页：只查 archived=1 的记录（仍受数据权限约束） */
+    PageResult<StuStudentVO> archivePage(StuStudentQuery query);
+
+    /** 整班归档前的待归档名单：本班“毕业 + 未归档 + 未删除”的学生 */
+    List<StuStudentVO> archiveCandidates(Long classId);
+
+    /** 单条归档：休学/退学/毕业可归档；已完成归档的不可重复归档 */
+    void archive(Long id, String reason);
+
+    /**
+     * 整班批量归档：只允许毕业学生；studentIds 必须是该班当前待归档名单的子集。
+     *
+     * @return 实际归档人数
+     */
+    int batchArchive(StuStudentArchiveBatch dto);
+
+    /** 某学生的归档操作历史（倒序） */
+    List<StuArchiveLogVO> archiveLogs(Long studentId);
 
 }

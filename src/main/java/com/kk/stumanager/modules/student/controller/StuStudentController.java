@@ -8,12 +8,15 @@ import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
+import com.kk.stumanager.modules.student.dto.StuStudentArchiveBatch;
+import com.kk.stumanager.modules.student.dto.StuStudentArchiveCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
 import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.student.vo.StuArchiveLogVO;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
 import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
@@ -320,6 +323,97 @@ public class StuStudentController {
         log.info("用户[{}] 请求[学生档案回收站恢复 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
         stuStudentService.restoreStuStudent(id);
         return Result.success();
+    }
+
+    // ===== 学生数据归档 =====
+
+    // 权限：需拥有 system:student:archive:list（默认仅 admin 授权）。
+    /**
+     * 分页查询归档学生
+     *
+     * 只返回已归档（archived=1）的学生；常规列表不展示这些记录。
+     *
+     * @param query 分页查询条件：keyword 姓名/学号/账号模糊匹配；status 学籍状态；
+     *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
+     * @return 统一返回体，data 为归档学生分页结果（含归档时间、归档原因、操作人）
+     */
+    @SaCheckPermission("system:student:archive:list")
+    @GetMapping("/archive/page")
+    public Result<PageResult<StuStudentVO>> archivePage(@ModelAttribute StuStudentQuery query,
+                                                        HttpServletRequest request) {
+        log.info("用户[{}] 请求[归档学生分页 条件={}], IP地址为 {}", StpUtil.getLoginIdAsString(), query, IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.archivePage(query));
+    }
+
+    // 权限：需拥有 system:student:archive:manage（默认仅 admin 授权）。
+    /**
+     * 查询整班待归档名单
+     *
+     * 返回指定班级下“毕业 + 未归档 + 未删除”的学生，供操作人员在批量归档前核对。
+     *
+     * @param classId 班级 ID（路径参数，必填）
+     * @return 统一返回体，data 为待归档学生列表
+     */
+    @SaCheckPermission("system:student:archive:manage")
+    @GetMapping("/archive/class/{classId}/candidates")
+    public Result<List<StuStudentVO>> archiveCandidates(@PathVariable Long classId, HttpServletRequest request) {
+        log.info("用户[{}] 请求[查询整班待归档名单 classId={}], IP地址为 {}", StpUtil.getLoginIdAsString(), classId, IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.archiveCandidates(classId));
+    }
+
+    // 权限：需拥有 system:student:archive:manage（默认仅 admin 授权）。前端需二次确认。
+    /**
+     * 归档单个学生
+     *
+     * 仅休学/退学/毕业学生可归档；归档后数据保留可编辑，但不可物理删除。
+     *
+     * @param id  学生档案 ID（路径参数，必填）
+     * @param dto 归档入参：reason 归档原因（必填，≤500 字）
+     * @return 统一返回体，data 恒为 null
+     */
+    @SaCheckPermission("system:student:archive:manage")
+    @OperationLog(module = "学生档案", action = "归档学生")
+    @PostMapping("/{id}/archive")
+    public Result<Void> archive(@PathVariable Long id,
+                                @RequestBody @Valid StuStudentArchiveCreate dto,
+                                HttpServletRequest request) {
+        log.info("用户[{}] 请求[归档学生 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        stuStudentService.archive(id, dto.getReason());
+        return Result.success();
+    }
+
+    // 权限：需拥有 system:student:archive:manage（默认仅 admin 授权）。批量需展示名单并二次确认。
+    /**
+     * 整班批量归档
+     *
+     * 只允许毕业学生；studentIds 必须是当前待归档名单的子集，名单变化则整批失败。
+     *
+     * @param dto 批量归档入参：classId 班级 ID（必填）；studentIds 待归档档案 ID（必填，≤500）；
+     *            reason 归档原因（必填，≤500 字）
+     * @return 统一返回体，data 为实际归档人数
+     */
+    @SaCheckPermission("system:student:archive:manage")
+    @OperationLog(module = "学生档案", action = "整班归档")
+    @PostMapping("/archive/batch")
+    public Result<Integer> batchArchive(@RequestBody @Valid StuStudentArchiveBatch dto,
+                                        HttpServletRequest request) {
+        log.info("用户[{}] 请求[整班归档 classId={} count={}], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), dto.getClassId(), dto.getStudentIds().size(), IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.batchArchive(dto));
+    }
+
+    // 权限：需拥有 system:student:archive:list（默认仅 admin 授权）。
+    /**
+     * 查询学生的归档历史
+     *
+     * @param id 学生档案 ID（路径参数，必填）
+     * @return 统一返回体，data 为归档日志列表（操作人、操作时间、归档原因、批次号）
+     */
+    @SaCheckPermission("system:student:archive:list")
+    @GetMapping("/{id}/archive/logs")
+    public Result<List<StuArchiveLogVO>> archiveLogs(@PathVariable Long id, HttpServletRequest request) {
+        log.info("用户[{}] 请求[学生归档历史 id={}], IP地址为 {}", StpUtil.getLoginIdAsString(), id, IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.archiveLogs(id));
     }
 
 }

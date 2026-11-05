@@ -71,4 +71,17 @@ public interface StuStudentMapper {
     /** 从回收站恢复（CAS：仅 deleted=1 可恢复）；返回影响行数 */
     int restoreById(@Param("id") Long id);
 
+    // ===== 学生归档 =====
+
+    /** 某班级下“毕业 + 未归档 + 未删除”的学生名单（整班归档前核对用） */
+    List<StuStudentVO> findArchiveCandidates(@Param("classId") Long classId);
+
+    /** 归档单条（CAS：未删除且未归档）；返回影响行数；status 为归档后的学籍状态 */
+    int archiveById(@Param("id") Long id,
+                    @Param("status") Integer status,
+                    @Param("archiveTime") java.time.LocalDateTime archiveTime,
+                    @Param("archiveBy") Long archiveBy,
+                    @Param("archiveReason") String archiveReason,
+                    @Param("archiveBatchNo") String archiveBatchNo);
+
 }

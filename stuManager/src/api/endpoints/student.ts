@@ -50,6 +50,13 @@ export interface StudentVO {
   dormBuilding: string | null
   dormRoom: string | null
   createTime: string | null
+  /** 归档状态：0 未归档 1 已归档 */
+  archived?: number
+  archiveTime?: string | null
+  archiveBy?: number | null
+  archiveByName?: string | null
+  archiveReason?: string | null
+  archiveBatchNo?: string | null
 }
 
 export interface StudentQuery {
@@ -67,6 +74,52 @@ export function fetchStudents(query: StudentQuery): Promise<PageResult<StudentVO
 
 export function fetchStudent(id: number): Promise<StudentVO> {
   return http.get<StudentVO>(`/student/${id}`)
+}
+
+/** 归档学生分页（仅在档数据，常规列表默认不展示） */
+export function fetchArchiveStudents(query: StudentQuery): Promise<PageResult<StudentVO>> {
+  return http.get<PageResult<StudentVO>>('/student/archive/page', { params: { ...query } })
+}
+
+/** 整班归档前待归档名单（毕业 + 未归档） */
+export function fetchArchiveCandidates(classId: number): Promise<StudentVO[]> {
+  return http.get<StudentVO[]>(`/student/archive/class/${classId}/candidates`)
+}
+
+/** 单条归档 */
+export function archiveStudent(id: number, reason: string): Promise<null> {
+  return http.post<null>(`/student/${id}/archive`, { data: { reason } })
+}
+
+export interface ArchiveBatchPayload {
+  classId: number
+  studentIds: number[]
+  reason: string
+}
+
+/** 整班批量归档 */
+export function batchArchiveStudents(payload: ArchiveBatchPayload): Promise<number> {
+  return http.post<number>('/student/archive/batch', { data: payload })
+}
+
+export interface ArchiveLogVO {
+  id: number
+  batchNo: string
+  studentId: number
+  studentName: string | null
+  studentNo: string | null
+  className: string | null
+  beforeStatus: number
+  archiveBy: number
+  archiveByName: string | null
+  archiveTime: string
+  archiveReason: string
+  source: string
+}
+
+/** 某学生的归档操作历史 */
+export function fetchArchiveLogs(studentId: number): Promise<ArchiveLogVO[]> {
+  return http.get<ArchiveLogVO[]>(`/student/${studentId}/archive/logs`)
 }
 
 export interface ClassOption {

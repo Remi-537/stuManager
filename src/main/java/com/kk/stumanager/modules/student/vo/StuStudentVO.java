@@ -145,6 +145,24 @@ public class StuStudentVO {
     /** 业务字段：createTime */
     private LocalDateTime createTime;
 
+    /** 归档状态：0未归档 1已归档 */
+    private Integer archived;
+
+    /** 归档时间：格式 yyyy-MM-dd HH:mm:ss；未归档时为 null */
+    private LocalDateTime archiveTime;
+
+    /** 归档操作人 ID；未归档时为 null */
+    private Long archiveBy;
+
+    /** 归档操作人姓名（联表带出） */
+    private String archiveByName;
+
+    /** 归档原因 */
+    private String archiveReason;
+
+    /** 归档批次号 */
+    private String archiveBatchNo;
+
     /**
      * 实体转 VO
      *

@@ -141,6 +141,21 @@ public class StuStudent {
     /** 逻辑删除：0正常 1已删除 */
     private Integer deleted;
 
+    /** 归档状态：0未归档 1已归档 */
+    private Integer archived;
+
+    /** 归档时间 */
+    private LocalDateTime archiveTime;
+
+    /** 归档操作人 ID */
+    private Long archiveBy;
+
+    /** 归档原因 */
+    private String archiveReason;
+
+    /** 归档批次号 */
+    private String archiveBatchNo;
+
     /** 创建时间 */
     private LocalDateTime createTime;
 }

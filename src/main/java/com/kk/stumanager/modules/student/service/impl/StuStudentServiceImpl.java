@@ -11,13 +11,17 @@ import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
+import com.kk.stumanager.modules.student.dto.StuStudentArchiveBatch;
 import com.kk.stumanager.modules.student.entity.EduClass;
+import com.kk.stumanager.modules.student.entity.StuArchiveLog;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.mapper.EduClassMapper;
 import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
+import com.kk.stumanager.modules.student.mapper.StuArchiveLogMapper;
 import com.kk.stumanager.modules.student.mapper.StuStudentMapper;
 import com.kk.stumanager.modules.student.service.StuStudentService;
+import com.kk.stumanager.modules.student.vo.StuArchiveLogVO;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
 import com.kk.stumanager.modules.system.dto.SysUserRegister;
@@ -35,7 +39,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * 学生档案业务实现。
@@ -58,6 +65,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     private final SysUserService sysUserService;       // 跨模块只走 Service 接口（模块边界规则）
     private final SysRoleService sysRoleService;       // 建档时找「学生」角色
     private final ApartmentService apartmentService;   // 导入/建档带宿舍文本时自动绑定床位
+    private final StuArchiveLogMapper archiveLogMapper; // 归档操作留痕
 
     /**
      * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
@@ -70,7 +78,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     public StuStudentServiceImpl(StuStudentMapper stuStudentMapper, EduClassMapper eduClassMapper,
                                  EduCollegeMapper eduCollegeMapper, EduMajorMapper eduMajorMapper,
                                  SysUserService sysUserService, SysRoleService sysRoleService,
-                                 ApartmentService apartmentService) {
+                                 ApartmentService apartmentService, StuArchiveLogMapper archiveLogMapper) {
         this.stuStudentMapper = stuStudentMapper;
         this.eduClassMapper = eduClassMapper;
         this.eduCollegeMapper = eduCollegeMapper;
@@ -78,6 +86,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         this.sysUserService = sysUserService;
         this.sysRoleService = sysRoleService;
         this.apartmentService = apartmentService;
+        this.archiveLogMapper = archiveLogMapper;
     }
 
     @Override
@@ -93,6 +102,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
         if (query.getPageSize() > 100) query.setPageSize(100);   // 分页上限（架构文档 9.2：pageSize 上限 100，防超大分页拖库）
         query.setDeleted(0);
+        query.setArchived(0);
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
         // ③ 先查总数再查当前页（XML 五表 JOIN 一次带全展示字段，避免 N+1）
         long total = stuStudentMapper.findCountByQuery(query);
@@ -347,6 +357,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentVO vo = stuStudentMapper.findById(id);
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
+        if (Integer.valueOf(1).equals(vo.getArchived())) {
+            throw new BusinessException("已归档学生不可删除，请先在归档数据中查看");
+        }
         // ② 先退床再软删（第 80 课）：软删后 apt_bed.student_id 仍指向本行，
         //    外键 ON DELETE SET NULL 只在物理删除时生效——不退床会出现"床位占用但入住人已删"的幽灵占用
         apartmentService.releaseBed(id);
@@ -364,6 +377,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudent s = stuStudentMapper.findByIdAny(id);
         if (s == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         assertVisible(s.getId(), s.getUserId(), s.getClassId());
+        if (Integer.valueOf(1).equals(s.getArchived())) {
+            throw new BusinessException("已归档学生不可物理删除");
+        }
         // ② 先退床再物理删（第 80 课）：显式退床不依赖外键 ON DELETE SET NULL，
         //    外键未迁移的库上也能保证 apt_bed 不留孤儿占用
         apartmentService.releaseBed(id);
@@ -524,6 +540,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         }
         // 导出是全量，不分页：把分页参数清空（XML 里 pageSize 为 null 就不拼 LIMIT，查全部）
         query.setDeleted(0);
+        query.setArchived(0);
         query.setPageNum(null);
         query.setPageSize(null);
         query.setOffset(null);
@@ -605,6 +622,180 @@ public class StuStudentServiceImpl implements StuStudentService {
             enable.setStatus(0);            // 0正常 / 1停用
             sysUserService.update(s.getUserId(), enable);
         }
+    }
+
+    // ============================================================
+    // 学生数据归档
+    // ============================================================
+
+    @Override
+    public PageResult<StuStudentVO> archivePage(StuStudentQuery query) {
+        applyScope(query);
+        if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
+            return new PageResult<>(0, List.of());
+        }
+        if (query.getPageNum() == null || query.getPageNum() < 1) query.setPageNum(1);
+        if (query.getPageSize() == null || query.getPageSize() < 1) query.setPageSize(10);
+        if (query.getPageSize() > 100) query.setPageSize(100);
+        query.setDeleted(0);
+        query.setArchived(1);
+        query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
+        long total = stuStudentMapper.findCountByQuery(query);
+        List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
+        list.forEach(vo -> vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard())));
+        return new PageResult<>(total, list);
+    }
+
+    @Override
+    public List<StuStudentVO> archiveCandidates(Long classId) {
+        if (classId == null) {
+            throw new BusinessException("请选择班级");
+        }
+        EduClass clazz = eduClassMapper.findByIdAny(classId);
+        if (clazz == null || clazz.getDeleted() == 1) {
+            throw new BusinessException("班级不存在: classId=" + classId);
+        }
+        assertClassInScope(classId);
+        List<StuStudentVO> list = stuStudentMapper.findArchiveCandidates(classId);
+        list.forEach(vo -> vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard())));
+        return list;
+    }
+
+    @Override
+    @Transactional
+    public void archive(Long id, String reason) {
+        StuStudent student = loadArchivable(id);
+        assertVisible(student.getId(), student.getUserId(), student.getClassId());
+        String reasonText = normalizeReason(reason);
+        Long operatorId = StpUtil.getLoginIdAsLong();
+        String operatorName = operatorName(operatorId);
+        LocalDateTime now = LocalDateTime.now();
+        String batchNo = nextBatchNo("S" + id);
+        // 在读学生归档后自动转为毕业；休学/退学保持原学籍状态
+        Integer afterStatus = student.getStatus() == 0 ? 3 : student.getStatus();
+        if (stuStudentMapper.archiveById(id, afterStatus, now, operatorId, reasonText, batchNo) == 0) {
+            throw new BusinessException("归档失败：该学生已被归档或被删除，请刷新后重试");
+        }
+        EduClass clazz = student.getClassId() == null ? null : eduClassMapper.findByIdAny(student.getClassId());
+        archiveLogMapper.insertBatch(List.of(
+                buildLog(student, clazz, batchNo, operatorId, operatorName, reasonText, now, "SINGLE")));
+    }
+
+    @Override
+    @Transactional
+    public int batchArchive(StuStudentArchiveBatch dto) {
+        if (dto == null || dto.getClassId() == null) {
+            throw new BusinessException("请选择班级");
+        }
+        if (dto.getStudentIds() == null || dto.getStudentIds().isEmpty()) {
+            throw new BusinessException("请选择待归档学生");
+        }
+        Long classId = dto.getClassId();
+        EduClass clazz = eduClassMapper.findByIdAny(classId);
+        if (clazz == null || clazz.getDeleted() == 1) {
+            throw new BusinessException("班级不存在: classId=" + classId);
+        }
+        assertClassInScope(classId);
+        String reasonText = normalizeReason(dto.getReason());
+        List<Long> ids = dto.getStudentIds().stream().distinct().toList();
+        List<StuStudent> students = stuStudentMapper.findByIds(ids);
+        if (students.size() != ids.size()) {
+            throw new BusinessException("待归档名单已变化，请重新加载后核对");
+        }
+        for (StuStudent student : students) {
+            if (student.getDeleted() != null && student.getDeleted() == 1
+                    || student.getArchived() != null && student.getArchived() == 1
+                    || student.getStatus() == null || student.getStatus() != 3
+                    || !classId.equals(student.getClassId())) {
+                throw new BusinessException("待归档名单已变化，请重新加载后核对");
+            }
+        }
+        Long operatorId = StpUtil.getLoginIdAsLong();
+        String operatorName = operatorName(operatorId);
+        LocalDateTime now = LocalDateTime.now();
+        String batchNo = nextBatchNo("C" + classId);
+        List<StuArchiveLog> logs = new ArrayList<>(students.size());
+        for (StuStudent student : students) {
+            if (stuStudentMapper.archiveById(student.getId(), 3, now, operatorId, reasonText, batchNo) == 0) {
+                throw new BusinessException("归档失败：名单已变化，请重新加载后核对");
+            }
+            logs.add(buildLog(student, clazz, batchNo, operatorId, operatorName, reasonText, now, "CLASS"));
+        }
+        archiveLogMapper.insertBatch(logs);
+        return logs.size();
+    }
+
+    @Override
+    public List<StuArchiveLogVO> archiveLogs(Long studentId) {
+        StuStudent student = stuStudentMapper.findByIdAny(studentId);
+        if (student == null || (student.getDeleted() != null && student.getDeleted() == 1)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + studentId);
+        }
+        assertVisible(student.getId(), student.getUserId(), student.getClassId());
+        return archiveLogMapper.findByStudentId(studentId);
+    }
+
+    /** 归档前置校验：未删除、未归档、状态为休学/退学/毕业 */
+    private StuStudent loadArchivable(Long id) {
+        StuStudent student = stuStudentMapper.findByIdAny(id);
+        if (student == null || (student.getDeleted() != null && student.getDeleted() == 1)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
+        }
+        if (Integer.valueOf(1).equals(student.getArchived())) {
+            throw new BusinessException("该学生已归档");
+        }
+        Integer status = student.getStatus();
+        if (status == null || status < 0 || status > 3) {
+            throw new BusinessException("“入伍保留学籍”状态不可归档");
+        }
+        return student;
+    }
+
+    private String normalizeReason(String reason) {
+        String text = reason == null ? "" : reason.trim();
+        if (text.isEmpty()) {
+            throw new BusinessException("请填写归档原因");
+        }
+        if (text.length() > 500) {
+            throw new BusinessException("归档原因不能超过 500 字");
+        }
+        return text;
+    }
+
+    private String operatorName(Long userId) {
+        var user = sysUserService.findByIdAny(userId);
+        if (user == null) {
+            return null;
+        }
+        return user.getRealName() == null || user.getRealName().isBlank()
+                ? user.getUsername() : user.getRealName();
+    }
+
+    private String nextBatchNo(String suffix) {
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+        return "ARCH" + time + "-" + suffix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+    }
+
+    private StuArchiveLog buildLog(StuStudent student, EduClass clazz, String batchNo,
+                                   Long operatorId, String operatorName, String reason,
+                                   LocalDateTime time, String source) {
+        StuArchiveLog log = new StuArchiveLog();
+        log.setBatchNo(batchNo);
+        log.setStudentId(student.getId());
+        log.setStudentName(student.getName());
+        var account = sysUserService.findByIdAny(student.getUserId());
+        log.setStudentNo(account == null ? null
+                : (account.getUserNo() == null || account.getUserNo().isBlank()
+                    ? account.getUsername() : account.getUserNo()));
+        log.setClassId(student.getClassId());
+        log.setClassName(clazz == null ? null : clazz.getClassName());
+        log.setBeforeStatus(student.getStatus());
+        log.setArchiveBy(operatorId);
+        log.setArchiveByName(operatorName);
+        log.setArchiveTime(time);
+        log.setArchiveReason(reason);
+        log.setSource(source);
+        return log;
     }
 
 }

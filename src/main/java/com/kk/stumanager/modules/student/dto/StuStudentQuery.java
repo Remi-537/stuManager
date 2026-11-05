@@ -63,6 +63,13 @@ public class StuStudentQuery {
     private Integer deleted;
 
     /**
+     * 内部字段（前端勿传，Service 填充）：0 在册、1 归档。
+     *
+     * @ignore
+     */
+    private Integer archived;
+
+    /**
      * 内部字段（前端勿传，Service 填充）：分页偏移量。
      *
      * @ignore

@@ -9,7 +9,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { deleteStudent, downloadStudentTemplate, exportStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
+import { archiveStudent, batchArchiveStudents, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
@@ -36,8 +36,17 @@ const personalForm = reactive<Record<string, any>>({}), personalAvatarUrl = comp
 const detail = ref<StudentVO | null>(null), detailOpen = ref(false), detailDialogRef = ref<HTMLDialogElement | null>(null)
 const editOpen = ref(false), editDialogRef = ref<HTMLDialogElement | null>(null), editForm = reactive<Record<string, any>>({})
 const pendingChanges = ref<ProfileChange[]>([]), reviewChangeRow = ref<ProfileChange | null>(null), reviewStudent = ref<StudentVO | null>(null), reviewRemark = ref(''), reviewDialogRef = ref<HTMLDialogElement | null>(null), reviewing = ref(false)
+const canArchiveList = computed(() => userStore.hasPerm('system:student:archive:list'))
+const canArchiveManage = computed(() => userStore.hasPerm('system:student:archive:manage'))
+const dataMode = ref<'active' | 'archived'>('active')
+const archiveOpen = ref(false), archiveDialogRef = ref<HTMLDialogElement | null>(null), archiveTarget = ref<StudentVO | null>(null), archiveReason = ref(''), archiving = ref(false)
+const batchOpen = ref(false), batchDialogRef = ref<HTMLDialogElement | null>(null), batchClassId = ref(''), batchReason = ref(''), batchCandidates = ref<StudentVO[]>([]), batchSelectedIds = ref<number[]>([]), batchLoading = ref(false), batchArchiving = ref(false)
+const logsOpen = ref(false), logsDialogRef = ref<HTMLDialogElement | null>(null), logsStudent = ref<StudentVO | null>(null), archiveLogs = ref<ArchiveLogVO[]>([]), logsLoading = ref(false)
 watch(detailOpen, async open => { await nextTick(); if (open && !detailDialogRef.value?.open) detailDialogRef.value?.showModal(); if (!open && detailDialogRef.value?.open) detailDialogRef.value.close() })
 watch(editOpen, async open => { await nextTick(); if (open && !editDialogRef.value?.open) editDialogRef.value?.showModal(); if (!open && editDialogRef.value?.open) editDialogRef.value.close() })
+watch(archiveOpen, async open => { await nextTick(); if (open && !archiveDialogRef.value?.open) archiveDialogRef.value?.showModal(); if (!open && archiveDialogRef.value?.open) archiveDialogRef.value.close() })
+watch(batchOpen, async open => { await nextTick(); if (open && !batchDialogRef.value?.open) batchDialogRef.value?.showModal(); if (!open && batchDialogRef.value?.open) batchDialogRef.value.close() })
+watch(logsOpen, async open => { await nextTick(); if (open && !logsDialogRef.value?.open) logsDialogRef.value?.showModal(); if (!open && logsDialogRef.value?.open) logsDialogRef.value.close() })
 const currentFields = computed(() => FIELDS.filter(f => f.group === personalTab.value)), reviewFields = computed(() => FIELDS.filter(f => f.self))
 const excludedEditKeys = ['userNo', 'username', 'collegeName', 'majorName', 'className', 'status', 'createTime']
 function genderText(v: unknown) { return Number(v) === 1 ? '男' : Number(v) === 2 ? '女' : '未知' }
@@ -46,7 +55,7 @@ function display(v: unknown) { return v === null || v === undefined || v === '' 
 function fieldValue(source: Partial<StudentVO> | null, field: FieldMeta) { if (!source) return '—'; const v = source[field.key]; return field.key === 'gender' ? genderText(v) : field.key === 'status' ? statusText(v) : display(v) }
 function isChanged(field: FieldMeta) { return !!reviewChangeRow.value && !!reviewStudent.value && display(reviewChangeRow.value[field.key]) !== display(reviewStudent.value[field.key]) }
 
-async function load() { loading.value = true; error.value = null; try { const result = await fetchStudents({ keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value), pageNum: pageNum.value, pageSize: pageSize.value }); rows.value = result.records ?? []; total.value = result.total ?? 0; if (isStudent.value && rows.value[0]) { Object.assign(personalForm, rows.value[0]); const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()]); profileEditEnabled.value = config.enabled; latestChange.value = change } if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled; if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges() } catch (e) { error.value = e instanceof Error ? e : new Error('学生数据加载失败') } finally { loading.value = false } }
+async function load() { loading.value = true; error.value = null; try { const query = { keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value), pageNum: pageNum.value, pageSize: pageSize.value }; const result = dataMode.value === 'archived' ? await fetchArchiveStudents(query) : await fetchStudents(query); rows.value = result.records ?? []; total.value = result.total ?? 0; if (isStudent.value && rows.value[0]) { Object.assign(personalForm, rows.value[0]); const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()]); profileEditEnabled.value = config.enabled; latestChange.value = change } if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled; if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges() } catch (e) { error.value = e instanceof Error ? e : new Error('学生数据加载失败') } finally { loading.value = false } }
 async function toggleProfileEdit() { await setProfileEditConfig(!profileEditEnabled.value); profileEditEnabled.value = !profileEditEnabled.value; toast.success(profileEditEnabled.value ? '已开放学生个人信息编辑' : '已关闭学生个人信息编辑') }
 async function submitPersonal() { const payload = Object.fromEntries(FIELDS.filter(f => f.self).map(f => [f.key, personalForm[f.key] === '' ? null : personalForm[f.key]])); await submitProfileChange(payload); latestChange.value = await fetchMyProfileChange(); personalEditing.value = false; toast.success('个人信息已提交，等待辅导员审核') }
 async function openDetail(row: StudentVO) { detail.value = await fetchStudent(row.id); detailOpen.value = true }
@@ -55,6 +64,116 @@ async function saveEdit() { if (!editForm.id || !String(editForm.name || '').tri
 async function remove(row: StudentVO) { if (!await confirm.ask({ title: '删除学生档案', message: `确定将“${row.name}（${row.userNo}）”移入回收站吗？`, confirmText: '删除', tone: 'danger' })) return; await deleteStudent(row.id); toast.success('学生档案已移入回收站'); await load() }
 async function openReview(change: ProfileChange) { reviewChangeRow.value = change; reviewStudent.value = await fetchStudent(change.studentId); reviewRemark.value = ''; reviewDialogRef.value?.showModal() }
 async function decideReview(decision: 1 | 2) { if (!reviewChangeRow.value || reviewing.value) return; if (decision === 2 && !reviewRemark.value.trim()) { toast.warning('驳回时请填写审核意见'); return } reviewing.value = true; try { await reviewProfileChange(reviewChangeRow.value.id, decision, reviewRemark.value.trim() || undefined); toast.success(decision === 1 ? '学生信息变更已通过' : '学生信息变更已驳回'); reviewDialogRef.value?.close(); pendingChanges.value = await fetchPendingProfileChanges(); await load() } finally { reviewing.value = false } }
+function switchDataMode(mode: 'active' | 'archived') {
+  if (dataMode.value === mode) return
+  dataMode.value = mode
+  pageNum.value = 1
+  rows.value = []
+  total.value = 0
+  void load()
+}
+
+function openArchive(row: StudentVO) {
+  archiveTarget.value = row
+  archiveReason.value = ''
+  archiveOpen.value = true
+}
+
+async function submitArchive() {
+  const row = archiveTarget.value
+  if (!row) return
+  if (!archiveReason.value.trim()) { toast.warning('请填写归档原因'); return }
+  if (!await confirm.ask({
+    title: '确认归档学生',
+    message: `确定归档“${row.name}（${row.userNo || row.username || row.id}）”吗？归档后将从常规列表隐藏，数据仍可编辑但不可删除；在读学生归档后状态将变为“毕业”。`,
+    confirmText: '确认归档',
+    tone: 'danger',
+  })) return
+  archiving.value = true
+  try {
+    await archiveStudent(row.id, archiveReason.value.trim())
+    toast.success('学生已归档，可在“归档数据”中查看')
+    archiveOpen.value = false
+    await load()
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '归档失败')
+  } finally {
+    archiving.value = false
+  }
+}
+
+function openBatch() {
+  batchClassId.value = ''
+  batchReason.value = ''
+  batchCandidates.value = []
+  batchSelectedIds.value = []
+  batchOpen.value = true
+}
+
+async function loadBatchCandidates() {
+  if (!batchClassId.value) { toast.warning('请先选择班级'); return }
+  batchLoading.value = true
+  try {
+    batchCandidates.value = await fetchArchiveCandidates(Number(batchClassId.value))
+    batchSelectedIds.value = batchCandidates.value.map(item => item.id)
+    if (!batchCandidates.value.length) toast.warning('该班级暂无待归档的毕业学生')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '待归档名单加载失败')
+  } finally {
+    batchLoading.value = false
+  }
+}
+
+function toggleAllBatch() {
+  batchSelectedIds.value = batchSelectedIds.value.length === batchCandidates.value.length
+    ? []
+    : batchCandidates.value.map(item => item.id)
+}
+
+async function submitBatch() {
+  if (!batchClassId.value) { toast.warning('请选择班级'); return }
+  if (!batchSelectedIds.value.length) { toast.warning('请选择至少一名学生'); return }
+  if (!batchReason.value.trim()) { toast.warning('请填写归档原因'); return }
+  const target = classes.value.find(item => item.id === Number(batchClassId.value))
+  if (!await confirm.ask({
+    title: '确认整班归档',
+    message: `确定将${target?.className || '所选班级'}的 ${batchSelectedIds.value.length} 名毕业学生归档吗？归档后将从常规列表隐藏。`,
+    confirmText: '确认归档',
+    tone: 'danger',
+  })) return
+  batchArchiving.value = true
+  try {
+    const count = await batchArchiveStudents({
+      classId: Number(batchClassId.value),
+      studentIds: batchSelectedIds.value,
+      reason: batchReason.value.trim(),
+    })
+    toast.success(`已归档 ${count} 名学生`)
+    batchOpen.value = false
+    dataMode.value = 'archived'
+    pageNum.value = 1
+    await load()
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '整班归档失败')
+  } finally {
+    batchArchiving.value = false
+  }
+}
+
+async function openArchiveLogs(row: StudentVO) {
+  logsStudent.value = row
+  archiveLogs.value = []
+  logsOpen.value = true
+  logsLoading.value = true
+  try {
+    archiveLogs.value = await fetchArchiveLogs(row.id)
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '归档记录加载失败')
+  } finally {
+    logsLoading.value = false
+  }
+}
+
 function saveBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -106,6 +225,10 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
     <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'"
       :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
         <template v-if="!isStudent">
+          <AppButton v-if="canArchiveList" :variant="dataMode === 'archived' ? 'primary' : 'secondary'"
+            @click="switchDataMode(dataMode === 'archived' ? 'active' : 'archived')">
+            {{ dataMode === 'archived' ? '返回在册学生' : '归档数据' }}</AppButton>
+          <AppButton v-if="canArchiveManage && dataMode === 'active'" @click="openBatch">整班归档</AppButton>
           <AppButton v-if="canImport" @click="downloadTemplate">下载模板</AppButton>
           <AppButton v-if="canImport" @click="fileInput?.click()">导入</AppButton>
           <AppButton v-if="canExport" @click="exportList">导出</AppButton>
@@ -213,8 +336,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           </div>
         </dl>
       </AppCard>
-      <AppCard v-else divided><template #title>学生列表</template><template #description>{{ loading ? '正在加载…' : `共 ${total}
-          条记录`}}</template>
+      <AppCard v-else divided><template #title>{{ dataMode === 'archived' ? '归档学生' : '学生列表' }}</template><template #description>{{ loading ? '正在加载…' : `共 ${total} 条记录${dataMode === 'archived' ? '（已归档）' : ''}` }}</template>
         <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
         <AppErrorState v-else-if="error" :error="error" title="学生数据加载失败" @retry="load" />
         <AppEmptyState v-else-if="!rows.length" compact icon="student" title="暂无学生档案" />
@@ -228,6 +350,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                 <th>班级</th>
                 <th>学籍状态</th>
                 <th>住宿</th>
+                <th v-if="dataMode === 'archived'">归档信息</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -239,10 +362,24 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                 <td>{{ row.className || '未分班' }}</td>
                 <td><span class="status">{{ statusText(row.status) }}</span></td>
                 <td>{{ row.dormBuilding ? `${row.dormBuilding} · ${row.dormRoom || '未分配'}` : '未安排' }}</td>
+                <td v-if="dataMode === 'archived'">
+                  <div class="archive-meta">
+                    <strong>{{ row.archiveTime || '—' }}</strong>
+                    <small>{{ row.archiveReason || '—' }}</small>
+                    <small>操作人：{{ row.archiveByName || '—' }}</small>
+                  </div>
+                </td>
                 <td class="actions">
                   <AppButton size="s" @click="openDetail(row)">查看详情</AppButton>
                   <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>
-                  <AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton>
+                  <template v-if="dataMode === 'archived'">
+                    <AppButton size="s" @click="openArchiveLogs(row)">归档记录</AppButton>
+                  </template>
+                  <template v-else>
+                    <AppButton v-if="canArchiveManage && [0, 1, 2, 3].includes(row.status)" size="s"
+                      @click="openArchive(row)">归档</AppButton>
+                    <AppButton v-if="canDelete" size="s" variant="danger" @click="remove(row)">删除</AppButton>
+                  </template>
                 </td>
               </tr>
             </tbody>
@@ -354,6 +491,131 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           <AppButton :loading="reviewing" variant="primary" @click="decideReview(1)">通过并更新档案</AppButton>
         </footer>
       </template>
+    </dialog>
+
+    <dialog ref="archiveDialogRef" class="dialog" @close="archiveOpen = false">
+      <form @submit.prevent="submitArchive">
+        <header>
+          <div>
+            <h2>归档学生</h2>
+            <p v-if="archiveTarget">{{ archiveTarget.name }} · {{ archiveTarget.userNo || archiveTarget.username || '—' }} ·
+              {{ statusText(archiveTarget.status) }}</p>
+          </div><button type="button" @click="archiveOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <p class="archive-hint">归档后该学生将从常规列表隐藏，可在“归档数据”中查看与编辑；数据不可删除。在读学生归档后学籍状态将自动变为“毕业”，休学/退学保持原状态。</p>
+          <label class="remark"><span>归档原因（必填）</span><textarea v-model="archiveReason" rows="3" maxlength="500"
+              placeholder="例如：学生已毕业，档案转入历史库"></textarea></label>
+        </div>
+        <footer>
+          <AppButton type="button" @click="archiveOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="archiving">确认归档</AppButton>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog ref="batchDialogRef" class="dialog wide" @close="batchOpen = false">
+      <form @submit.prevent="submitBatch">
+        <header>
+          <div>
+            <h2>整班归档</h2>
+            <p>仅“毕业”学生可整班归档；请先加载名单并逐人核对后再确认。</p>
+          </div><button type="button" @click="batchOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <section>
+            <div class="form-grid">
+              <label class="select-field"><span>班级</span><select v-model="batchClassId"
+                  @change="batchCandidates = []; batchSelectedIds = []">
+                  <option value="">请选择班级</option>
+                  <option v-for="item in classes" :key="item.id" :value="String(item.id)">{{ item.className }} ·
+                    {{ item.collegeName }}</option>
+                </select></label>
+              <div class="batch-actions">
+                <AppButton type="button" :disabled="batchLoading" @click="loadBatchCandidates">
+                  {{ batchLoading ? '加载中…' : '加载待归档名单' }}</AppButton>
+              </div>
+            </div>
+          </section>
+          <section v-if="batchCandidates.length">
+            <div class="batch-toolbar">
+              <strong>待归档学生（已选 {{ batchSelectedIds.length }} / {{ batchCandidates.length }}）</strong>
+              <AppButton size="s" type="button" @click="toggleAllBatch">
+                {{ batchSelectedIds.length === batchCandidates.length ? '清空选择' : '全选' }}</AppButton>
+            </div>
+            <div class="table-wrap batch-list">
+              <table>
+                <thead>
+                  <tr>
+                    <th>选择</th>
+                    <th>学生</th>
+                    <th>班级</th>
+                    <th>学籍状态</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in batchCandidates" :key="row.id">
+                    <td><input v-model="batchSelectedIds" type="checkbox" :value="row.id"
+                        :aria-label="`选择 ${row.name}`"></td>
+                    <td><strong>{{ row.name }}</strong><small>{{ row.userNo || row.username || '—' }}</small></td>
+                    <td>{{ row.className || '未分班' }}</td>
+                    <td>{{ statusText(row.status) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section v-else>
+            <AppEmptyState compact icon="student" title="暂无待归档学生"
+              description="请选择班级并加载名单；仅毕业且未归档的学生会出现在这里。" />
+          </section>
+          <label class="remark"><span>归档原因（必填）</span><textarea v-model="batchReason" rows="3" maxlength="500"
+              placeholder="例如：本届毕业班整班归档"></textarea></label>
+        </div>
+        <footer>
+          <AppButton type="button" @click="batchOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="batchArchiving"
+            :disabled="!batchSelectedIds.length">确认归档（{{ batchSelectedIds.length }} 人）</AppButton>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog ref="logsDialogRef" class="dialog wide" @close="logsOpen = false">
+      <header>
+        <div>
+          <h2>归档操作记录</h2>
+          <p v-if="logsStudent">{{ logsStudent.name }} · {{ logsStudent.userNo || logsStudent.username || '—' }}</p>
+        </div><button type="button" @click="logsOpen = false">×</button>
+      </header>
+      <div class="dialog-body">
+        <AppSkeleton v-if="logsLoading" :lines="4" height="2.5rem" />
+        <AppEmptyState v-else-if="!archiveLogs.length" compact icon="inbox" title="暂无归档记录" />
+        <div v-else class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>操作时间</th>
+                <th>操作人</th>
+                <th>归档原因</th>
+                <th>批次号</th>
+                <th>来源</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="log in archiveLogs" :key="log.id">
+                <td>{{ log.archiveTime }}</td>
+                <td>{{ log.archiveByName || '—' }}</td>
+                <td>{{ log.archiveReason }}</td>
+                <td><small>{{ log.batchNo }}</small></td>
+                <td>{{ log.source === 'CLASS' ? '整班' : '单条' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <footer>
+        <AppButton variant="primary" @click="logsOpen = false">关闭</AppButton>
+      </footer>
     </dialog>
   </div>
 </template>
@@ -837,6 +1099,50 @@ td small {
   background: var(--color-bg-sunken);
   border-radius: var(--radius-xs);
   user-select: all
+}
+
+.archive-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px
+}
+
+.archive-meta strong {
+  font-weight: 600
+}
+
+.archive-meta small {
+  color: var(--color-text-tertiary)
+}
+
+.archive-hint {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s)
+}
+
+.batch-actions {
+  display: flex;
+  align-items: flex-end
+}
+
+.batch-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2)
+}
+
+.batch-list {
+  max-height: 18rem;
+  overflow: auto
+}
+
+.dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical
 }
 
 @media(max-width:640px) {
