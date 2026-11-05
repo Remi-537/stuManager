@@ -25,9 +25,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 学院 / 专业 / 班级 三合一导入。
@@ -41,11 +44,14 @@ public class OrgImportController {
 
     private final OrgImportService orgImportService;
     private final ImportReferenceService importReferenceService;
+    private final ObjectMapper objectMapper;
 
     public OrgImportController(OrgImportService orgImportService,
-                               ImportReferenceService importReferenceService) {
+                               ImportReferenceService importReferenceService,
+                               ObjectMapper objectMapper) {
         this.orgImportService = orgImportService;
         this.importReferenceService = importReferenceService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -98,11 +104,13 @@ public class OrgImportController {
     @PostMapping("/preview")
     public Result<OrgImportPreviewVO> preview(@RequestParam("file") MultipartFile file,
                                               @RequestParam(defaultValue = "CREATE_ONLY") String mode,
+                                              @RequestParam(required = false) String collegeMappings,
                                               HttpServletRequest request) throws IOException {
-        log.info("用户[{}] 请求[架构导入预览 文件={} 大小={}B mode={}], IP地址为 {}",
+        Map<String, Long> mappings = parseMappings(collegeMappings);
+        log.info("用户[{}] 请求[架构导入预览 文件={} 大小={}B mode={} 学院映射={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), mode,
-                IPUtils.getClientIp(request));
-        return Result.success(orgImportService.preview(file.getInputStream(), OrgImportMode.from(mode)));
+                mappings.size(), IPUtils.getClientIp(request));
+        return Result.success(orgImportService.preview(file.getInputStream(), OrgImportMode.from(mode), mappings));
     }
 
     /**
@@ -113,11 +121,22 @@ public class OrgImportController {
     @PostMapping("/commit")
     public Result<OrgImportResultVO> commit(@RequestParam("file") MultipartFile file,
                                             @RequestParam(defaultValue = "CREATE_ONLY") String mode,
+                                            @RequestParam(required = false) String collegeMappings,
                                             HttpServletRequest request) throws IOException {
-        log.info("用户[{}] 请求[架构导入提交 文件={} 大小={}B mode={}], IP地址为 {}",
+        Map<String, Long> mappings = parseMappings(collegeMappings);
+        log.info("用户[{}] 请求[架构导入提交 文件={} 大小={}B mode={} 学院映射={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), mode,
-                IPUtils.getClientIp(request));
-        return Result.success(orgImportService.commit(file.getInputStream(), OrgImportMode.from(mode)));
+                mappings.size(), IPUtils.getClientIp(request));
+        return Result.success(orgImportService.commit(file.getInputStream(), OrgImportMode.from(mode), mappings));
+    }
+
+    /** 解析前端传入的「缺失学院编码 → 实际学院 ID」JSON，空串视为无映射。 */
+    private Map<String, Long> parseMappings(String json) {
+        if (json == null || json.isBlank()) {
+            return Map.of();
+        }
+        return objectMapper.readValue(json, new TypeReference<Map<String, Long>>() {
+        });
     }
 
     private static List<OrgImportInstructionRow> instructions() {

@@ -4,7 +4,7 @@
  *
  * 流程：下载模板 → 上传 → 预览（只校验）→ 确认导入（整批事务）。
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
@@ -16,9 +16,11 @@ import {
   downloadOrgImportTemplate,
   previewOrgImport,
   type OrgImportMode,
+  type OrgImportMissingCollege,
   type OrgImportPreview,
   type OrgImportResult,
 } from '@/api/endpoints/orgImport'
+import { createCollege, fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
 import { BizError } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
@@ -26,6 +28,13 @@ import { useToast } from '@/composables/useToast'
 const toast = useToast()
 const confirm = useConfirm()
 const router = useRouter()
+
+interface MissingCollegeRow {
+  item: OrgImportMissingCollege
+  mode: 'existing' | 'new'
+  targetCollegeId: string
+  newCollegeName: string
+}
 
 const fileInput = ref<HTMLInputElement | null>(null)
 const file = ref<File | null>(null)
@@ -35,6 +44,27 @@ const result = ref<OrgImportResult | null>(null)
 const previewing = ref(false)
 const committing = ref(false)
 const error = ref('')
+
+const collegeMappings = ref<Record<string, number>>({})
+const collegeOptions = ref<CollegeOption[]>([])
+const missingRows = ref<MissingCollegeRow[]>([])
+const missingOpen = ref(false)
+const missingDialogRef = ref<HTMLDialogElement | null>(null)
+const resolvingMissing = ref(false)
+
+watch(missingOpen, async (open) => {
+  await nextTick()
+  if (open && !missingDialogRef.value?.open) missingDialogRef.value?.showModal()
+  if (!open && missingDialogRef.value?.open) missingDialogRef.value.close()
+})
+
+onMounted(async () => {
+  try {
+    collegeOptions.value = await fetchCollegeOptions()
+  } catch {
+    // 下拉加载失败不阻断导入：用户仍可改选「新建学院」
+  }
+})
 
 const modes: Array<{ value: OrgImportMode; label: string; hint: string }> = [
   { value: 'CREATE_ONLY', label: '仅新增', hint: '编码已存在则报错，适合首次导入' },
@@ -88,6 +118,8 @@ async function onFileSelected(event: Event): Promise<void> {
   preview.value = null
   result.value = null
   error.value = ''
+  collegeMappings.value = {}
+  missingOpen.value = false
   await runPreview()
 }
 
@@ -96,12 +128,69 @@ async function runPreview(): Promise<void> {
   previewing.value = true
   error.value = ''
   try {
-    preview.value = await previewOrgImport(file.value, mode.value)
+    preview.value = await previewOrgImport(file.value, mode.value, collegeMappings.value)
+    if (preview.value.missingColleges?.length) {
+      missingRows.value = preview.value.missingColleges.map((item) => ({
+        item,
+        mode: 'existing',
+        targetCollegeId: '',
+        newCollegeName: '',
+      }))
+      missingOpen.value = true
+    }
   } catch (caught) {
     preview.value = null
     error.value = caught instanceof Error ? caught.message : '预览失败，请检查文件'
   } finally {
     previewing.value = false
+  }
+}
+
+/** 缺失学院确认：已有学院直接用；新建学院先落库拿 ID，再带映射重新预览。 */
+async function confirmMissing(): Promise<void> {
+  if (resolvingMissing.value) return
+  resolvingMissing.value = true
+  try {
+    const next: Record<string, number> = { ...collegeMappings.value }
+    for (const row of missingRows.value) {
+      const code = row.item.collegeCode
+      if (row.mode === 'existing') {
+        const id = Number(row.targetCollegeId)
+        if (!id) {
+          toast.warning(`请选择学院：${code}`)
+          return
+        }
+        next[code] = id
+        continue
+      }
+      const name = row.newCollegeName.trim()
+      if (!name) {
+        toast.warning(`请填写学院名称：${code}`)
+        return
+      }
+      try {
+        next[code] = await createCollege({ collegeCode: code, collegeName: name, sort: 0, status: 0 })
+      } catch (caught) {
+        // 并发下该编码可能已被创建：刷新下拉后按编码找回，找到就直接用
+        try {
+          collegeOptions.value = await fetchCollegeOptions()
+        } catch {
+          // 忽略刷新失败，按原错误处理
+        }
+        const existing = collegeOptions.value.find((option) => option.collegeCode === code)
+        if (existing) {
+          next[code] = existing.id
+        } else {
+          toast.error(caught instanceof Error ? caught.message : `创建学院失败：${code}`)
+          return
+        }
+      }
+    }
+    collegeMappings.value = next
+    missingOpen.value = false
+    await runPreview()
+  } finally {
+    resolvingMissing.value = false
   }
 }
 
@@ -126,7 +215,7 @@ async function commit(): Promise<void> {
   committing.value = true
   error.value = ''
   try {
-    const committed = await commitOrgImport(file.value, mode.value)
+    const committed = await commitOrgImport(file.value, mode.value, collegeMappings.value)
     result.value = committed
     if (committed.committed) {
       toast.success('架构导入完成')
@@ -149,6 +238,8 @@ function reset(): void {
   preview.value = null
   result.value = null
   error.value = ''
+  collegeMappings.value = {}
+  missingOpen.value = false
 }
 
 const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [])
@@ -202,14 +293,21 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
           <small>{{ fileSizeText }}</small>
         </div>
         <div class="org-import__file-actions">
-          <AppButton size="s" @click="pickFile">重新选择</AppButton>
-          <AppButton size="s" variant="ghost" @click="reset">移除</AppButton>
+          <AppButton size="s" :disabled="previewing || committing" @click="pickFile">重新选择</AppButton>
+          <AppButton size="s" variant="ghost" :disabled="previewing || committing" @click="reset">移除</AppButton>
         </div>
       </div>
 
       <p v-if="error" class="org-import__error" role="alert">{{ error }}</p>
 
-      <div v-if="previewing" class="org-import__loading" aria-live="polite">正在校验文件…</div>
+      <div v-if="previewing" class="org-import__loading" role="status" aria-live="polite">
+        <span class="org-import__spinner" aria-hidden="true"></span>
+        <span>正在校验文件…（行数较多时可能需要几秒）</span>
+      </div>
+      <div v-if="committing" class="org-import__loading" role="status" aria-live="polite">
+        <span class="org-import__spinner" aria-hidden="true"></span>
+        <span>正在写入数据库…</span>
+      </div>
     </AppCard>
 
     <template v-if="preview">
@@ -219,6 +317,13 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
           {{ preview.canCommit ? '校验通过，可以导入。' : `发现 ${preview.errorCount} 个错误，请修改文件后重新预览。` }}
         </template>
 
+        <div v-if="preview.missingColleges?.length" class="org-import__missing" role="alert">
+          <div>
+            <strong>发现 {{ preview.missingColleges.length }} 个缺失学院</strong>
+            <p>文件中引用的学院编码在系统里不存在。可改选已有学院或按编码新建，确认后会自动重新校验。</p>
+          </div>
+          <AppButton size="s" @click="missingOpen = true">处理缺失学院</AppButton>
+        </div>
         <ul class="org-import__summary">
           <li v-for="sheet in preview.sheets" :key="sheet.sheet">
             <strong>{{ sheet.sheet }}</strong>
@@ -295,6 +400,66 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
         description="文件在提交前又出现了校验问题，请根据下方问题修改后重新预览。"
       />
     </AppCard>
+
+    <dialog ref="missingDialogRef" class="org-import__dialog" @close="missingOpen = false">
+      <form @submit.prevent="confirmMissing">
+        <header>
+          <div>
+            <h2>学院不存在，请确认处理方式</h2>
+            <p>以下学院编码在文件中被专业/班级引用，但系统里没有。可改选已有学院，或按原编码新建。</p>
+          </div>
+          <button type="button" aria-label="关闭" @click="missingOpen = false">×</button>
+        </header>
+        <div class="org-import__dialog-body">
+          <div class="org-import__table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">学院编码</th>
+                  <th scope="col">涉及专业</th>
+                  <th scope="col">影响行数</th>
+                  <th scope="col">处理方式</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in missingRows" :key="row.item.collegeCode">
+                  <td><strong>{{ row.item.collegeCode }}</strong></td>
+                  <td>{{ row.item.majorNames.length ? row.item.majorNames.join('、') : '—' }}</td>
+                  <td>{{ row.item.count }} 行<small>（第 {{ row.item.rowNumbers.slice(0, 6).join('、') }} 行）</small></td>
+                  <td>
+                    <div class="org-import__resolve-cell">
+                      <select v-model="row.mode" aria-label="处理方式">
+                        <option value="existing">使用已有学院</option>
+                        <option value="new">按编码新建学院</option>
+                      </select>
+                      <select v-if="row.mode === 'existing'" v-model="row.targetCollegeId" aria-label="选择已有学院">
+                        <option value="">请选择学院</option>
+                        <option v-for="option in collegeOptions" :key="option.id" :value="String(option.id)">
+                          {{ option.collegeName }} · {{ option.collegeCode }}
+                        </option>
+                      </select>
+                      <input
+                        v-else
+                        v-model="row.newCollegeName"
+                        placeholder="学院名称，如 信息工程学院"
+                        aria-label="新学院名称"
+                      >
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="org-import__hint">
+            确认后若选择「新建学院」会立即写入学院表；随后按映射重新校验，校验通过才允许正式导入。
+          </p>
+        </div>
+        <footer>
+          <AppButton type="button" @click="missingOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="resolvingMissing">确认并重新校验</AppButton>
+        </footer>
+      </form>
+    </dialog>
   </div>
 </template>
 
@@ -404,9 +569,128 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
 }
 
 .org-import__loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: var(--space-3);
   color: var(--color-text-secondary);
   font-size: var(--font-size-s);
+}
+
+.org-import__spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--color-border-subtle);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: org-import-spin 0.8s linear infinite;
+}
+
+@keyframes org-import-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.org-import__missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  background: var(--color-warning-weak);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-s);
+}
+
+.org-import__missing strong {
+  color: var(--color-warning-text);
+}
+
+.org-import__missing p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+}
+
+.org-import__dialog {
+  width: min(94vw, 68rem);
+  max-height: calc(100dvh - var(--space-6));
+  padding: 0;
+  color: var(--color-text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-l);
+  box-shadow: var(--elevation-3);
+}
+
+.org-import__dialog::backdrop {
+  background: var(--color-bg-overlay);
+}
+
+.org-import__dialog form {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+.org-import__dialog header,
+.org-import__dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.org-import__dialog header h2,
+.org-import__dialog header p {
+  margin: 0;
+}
+
+.org-import__dialog header p {
+  margin-top: var(--space-1);
+  color: var(--color-text-tertiary);
+}
+
+.org-import__dialog header > button {
+  font-size: var(--font-size-2xl);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.org-import__dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 0;
+}
+
+.org-import__dialog-body {
+  max-height: calc(100dvh - 12rem);
+  overflow: auto;
+  padding: var(--space-5);
+}
+
+.org-import__resolve-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.org-import__resolve-cell select,
+.org-import__resolve-cell input {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.org-import__hint {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
 }
 
 .org-import__error {

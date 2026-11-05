@@ -4,6 +4,7 @@ import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.exception.MissingClassException;
+import com.kk.stumanager.common.utils.NameNormalizer;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
@@ -27,7 +28,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -389,21 +389,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
      * 不做模糊匹配，避免把不同专业误绑到一起。
      */
     private static String nameKey(String raw) {
-        if (raw == null) return null;
-        StringBuilder sb = new StringBuilder(raw.length());
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if (c == '\u3000') {
-                continue;                                   // 全角空格直接丢弃
-            }
-            if (c >= '\uFF01' && c <= '\uFF5E') {
-                c = (char) (c - 0xFEE0);                    // 全角 ASCII → 半角（（）→()、，→, 等）
-            }
-            if (!Character.isWhitespace(c)) {
-                sb.append(c);
-            }
-        }
-        return sb.toString().toUpperCase(Locale.ROOT);
+        return NameNormalizer.key(raw);
     }
 
     /** 去首尾空白/零宽/BOM/全角空格，去首尾包装标点；纯标点视为空 */

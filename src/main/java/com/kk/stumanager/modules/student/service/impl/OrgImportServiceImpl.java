@@ -6,6 +6,7 @@ import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.alibaba.excel.read.metadata.ReadSheet;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.utils.NameNormalizer;
 import com.kk.stumanager.modules.student.dto.EduClassCreate;
 import com.kk.stumanager.modules.student.dto.EduCollegeCreate;
 import com.kk.stumanager.modules.student.dto.EduMajorCreate;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +50,16 @@ import java.util.Map;
  *   <li>提交时整批事务，任一行失败全部回滚；</li>
  *   <li>班级的专业必须属于班级的学院；</li>
  *   <li>编码被回收站记录占用时不允许静默复用。</li>
+ * </ul>
+ *
+ * <p>性能：校验开始时一次性预加载全部未删除的学院/专业/班级，逐行只做 O(1) 查找；
+ * 只有「编码在活跃数据里查不到」时才回查一次回收站，避免每行 2~3 次 SQL。</p>
+ *
+ * <p>容错：</p>
+ * <ul>
+ *   <li>专业编码为空或按编码查不到时，按归一化后的专业名称兜底匹配（同学院内）；</li>
+ *   <li>专业引用的学院编码在库里和文件里都不存在时，不再只报错：
+ *       收集到 missingColleges，前端确认后通过 collegeMappings 传入实际学院 ID。</li>
  * </ul>
  */
 @Slf4j
@@ -84,13 +96,26 @@ public class OrgImportServiceImpl implements OrgImportService {
 
     @Override
     public OrgImportPreviewVO preview(InputStream inputStream, OrgImportMode mode) {
-        return validate(read(inputStream), mode).preview;
+        return preview(inputStream, mode, Map.of());
+    }
+
+    @Override
+    public OrgImportPreviewVO preview(InputStream inputStream, OrgImportMode mode,
+                                      Map<String, Long> collegeMappings) {
+        return validate(read(inputStream), mode, collegeMappings).preview;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrgImportResultVO commit(InputStream inputStream, OrgImportMode mode) {
-        Validation validation = validate(read(inputStream), mode);
+        return commit(inputStream, mode, Map.of());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OrgImportResultVO commit(InputStream inputStream, OrgImportMode mode,
+                                    Map<String, Long> collegeMappings) {
+        Validation validation = validate(read(inputStream), mode, collegeMappings);
         OrgImportResultVO result = new OrgImportResultVO();
         result.setIssues(validation.preview.getIssues());
         if (validation.preview.hasError()) {
@@ -207,8 +232,10 @@ public class OrgImportServiceImpl implements OrgImportService {
     // 校验
     // ---------------------------------------------------------------------
 
-    private Validation validate(Rows rows, OrgImportMode mode) {
-        Validation v = new Validation(mode);
+    private Validation validate(Rows rows, OrgImportMode mode, Map<String, Long> collegeMappings) {
+        Validation v = new Validation(mode, collegeMappings);
+        preload(v);
+
         for (RowRecord<OrgImportCollegeRow> record : rows.colleges) {
             OrgImportCollegeRow row = record.data;
             if (blankCollege(row)) continue;
@@ -248,7 +275,7 @@ public class OrgImportServiceImpl implements OrgImportService {
             plan.status = status;
             plan.action = Action.CREATE;
 
-            EduCollege active = eduCollegeMapper.findActiveByCode(code);
+            EduCollege active = v.activeCollegeByCode.get(code);
             if (active != null) {
                 plan.existing = active;
                 plan.id = active.getId();
@@ -281,40 +308,79 @@ public class OrgImportServiceImpl implements OrgImportService {
             OrgImportSheetSummary summary = v.summary(SHEET_MAJOR);
             summary.setTotal(summary.getTotal() + 1);
 
-            String code = trim(row.getMajorCode());
+            String fileCode = trim(row.getMajorCode());
             String name = trim(row.getMajorName());
             String collegeCode = trim(row.getCollegeCode());
-            if (code == null || code.length() < 2 || code.length() > 20) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "专业编码长度需在 2~20 位之间");
-                continue;
-            }
             if (name == null || name.length() > 50) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "专业名称不能为空且最长 50 字");
+                v.error(SHEET_MAJOR, record.rowNum, fileCode, name, "专业名称不能为空且最长 50 字");
                 continue;
             }
             if (collegeCode == null) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "专业必须填写学院编码");
+                v.error(SHEET_MAJOR, record.rowNum, fileCode, name, "专业必须填写学院编码");
+                continue;
+            }
+            Integer sort = parseSort(row.getSort());
+            Integer status = parseStatus(row.getStatusText());
+            if (sort == null || status == null) {
+                v.error(SHEET_MAJOR, record.rowNum, fileCode, name, "排序或状态格式不正确");
+                continue;
+            }
+
+            CollegePlan college = resolveCollege(v, collegeCode);
+            if (college == null) {
+                // 学院在库里和文件里都没有：记录缺失项，等前端确认新建/选择已有后带映射再来
+                v.missingCollege(collegeCode, record.rowNum, name);
+                v.error(SHEET_MAJOR, record.rowNum, fileCode, name,
+                        "学院编码不存在，请在预览结果中确认新建或选择已有学院: " + collegeCode);
+                continue;
+            }
+            if (college.action == Action.ERROR) {
+                v.error(SHEET_MAJOR, record.rowNum, fileCode, name, "所属学院行存在错误，请先修正学院 Sheet");
+                continue;
+            }
+
+            // 专业匹配：编码优先；编码为空或查不到时按名称兜底（仅在同一学院内匹配）
+            EduMajor active = fileCode == null ? null : v.activeMajorByCode.get(fileCode);
+            boolean matchedByName = false;
+            if (active == null) {
+                List<EduMajor> candidates = v.activeMajorByName.getOrDefault(
+                        NameNormalizer.key(name), List.of());
+                if (college.id != null) {
+                    candidates = candidates.stream()
+                            .filter(m -> college.id.equals(m.getCollegeId()))
+                            .toList();
+                } else {
+                    // 本次新建的学院下不可能已有专业
+                    candidates = List.of();
+                }
+                if (candidates.size() > 1) {
+                    v.error(SHEET_MAJOR, record.rowNum, fileCode, name,
+                            "专业名称不唯一，请填写专业编码: " + name);
+                    continue;
+                }
+                if (candidates.size() == 1) {
+                    active = candidates.get(0);
+                    matchedByName = true;
+                }
+            }
+            if (active == null && fileCode == null) {
+                v.error(SHEET_MAJOR, record.rowNum, null, name,
+                        "专业编码不能为空（按名称未匹配到已有专业）");
+                continue;
+            }
+            // 名称兜底命中时，以库里的真实编码为准
+            String code = active == null ? fileCode : active.getMajorCode();
+            if (code == null || code.length() < 2 || code.length() > 20) {
+                v.error(SHEET_MAJOR, record.rowNum, code, name, "专业编码长度需在 2~20 位之间");
                 continue;
             }
             if (v.majorByCode.containsKey(code)) {
                 v.error(SHEET_MAJOR, record.rowNum, code, name, "文件内专业编码重复");
                 continue;
             }
-            Integer sort = parseSort(row.getSort());
-            Integer status = parseStatus(row.getStatusText());
-            if (sort == null || status == null) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "排序或状态格式不正确");
-                continue;
-            }
-
-            CollegePlan college = resolveCollege(v, collegeCode);
-            if (college == null) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "学院不存在: " + collegeCode);
-                continue;
-            }
-            if (college.action == Action.ERROR) {
-                v.error(SHEET_MAJOR, record.rowNum, code, name, "所属学院行存在错误，请先修正学院 Sheet");
-                continue;
+            if (matchedByName && fileCode != null && !fileCode.equals(code)) {
+                v.warning(SHEET_MAJOR, record.rowNum, fileCode, name,
+                        "专业编码 " + fileCode + " 不存在，已按名称匹配到编码 " + code);
             }
 
             MajorPlan plan = new MajorPlan();
@@ -327,7 +393,6 @@ public class OrgImportServiceImpl implements OrgImportService {
             plan.status = status;
             plan.action = Action.CREATE;
 
-            EduMajor active = eduMajorMapper.findActiveByCode(code);
             if (active != null) {
                 plan.existing = active;
                 plan.id = active.getId();
@@ -402,7 +467,9 @@ public class OrgImportServiceImpl implements OrgImportService {
 
             CollegePlan college = resolveCollege(v, collegeCode);
             if (college == null) {
-                v.error(SHEET_CLASS, record.rowNum, code, name, "学院不存在: " + collegeCode);
+                v.missingCollege(collegeCode, record.rowNum, null);
+                v.error(SHEET_CLASS, record.rowNum, code, name,
+                        "学院编码不存在，请在预览结果中确认新建或选择已有学院: " + collegeCode);
                 continue;
             }
             if (college.action == Action.ERROR) {
@@ -461,7 +528,7 @@ public class OrgImportServiceImpl implements OrgImportService {
             plan.status = status;
             plan.action = Action.CREATE;
 
-            EduClass active = eduClassMapper.findActiveByCode(code);
+            EduClass active = v.activeClassByCode.get(code);
             if (active != null) {
                 plan.existing = active;
                 plan.id = active.getId();
@@ -492,10 +559,44 @@ public class OrgImportServiceImpl implements OrgImportService {
         return v;
     }
 
+    /** 一次性预加载全部未删除的学院/专业/班级，逐行校验只查内存 */
+    private void preload(Validation v) {
+        long start = System.currentTimeMillis();
+        for (EduCollege college : eduCollegeMapper.findAllActive()) {
+            v.activeCollegeByCode.put(college.getCollegeCode(), college);
+            v.activeCollegeById.put(college.getId(), college);
+        }
+        for (EduMajor major : eduMajorMapper.findAllActive()) {
+            v.activeMajorByCode.put(major.getMajorCode(), major);
+            v.activeMajorByName.computeIfAbsent(NameNormalizer.key(major.getMajorName()),
+                    k -> new ArrayList<>()).add(major);
+        }
+        for (EduClass clazz : eduClassMapper.findAllActive()) {
+            v.activeClassByCode.put(clazz.getClassCode(), clazz);
+        }
+        log.info("架构导入预加载完成：学院 {} 个、专业 {} 个、班级 {} 个，耗时 {} ms",
+                v.activeCollegeByCode.size(), v.activeMajorByCode.size(), v.activeClassByCode.size(),
+                System.currentTimeMillis() - start);
+    }
+
     private CollegePlan resolveCollege(Validation v, String code) {
         CollegePlan plan = v.collegeByCode.get(code);
         if (plan != null) return plan;
-        EduCollege active = eduCollegeMapper.findActiveByCode(code);
+
+        // 用户确认过的「缺失学院编码 → 实际学院 ID」映射优先
+        Long mappedId = v.collegeMappings.get(code);
+        if (mappedId != null) {
+            EduCollege mapped = eduCollegeMapper.findByIdAny(mappedId);
+            if (mapped == null || (mapped.getDeleted() != null && mapped.getDeleted() == 1)) {
+                throw new BusinessException("所选学院不存在或已删除: id=" + mappedId);
+            }
+            plan = CollegePlan.synthetic(mapped);
+            v.colleges.add(plan);
+            v.collegeByCode.put(code, plan);
+            return plan;
+        }
+
+        EduCollege active = v.activeCollegeByCode.get(code);
         if (active == null) return null;
         plan = CollegePlan.synthetic(active);
         v.colleges.add(plan);
@@ -506,11 +607,11 @@ public class OrgImportServiceImpl implements OrgImportService {
     private MajorPlan resolveMajor(Validation v, String code, String collegeCode) {
         MajorPlan plan = v.majorByCode.get(code);
         if (plan != null) return plan;
-        EduMajor active = eduMajorMapper.findActiveByCode(code);
+        EduMajor active = v.activeMajorByCode.get(code);
         if (active == null) return null;
         // 班级引用的是“库里已有、但本次 Sheet 没写”的专业时，必须按专业真实所属学院建父级，
         // 不能用班级行里的学院编码，否则会把“专业属于别院”的错误放过去。
-        EduCollege actualCollege = eduCollegeMapper.findById(active.getCollegeId());
+        EduCollege actualCollege = v.activeCollegeById.get(active.getCollegeId());
         if (actualCollege == null) return null;
         CollegePlan college = resolveCollege(v, actualCollege.getCollegeCode());
         if (college == null) return null;
@@ -676,6 +777,7 @@ public class OrgImportServiceImpl implements OrgImportService {
 
     private static final class Validation {
         final OrgImportMode mode;
+        final Map<String, Long> collegeMappings;
         final OrgImportPreviewVO preview = new OrgImportPreviewVO();
         final List<CollegePlan> colleges = new ArrayList<>();
         final List<MajorPlan> majors = new ArrayList<>();
@@ -685,8 +787,19 @@ public class OrgImportServiceImpl implements OrgImportService {
         final Map<String, ClassPlan> classByCode = new LinkedHashMap<>();
         final Map<String, OrgImportSheetSummary> summaries = new LinkedHashMap<>();
 
-        Validation(OrgImportMode mode) {
+        // 预加载缓存：库里所有未删除数据，按编码/名称索引
+        final Map<String, EduCollege> activeCollegeByCode = new HashMap<>();
+        final Map<Long, EduCollege> activeCollegeById = new HashMap<>();
+        final Map<String, EduMajor> activeMajorByCode = new HashMap<>();
+        final Map<String, List<EduMajor>> activeMajorByName = new HashMap<>();
+        final Map<String, EduClass> activeClassByCode = new HashMap<>();
+
+        // 缺失学院聚合：编码 → 引用行号/专业名
+        final Map<String, OrgImportPreviewVO.MissingCollege> missingCollegeByCode = new LinkedHashMap<>();
+
+        Validation(OrgImportMode mode, Map<String, Long> collegeMappings) {
             this.mode = mode;
+            this.collegeMappings = collegeMappings == null ? Map.of() : collegeMappings;
             preview.setMode(mode.name());
             for (String sheet : List.of(SHEET_COLLEGE, SHEET_MAJOR, SHEET_CLASS)) {
                 OrgImportSheetSummary summary = new OrgImportSheetSummary();
@@ -717,6 +830,28 @@ public class OrgImportServiceImpl implements OrgImportService {
             summary(sheet).setError(summary(sheet).getError() + 1);
         }
 
+        void warning(String sheet, int rowNum, String code, String name, String reason) {
+            preview.getIssues().add(OrgImportIssue.warning(sheet, rowNum, code, name, reason));
+            preview.setWarningCount(preview.getWarningCount() + 1);
+        }
+
+        void missingCollege(String collegeCode, int rowNum, String majorName) {
+            OrgImportPreviewVO.MissingCollege item = missingCollegeByCode.computeIfAbsent(
+                    collegeCode, code -> {
+                        OrgImportPreviewVO.MissingCollege created = new OrgImportPreviewVO.MissingCollege();
+                        created.setCollegeCode(code);
+                        return created;
+                    });
+            if (!item.getRowNumbers().contains(rowNum)) {
+                item.getRowNumbers().add(rowNum);
+            }
+            if (majorName != null && item.getMajorNames().size() < 5
+                    && !item.getMajorNames().contains(majorName)) {
+                item.getMajorNames().add(majorName);
+            }
+            item.setCount(item.getCount() + 1);
+        }
+
         void finish() {
             int total = 0;
             for (OrgImportSheetSummary summary : preview.getSheets()) {
@@ -724,7 +859,7 @@ public class OrgImportServiceImpl implements OrgImportService {
             }
             preview.setTotalRows(total);
             preview.setCanCommit(preview.getErrorCount() == 0);
-            preview.setWarningCount(0);
+            preview.setMissingColleges(new ArrayList<>(missingCollegeByCode.values()));
         }
     }
 }

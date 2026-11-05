@@ -12,6 +12,14 @@ export interface OrgImportIssue {
   reason: string
 }
 
+/** 缺失学院：文件与库里都不存在，需用户确认新建或选择已有学院 */
+export interface OrgImportMissingCollege {
+  collegeCode: string
+  rowNumbers: number[]
+  majorNames: string[]
+  count: number
+}
+
 export interface OrgImportSheetSummary {
   sheet: string
   total: number
@@ -29,6 +37,7 @@ export interface OrgImportPreview {
   warningCount: number
   sheets: OrgImportSheetSummary[]
   issues: OrgImportIssue[]
+  missingColleges: OrgImportMissingCollege[]
 }
 
 export interface OrgImportResult {
@@ -47,10 +56,17 @@ export function downloadOrgImportTemplate(): Promise<Blob> {
   return downloadFile('/edu/org-import/template')
 }
 
-/** 预览：只校验不写库。 */
-export function previewOrgImport(file: File, mode: OrgImportMode): Promise<OrgImportPreview> {
+/** 预览：只校验不写库；collegeMappings：缺失学院编码 → 用户确认后的实际学院 ID。 */
+export function previewOrgImport(
+  file: File,
+  mode: OrgImportMode,
+  collegeMappings: Record<string, number> = {},
+): Promise<OrgImportPreview> {
   const formData = new FormData()
   formData.append('file', file)
+  if (Object.keys(collegeMappings).length) {
+    formData.append('collegeMappings', JSON.stringify(collegeMappings))
+  }
   return http.post<OrgImportPreview>('/edu/org-import/preview', {
     formData,
     params: { mode },
@@ -59,9 +75,16 @@ export function previewOrgImport(file: File, mode: OrgImportMode): Promise<OrgIm
 }
 
 /** 提交：整批事务导入。 */
-export function commitOrgImport(file: File, mode: OrgImportMode): Promise<OrgImportResult> {
+export function commitOrgImport(
+  file: File,
+  mode: OrgImportMode,
+  collegeMappings: Record<string, number> = {},
+): Promise<OrgImportResult> {
   const formData = new FormData()
   formData.append('file', file)
+  if (Object.keys(collegeMappings).length) {
+    formData.append('collegeMappings', JSON.stringify(collegeMappings))
+  }
   return http.post<OrgImportResult>('/edu/org-import/commit', {
     formData,
     params: { mode },
