@@ -129,10 +129,6 @@
         WHERE id = #{id} AND deleted = 0 AND (#{capacity} = 0 OR signup_count &lt;= #{capacity})
     </update>
 
-    <update id="updateStatus">
-        UPDATE act_activity SET status = #{status} WHERE id = #{id} AND deleted = 0
-    </update>
-
     <!-- M-16：状态推进（CAS），带 fromStatus 前置条件；0 行 = 已被并发处理 -->
     <update id="updateStatusIf">
         UPDATE act_activity SET status = #{toStatus}

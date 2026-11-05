@@ -19,8 +19,6 @@ public interface MediaPlatformMapper {
     MediaPlatform findById(Long id);
     MediaPlatform findByIdAny(Long id);
 
-    /** 名称查重（含已停用；deleted=0 范围内唯一） */
-    long countByName(String name);
     MediaPlatform findActiveByName(String name);
     MediaPlatform findActiveByNameForShare(String name);
 

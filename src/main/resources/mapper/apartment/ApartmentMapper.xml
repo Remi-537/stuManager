@@ -37,11 +37,6 @@
         LIMIT 1 FOR SHARE
     </select>
 
-    <select id="countBuildingCode" resultType="int">
-        SELECT COUNT(*) FROM apt_building WHERE building_code = #{code}
-        <if test="excludeId != null">AND id != #{excludeId}</if>
-    </select>
-
     <select id="findBuildingByCodeActive" resultType="com.kk.stumanager.modules.apartment.entity.ApartmentBuilding">
         SELECT * FROM apt_building WHERE building_code = #{code} AND deleted = 0 LIMIT 1
     </select>

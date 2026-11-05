@@ -23,7 +23,6 @@ public interface ApartmentMapper {
     ApartmentBuilding findBuildingByIdAny(@Param("id") Long id);
     ApartmentBuilding findBuildingByCodeOrName(@Param("value") String value);
     ApartmentBuilding findBuildingByCodeOrNameForShare(@Param("value") String value);
-    int countBuildingCode(@Param("code") String code, @Param("excludeId") Long excludeId);
     ApartmentBuilding findBuildingByCodeActive(@Param("code") String code);
     ApartmentBuilding findBuildingByCodeActiveForShare(@Param("code") String code);
     int insertBuilding(ApartmentBuilding building);

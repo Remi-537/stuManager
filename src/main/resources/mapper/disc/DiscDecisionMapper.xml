@@ -22,12 +22,6 @@
     </select>
 
     <!-- 某事件下的决定（一事件一决定约定） -->
-    <select id="findByCaseId" resultType="DiscDecision">
-        SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
-               valid_period, status, remark, expire_notified, create_time
-        FROM disc_decision WHERE case_id = #{caseId}
-    </select>
-
     <!-- 第 44 课：某事件的最新一条决定（详情聚合用；多条决定也只取一行） -->
     <select id="findLatestByCaseId" resultType="DiscDecision">
         SELECT id, case_id, student_id, disc_level, decision_no, decision_date,
@@ -39,10 +33,6 @@
     </select>
 
     <!-- 状态流转：只改 status（合法转移由 Service 用 DiscStatus 状态机校验） -->
-    <update id="updateStatus">
-        UPDATE disc_decision SET status = #{status} WHERE id = #{id}
-    </update>
-
     <!-- 状态流转 CAS（第 36 课）：并发"解除/告知生效"只有一方生效，另一方 0 行由 Service 报错 -->
     <update id="updateStatusIf">
         UPDATE disc_decision SET status = #{toStatus}

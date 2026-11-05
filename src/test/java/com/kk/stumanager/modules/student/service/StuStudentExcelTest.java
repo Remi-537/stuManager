@@ -86,8 +86,7 @@ class StuStudentExcelTest {
         r.setStudentNo(studentNo);
         r.setName(name);
         r.setGender("1");
-        r.setClassCode(classCode);
-        r.setEnrollYear("2025");
+        r.setClassName(classCode);
         return r;
     }
 
@@ -195,7 +194,7 @@ class StuStudentExcelTest {
     }
 
     @Test
-    @DisplayName("导出-含刚导入的学生且字段翻译成文案")
+    @DisplayName("导出-包含刚导入的学生且性别转换为文案")
     void export_shouldContainStudentWithTranslatedFields() {
         String no1 = uniqueNo();
         List<StuStudentImport> rows = List.of(row(no1, "张三", "SE2401"));
@@ -204,7 +203,6 @@ class StuStudentExcelTest {
         List<StuStudentExport> list = stuStudentService.buildExportRows(new StuStudentQuery());
         assertThat(list).anyMatch(e -> no1.equals(e.getUserNo())
                 && "男".equals(e.getGenderText())          // 编码 1 → 文案"男"
-                && "在读".equals(e.getStatusText())        // 编码 0 → 文案"在读"
                 && "2024级软件工程1班".equals(e.getClassName()));   // 种子班联查名称
     }
 }

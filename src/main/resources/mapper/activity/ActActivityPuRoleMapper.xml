@@ -30,10 +30,6 @@
         SELECT pu_role_id FROM act_activity_pu_role WHERE activity_id = #{activityId}
     </select>
 
-    <select id="countByActivity" resultType="int">
-        SELECT COUNT(*) FROM act_activity_pu_role WHERE activity_id = #{activityId}
-    </select>
-
     <delete id="deleteByActivityIdAndRole">
         DELETE FROM act_activity_pu_role WHERE pu_role_id = #{puRoleId}
     </delete>

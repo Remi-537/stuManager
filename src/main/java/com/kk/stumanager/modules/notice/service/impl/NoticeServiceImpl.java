@@ -14,7 +14,7 @@ import com.kk.stumanager.modules.notice.mapper.NoticeMapper;
 import com.kk.stumanager.modules.notice.service.NoticeService;
 import com.kk.stumanager.modules.notice.vo.NoticeAttachmentVO;
 import com.kk.stumanager.modules.notice.vo.NoticeVO;
-import com.kk.stumanager.modules.system.entity.SysUser;
+
 import com.kk.stumanager.modules.system.service.SysUserService;
 import cn.dev33.satoken.stp.StpUtil;
 import lombok.RequiredArgsConstructor;

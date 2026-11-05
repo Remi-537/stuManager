@@ -32,8 +32,6 @@ public interface ActSignupMapper {
     int revive(@Param("id") Long id, @Param("puRoleId") Long puRoleId);
     int hardDeleteByActivity(@Param("activityId") Long activityId);
 
-    /** 改报名状态（取消/恢复/签到）：同时维护 cancel_time（取消时写当前时间，否则置 null） */
-    int updateStatus(ActSignup signup);
 
     /**
      * 改报名状态（CAS，第 36 课）：只有当前状态落在 fromStatuses 内才生效。
@@ -80,7 +78,6 @@ public interface ActSignupMapper {
      * 取消后重新报名允许换身份（比如先报"观众"后改"参赛者"），因此复报路径也要调它；
      * 报名一旦签到，档位就随流水快照定格，不能再改（改分只影响之后的签到）。
      */
-    int updatePuRole(@Param("id") Long id, @Param("puRoleId") Long puRoleId);
 
     /**
      * 身份改名派生时迁移本活动的报名指向（全局模板 → 活动专属身份）。

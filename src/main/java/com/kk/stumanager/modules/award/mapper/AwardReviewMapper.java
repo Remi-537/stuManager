@@ -12,5 +12,4 @@ public interface AwardReviewMapper {
 
     int insert(AwardReview review);
 
-    List<AwardReview> findByApplication(@Param("applicationId") Long applicationId);
 }

@@ -7,11 +7,4 @@
         VALUES (#{applicationId}, #{level}, #{reviewerId}, #{conclusion}, #{opinion}, NOW())
     </insert>
 
-    <select id="findByApplication" resultType="com.kk.stumanager.modules.award.entity.AwardReview">
-        SELECT id, application_id, level, reviewer_id, conclusion, opinion, review_time
-        FROM award_review
-        WHERE application_id = #{applicationId}
-        ORDER BY id
-    </select>
-
 </mapper>

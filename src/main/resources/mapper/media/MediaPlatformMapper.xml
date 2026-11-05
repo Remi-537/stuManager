@@ -23,9 +23,6 @@
         SELECT <include refid="platformColumns"/> FROM media_platform WHERE id = #{id}
     </select>
 
-    <select id="countByName" resultType="long">
-        SELECT COUNT(*) FROM media_platform WHERE name = #{name} AND deleted = 0
-    </select>
     <select id="findActiveByName" resultType="MediaPlatform">
         SELECT <include refid="platformColumns"/> FROM media_platform WHERE name = #{name} AND deleted = 0 LIMIT 1
     </select>

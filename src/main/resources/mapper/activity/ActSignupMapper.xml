@@ -34,12 +34,6 @@
     <delete id="hardDeleteByActivity">DELETE FROM act_signup WHERE activity_id = #{activityId}</delete>
 
     <!-- 改状态：取消时写 cancel_time，恢复/签到时清空 cancel_time（保持"字段语义 = 当前状态"一致） -->
-    <update id="updateStatus">
-        UPDATE act_signup
-        SET status = #{status}, cancel_time = #{cancelTime}, remark = #{remark}
-        WHERE id = #{id} AND deleted = 0
-    </update>
-
     <!-- 改状态 CAS（第 36 课）：AND status IN (期望的当前状态)。
          没有这条前置，两个"取消报名"并发会各释放一次名额（计数低于实际在册），
          两个"恢复报名"并发会各占一次名额（一个座位计两人）；
@@ -113,10 +107,6 @@
 
     <update id="updatePuSnapshot">
         UPDATE act_signup SET pu_score = #{puScore} WHERE id = #{id} AND deleted = 0
-    </update>
-
-    <update id="updatePuRole">
-        UPDATE act_signup SET pu_role_id = #{puRoleId} WHERE id = #{id} AND deleted = 0
     </update>
 
     <!-- 身份改名：本活动历史报名跟随新身份，其他活动不受影响 -->

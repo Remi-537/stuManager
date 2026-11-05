@@ -36,8 +36,6 @@ public interface DiscCaseMapper {
     /** 不限删除状态查询（决定前校验事件存在性用） */
     DiscCase findByIdAny(Long id);
 
-    /** 改事件状态（0待处理 → 1已处分） */
-    int updateStatus(Long id, Integer status);
 
     /**
      * 改事件状态 CAS（第 36 课）：只有当前状态等于 fromStatus 才生效。

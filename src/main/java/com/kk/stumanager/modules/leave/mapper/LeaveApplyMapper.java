@@ -40,8 +40,6 @@ public interface LeaveApplyMapper {
     /** 审批列表同条件统计总数 */
     long findCountByQuery(LeaveApplyQuery query);
 
-    /** 审批：只改状态（状态机转移由 Service 校验后调用） */
-    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /**
      * 审批 CAS：带"读取时的状态 + 级别"作为前置条件（第 36 课引入，第 57 课扩展到级别）。

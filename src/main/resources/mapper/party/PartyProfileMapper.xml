@@ -113,14 +113,6 @@
     </select>
 
     <!-- 一批学生某类型未删档案（分页"是否团员"批量判定，防 N+1） -->
-    <select id="findByStudentIdsAndType" resultType="PartyProfile">
-        SELECT id, student_id, person_type, user_id, profile_type, branch_name, join_date, remark, deleted, create_time
-        FROM party_profile
-        WHERE deleted = 0 AND profile_type = #{profileType}
-          AND student_id IN
-        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
-    </select>
-
     <!-- 单档案回显（与分页 SELECT 同构；WHERE 限定未删；参数是裸 id，不能复用带筛选条件的 curFlowJoin 片段） -->
     <select id="findVOById" resultType="com.kk.stumanager.modules.party.vo.PartyProfileVO">
         SELECT p.id, p.student_id, p.person_type, p.user_id,

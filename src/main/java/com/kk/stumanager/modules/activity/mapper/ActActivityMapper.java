@@ -44,8 +44,6 @@ public interface ActActivityMapper {
      */
     int updateCapacityIf(@Param("id") Long id, @Param("capacity") Integer capacity);
 
-    /** 状态推进（合法转移由 Service 用 ActActivityStatus 校验后再调用） */
-    int updateStatus(Long id, Integer status);
 
     /** 状态推进（CAS：仅当前状态 = fromStatus 时生效；返回 0 = 已被并发处理，M-16） */
     int updateStatusIf(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,

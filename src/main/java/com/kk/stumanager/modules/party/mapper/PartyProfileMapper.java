@@ -51,9 +51,6 @@ public interface PartyProfileMapper {
                 @Param("branchName") String branchName,
                 @Param("remark") String remark);
 
-    /** 一批学生的某类型未删档案（分页列表"是否团员"批量判定，防 N+1） */
-    List<PartyProfile> findByStudentIdsAndType(@Param("studentIds") List<Long> studentIds,
-                                                @Param("profileType") Integer profileType);
 
     /** 已存在的支部名称去重列表（第 29 课：建档时下拉选择支部） */
     List<String> findDistinctBranches();

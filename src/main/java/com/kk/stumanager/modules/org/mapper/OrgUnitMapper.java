@@ -24,8 +24,6 @@ public interface OrgUnitMapper {
     /** 编辑可变字段（名称/指导老师/简介/成立日期/排序；编号与类型建后不可改） */
     int update(OrgUnit unit);
 
-    /** 状态流转（正常→已解散） */
-    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /** 状态流转（CAS：仅当前状态 = fromStatus 时生效；返回 0 = 已被并发处理，M-16） */
     int updateStatusIf(@Param("id") Long id, @Param("fromStatus") Integer fromStatus,

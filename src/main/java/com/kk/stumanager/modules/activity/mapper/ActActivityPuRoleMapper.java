@@ -32,8 +32,6 @@ public interface ActActivityPuRoleMapper {
     /** 某活动开放的档位 ID 集合（报名时校验「选的角色确实开放」） */
     List<Long> findOpenRoleIds(@Param("activityId") Long activityId);
 
-    /** 某活动开放的档位数（0 = 本活动不按角色分档，走活动兜底单值） */
-    int countByActivity(@Param("activityId") Long activityId);
 
     /** 按档位删除所有活动上的引用（档位被物理删除前调用，避免报名下拉指向不存在的档位） */
     int deleteByActivityIdAndRole(@Param("puRoleId") Long puRoleId);
