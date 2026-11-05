@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 组织架构导入预览结果。 */
+/** 架构导入预览结果。 */
 @Data
 public class OrgImportPreviewVO {
 

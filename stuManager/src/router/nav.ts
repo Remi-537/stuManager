@@ -345,7 +345,7 @@ const SYSTEM_ITEMS: NavItem[] = [
   },
   {
     key: 'sys-org-import',
-    label: () => '组织架构导入',
+    label: () => '架构导入',
     to: () => '/org-import',
     icon: 'inbox',
     perm: 'system:college:add',

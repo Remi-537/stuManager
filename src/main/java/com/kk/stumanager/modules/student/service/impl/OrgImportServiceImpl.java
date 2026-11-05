@@ -157,7 +157,7 @@ public class OrgImportServiceImpl implements OrgImportService {
         }
         result.setCommitted(true);
         result.setDurationMs(System.currentTimeMillis() - start);
-        log.info("组织架构导入完成：学院新增 {}，专业新增 {}，班级新增 {}，跳过 {}，更新 {}",
+        log.info("架构导入完成：学院新增 {}，专业新增 {}，班级新增 {}，跳过 {}，更新 {}",
                 result.getCollegeCreated(), result.getMajorCreated(), result.getClassCreated(),
                 result.getSkipped(), result.getUpdated());
         return result;
@@ -189,7 +189,7 @@ public class OrgImportServiceImpl implements OrgImportService {
                     .build();
             reader.read(collegeSheet, majorSheet, classSheet);
         } catch (Exception e) {
-            log.error("组织架构导入 Excel 读取失败", e);
+            log.error("架构导入 Excel 读取失败", e);
             throw new BusinessException("Excel 读取失败，请确认使用最新模板（学院/专业/班级）");
         }
 

@@ -220,7 +220,7 @@ onMounted(() => {
   <div class="crud-page">
     <AppPageHeader title="专业管理" description="维护专业编码、名称与所属学院；专业下存在班级时不可删除。">
       <template #actions>
-        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">组织架构导入</AppButton>
+        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">架构导入</AppButton>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增专业</AppButton>
       </template>
     </AppPageHeader>

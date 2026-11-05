@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.student.dto;
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
-/** 组织架构导入：专业 Sheet 行。 */
+/** 架构导入：专业 Sheet 行。 */
 @Data
 public class OrgImportMajorRow {
 

@@ -3,13 +3,13 @@ package com.kk.stumanager.modules.student.service.impl;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.exception.MissingClassException;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.entity.EduClass;
 import com.kk.stumanager.modules.student.entity.EduCollege;
 import com.kk.stumanager.modules.student.entity.EduMajor;
-import com.kk.stumanager.common.exception.MissingClassException;
 import com.kk.stumanager.modules.student.mapper.EduClassMapper;
 import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
@@ -23,8 +23,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -35,9 +38,12 @@ import java.util.Set;
  * 1. 清洗每个单元格的首尾空格/特殊符号；
  * 2. 跳过整行空白；
  * 3. 文件内查重（学号/考生号/证件号/通知书编号）；
- * 4. 班级、院系、专业按“编码或名称”解析并校验一致性；
+ * 4. 班级、院系、专业按"编码或名称"解析并校验一致性；
  * 5. 格式校验（出生日期、手机号、证件号、邮编、成绩、志愿号）；
  * 6. dryRun 只校验不落库；正式导入逐行独立事务建档。
+ *
+ * 性能：构造时一次性把全部未删除的学院/专业/班级加载到内存 Map，
+ * 每行只做 O(1) 查找，避免 N 行 × 3~4 次 DB 查询导致的超时。
  */
 @Slf4j
 public class StuStudentImportListener extends AnalysisEventListener<StuStudentImport> {
@@ -48,8 +54,13 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     private final EduCollegeMapper eduCollegeMapper;
     private final EduMajorMapper eduMajorMapper;
     private final boolean dryRun;
-    /** 用户确认后的“原班级名称 → 实际班级 ID”映射 */
+    /** 用户确认后的"原班级名称 → 实际班级 ID"映射 */
     private final Map<String, Long> classMappings;
+
+    // 预加载缓存：按名称聚合（同名多条时取 List，由调用方消歧）
+    private final Map<String, List<EduClass>> classByName = new HashMap<>();
+    private final Map<String, List<EduCollege>> collegeByName = new HashMap<>();
+    private final Map<String, List<EduMajor>> majorByName = new HashMap<>();
 
     private final Set<String> seenStudentNos = new HashSet<>();
     private final Set<String> seenCandidateNos = new HashSet<>();
@@ -77,6 +88,23 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         this.eduMajorMapper = eduMajorMapper;
         this.dryRun = dryRun;
         this.classMappings = classMappings == null ? Map.of() : classMappings;
+        // 一次性预加载全部未删除的院系/专业/班级（全校规模可控，避免每行一次 SQL）
+        long start = System.currentTimeMillis();
+        for (EduCollege c : eduCollegeMapper.findAllActive()) {
+            String key = nameKey(c.getCollegeName());
+            if (key != null) collegeByName.computeIfAbsent(key, k -> new ArrayList<>()).add(c);
+        }
+        for (EduMajor m : eduMajorMapper.findAllActive()) {
+            String key = nameKey(m.getMajorName());
+            if (key != null) majorByName.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
+        }
+        for (EduClass c : eduClassMapper.findAllActive()) {
+            String key = nameKey(c.getClassName());
+            if (key != null) classByName.computeIfAbsent(key, k -> new ArrayList<>()).add(c);
+        }
+        log.info("导入预加载完成：学院 {} 个、专业 {} 个、班级 {} 个，耗时 {} ms",
+                collegeByName.size(), majorByName.size(), classByName.size(),
+                System.currentTimeMillis() - start);
     }
 
     @Override
@@ -271,8 +299,10 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     }
 
     private EduClass resolveClass(StuStudentImport row, int rowNum) {
+        // 1) 优先走用户映射
         Long mappedId = classMappings.get(row.getClassName());
         if (mappedId != null) {
+            // 映射出来的班级可能是用户刚刚新建的（预加载缓存里没有），这里单独查一次 DB
             EduClass mapped = eduClassMapper.findByIdAny(mappedId);
             if (mapped == null || (mapped.getDeleted() != null && mapped.getDeleted() == 1)) {
                 throw new BusinessException("所选班级不存在或已删除: classId=" + mappedId);
@@ -280,7 +310,8 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             return mapped;
         }
 
-        List<EduClass> classes = eduClassMapper.findActiveByName(row.getClassName());
+        // 2) 内存查找（构造时预加载，按名称归一化后匹配）
+        List<EduClass> classes = classByName.getOrDefault(nameKey(row.getClassName()), List.of());
         if (classes.isEmpty()) {
             // 班级不存在：把院系/专业信息带回，前端据此选择已有班级或确认新建
             EduCollege college = resolveCollege(row);
@@ -297,12 +328,12 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         }
         if (classes.size() == 1) return classes.get(0);
 
-        // 同名班级：用院系/专业名称消歧
+        // 3) 同名班级：用院系/专业消歧
         EduCollege college = resolveCollege(row);
         Long collegeId = college == null ? null : college.getId();
         Long majorId = null;
         if (row.getMajorName() != null) {
-            List<EduMajor> majors = eduMajorMapper.findActiveByName(row.getMajorName());
+            List<EduMajor> majors = majorByName.getOrDefault(nameKey(row.getMajorName()), List.of());
             if (majors.size() == 1) majorId = majors.get(0).getId();
         }
         EduClass matched = null;
@@ -322,7 +353,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
     private EduCollege resolveCollege(StuStudentImport row) {
         if (row.getCollegeName() == null) return null;
-        List<EduCollege> colleges = eduCollegeMapper.findActiveByName(row.getCollegeName());
+        List<EduCollege> colleges = collegeByName.getOrDefault(nameKey(row.getCollegeName()), List.of());
         if (colleges.isEmpty()) throw new BusinessException("学院不存在: " + row.getCollegeName());
         if (colleges.size() > 1) throw new BusinessException("学院名称不唯一，请联系管理员: " + row.getCollegeName());
         return colleges.get(0);
@@ -330,13 +361,13 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
     private EduMajor resolveMajor(StuStudentImport row, EduCollege college, EduClass clazz) {
         if (row.getMajorName() == null) return null;
-        List<EduMajor> majors = eduMajorMapper.findActiveByName(row.getMajorName());
+        List<EduMajor> majors = new ArrayList<>(majorByName.getOrDefault(nameKey(row.getMajorName()), List.of()));
         if (college != null) {
-            majors = majors.stream().filter(m -> m.getCollegeId().equals(college.getId())).toList();
+            majors.removeIf(m -> !m.getCollegeId().equals(college.getId()));
         }
         if (majors.isEmpty()) throw new BusinessException("专业不存在: " + row.getMajorName());
         if (majors.size() > 1 && clazz != null) {
-            majors = majors.stream().filter(m -> m.getId().equals(clazz.getMajorId())).toList();
+            majors.removeIf(m -> !m.getId().equals(clazz.getMajorId()));
         }
         if (majors.size() > 1) throw new BusinessException("专业名称不唯一，请填写专业编码: " + row.getMajorName());
         if (majors.isEmpty()) throw new BusinessException("专业不存在: " + row.getMajorName());
@@ -349,6 +380,30 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     private void fail(int rowNum, StuStudentImport row, String reason) {
         result.setFail(result.getFail() + 1);
         result.addError(rowNum, row.getStudentNo(), reason);
+    }
+
+    /**
+     * 名称匹配用的归一化键：全角转半角、去掉全部空白、统一大写。
+     *
+     * 只消除排版差异，例如“软件工程技术（本科）”与“软件工程技术(本科)”视为同一个名称；
+     * 不做模糊匹配，避免把不同专业误绑到一起。
+     */
+    private static String nameKey(String raw) {
+        if (raw == null) return null;
+        StringBuilder sb = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\u3000') {
+                continue;                                   // 全角空格直接丢弃
+            }
+            if (c >= '\uFF01' && c <= '\uFF5E') {
+                c = (char) (c - 0xFEE0);                    // 全角 ASCII → 半角（（）→()、，→, 等）
+            }
+            if (!Character.isWhitespace(c)) {
+                sb.append(c);
+            }
+        }
+        return sb.toString().toUpperCase(Locale.ROOT);
     }
 
     /** 去首尾空白/零宽/BOM/全角空格，去首尾包装标点；纯标点视为空 */

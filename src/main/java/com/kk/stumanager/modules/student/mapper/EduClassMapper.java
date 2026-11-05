@@ -48,6 +48,9 @@ public interface EduClassMapper {
     /** 按班级名称查未删除记录（可能重名，由调用方结合院系/专业消歧）。 */
     List<EduClass> findActiveByName(@Param("className") String className);
 
+    /** 导入预加载：一次性取出全部未删除班级（全校规模可控，避免每行一次 SQL）。 */
+    List<EduClass> findAllActive();
+
     /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
     EduClass findActiveByCodeForShare(String classCode);
 

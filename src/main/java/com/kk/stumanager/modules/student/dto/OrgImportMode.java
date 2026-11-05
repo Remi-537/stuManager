@@ -1,6 +1,6 @@
 package com.kk.stumanager.modules.student.dto;
 
-/** 组织架构导入模式。 */
+/** 架构导入模式。 */
 public enum OrgImportMode {
 
     /** 编码已存在则报错（首次初始化最安全）。 */

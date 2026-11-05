@@ -118,4 +118,8 @@
         ORDER BY id
     </select>
 
+    <select id="findAllActive" resultType="com.kk.stumanager.modules.student.entity.EduCollege">
+        SELECT * FROM edu_college WHERE deleted = 0 ORDER BY id
+    </select>
+
 </mapper>

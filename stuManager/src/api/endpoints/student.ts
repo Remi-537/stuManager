@@ -192,7 +192,7 @@ export interface StudentImportResult {
 export function precheckImport(file: File): Promise<StudentImportResult> {
   const formData = new FormData()
   formData.append('file', file)
-  return http.post<StudentImportResult>('/student/import/precheck', { formData })
+  return http.post<StudentImportResult>('/student/import/precheck', { formData, timeoutMs: 120_000 })
 }
 
 /** 正式导入；classMappings: 原班级名称 → 用户确认后的班级 ID */
@@ -200,7 +200,7 @@ export function importStudents(file: File, classMappings: Record<string, number>
   const formData = new FormData()
   formData.append('file', file)
   if (Object.keys(classMappings).length) formData.append('classMappings', JSON.stringify(classMappings))
-  return http.post<StudentImportResult>('/student/import', { formData })
+  return http.post<StudentImportResult>('/student/import', { formData, timeoutMs: 120_000 })
 }
 
 export function downloadStudentTemplate(): Promise<Blob> {

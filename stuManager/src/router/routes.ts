@@ -608,19 +608,19 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 三合一组织架构导入：学院 / 专业 / 班级
+        // 三合一架构导入：学院 / 专业 / 班级
         path: 'org-import',
         name: 'org-import',
         component: () => import('@/views/student/OrgImportView.vue'),
         meta: {
-          title: '组织架构导入',
+          title: '架构导入',
           perm: 'system:college:add',
           module: 'M3',
           navKey: 'sys-org-import',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
-            { label: '组织架构导入' },
+            { label: '架构导入' },
           ],
         },
       },

@@ -49,7 +49,7 @@ public class OrgImportController {
     }
 
     /**
-     * 下载组织架构导入模板。
+     * 下载架构导入模板。
      *
      * <p>含 学院 / 专业 / 班级 / 填写说明 四个业务 Sheet，末尾自动附加“基础编码参照”页。</p>
      */
@@ -85,7 +85,7 @@ public class OrgImportController {
                 new TemplateSheet("班级", OrgImportClassRow.class, List.of(clazz)),
                 new TemplateSheet("填写说明", OrgImportInstructionRow.class, instructions())
         );
-        ExcelTemplateUtils.writeWorkbook(response, "组织架构导入模板.xlsx", sheets, importReferenceService.list());
+        ExcelTemplateUtils.writeWorkbook(response, "架构导入模板.xlsx", sheets, importReferenceService.list());
     }
 
     /**
@@ -99,7 +99,7 @@ public class OrgImportController {
     public Result<OrgImportPreviewVO> preview(@RequestParam("file") MultipartFile file,
                                               @RequestParam(defaultValue = "CREATE_ONLY") String mode,
                                               HttpServletRequest request) throws IOException {
-        log.info("用户[{}] 请求[组织架构导入预览 文件={} 大小={}B mode={}], IP地址为 {}",
+        log.info("用户[{}] 请求[架构导入预览 文件={} 大小={}B mode={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), mode,
                 IPUtils.getClientIp(request));
         return Result.success(orgImportService.preview(file.getInputStream(), OrgImportMode.from(mode)));
@@ -109,12 +109,12 @@ public class OrgImportController {
      * 正式导入：整批事务，全部通过才写库。
      */
     @SaCheckPermission("system:college:add")
-    @OperationLog(module = "组织架构导入", action = "批量导入学院/专业/班级")
+    @OperationLog(module = "架构导入", action = "批量导入学院/专业/班级")
     @PostMapping("/commit")
     public Result<OrgImportResultVO> commit(@RequestParam("file") MultipartFile file,
                                             @RequestParam(defaultValue = "CREATE_ONLY") String mode,
                                             HttpServletRequest request) throws IOException {
-        log.info("用户[{}] 请求[组织架构导入提交 文件={} 大小={}B mode={}], IP地址为 {}",
+        log.info("用户[{}] 请求[架构导入提交 文件={} 大小={}B mode={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), mode,
                 IPUtils.getClientIp(request));
         return Result.success(orgImportService.commit(file.getInputStream(), OrgImportMode.from(mode)));

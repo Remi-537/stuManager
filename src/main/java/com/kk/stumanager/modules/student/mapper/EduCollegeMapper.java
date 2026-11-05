@@ -32,6 +32,9 @@ public interface EduCollegeMapper {
     /** 按学院名称查未删除记录（可能重名，由调用方判重）。 */
     List<EduCollege> findActiveByName(@Param("collegeName") String collegeName);
 
+    /** 导入预加载：一次性取出全部未删除学院。 */
+    List<EduCollege> findAllActive();
+
     /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
     EduCollege findActiveByCodeForShare(String collegeCode);
 

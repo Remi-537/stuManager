@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 组织架构导入（学院 / 专业 / 班级 三合一）。
+ * 架构导入（学院 / 专业 / 班级 三合一）。
  *
  * 流程：下载模板 → 上传 → 预览（只校验）→ 确认导入（整批事务）。
  */
@@ -61,7 +61,7 @@ function saveBlob(blob: Blob, filename: string): void {
 
 async function downloadTemplate(): Promise<void> {
   try {
-    saveBlob(await downloadOrgImportTemplate(), '组织架构导入模板.xlsx')
+    saveBlob(await downloadOrgImportTemplate(), '架构导入模板.xlsx')
   } catch (caught) {
     toast.error(caught instanceof Error ? caught.message : '模板下载失败')
   }
@@ -129,7 +129,7 @@ async function commit(): Promise<void> {
     const committed = await commitOrgImport(file.value, mode.value)
     result.value = committed
     if (committed.committed) {
-      toast.success('组织架构导入完成')
+      toast.success('架构导入完成')
       preview.value = null
     } else {
       toast.error('导入未通过校验，未写入任何数据')
@@ -157,7 +157,7 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
 <template>
   <div class="org-import">
     <AppPageHeader
-      title="组织架构导入"
+      title="架构导入"
       description="用一个 Excel 同时导入学院、专业、班级；先预览校验，再整批写入。"
     >
       <template #actions>

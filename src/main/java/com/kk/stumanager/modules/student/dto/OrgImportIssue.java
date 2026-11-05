@@ -2,7 +2,7 @@ package com.kk.stumanager.modules.student.dto;
 
 import lombok.Data;
 
-/** 组织架构导入的一条校验问题。 */
+/** 架构导入的一条校验问题。 */
 @Data
 public class OrgImportIssue {
 

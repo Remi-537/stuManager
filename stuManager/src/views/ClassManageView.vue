@@ -351,7 +351,7 @@ onMounted(() => {
   <div class="crud-page">
     <AppPageHeader title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
       <template #actions>
-        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">组织架构导入</AppButton>
+        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">架构导入</AppButton>
         <AppButton v-if="canAdd" @click="downloadTemplate">下载模板</AppButton>
         <AppButton v-if="canAdd" @click="fileInput?.click()">导入</AppButton>
         <AppButton v-if="canExport" @click="exportList">导出</AppButton>

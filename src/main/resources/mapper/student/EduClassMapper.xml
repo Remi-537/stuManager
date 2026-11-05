@@ -171,4 +171,8 @@
         ORDER BY id
     </select>
 
+    <select id="findAllActive" resultType="com.kk.stumanager.modules.student.entity.EduClass">
+        SELECT * FROM edu_class WHERE deleted = 0 ORDER BY id
+    </select>
+
 </mapper>
