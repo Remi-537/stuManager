@@ -123,6 +123,49 @@ public class StuStudent {
     /** 考生号 */
     private String candidateNo;
 
+    /** 录取通知书编号 */
+    private String admissionNoticeNo;
+    /** 外语语种 */
+    private String foreignLanguage;
+    /** 考生特长 */
+    private String specialty;
+    /** 志愿号 */
+    private Integer volunteerNo;
+    /** 投档成绩 */
+    private java.math.BigDecimal admissionScore;
+    /** 考生类型 */
+    private String candidateType;
+    /** 报考科类 */
+    private String examCategory;
+    /** 考生类别 */
+    private String candidateCategory;
+    /** 毕业类别 */
+    private String graduationCategory;
+    /** 毕业中学代码 */
+    private String highSchoolCode;
+    /** 民族1 */
+    private String nationality1;
+    /** 证件类别 */
+    private String idType;
+    /** 联系手机2 */
+    private String phone2;
+    /** 收件人 */
+    private String recipient;
+    /** 考生奖励和处分 */
+    private String rewardsPunishments;
+    /** 总分 */
+    private java.math.BigDecimal totalScore;
+    /** 信息技术 */
+    private java.math.BigDecimal informationTechnologyScore;
+    /** 照顾分 */
+    private java.math.BigDecimal bonusScore;
+    /** 文化总分 */
+    private java.math.BigDecimal cultureTotalScore;
+    /** 文化投档分 */
+    private java.math.BigDecimal cultureAdmissionScore;
+    /** 专业基准分 */
+    private java.math.BigDecimal majorBaseScore;
+
     /** 所在班级 ID（→edu_class.id；NULL=未分班） */
     private Long classId;
 

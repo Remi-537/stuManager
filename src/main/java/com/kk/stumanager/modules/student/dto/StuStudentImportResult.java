@@ -26,6 +26,37 @@ public class StuStudentImportResult {
     /** 成功建档的初始凭据（仅正式导入返回；dry-run 为空） */
     private List<InitialCredential> initialCredentials = new ArrayList<>();
 
+    /** 导入时不存在、需要用户选择已有班级或确认新建的班级 */
+    private List<MissingClass> missingClasses = new ArrayList<>();
+
+    /** 记录一个缺失班级；同名+同院系+同专业合并行号 */
+    public void addMissingClass(MissingClass item) {
+        for (MissingClass exist : missingClasses) {
+            if (exist.getClassName().equals(item.getClassName())
+                    && java.util.Objects.equals(exist.getCollegeId(), item.getCollegeId())
+                    && java.util.Objects.equals(exist.getMajorId(), item.getMajorId())) {
+                exist.getRowNumbers().addAll(item.getRowNumbers());
+                exist.setCount(exist.getRowNumbers().size());
+                return;
+            }
+        }
+        item.setCount(item.getRowNumbers().size());
+        missingClasses.add(item);
+    }
+
+    /** 缺失班级信息：前端据此弹出“选择已有班级 / 新建班级”窗口 */
+    @Data
+    public static class MissingClass {
+        private String className;
+        private String collegeName;
+        private String majorName;
+        private Long collegeId;
+        private Long majorId;
+        private String gradeSuggestion;
+        private List<Integer> rowNumbers = new ArrayList<>();
+        private int count;
+    }
+
     /** 记一行导入错误 */
     public void addError(int rowNum, String studentNo, String reason) {
         ImportError e = new ImportError();

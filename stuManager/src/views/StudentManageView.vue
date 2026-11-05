@@ -9,7 +9,8 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { archiveStudent, batchArchiveStudents, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
+import { archiveStudent, batchArchiveStudents, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, precheckImport, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
+import { createClass } from '@/api/endpoints/edu'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
@@ -17,18 +18,28 @@ import { saveCredentialCsv } from '@/utils/credentials'
 
 type GroupKey = 'basic' | 'academic' | 'contact' | 'other'
 interface FieldMeta { key: keyof StudentVO; label: string; group: GroupKey; type?: 'text' | 'email'; self?: boolean }
+interface MissingClassRow {
+  item: NonNullable<StudentImportResult['missingClasses']>[number]
+  mode: 'existing' | 'new'
+  targetClassId: string
+  newClassName: string
+  newClassCode: string
+  newGrade: string
+}
 const GROUPS: Array<{ key: GroupKey; label: string }> = [{ key: 'basic', label: '基本信息' }, { key: 'academic', label: '学籍信息' }, { key: 'contact', label: '联系方式' }, { key: 'other', label: '其他信息' }]
 const FIELDS: FieldMeta[] = [
   { key: 'name', label: '姓名', group: 'basic', self: true }, { key: 'formerName', label: '曾用名', group: 'basic', self: true }, { key: 'englishName', label: '英文姓名', group: 'basic', self: true }, { key: 'gender', label: '性别', group: 'basic', self: true }, { key: 'birthDate', label: '出生日期', group: 'basic', self: true }, { key: 'idCard', label: '身份证号', group: 'basic', self: true }, { key: 'nationality', label: '民族', group: 'basic', self: true }, { key: 'politicalStatus', label: '政治面貌', group: 'basic', self: true }, { key: 'politicalJoinDate', label: '政治面貌加入时间', group: 'basic', self: true }, { key: 'householdAddress', label: '户口所在地', group: 'basic', self: true }, { key: 'bloodType', label: '血型', group: 'basic', self: true }, { key: 'studentCategory', label: '学生类别', group: 'basic', self: true },
   { key: 'userNo', label: '学号', group: 'academic' }, { key: 'username', label: '登录账号', group: 'academic' }, { key: 'collegeName', label: '学院', group: 'academic' }, { key: 'majorName', label: '专业', group: 'academic' }, { key: 'className', label: '班级', group: 'academic' }, { key: 'enrollYear', label: '入学年份', group: 'academic' }, { key: 'enrollmentDate', label: '入学日期', group: 'academic', self: true }, { key: 'educationLevel', label: '学历层次', group: 'academic', self: true }, { key: 'studyLength', label: '学制', group: 'academic', self: true }, { key: 'enrollmentType', label: '入学方式', group: 'academic', self: true }, { key: 'status', label: '学籍状态', group: 'academic' }, { key: 'dormBuilding', label: '宿舍楼', group: 'academic' }, { key: 'dormRoom', label: '宿舍号', group: 'academic' },
   { key: 'phone', label: '手机号码', group: 'contact', self: true }, { key: 'email', label: '电子邮箱', group: 'contact', type: 'email', self: true }, { key: 'contactAddress', label: '通讯地址', group: 'contact', self: true }, { key: 'homePhone', label: '家庭电话', group: 'contact', self: true }, { key: 'postalCode', label: '邮政编码', group: 'contact', self: true }, { key: 'qq', label: 'QQ号码', group: 'contact', self: true },
-  { key: 'nativePlace', label: '籍贯', group: 'other', self: true }, { key: 'maritalStatus', label: '婚姻状况', group: 'other', self: true }, { key: 'heightCm', label: '身高（cm）', group: 'other', self: true }, { key: 'weightKg', label: '体重（kg）', group: 'other', self: true }, { key: 'healthStatus', label: '健康状况', group: 'other', self: true }, { key: 'religion', label: '宗教信仰', group: 'other', self: true }, { key: 'sourceProvince', label: '生源省份', group: 'other', self: true }, { key: 'highSchool', label: '毕业中学', group: 'other', self: true }, { key: 'candidateNo', label: '考生号', group: 'other', self: true }, { key: 'createTime', label: '建档时间', group: 'other' }]
+  { key: 'nativePlace', label: '籍贯', group: 'other', self: true }, { key: 'maritalStatus', label: '婚姻状况', group: 'other', self: true }, { key: 'heightCm', label: '身高（cm）', group: 'other', self: true }, { key: 'weightKg', label: '体重（kg）', group: 'other', self: true }, { key: 'healthStatus', label: '健康状况', group: 'other', self: true }, { key: 'religion', label: '宗教信仰', group: 'other', self: true }, { key: 'sourceProvince', label: '生源省份', group: 'other', self: true }, { key: 'highSchool', label: '毕业中学', group: 'other', self: true }, { key: 'candidateNo', label: '考生号', group: 'other', self: true }, { key: 'admissionNoticeNo', label: '录取通知书编号', group: 'other' }, { key: 'foreignLanguage', label: '外语语种', group: 'other' }, { key: 'specialty', label: '考生特长', group: 'other' }, { key: 'volunteerNo', label: '志愿号', group: 'other' }, { key: 'admissionScore', label: '投档成绩', group: 'other' }, { key: 'candidateType', label: '考生类型', group: 'other' }, { key: 'examCategory', label: '报考科类', group: 'other' }, { key: 'candidateCategory', label: '考生类别', group: 'other' }, { key: 'graduationCategory', label: '毕业类别', group: 'other' }, { key: 'highSchoolCode', label: '毕业中学代码', group: 'other' }, { key: 'nationality1', label: '民族1', group: 'other' }, { key: 'idType', label: '证件类别', group: 'other' }, { key: 'phone2', label: '联系手机2', group: 'other' }, { key: 'recipient', label: '收件人', group: 'other' }, { key: 'rewardsPunishments', label: '考生奖励和处分', group: 'other' }, { key: 'totalScore', label: '总分', group: 'other' }, { key: 'informationTechnologyScore', label: '信息技术', group: 'other' }, { key: 'bonusScore', label: '照顾分', group: 'other' }, { key: 'cultureTotalScore', label: '文化总分', group: 'other' }, { key: 'cultureAdmissionScore', label: '文化投档分', group: 'other' }, { key: 'majorBaseScore', label: '专业基准分', group: 'other' }, { key: 'createTime', label: '建档时间', group: 'other' }]
 
 const userStore = useUserStore(), confirm = useConfirm(), toast = useToast()
 const canUpdate = computed(() => userStore.hasPerm('system:student:update')), canDelete = computed(() => userStore.hasPerm('system:student:delete'))
 const isStudent = computed(() => userStore.hasRole('student') && !canUpdate.value), isAdmin = computed(() => userStore.hasRole('admin')), isCounselor = computed(() => userStore.hasRole('counselor'))
 const canImport = computed(() => userStore.hasPerm('system:student:add')), canExport = computed(() => !isStudent.value && userStore.hasPerm('system:student:list'))
 const importReport = ref<StudentImportResult | null>(null), fileInput = ref<HTMLInputElement | null>(null)
+const classResolveOpen = ref(false), classResolveDialogRef = ref<HTMLDialogElement | null>(null)
+const pendingImportFile = ref<File | null>(null), missingClassRows = ref<MissingClassRow[]>([]), classResolving = ref(false)
 const rows = ref<StudentVO[]>([]), total = ref(0), loading = ref(false), error = ref<Error | null>(null), pageNum = ref(1), pageSize = ref(10), keyword = ref(''), status = ref('')
 const classes = ref<ClassOption[]>([]), viewMode = ref<'list' | 'review'>('list')
 const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(null), personalEditing = ref(false), personalTab = ref<GroupKey>('basic')
@@ -47,6 +58,7 @@ watch(editOpen, async open => { await nextTick(); if (open && !editDialogRef.val
 watch(archiveOpen, async open => { await nextTick(); if (open && !archiveDialogRef.value?.open) archiveDialogRef.value?.showModal(); if (!open && archiveDialogRef.value?.open) archiveDialogRef.value.close() })
 watch(batchOpen, async open => { await nextTick(); if (open && !batchDialogRef.value?.open) batchDialogRef.value?.showModal(); if (!open && batchDialogRef.value?.open) batchDialogRef.value.close() })
 watch(logsOpen, async open => { await nextTick(); if (open && !logsDialogRef.value?.open) logsDialogRef.value?.showModal(); if (!open && logsDialogRef.value?.open) logsDialogRef.value.close() })
+watch(classResolveOpen, async open => { await nextTick(); if (open && !classResolveDialogRef.value?.open) classResolveDialogRef.value?.showModal(); if (!open && classResolveDialogRef.value?.open) classResolveDialogRef.value.close() })
 const currentFields = computed(() => FIELDS.filter(f => f.group === personalTab.value)), reviewFields = computed(() => FIELDS.filter(f => f.self))
 const excludedEditKeys = ['userNo', 'username', 'collegeName', 'majorName', 'className', 'status', 'createTime']
 function genderText(v: unknown) { return Number(v) === 1 ? '男' : Number(v) === 2 ? '女' : '未知' }
@@ -195,6 +207,16 @@ async function exportList(): Promise<void> {
     toast.success('学生花名册已导出')
   } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导出失败') }
 }
+function defaultClassCode(): string {
+  return 'IMP' + Math.random().toString(36).slice(2, 8).toUpperCase()
+}
+
+function classOptionsFor(item: MissingClassRow['item']): ClassOption[] {
+  return classes.value.filter(c =>
+    (!item.collegeName || c.collegeName === item.collegeName)
+    && (!item.majorName || c.majorName === item.majorName))
+}
+
 async function onFileSelected(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -202,10 +224,73 @@ async function onFileSelected(event: Event): Promise<void> {
   if (!file) return
   if (!/\.xlsx?$/i.test(file.name)) { toast.warning('请选择 .xlsx 或 .xls 文件'); return }
   try {
-    importReport.value = await importStudents(file)
-    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
-    await load()
+    // 先预检：只校验不落库，发现缺失班级时弹窗让用户选择已有班级或确认新建
+    const precheck = await precheckImport(file)
+    importReport.value = precheck
+    if (precheck.missingClasses?.length) {
+      pendingImportFile.value = file
+      missingClassRows.value = precheck.missingClasses.map(item => {
+        const matched = classOptionsFor(item)[0]
+        return {
+          item,
+          mode: matched ? 'existing' : 'new',
+          targetClassId: matched ? String(matched.id) : '',
+          newClassName: item.className,
+          newClassCode: defaultClassCode(),
+          newGrade: item.gradeSuggestion || '',
+        }
+      })
+      classResolveOpen.value = true
+      return
+    }
+    await doImport(file, {})
   } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导入失败') }
+}
+
+async function doImport(file: File, mappings: Record<string, number>): Promise<void> {
+  importReport.value = await importStudents(file, mappings)
+  toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+  await load()
+}
+
+async function confirmClassResolve(): Promise<void> {
+  const file = pendingImportFile.value
+  if (!file) return
+  const mappings: Record<string, number> = {}
+  classResolving.value = true
+  try {
+    for (const row of missingClassRows.value) {
+      if (row.mode === 'existing') {
+        if (!row.targetClassId) { toast.warning(`请为班级「${row.item.className}」选择实际要使用的班级`); return }
+        mappings[row.item.className] = Number(row.targetClassId)
+      } else {
+        if (!row.item.collegeId || !row.item.majorId) {
+          toast.warning(`班级「${row.item.className}」的院系/专业不存在，无法新建，请改选已有班级`)
+          return
+        }
+        if (!row.newClassName.trim() || !row.newClassCode.trim() || !row.newGrade.trim()) {
+          toast.warning(`请补全班级「${row.item.className}」的新建信息`)
+          return
+        }
+        const newId = await createClass({
+          className: row.newClassName.trim(),
+          classCode: row.newClassCode.trim(),
+          grade: row.newGrade.trim(),
+          collegeId: row.item.collegeId,
+          majorId: row.item.majorId,
+        })
+        mappings[row.item.className] = newId
+      }
+    }
+    await doImport(file, mappings)
+    classResolveOpen.value = false
+    pendingImportFile.value = null
+    classes.value = await fetchClassOptions()
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '班级处理失败，未执行导入')
+  } finally {
+    classResolving.value = false
+  }
 }
 function search() { pageNum.value = 1; void load() }
 function downloadInitialCredentials(): void {
@@ -389,6 +474,67 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           :disabled="loading" @update:page-num="load" @update:page-size="load" />
       </AppCard>
     </template>
+
+    <dialog ref="classResolveDialogRef" class="dialog wide" @close="classResolveOpen = false">
+      <form @submit.prevent="confirmClassResolve">
+        <header>
+          <div>
+            <h2>班级不存在，请确认处理方式</h2>
+            <p>导入文件中以下班级在系统里不存在。你可以改选一个已有班级，或确认按原名称新建班级。</p>
+          </div><button type="button" @click="classResolveOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <div class="table-wrap batch-list">
+            <table>
+              <thead>
+                <tr>
+                  <th>原班级</th>
+                  <th>所属院系</th>
+                  <th>录取专业</th>
+                  <th>影响行数</th>
+                  <th>处理方式</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in missingClassRows" :key="row.item.className">
+                  <td><strong>{{ row.item.className }}</strong></td>
+                  <td>{{ row.item.collegeName || '—' }}</td>
+                  <td>{{ row.item.majorName || '—' }}</td>
+                  <td>{{ row.item.count }} 行<small>（第 {{ row.item.rowNumbers.slice(0, 6).join('、') }} 行）</small></td>
+                  <td>
+                    <div class="class-resolve-cell">
+                      <select v-model="row.mode">
+                        <option value="existing">使用已有班级</option>
+                        <option value="new">新建班级</option>
+                      </select>
+                      <select v-if="row.mode === 'existing'" v-model="row.targetClassId">
+                        <option value="">请选择实际要使用的班级</option>
+                        <option v-for="item in classOptionsFor(row.item)" :key="item.id" :value="String(item.id)">
+                          {{ item.className }} · {{ item.collegeName || '—' }}
+                        </option>
+                      </select>
+                      <template v-else>
+                        <input v-model="row.newClassName" placeholder="班级名称" aria-label="班级名称">
+                        <input v-model="row.newClassCode" placeholder="班级编码" aria-label="班级编码">
+                        <input v-model="row.newGrade" placeholder="年级，如 2023" aria-label="年级">
+                        <small v-if="!row.item.collegeId || !row.item.majorId" class="class-resolve-error">
+                          所属院系或专业不存在，无法新建，请改选已有班级
+                        </small>
+                      </template>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="archive-hint">确认后会先保存班级映射（需要时创建班级），再执行正式导入；取消则不会导入任何数据。</p>
+        </div>
+        <footer>
+          <AppButton type="button" @click="classResolveOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="classResolving">确认并导入</AppButton>
+        </footer>
+      </form>
+    </dialog>
 
     <dialog ref="detailDialogRef" class="dialog" @close="detailOpen = false"><template v-if="detail">
         <header>
@@ -1143,6 +1289,27 @@ td small {
   width: 100%;
   box-sizing: border-box;
   resize: vertical
+}
+
+.class-resolve-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 13rem
+}
+
+.class-resolve-cell select,
+.class-resolve-cell input {
+  width: 100%;
+  box-sizing: border-box
+}
+
+.class-resolve-cell small {
+  color: var(--color-text-tertiary)
+}
+
+.class-resolve-error {
+  color: var(--color-danger) !important
 }
 
 @media(max-width:640px) {

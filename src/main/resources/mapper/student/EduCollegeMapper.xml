@@ -112,4 +112,10 @@
         UPDATE edu_college SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
+    <select id="findActiveByName" resultType="com.kk.stumanager.modules.student.entity.EduCollege">
+        SELECT * FROM edu_college
+        WHERE deleted = 0 AND college_name = #{collegeName}
+        ORDER BY id
+    </select>
+
 </mapper>

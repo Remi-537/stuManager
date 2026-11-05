@@ -348,6 +348,27 @@ public class StuStudentServiceImpl implements StuStudentService {
         student.setSourceProvince(dto.getSourceProvince());
         student.setHighSchool(dto.getHighSchool());
         student.setCandidateNo(dto.getCandidateNo());
+        student.setAdmissionNoticeNo(dto.getAdmissionNoticeNo());
+        student.setForeignLanguage(dto.getForeignLanguage());
+        student.setSpecialty(dto.getSpecialty());
+        student.setVolunteerNo(dto.getVolunteerNo());
+        student.setAdmissionScore(dto.getAdmissionScore());
+        student.setCandidateType(dto.getCandidateType());
+        student.setExamCategory(dto.getExamCategory());
+        student.setCandidateCategory(dto.getCandidateCategory());
+        student.setGraduationCategory(dto.getGraduationCategory());
+        student.setHighSchoolCode(dto.getHighSchoolCode());
+        student.setNationality1(dto.getNationality1());
+        student.setIdType(dto.getIdType());
+        student.setPhone2(dto.getPhone2());
+        student.setRecipient(dto.getRecipient());
+        student.setRewardsPunishments(dto.getRewardsPunishments());
+        student.setTotalScore(dto.getTotalScore());
+        student.setInformationTechnologyScore(dto.getInformationTechnologyScore());
+        student.setBonusScore(dto.getBonusScore());
+        student.setCultureTotalScore(dto.getCultureTotalScore());
+        student.setCultureAdmissionScore(dto.getCultureAdmissionScore());
+        student.setMajorBaseScore(dto.getMajorBaseScore());
     }
 
     @Override
@@ -483,11 +504,16 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     @Override
     public StuStudentImportResult importExcel(InputStream inputStream) {
+        return importExcel(inputStream, java.util.Map.of());
+    }
+
+    @Override
+    public StuStudentImportResult importExcel(InputStream inputStream, java.util.Map<String, Long> classMappings) {
         // ★★ 重点知识二：本方法【故意不加 @Transactional】。
         // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
         // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
         // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
-        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper, false);
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper, false, classMappings);
         try {
             // EasyExcel 链式 API：读哪个流 → 每行装进哪个行模型 → 交给哪个监听器
             EasyExcel.read(inputStream, StuStudentImport.class, listener)
@@ -502,6 +528,26 @@ public class StuStudentServiceImpl implements StuStudentService {
         StuStudentImportResult result = listener.getResult();
         // 0 行守卫：空文件/格式不对的文件 EasyExcel 不会抛异常，只会静默解析出 0 行——
         // 不给用户"成功"的错觉，翻译成业务提示
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有数据或文件格式不正确");
+        }
+        return result;
+    }
+
+    @Override
+    public StuStudentImportResult precheckImport(InputStream inputStream) {
+        StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService,
+                eduClassMapper, eduCollegeMapper, eduMajorMapper, true);
+        try {
+            EasyExcel.read(inputStream, StuStudentImport.class, listener)
+                    .sheet()
+                    .headRowNumber(1)
+                    .doRead();
+        } catch (Exception e) {
+            log.error("Excel 预检失败", e);
+            throw new BusinessException("Excel 读取失败，请检查文件格式");
+        }
+        StuStudentImportResult result = listener.getResult();
         if (result.getTotal() == 0) {
             throw new BusinessException("Excel 中没有数据或文件格式不正确");
         }
@@ -549,21 +595,46 @@ public class StuStudentServiceImpl implements StuStudentService {
         return list.stream().map(this::toExportRow).toList();
     }
 
-    /** VO → 导出行：翻译编码为中文文案（Excel 是给人看的，不是给程序看的） */
+    /** VO → 导出行：按录取表格 38 列顺序输出，编码翻译成中文文案 */
     private StuStudentExport toExportRow(StuStudentVO vo) {
         StuStudentExport row = new StuStudentExport();
-        row.setUserNo(vo.getUserNo());
+        row.setAdmissionNoticeNo(vo.getAdmissionNoticeNo());
+        row.setCandidateNo(vo.getCandidateNo());
         row.setName(vo.getName());
-        row.setGenderText(genderText(vo.getGender()));
         row.setClassName(vo.getClassName());
+        row.setUserNo(vo.getUserNo());
+        row.setGenderText(genderText(vo.getGender()));
+        row.setForeignLanguage(vo.getForeignLanguage());
+        row.setSourceProvince(vo.getSourceProvince());
+        row.setSpecialty(vo.getSpecialty());
+        row.setVolunteerNo(vo.getVolunteerNo());
+        row.setAdmissionScore(vo.getAdmissionScore());
         row.setCollegeName(vo.getCollegeName());
         row.setMajorName(vo.getMajorName());
-        row.setEnrollYear(vo.getEnrollYear());
-        row.setStatusText(statusText(vo.getStatus()));
-        // 联系电话：导出是「已授权的一次性下载」，花名册要能直接联系学生，故这里保留明文
-        // （第 31 课整改 3 的口径：接口出参一律脱敏；导出文件按业务需要保留明文。
-        //  若答辩要求导出也脱敏，只需把下一行改成 MaskUtils.maskPhone(vo.getPhone())）
+        row.setBirthDateText(vo.getBirthDate() == null ? null : vo.getBirthDate().toString());
+        row.setPoliticalStatus(vo.getPoliticalStatus());
+        row.setNationality(vo.getNationality());
+        row.setCandidateType(vo.getCandidateType());
+        row.setExamCategory(vo.getExamCategory());
+        row.setCandidateCategory(vo.getCandidateCategory());
+        row.setGraduationCategory(vo.getGraduationCategory());
+        row.setHighSchoolCode(vo.getHighSchoolCode());
+        row.setHighSchool(vo.getHighSchool());
+        row.setNationality1(vo.getNationality1());
+        row.setHouseholdAddress(vo.getHouseholdAddress());
+        row.setIdType(vo.getIdType());
+        row.setContactAddress(vo.getContactAddress());
+        row.setPostalCode(vo.getPostalCode());
         row.setPhone(vo.getPhone());
+        row.setPhone2(vo.getPhone2());
+        row.setRecipient(vo.getRecipient());
+        row.setRewardsPunishments(vo.getRewardsPunishments());
+        row.setTotalScore(vo.getTotalScore());
+        row.setInformationTechnologyScore(vo.getInformationTechnologyScore());
+        row.setBonusScore(vo.getBonusScore());
+        row.setCultureTotalScore(vo.getCultureTotalScore());
+        row.setCultureAdmissionScore(vo.getCultureAdmissionScore());
+        row.setMajorBaseScore(vo.getMajorBaseScore());
         return row;
     }
 
@@ -574,18 +645,6 @@ public class StuStudentServiceImpl implements StuStudentService {
             case 1 -> "男";
             case 2 -> "女";
             default -> "未知";
-        };
-    }
-
-    /** 学籍状态编码 → 文案 */
-    private static String statusText(Integer status) {
-        if (status == null) return "在读";
-        return switch (status) {
-            case 1 -> "休学";
-            case 2 -> "退学";
-            case 3 -> "毕业";
-            case 4 -> "入伍保留学籍";
-            default -> "在读";
         };
     }
 

@@ -45,6 +45,9 @@ public interface EduClassMapper {
     /** 按编码查未删除记录，停用记录仍然占用编码。 */
     EduClass findActiveByCode(String classCode);
 
+    /** 按班级名称查未删除记录（可能重名，由调用方结合院系/专业消歧）。 */
+    List<EduClass> findActiveByName(@Param("className") String className);
+
     /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
     EduClass findActiveByCodeForShare(String classCode);
 

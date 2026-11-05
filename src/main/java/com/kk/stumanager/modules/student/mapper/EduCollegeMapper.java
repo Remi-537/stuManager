@@ -29,6 +29,9 @@ public interface EduCollegeMapper {
     /** 按编码查未删除记录，停用记录仍然占用编码。 */
     EduCollege findActiveByCode(String collegeCode);
 
+    /** 按学院名称查未删除记录（可能重名，由调用方判重）。 */
+    List<EduCollege> findActiveByName(@Param("collegeName") String collegeName);
+
     /** 唯一键冲突后使用当前读，避免可重复读快照看不到并发提交的占用者。 */
     EduCollege findActiveByCodeForShare(String collegeCode);
 

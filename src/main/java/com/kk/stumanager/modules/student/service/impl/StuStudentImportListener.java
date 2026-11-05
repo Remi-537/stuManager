@@ -9,6 +9,7 @@ import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
 import com.kk.stumanager.modules.student.entity.EduClass;
 import com.kk.stumanager.modules.student.entity.EduCollege;
 import com.kk.stumanager.modules.student.entity.EduMajor;
+import com.kk.stumanager.common.exception.MissingClassException;
 import com.kk.stumanager.modules.student.mapper.EduClassMapper;
 import com.kk.stumanager.modules.student.mapper.EduCollegeMapper;
 import com.kk.stumanager.modules.student.mapper.EduMajorMapper;
@@ -18,235 +19,439 @@ import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * 导入监听器（第 10 课 ★核心文件）：EasyExcel 每读到一行数据就回调一次 {@link #invoke}。
+ * 学生导入监听器。
  *
- * 生命周期（EasyExcel 与你的代码的交互方式，理解它才能调试导入问题）：
- *   开始 → invokeHeadMap（读表头，本课不用）
- *        → invoke（每行一次：总数 5000 行就回调 5000 次）
- *        → doAfterAllAnalysed（全部读完，收尾）
- *        → 若 Excel 解析出致命异常 → onException
- *
- * 为什么用「普通类 + new」，而不是 @Component 交给 Spring 管理？
- *   ① 每次导入都要一个【全新的结果集】（result 不能跨导入复用），new 出来最干净；
- *   ② 事务照样生效——它持有的 stuStudentService 引用是从 ServiceImpl 传来的【代理对象】，
- *      跨对象调用代理方法，@Transactional 正常拦截（同类自调用才会绕过代理）。
- *
- * 第 10.5 课增强：
- *   ① dryRun 校验模式：只体检不建档（导入前先跑一遍，把错误行回写成 Excel 报告）；
- *   ② 性别中文兼容："男/女/0/1/2" 翻译成编码；
- *   ③ 文件内重复学号去重：同一学号只处理第一行（幂等防重第一道闸）。
+ * 处理流程：
+ * 1. 清洗每个单元格的首尾空格/特殊符号；
+ * 2. 跳过整行空白；
+ * 3. 文件内查重（学号/考生号/证件号/通知书编号）；
+ * 4. 班级、院系、专业按“编码或名称”解析并校验一致性；
+ * 5. 格式校验（出生日期、手机号、证件号、邮编、成绩、志愿号）；
+ * 6. dryRun 只校验不落库；正式导入逐行独立事务建档。
  */
 @Slf4j
 public class StuStudentImportListener extends AnalysisEventListener<StuStudentImport> {
 
-    private final StuStudentService stuStudentService;   // 逐行建档（持有的是代理对象，事务生效）
-    private final SysUserService sysUserService;         // dry-run 学号查重（整改 #12：跨模块走 Service 接口）
-    private final EduClassMapper eduClassMapper;         // dry-run 校验班级编码用
-    private final EduCollegeMapper eduCollegeMapper;     // 学院编码校验
-    private final EduMajorMapper eduMajorMapper;         // 专业编码校验
-    private final boolean dryRun;                        // true = 只校验不建档（导入前体检）
-    private final Set<String> seenStudentNos = new HashSet<>();   // 文件内学号去重
-    /**
-     * -- GETTER --
-     * 给 Service 取结果用
-     */
+    private final StuStudentService stuStudentService;
+    private final SysUserService sysUserService;
+    private final EduClassMapper eduClassMapper;
+    private final EduCollegeMapper eduCollegeMapper;
+    private final EduMajorMapper eduMajorMapper;
+    private final boolean dryRun;
+    /** 用户确认后的“原班级名称 → 实际班级 ID”映射 */
+    private final Map<String, Long> classMappings;
+
+    private final Set<String> seenStudentNos = new HashSet<>();
+    private final Set<String> seenCandidateNos = new HashSet<>();
+    private final Set<String> seenIdNumbers = new HashSet<>();
+    private final Set<String> seenNoticeNos = new HashSet<>();
+
     @Getter
-    private final StuStudentImportResult result = new StuStudentImportResult();   // 本次导入的结果集
+    private final StuStudentImportResult result = new StuStudentImportResult();
 
     public StuStudentImportListener(StuStudentService stuStudentService, SysUserService sysUserService,
                                     EduClassMapper eduClassMapper, EduCollegeMapper eduCollegeMapper,
                                     EduMajorMapper eduMajorMapper, boolean dryRun) {
+        this(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper,
+                dryRun, Map.of());
+    }
+
+    public StuStudentImportListener(StuStudentService stuStudentService, SysUserService sysUserService,
+                                    EduClassMapper eduClassMapper, EduCollegeMapper eduCollegeMapper,
+                                    EduMajorMapper eduMajorMapper, boolean dryRun,
+                                    Map<String, Long> classMappings) {
         this.stuStudentService = stuStudentService;
         this.sysUserService = sysUserService;
         this.eduClassMapper = eduClassMapper;
         this.eduCollegeMapper = eduCollegeMapper;
         this.eduMajorMapper = eduMajorMapper;
         this.dryRun = dryRun;
+        this.classMappings = classMappings == null ? Map.of() : classMappings;
     }
 
-    /** EasyExcel 每读到一个数据行调用一次（本课的"每行一个事务"就发生在这里面） */
     @Override
     public void invoke(StuStudentImport row, AnalysisContext context) {
-        // Excel 实际行号 = 数据行下标 + 2（表头占第 1 行、下标从 0 数），错误明细里用给人看的行号
         int excelRowNum = context.readRowHolder().getRowIndex() + 2;
-        result.setTotal(result.getTotal() + 1);   // 来一行计一行
 
-        // ① 手动基础校验：导入不经过 Controller，DTO 的 @NotBlank 不会生效，
-        //    这里必须自己补——学号/姓名/班级编码是建档的硬前提
-        if (row.getStudentNo() == null || row.getStudentNo().isBlank()) {
-            fail(excelRowNum, row, "学号不能为空");
+        // ① 统一清洗；整行空白直接跳过，不参与统计
+        cleanRow(row);
+        if (isBlankRow(row)) {
             return;
         }
-        if (row.getName() == null || row.getName().isBlank()) {
-            fail(excelRowNum, row, "姓名不能为空");
-            return;
-        }
-        if (row.getClassCode() == null || row.getClassCode().isBlank()) {
-            fail(excelRowNum, row, "班级编码不能为空");
-            return;
-        }
+        result.setTotal(result.getTotal() + 1);
 
-        // ①.5 文件内去重（第 10.5 课）：同一学号出现多次只处理第一行，
-        //      后续行报错——否则第二次 create 会撞唯一键，报"学号已存在"反而误导用户
-        String no = row.getStudentNo().trim();
-        if (!seenStudentNos.add(no)) {
-            fail(excelRowNum, row, "文件内学号重复: " + no);
-            return;
-        }
-
-        // ①.6 性别翻译（第 10.5 课）：支持 男/女/0/1/2；非法值拦下行
-        Integer gender = translateGender(row.getGender());
-        if (row.getGender() != null && !row.getGender().isBlank() && gender == null) {
-            fail(excelRowNum, row, "性别只能填 男/女/0/1/2");
-            return;
-        }
-
-        // ①.7 学籍状态翻译（第 30 课补齐模板列）：支持 在读/休学/退学/毕业/入伍保留学籍 或 0~4
-        Integer status = translateStatus(row.getStatusText());
-        if (row.getStatusText() != null && !row.getStatusText().isBlank() && status == null) {
-            fail(excelRowNum, row, "学籍状态只能填 在读/休学/退学/毕业/入伍保留学籍 或 0~4");
-            return;
-        }
-
-        // ② 班级/学院/专业三级校验（正式与 dry-run 同一套规则）
-        //    学院、专业编码是新增列，允许为空（兼容旧模板）；填了就必须与班级归属一致。
         try {
-            validateHierarchy(row);
-        } catch (BusinessException e) {
-            fail(excelRowNum, row, e.getMessage());
-            return;
-        }
+            // ② 硬前提：学号、姓名、班级（名称或编码）
+            String studentNo = required(row.getStudentNo(), "学号");
+            String name = required(row.getName(), "姓名");
+            if (row.getClassName() == null) {
+                throw new BusinessException("班级不能为空");
+            }
 
-        // ③ dry-run 校验模式（第 10.5 课）：只体检不建档——
-        //    班级/学院/专业能对上且未软删、学号未占用，就算通过；
-        //    真正的建档交给正式导入
-        if (dryRun) {
-            // 学号查重（整改 #12：dry-run 与正式导入同一套规则——已存在的学号必须出现在校验报告里，
-            // 否则"校验通过、导入失败"会让用户改两遍文件）
-            try {
-                sysUserService.assertIdentifiersAvailable(no, no);
-            } catch (BusinessException e) {
-                fail(excelRowNum, row, e.getMessage());
+            // ③ 文件内重复检测
+            if (!seenStudentNos.add(studentNo)) {
+                throw new BusinessException("文件内学号重复: " + studentNo);
+            }
+            if (row.getCandidateNo() != null && !seenCandidateNos.add(row.getCandidateNo())) {
+                throw new BusinessException("文件内考生号重复: " + row.getCandidateNo());
+            }
+            String idNumber = normalizeIdNumber(row.getIdNumber());
+            if (idNumber != null && !seenIdNumbers.add(idNumber)) {
+                throw new BusinessException("文件内证件号码重复: " + idNumber);
+            }
+            if (row.getAdmissionNoticeNo() != null && !seenNoticeNos.add(row.getAdmissionNoticeNo())) {
+                throw new BusinessException("文件内录取通知书编号重复: " + row.getAdmissionNoticeNo());
+            }
+
+            // ④ 性别 / 学籍状态
+            Integer gender = translateGender(row.getGender());
+            if (row.getGender() != null && gender == null) {
+                throw new BusinessException("性别只能填 男/女/0/1/2");
+            }
+            // 新生录取数据默认在读；归档等状态由后续业务操作维护
+
+            // ⑤ 班级 / 院系 / 专业解析与一致性校验
+            Hierarchy hierarchy = resolveHierarchy(row, excelRowNum);
+
+            // ⑥ 格式校验
+            LocalDate birthDate = parseDate(row.getBirthDate(), "出生日期");
+            String phone1 = normalizePhone(row.getPhone1(), "联系手机1");
+            String phone2 = normalizePhone(row.getPhone2(), "联系手机2");
+            String postalCode = normalizePostalCode(row.getPostalCode());
+            Integer volunteerNo = parseInteger(row.getVolunteerNo(), "志愿号");
+            BigDecimal admissionScore = parseDecimal(row.getAdmissionScore(), "投档成绩");
+            BigDecimal totalScore = parseDecimal(row.getTotalScore(), "总分");
+            BigDecimal infoTechScore = parseDecimal(row.getInformationTechnologyScore(), "信息技术");
+            BigDecimal bonusScore = parseDecimal(row.getBonusScore(), "照顾分");
+            BigDecimal cultureTotalScore = parseDecimal(row.getCultureTotalScore(), "文化总分");
+            BigDecimal cultureAdmissionScore = parseDecimal(row.getCultureAdmissionScore(), "文化投档分");
+            BigDecimal majorBaseScore = parseDecimal(row.getMajorBaseScore(), "专业基准分");
+
+            // ⑦ dry-run：只校验学号是否被占用
+            if (dryRun) {
+                sysUserService.assertIdentifiersAvailable(studentNo, studentNo);
+                result.setSuccess(result.getSuccess() + 1);
                 return;
             }
-            result.setSuccess(result.getSuccess() + 1);   // 校验通过行数
-            return;
-        }
 
-        // ③ 行模型 → 业务 DTO（trim 去掉用户 Excel 里手滑打的空格；年份/电话允许为空）
-        StuStudentCreate dto = new StuStudentCreate();
-        dto.setStudentNo(no);
-        dto.setName(row.getName().trim());
-        dto.setGender(gender);
-        dto.setClassCode(row.getClassCode().trim());   // 编码交给 Service 解析成班级 id
-        dto.setEnrollYear(row.getEnrollYear());
-        dto.setPhone(row.getPhone());
-        // 第 30 课补齐的模板列
-        dto.setIdCard(trimToNull(row.getIdCard()));
-        dto.setNativePlace(trimToNull(row.getNativePlace()));
-        dto.setDormBuilding(trimToNull(row.getDormBuilding()));
-        dto.setDormRoom(trimToNull(row.getDormRoom()));
-        dto.setStatus(status);
+            // ⑧ 行模型 → 建档 DTO
+            StuStudentCreate dto = new StuStudentCreate();
+            dto.setStudentNo(studentNo);
+            dto.setName(name);
+            dto.setGender(gender);
+            dto.setBirthDate(birthDate);
+            dto.setClassId(hierarchy.clazz().getId());
+            dto.setPhone(phone1);
+            dto.setPhone2(phone2);
+            dto.setIdCard(idNumber);
+            dto.setIdType(row.getIdType());
+            dto.setSourceProvince(row.getSourceProvince());
+            dto.setHighSchool(row.getHighSchool());
+            dto.setHighSchoolCode(row.getHighSchoolCode());
+            dto.setCandidateNo(row.getCandidateNo());
+            dto.setAdmissionNoticeNo(row.getAdmissionNoticeNo());
+            dto.setForeignLanguage(row.getForeignLanguage());
+            dto.setSpecialty(row.getSpecialty());
+            dto.setVolunteerNo(volunteerNo);
+            dto.setAdmissionScore(admissionScore);
+            dto.setCandidateType(row.getCandidateType());
+            dto.setExamCategory(row.getExamCategory());
+            dto.setCandidateCategory(row.getCandidateCategory());
+            dto.setGraduationCategory(row.getGraduationCategory());
+            dto.setNationality(row.getNationality());
+            dto.setNationality1(row.getNationality1());
+            dto.setPoliticalStatus(row.getPoliticalStatus());
+            dto.setHouseholdAddress(row.getHouseholdRegistration());
+            dto.setContactAddress(firstNonBlank(row.getFamilyAddress(), row.getContactAddress()));
+            dto.setPostalCode(postalCode);
+            dto.setRecipient(row.getRecipient());
+            dto.setRewardsPunishments(row.getRewardsPunishments());
+            dto.setTotalScore(totalScore);
+            dto.setInformationTechnologyScore(infoTechScore);
+            dto.setBonusScore(bonusScore);
+            dto.setCultureTotalScore(cultureTotalScore);
+            dto.setCultureAdmissionScore(cultureAdmissionScore);
+            dto.setMajorBaseScore(majorBaseScore);
+            dto.setStatus(0);
 
-        // ④ 逐行建档：成功 +1；失败【catch 住】记入明细，绝不让一行拖垮整批。
-        //    create() 自带 @Transactional → 这一行要么全部成功提交、要么全部回滚
-        try {
             InitialCredentialVO credential = stuStudentService.createWithCredential(dto);
             result.setSuccess(result.getSuccess() + 1);
-            result.addCredential(no, dto.getName(), credential.getInitialPassword());
+            result.addCredential(studentNo, name, credential.getInitialPassword());
+        } catch (MissingClassException e) {
+            result.addMissingClass(e.getMissingClass());
+            fail(excelRowNum, row, e.getMessage());
         } catch (BusinessException e) {
-            // e.getMessage() 就是业务校验的话术（"学号已存在"、"班级不存在"…），直接进错误明细
             fail(excelRowNum, row, e.getMessage());
         }
     }
 
-    /**
-     * 三级编码校验：班级必须存在；学院/专业编码填了就必须与班级归属一致。
-     *
-     * <p>学院/专业两列是后加的，允许为空以兼容旧模板；一旦填写，就不再允许“专业属于别的学院”
-     * 或“班级属于别的专业”这类错行进入档案。</p>
-     */
-    private void validateHierarchy(StuStudentImport row) {
-        String classCode = row.getClassCode().trim();
-        EduClass clazz = eduClassMapper.findActiveByCode(classCode);
-        if (clazz == null) {
-            throw new BusinessException("班级不存在: " + classCode);
-        }
-
-        String collegeCode = trimToNull(row.getCollegeCode());
-        String majorCode = trimToNull(row.getMajorCode());
-
-        EduCollege college = null;
-        if (collegeCode != null) {
-            college = eduCollegeMapper.findActiveByCode(collegeCode);
-            if (college == null) {
-                throw new BusinessException("学院不存在: " + collegeCode);
-            }
-        }
-
-        EduMajor major = null;
-        if (majorCode != null) {
-            major = eduMajorMapper.findActiveByCode(majorCode);
-            if (major == null) {
-                throw new BusinessException("专业不存在: " + majorCode);
-            }
-        }
-
-        if (college != null && !college.getId().equals(clazz.getCollegeId())) {
-            throw new BusinessException("班级 " + classCode + " 不属于学院 " + collegeCode);
-        }
-        if (major != null && !major.getId().equals(clazz.getMajorId())) {
-            throw new BusinessException("班级 " + classCode + " 不属于专业 " + majorCode);
-        }
-        if (college != null && major != null && !major.getCollegeId().equals(college.getId())) {
-            throw new BusinessException("专业 " + majorCode + " 不属于学院 " + collegeCode);
-        }
+    /** 清洗一行中的全部文本字段 */
+    private void cleanRow(StuStudentImport row) {
+        row.setAdmissionNoticeNo(clean(row.getAdmissionNoticeNo()));
+        row.setCandidateNo(clean(row.getCandidateNo()));
+        row.setName(clean(row.getName()));
+        row.setClassName(clean(row.getClassName()));
+        row.setStudentNo(clean(row.getStudentNo()));
+        row.setGender(clean(row.getGender()));
+        row.setForeignLanguage(clean(row.getForeignLanguage()));
+        row.setSourceProvince(clean(row.getSourceProvince()));
+        row.setSpecialty(clean(row.getSpecialty()));
+        row.setVolunteerNo(clean(row.getVolunteerNo()));
+        row.setAdmissionScore(clean(row.getAdmissionScore()));
+        row.setCollegeName(clean(row.getCollegeName()));
+        row.setMajorName(clean(row.getMajorName()));
+        row.setBirthDate(clean(row.getBirthDate()));
+        row.setPoliticalStatus(clean(row.getPoliticalStatus()));
+        row.setNationality(clean(row.getNationality()));
+        row.setCandidateType(clean(row.getCandidateType()));
+        row.setExamCategory(clean(row.getExamCategory()));
+        row.setCandidateCategory(clean(row.getCandidateCategory()));
+        row.setGraduationCategory(clean(row.getGraduationCategory()));
+        row.setHighSchoolCode(clean(row.getHighSchoolCode()));
+        row.setHighSchool(clean(row.getHighSchool()));
+        row.setNationality1(clean(row.getNationality1()));
+        row.setHouseholdRegistration(clean(row.getHouseholdRegistration()));
+        row.setIdType(clean(row.getIdType()));
+        row.setIdNumber(clean(row.getIdNumber()));
+        row.setContactAddress(clean(row.getContactAddress()));
+        row.setFamilyAddress(clean(row.getFamilyAddress()));
+        row.setPostalCode(clean(row.getPostalCode()));
+        row.setPhone1(clean(row.getPhone1()));
+        row.setPhone2(clean(row.getPhone2()));
+        row.setRecipient(clean(row.getRecipient()));
+        row.setRewardsPunishments(clean(row.getRewardsPunishments()));
+        row.setTotalScore(clean(row.getTotalScore()));
+        row.setInformationTechnologyScore(clean(row.getInformationTechnologyScore()));
+        row.setBonusScore(clean(row.getBonusScore()));
+        row.setCultureTotalScore(clean(row.getCultureTotalScore()));
+        row.setCultureAdmissionScore(clean(row.getCultureAdmissionScore()));
+        row.setMajorBaseScore(clean(row.getMajorBaseScore()));
     }
 
-    /** 记一行失败：失败数 +1，错误明细 +1 条 */
+    /** 从班级名称前缀猜年级：23软件... → 2023；无法判断则返回空串 */
+    private static String gradeSuggestion(String className) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{2})").matcher(className);
+        return m.find() ? "20" + m.group(1) : "";
+    }
+
+    /** 全空行（EasyExcel 对尾部空行也会回调） */
+    private static boolean isBlankRow(StuStudentImport row) {
+        return row.getName() == null && row.getStudentNo() == null
+                && row.getClassName() == null
+                && row.getCandidateNo() == null && row.getIdNumber() == null
+                && row.getPhone1() == null && row.getAdmissionNoticeNo() == null;
+    }
+
+    /** 解析班级/院系/专业名称，并做一致性校验 */
+    private Hierarchy resolveHierarchy(StuStudentImport row, int rowNum) {
+        EduClass clazz = resolveClass(row, rowNum);
+        EduCollege college = resolveCollege(row);
+        EduMajor major = resolveMajor(row, college, clazz);
+
+        if (college != null && !college.getId().equals(clazz.getCollegeId())) {
+            throw new BusinessException("班级 " + clazz.getClassName() + " 不属于院系 " + college.getCollegeName());
+        }
+        if (major != null && !major.getId().equals(clazz.getMajorId())) {
+            throw new BusinessException("班级 " + clazz.getClassName() + " 不属于专业 " + major.getMajorName());
+        }
+        if (college != null && major != null && !major.getCollegeId().equals(college.getId())) {
+            throw new BusinessException("专业 " + major.getMajorName() + " 不属于院系 " + college.getCollegeName());
+        }
+        return new Hierarchy(clazz, college, major);
+    }
+
+    private EduClass resolveClass(StuStudentImport row, int rowNum) {
+        Long mappedId = classMappings.get(row.getClassName());
+        if (mappedId != null) {
+            EduClass mapped = eduClassMapper.findByIdAny(mappedId);
+            if (mapped == null || (mapped.getDeleted() != null && mapped.getDeleted() == 1)) {
+                throw new BusinessException("所选班级不存在或已删除: classId=" + mappedId);
+            }
+            return mapped;
+        }
+
+        List<EduClass> classes = eduClassMapper.findActiveByName(row.getClassName());
+        if (classes.isEmpty()) {
+            // 班级不存在：把院系/专业信息带回，前端据此选择已有班级或确认新建
+            EduCollege college = resolveCollege(row);
+            EduMajor major = resolveMajor(row, college, null);
+            StuStudentImportResult.MissingClass missing = new StuStudentImportResult.MissingClass();
+            missing.setClassName(row.getClassName());
+            missing.setCollegeName(row.getCollegeName());
+            missing.setMajorName(row.getMajorName());
+            missing.setCollegeId(college == null ? null : college.getId());
+            missing.setMajorId(major == null ? null : major.getId());
+            missing.setGradeSuggestion(gradeSuggestion(row.getClassName()));
+            missing.getRowNumbers().add(rowNum);
+            throw new MissingClassException(missing);
+        }
+        if (classes.size() == 1) return classes.get(0);
+
+        // 同名班级：用院系/专业名称消歧
+        EduCollege college = resolveCollege(row);
+        Long collegeId = college == null ? null : college.getId();
+        Long majorId = null;
+        if (row.getMajorName() != null) {
+            List<EduMajor> majors = eduMajorMapper.findActiveByName(row.getMajorName());
+            if (majors.size() == 1) majorId = majors.get(0).getId();
+        }
+        EduClass matched = null;
+        for (EduClass c : classes) {
+            if (collegeId != null && !collegeId.equals(c.getCollegeId())) continue;
+            if (majorId != null && !majorId.equals(c.getMajorId())) continue;
+            if (matched != null) {
+                throw new BusinessException("班级名称不唯一，请补充院系/专业名称");
+            }
+            matched = c;
+        }
+        if (matched == null) {
+            throw new BusinessException("班级名称不唯一，请补充院系/专业名称");
+        }
+        return matched;
+    }
+
+    private EduCollege resolveCollege(StuStudentImport row) {
+        if (row.getCollegeName() == null) return null;
+        List<EduCollege> colleges = eduCollegeMapper.findActiveByName(row.getCollegeName());
+        if (colleges.isEmpty()) throw new BusinessException("学院不存在: " + row.getCollegeName());
+        if (colleges.size() > 1) throw new BusinessException("学院名称不唯一，请联系管理员: " + row.getCollegeName());
+        return colleges.get(0);
+    }
+
+    private EduMajor resolveMajor(StuStudentImport row, EduCollege college, EduClass clazz) {
+        if (row.getMajorName() == null) return null;
+        List<EduMajor> majors = eduMajorMapper.findActiveByName(row.getMajorName());
+        if (college != null) {
+            majors = majors.stream().filter(m -> m.getCollegeId().equals(college.getId())).toList();
+        }
+        if (majors.isEmpty()) throw new BusinessException("专业不存在: " + row.getMajorName());
+        if (majors.size() > 1 && clazz != null) {
+            majors = majors.stream().filter(m -> m.getId().equals(clazz.getMajorId())).toList();
+        }
+        if (majors.size() > 1) throw new BusinessException("专业名称不唯一，请填写专业编码: " + row.getMajorName());
+        if (majors.isEmpty()) throw new BusinessException("专业不存在: " + row.getMajorName());
+        return majors.get(0);
+    }
+
+    private record Hierarchy(EduClass clazz, EduCollege college, EduMajor major) {
+    }
+
     private void fail(int rowNum, StuStudentImport row, String reason) {
         result.setFail(result.getFail() + 1);
         result.addError(rowNum, row.getStudentNo(), reason);
     }
 
-    /** 性别文本 → 编码：男→1 女→2 0→0；null/空白 → null（可空）；非法值 → null（由调用方报错） */
-    private static Integer translateGender(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if ("男".equals(s) || "1".equals(s)) return 1;
-        if ("女".equals(s) || "2".equals(s)) return 2;
-        if ("0".equals(s)) return 0;
+    /** 去首尾空白/零宽/BOM/全角空格，去首尾包装标点；纯标点视为空 */
+    private static String clean(String raw) {
+        if (raw == null) return null;
+        String s = raw.replace("\uFEFF", "")
+                .replace("\u00A0", " ")
+                .replace("\u200B", "")
+                .replace("\u3000", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+        String wraps = ",，;；、*#'\"“”";
+        while (!s.isEmpty() && wraps.indexOf(s.charAt(0)) >= 0) s = s.substring(1).trim();
+        while (!s.isEmpty() && wraps.indexOf(s.charAt(s.length() - 1)) >= 0) s = s.substring(0, s.length() - 1).trim();
+        if (s.isEmpty() || s.chars().allMatch(c -> wraps.indexOf(c) >= 0)) return null;
+        return s;
+    }
+
+    private static String required(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new BusinessException(field + "不能为空");
+        }
+        return value;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) return value;
+        }
         return null;
     }
 
-    /** 学籍状态文本 → 编码：在读→0 休学→1 退学→2 毕业→3 入伍保留学籍→4；非法 → null（由调用方报错） */
-    private static Integer translateStatus(String raw) {
+    private static Integer translateGender(String raw) {
         if (raw == null || raw.isBlank()) return null;
         return switch (raw.trim()) {
-            case "在读", "0" -> 0;
-            case "休学", "1" -> 1;
-            case "退学", "2" -> 2;
-            case "毕业", "3" -> 3;
-            case "入伍保留学籍", "4" -> 4;
+            case "男", "1" -> 1;
+            case "女", "2" -> 2;
+            case "0" -> 0;
             default -> null;
         };
     }
 
-    /** 空白字符串归一成 null（避免把 "" 写进库，影响后续判空逻辑） */
-    private static String trimToNull(String raw) {
+    private static LocalDate parseDate(String raw, String field) {
         if (raw == null) return null;
-        String s = raw.trim();
-        return s.isEmpty() ? null : s;
+        String[] patterns = {"yyyy/M/d", "yyyy-M-d", "yyyy.M.d", "yyyyMMdd", "yyyy/MM/dd", "yyyy-MM-dd"};
+        for (String pattern : patterns) {
+            try {
+                return LocalDate.parse(raw, DateTimeFormatter.ofPattern(pattern));
+            } catch (DateTimeParseException ignored) {
+                // 继续尝试下一种格式
+            }
+        }
+        throw new BusinessException(field + "格式不正确: " + raw);
     }
 
-    /** 全部行读完后回调：收尾逻辑写这里（比如发站内信通知导入完成——后续课的作业） */
+    private static String normalizePhone(String raw, String field) {
+        if (raw == null) return null;
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.isEmpty()) return null;
+        if (digits.length() != 11) {
+            throw new BusinessException(field + "必须是 11 位手机号: " + raw);
+        }
+        return digits;
+    }
+
+    private static String normalizePostalCode(String raw) {
+        if (raw == null) return null;
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.isEmpty()) return null;
+        if (digits.length() != 6) throw new BusinessException("邮政编码必须是 6 位数字: " + raw);
+        return digits;
+    }
+
+    private static String normalizeIdNumber(String raw) {
+        if (raw == null) return null;
+        String s = raw.replaceAll("\\s", "").toUpperCase();
+        // 只做格式校验（18 位身份证或 15 位旧证），不做校验位判定，避免误杀脱敏/测试数据
+        if (!s.matches("\\d{17}[0-9X]") && !s.matches("\\d{15}")) {
+            throw new BusinessException("证件号码格式不正确: " + raw);
+        }
+        return s;
+    }
+
+    private static Integer parseInteger(String raw, String field) {
+        if (raw == null) return null;
+        try {
+            return Integer.valueOf(raw);
+        } catch (NumberFormatException e) {
+            throw new BusinessException(field + "必须是整数: " + raw);
+        }
+    }
+
+    private static BigDecimal parseDecimal(String raw, String field) {
+        if (raw == null) return null;
+        try {
+            return new BigDecimal(raw.replace(",", "").replace("，", ""));
+        } catch (NumberFormatException e) {
+            throw new BusinessException(field + "必须是数字: " + raw);
+        }
+    }
+
     @Override
     public void doAfterAllAnalysed(AnalysisContext context) {
         log.info("导入完成：共 {} 行，成功 {} 行，失败 {} 行", result.getTotal(), result.getSuccess(), result.getFail());
     }
-
 }

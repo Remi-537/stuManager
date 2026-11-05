@@ -50,6 +50,28 @@ export interface StudentVO {
   dormBuilding: string | null
   dormRoom: string | null
   createTime: string | null
+  /** 录取通知书编号 */
+  admissionNoticeNo?: string | null
+  foreignLanguage?: string | null
+  specialty?: string | null
+  volunteerNo?: number | null
+  admissionScore?: number | null
+  candidateType?: string | null
+  examCategory?: string | null
+  candidateCategory?: string | null
+  graduationCategory?: string | null
+  highSchoolCode?: string | null
+  nationality1?: string | null
+  idType?: string | null
+  phone2?: string | null
+  recipient?: string | null
+  rewardsPunishments?: string | null
+  totalScore?: number | null
+  informationTechnologyScore?: number | null
+  bonusScore?: number | null
+  cultureTotalScore?: number | null
+  cultureAdmissionScore?: number | null
+  majorBaseScore?: number | null
   /** 归档状态：0 未归档 1 已归档 */
   archived?: number
   archiveTime?: string | null
@@ -153,11 +175,31 @@ export interface StudentImportResult {
   errors: Array<{ rowNum: number; studentNo: string; reason: string }>
   /** 成功建档的初始密码（统一 123456；校验（dry-run）时为空数组） */
   initialCredentials?: Array<{ studentNo: string; name: string; initialPassword: string }>
+  /** 预检发现的缺失班级，前端据此弹窗选择已有班级或新建 */
+  missingClasses?: Array<{
+    className: string
+    collegeName: string | null
+    majorName: string | null
+    collegeId: number | null
+    majorId: number | null
+    gradeSuggestion: string
+    rowNumbers: number[]
+    count: number
+  }>
 }
 
-export function importStudents(file: File): Promise<StudentImportResult> {
+/** 导入预检：只校验不落库，返回缺失班级列表 */
+export function precheckImport(file: File): Promise<StudentImportResult> {
   const formData = new FormData()
   formData.append('file', file)
+  return http.post<StudentImportResult>('/student/import/precheck', { formData })
+}
+
+/** 正式导入；classMappings: 原班级名称 → 用户确认后的班级 ID */
+export function importStudents(file: File, classMappings: Record<string, number> = {}): Promise<StudentImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  if (Object.keys(classMappings).length) formData.append('classMappings', JSON.stringify(classMappings))
   return http.post<StudentImportResult>('/student/import', { formData })
 }
 

@@ -3,6 +3,8 @@ package com.kk.stumanager.modules.student.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.result.PageResult;
@@ -11,8 +13,8 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.student.dto.StuStudentArchiveBatch;
 import com.kk.stumanager.modules.student.dto.StuStudentArchiveCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
-import com.kk.stumanager.modules.student.dto.StuStudentImport;
 import com.kk.stumanager.modules.student.dto.StuStudentImportResult;
+import com.kk.stumanager.modules.student.dto.StuStudentImportTemplate;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
 import com.kk.stumanager.modules.student.service.ImportReferenceService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -40,6 +42,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 
@@ -51,11 +54,14 @@ public class StuStudentController {
 
     private final StuStudentService stuStudentService;
     private final ImportReferenceService importReferenceService;
+    private final ObjectMapper objectMapper;
 
     public StuStudentController(StuStudentService stuStudentService,
-                                ImportReferenceService importReferenceService) {
+                                ImportReferenceService importReferenceService,
+                                ObjectMapper objectMapper) {
         this.stuStudentService = stuStudentService;
         this.importReferenceService = importReferenceService;
+        this.objectMapper = objectMapper;
     }
 
     // 权限：需登录且拥有 system:student:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人（Service 层自动过滤）。
@@ -184,11 +190,38 @@ public class StuStudentController {
     @SaCheckPermission("system:student:add")
     @OperationLog(module = "学生档案", action = "批量导入")
     @PostMapping("/import")
-    public Result<StuStudentImportResult> importExcel(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws IOException {
+    public Result<StuStudentImportResult> importExcel(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "classMappings", required = false) String classMappings,
+            HttpServletRequest request) throws IOException {
         log.info("用户[{}] 请求[批量导入学生 文件={} 大小={}B], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        Map<String, Long> mappings = Map.of();
+        if (classMappings != null && !classMappings.isBlank()) {
+            mappings = objectMapper.readValue(classMappings, new TypeReference<Map<String, Long>>() {
+            });
+        }
         // 只把「字节流」交给 Service（分层边界：Service 不认识 MultipartFile，只认 InputStream）
-        return Result.success(stuStudentService.importExcel(file.getInputStream()));
+        return Result.success(stuStudentService.importExcel(file.getInputStream(), mappings));
+    }
+
+    // 权限：需登录且拥有 system:student:add 权限。
+    /**
+     * 导入预检
+     *
+     * 只解析并校验不落库；返回缺失班级列表（missingClasses），前端据此弹窗确认
+     * “使用已有班级”或“新建班级”，确认后再正式导入。
+     *
+     * @param file Excel 文件（multipart/form-data，表单字段名 file）
+     * @return 统一返回体，data 为预检结果（total/success/fail/errors/missingClasses）
+     */
+    @SaCheckPermission("system:student:add")
+    @PostMapping("/import/precheck")
+    public Result<StuStudentImportResult> precheckImport(@RequestParam("file") MultipartFile file,
+                                                         HttpServletRequest request) throws IOException {
+        log.info("用户[{}] 请求[导入预检 文件={} 大小={}B], IP地址为 {}",
+                StpUtil.getLoginIdAsString(), file.getOriginalFilename(), file.getSize(), IPUtils.getClientIp(request));
+        return Result.success(stuStudentService.precheckImport(file.getInputStream()));
     }
 
     // 权限：需登录且拥有 system:student:add 权限。 报告内容：有错误时每行 = 行号/学号/失败原因；全部通过时单行"全部校验通过（共 N 行）"。 用法：先校验拿报告 → 照报告改 Excel → 再正式 POST /import。
@@ -239,23 +272,47 @@ public class StuStudentController {
     @GetMapping("/import-template")
     public void downloadTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
         log.info("用户[{}] 请求[下载导入模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        // 一行示例数据：用户照着这行的格式填（性别填"男/女"或数字都行——监听器已兼容）
-        StuStudentImport sample = new StuStudentImport();
-        sample.setStudentNo("20240001");
+        // 一行示例数据：严格按 38 列录取表格生成
+        StuStudentImportTemplate sample = new StuStudentImportTemplate();
+        sample.setAdmissionNoticeNo("20260001");
+        sample.setCandidateNo("2632010001");
         sample.setName("张三");
+        sample.setClassName("23软件工程技术(本科)1班");
+        sample.setStudentNo("20260001");
         sample.setGender("男");
-        sample.setClassCode("02532401");
-        sample.setEnrollYear("2024");
-        sample.setPhone("13800000000");
-        sample.setIdCard("370102200601011234");
-        sample.setNativePlace("山东济南");
-        sample.setDormBuilding("1号楼");
-        sample.setDormRoom("302");
-        sample.setStatusText("在读");
-        sample.setCollegeCode("GSIT");
-        sample.setMajorCode("310203");
+        sample.setForeignLanguage("英语");
+        sample.setSourceProvince("江苏省");
+        sample.setSpecialty("篮球");
+        sample.setVolunteerNo("1");
+        sample.setAdmissionScore("459");
+        sample.setCollegeName("信息学院");
+        sample.setMajorName("软件工程技术(本科)");
+        sample.setBirthDate("2004-09-30");
+        sample.setPoliticalStatus("群众");
+        sample.setNationality("汉族");
+        sample.setCandidateType("秋季统考");
+        sample.setExamCategory("普通类（物理等科目类）");
+        sample.setCandidateCategory("城市应届");
+        sample.setGraduationCategory("普通高中毕业");
+        sample.setHighSchoolCode("32128306");
+        sample.setHighSchool("XX中学");
+        sample.setNationality1("汉族");
+        sample.setHouseholdRegistration("江苏省XX市");
+        sample.setIdType("居民身份证");
+        sample.setContactAddress("江苏省XX市XX路XX号");
+        sample.setPostalCode("210000");
+        sample.setPhone1("13800000000");
+        sample.setPhone2("13900000000");
+        sample.setRecipient("张三");
+        sample.setRewardsPunishments("无");
+        sample.setTotalScore("505");
+        sample.setInformationTechnologyScore("90");
+        sample.setBonusScore("0");
+        sample.setCultureTotalScore("505");
+        sample.setCultureAdmissionScore("505");
+        sample.setMajorBaseScore("225");
         ExcelTemplateUtils.writeSingleSheet(response, "学生导入模板.xlsx", "学生导入",
-                StuStudentImport.class, List.of(sample), importReferenceService.list());
+                StuStudentImportTemplate.class, List.of(sample), importReferenceService.list());
     }
 
     // 权限：需登录且拥有 system:student:list 权限。导出范围与分页查询相同（数据权限过滤）。

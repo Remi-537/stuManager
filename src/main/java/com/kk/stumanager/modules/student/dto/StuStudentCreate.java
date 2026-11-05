@@ -108,6 +108,49 @@ public class StuStudentCreate {
     /** 考生号 */
     @Size(max = 50) private String candidateNo;
 
+    /** 录取通知书编号 */
+    @Size(max = 50) private String admissionNoticeNo;
+    /** 外语语种 */
+    @Size(max = 50) private String foreignLanguage;
+    /** 考生特长 */
+    @Size(max = 500) private String specialty;
+    /** 志愿号 */
+    private Integer volunteerNo;
+    /** 投档成绩 */
+    private BigDecimal admissionScore;
+    /** 考生类型 */
+    @Size(max = 50) private String candidateType;
+    /** 报考科类 */
+    @Size(max = 100) private String examCategory;
+    /** 考生类别 */
+    @Size(max = 50) private String candidateCategory;
+    /** 毕业类别 */
+    @Size(max = 50) private String graduationCategory;
+    /** 毕业中学代码 */
+    @Size(max = 50) private String highSchoolCode;
+    /** 民族1 */
+    @Size(max = 30) private String nationality1;
+    /** 证件类别 */
+    @Size(max = 50) private String idType;
+    /** 联系手机2 */
+    @Size(max = 20) private String phone2;
+    /** 收件人 */
+    @Size(max = 50) private String recipient;
+    /** 考生奖励和处分 */
+    @Size(max = 1000) private String rewardsPunishments;
+    /** 总分 */
+    private BigDecimal totalScore;
+    /** 信息技术 */
+    private BigDecimal informationTechnologyScore;
+    /** 照顾分 */
+    private BigDecimal bonusScore;
+    /** 文化总分 */
+    private BigDecimal cultureTotalScore;
+    /** 文化投档分 */
+    private BigDecimal cultureAdmissionScore;
+    /** 专业基准分 */
+    private BigDecimal majorBaseScore;
+
     /** 所在班级 ID：可空（空=未分班）；与 classCode 二选一，本字段优先 */
     private Long classId;
 

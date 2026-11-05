@@ -75,6 +75,12 @@ public interface StuStudentService {
     /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
     StuStudentImportResult importExcel(InputStream inputStream);
 
+    /** 带班级映射的正式导入：原班级名称 → 用户确认后的班级 ID */
+    StuStudentImportResult importExcel(InputStream inputStream, java.util.Map<String, Long> classMappings);
+
+    /** 导入预检：返回缺失班级列表，供前端弹窗确认“使用已有班级 / 新建班级” */
+    StuStudentImportResult precheckImport(InputStream inputStream);
+
     /** 导入前校验（dry-run，第 10.5 课）：只体检不建档，返回校验结果（错误行可回写成 Excel 报告） */
     StuStudentImportResult checkImport(InputStream inputStream);
 

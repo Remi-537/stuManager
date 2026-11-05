@@ -124,4 +124,10 @@
         UPDATE edu_major SET deleted = 0 WHERE id = #{id} AND deleted = 1
     </update>
 
+    <select id="findActiveByName" resultType="com.kk.stumanager.modules.student.entity.EduMajor">
+        SELECT * FROM edu_major
+        WHERE deleted = 0 AND major_name = #{majorName}
+        ORDER BY id
+    </select>
+
 </mapper>

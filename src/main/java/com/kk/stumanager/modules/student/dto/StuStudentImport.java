@@ -4,78 +4,133 @@ import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
 /**
- * 学生导入的「行模型」：Excel 的一行 ↔ 本类的一个对象。
+ * 新生录取表格导入行模型（39 列：38 个标准列 + 家庭地址兼容列）。
  *
- * EasyExcel 读文件时，按 @ExcelProperty 的 index 把每一列的值塞进对应字段，
- * 然后把这个对象交给监听器（StuStudentImportListener）——你不需要写任何"解析单元格"的代码。
+ * 模板下载使用 {@link StuStudentImportTemplate}（严格 38 列）；
+ * 读取时额外兼容“家庭地址”表头，旧文件把通讯地址写成家庭地址也能导入。
  *
- * @ExcelProperty(value = "学号", index = 0) 两个属性的分工：
- *   value = 写方向（生成模板/导出）时的表头名；index = 读方向绑定的列序号（从 0 开始数）。
- *
- * 性别列是 String 而不是 Integer：兼容 "男/女" 中文和 "0/1/2" 数字，
- * 翻译成编码的动作放在监听器里——行模型只负责搬运，不负责理解。
- *
- * 非 API 模型：EasyExcel 的行模型（Excel 读写用），不是接口的请求/响应模型，不进入 Apifox 数据模型。
+ * 非 API 模型，不进入 Apifox 数据模型。
  *
  * @ignore
  */
 @Data
 public class StuStudentImport {
 
-    /** 学号：必填 */
-    @ExcelProperty(value = "学号", index = 0)
-    private String studentNo;
+    @ExcelProperty("录取通知书编号")
+    private String admissionNoticeNo;
 
-    /** 姓名：必填 */
-    @ExcelProperty(value = "姓名", index = 1)
+    @ExcelProperty("考生号")
+    private String candidateNo;
+
+    @ExcelProperty("姓名")
     private String name;
 
-    /** 性别：支持 男/女/0/1/2，可空 */
-    @ExcelProperty(value = "性别", index = 2)
+    @ExcelProperty("班级")
+    private String className;
+
+    @ExcelProperty("学号")
+    private String studentNo;
+
+    @ExcelProperty("性别")
     private String gender;
 
-    /** 班级编码：必填，如 SE2401 */
-    @ExcelProperty(value = "班级编码", index = 3)
-    private String classCode;
+    @ExcelProperty("外语语种")
+    private String foreignLanguage;
 
-    /** 入学年份，如 2024 */
-    @ExcelProperty(value = "入学年份", index = 4)
-    private String enrollYear;
+    @ExcelProperty("生源省份")
+    private String sourceProvince;
 
-    /** 联系电话 */
-    @ExcelProperty(value = "联系电话", index = 5)
-    private String phone;
+    @ExcelProperty("考生特长")
+    private String specialty;
 
-    /** 身份证号：可空，最长 18 位 */
-    @ExcelProperty(value = "身份证号", index = 6)
-    private String idCard;
+    @ExcelProperty("志愿号")
+    private String volunteerNo;
 
-    /** 生源地：可空，如 山东济南 */
-    @ExcelProperty(value = "生源地", index = 7)
-    private String nativePlace;
+    @ExcelProperty("投档成绩")
+    private String admissionScore;
 
-    /** 宿舍楼：可空 */
-    @ExcelProperty(value = "宿舍楼", index = 8)
-    private String dormBuilding;
+    @ExcelProperty("所属院系")
+    private String collegeName;
 
-    /** 宿舍号：可空 */
-    @ExcelProperty(value = "宿舍号", index = 9)
-    private String dormRoom;
+    @ExcelProperty("录取专业")
+    private String majorName;
 
-    /** 学籍状态：在读/休学/退学/毕业/入伍保留学籍；可空，默认在读 */
-    @ExcelProperty(value = "学籍状态", index = 10)
-    private String statusText;
+    @ExcelProperty("出生日期")
+    private String birthDate;
 
-    /**
-     * 学院编码：建议填写，与班级编码配合做三级一致性校验。
-     *
-     * <p>放在末尾而不是插在班级编码后，是为了兼容旧模板：旧文件的列顺序不变，
-     * 新模板只是多了两列；旧模板导入时这两列为空，仍按班级编码解析。</p>
-     */
-    @ExcelProperty(value = "学院编码", index = 11)
-    private String collegeCode;
+    @ExcelProperty("政治面貌")
+    private String politicalStatus;
 
-    /** 专业编码：建议填写，与学院/班级编码配合校验。 */
-    @ExcelProperty(value = "专业编码", index = 12)
-    private String majorCode;
+    @ExcelProperty("民族")
+    private String nationality;
+
+    @ExcelProperty("考生类型")
+    private String candidateType;
+
+    @ExcelProperty("报考科类")
+    private String examCategory;
+
+    @ExcelProperty("考生类别")
+    private String candidateCategory;
+
+    @ExcelProperty("毕业类别")
+    private String graduationCategory;
+
+    @ExcelProperty("毕业中学代码")
+    private String highSchoolCode;
+
+    @ExcelProperty("毕业中学")
+    private String highSchool;
+
+    @ExcelProperty("民族1")
+    private String nationality1;
+
+    @ExcelProperty("考生户籍")
+    private String householdRegistration;
+
+    @ExcelProperty("证件类别")
+    private String idType;
+
+    @ExcelProperty("证件号码")
+    private String idNumber;
+
+    @ExcelProperty("通讯地址")
+    private String contactAddress;
+
+    /** 兼容列：部分高校表格把通讯地址写成“家庭地址” */
+    @ExcelProperty("家庭地址")
+    private String familyAddress;
+
+    @ExcelProperty("邮政编码")
+    private String postalCode;
+
+    @ExcelProperty("联系手机1")
+    private String phone1;
+
+    @ExcelProperty("联系手机2")
+    private String phone2;
+
+    @ExcelProperty("收件人")
+    private String recipient;
+
+    @ExcelProperty("考生奖励和处分")
+    private String rewardsPunishments;
+
+    @ExcelProperty("总分")
+    private String totalScore;
+
+    @ExcelProperty("信息技术")
+    private String informationTechnologyScore;
+
+    @ExcelProperty("照顾分")
+    private String bonusScore;
+
+    @ExcelProperty("文化总分")
+    private String cultureTotalScore;
+
+    @ExcelProperty("文化投档分")
+    private String cultureAdmissionScore;
+
+    @ExcelProperty("专业基准分")
+    private String majorBaseScore;
 }

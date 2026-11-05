@@ -10,7 +10,11 @@
         s.household_address, s.blood_type, s.student_category, s.enrollment_date, s.education_level,
         s.study_length, s.enrollment_type, s.contact_address, s.home_phone, s.postal_code, s.qq,
         s.marital_status, s.height_cm, s.weight_kg, s.health_status, s.religion, s.source_province,
-        s.high_school, s.candidate_no, s.deleted, s.create_time,
+        s.high_school, s.candidate_no, s.admission_notice_no, s.foreign_language, s.specialty,
+        s.volunteer_no, s.admission_score, s.candidate_type, s.exam_category, s.candidate_category,
+        s.graduation_category, s.high_school_code, s.nationality_1, s.id_type, s.phone2, s.recipient,
+        s.rewards_punishments, s.total_score, s.information_technology_score, s.bonus_score,
+        s.culture_total_score, s.culture_admission_score, s.major_base_score, s.deleted, s.create_time,
         s.archived, s.archive_time, s.archive_by, s.archive_reason, s.archive_batch_no,
         au.real_name AS archiveByName,
         u.username, u.user_no, u.avatar_url, u.email,
@@ -163,13 +167,22 @@
             former_name, english_name, nationality, political_status, political_join_date, household_address,
             blood_type, student_category, enrollment_date, education_level, study_length, enrollment_type,
             contact_address, home_phone, postal_code, qq, marital_status, height_cm, weight_kg, health_status,
-            religion, source_province, high_school, candidate_no,
+            religion, source_province, high_school, candidate_no, admission_notice_no, foreign_language,
+            specialty, volunteer_no, admission_score, candidate_type, exam_category, candidate_category,
+            graduation_category, high_school_code, nationality_1, id_type, phone2, recipient,
+            rewards_punishments, total_score, information_technology_score, bonus_score,
+            culture_total_score, culture_admission_score, major_base_score,
             class_id, enroll_year, status, dorm_building, dorm_room, deleted, create_time)
         VALUES (#{userId}, #{name}, #{gender}, #{birthDate}, #{idCard}, #{phone}, #{nativePlace},
             #{formerName}, #{englishName}, #{nationality}, #{politicalStatus}, #{politicalJoinDate}, #{householdAddress},
             #{bloodType}, #{studentCategory}, #{enrollmentDate}, #{educationLevel}, #{studyLength}, #{enrollmentType},
             #{contactAddress}, #{homePhone}, #{postalCode}, #{qq}, #{maritalStatus}, #{heightCm}, #{weightKg}, #{healthStatus},
-            #{religion}, #{sourceProvince}, #{highSchool}, #{candidateNo},
+            #{religion}, #{sourceProvince}, #{highSchool}, #{candidateNo}, #{admissionNoticeNo},
+            #{foreignLanguage}, #{specialty}, #{volunteerNo}, #{admissionScore}, #{candidateType},
+            #{examCategory}, #{candidateCategory}, #{graduationCategory}, #{highSchoolCode},
+            #{nationality1}, #{idType}, #{phone2}, #{recipient}, #{rewardsPunishments},
+            #{totalScore}, #{informationTechnologyScore}, #{bonusScore}, #{cultureTotalScore},
+            #{cultureAdmissionScore}, #{majorBaseScore},
             #{classId}, #{enrollYear}, #{status}, #{dormBuilding}, #{dormRoom}, 0, #{createTime})
     </insert>
 
@@ -213,6 +226,27 @@
             <if test="sourceProvince != null">source_province = NULLIF(#{sourceProvince}, ''),</if>
             <if test="highSchool != null">high_school = NULLIF(#{highSchool}, ''),</if>
             <if test="candidateNo != null">candidate_no = NULLIF(#{candidateNo}, ''),</if>
+            <if test="admissionNoticeNo != null">admission_notice_no = NULLIF(#{admissionNoticeNo}, ''),</if>
+            <if test="foreignLanguage != null">foreign_language = NULLIF(#{foreignLanguage}, ''),</if>
+            <if test="specialty != null">specialty = NULLIF(#{specialty}, ''),</if>
+            <if test="volunteerNo != null">volunteer_no = #{volunteerNo},</if>
+            <if test="admissionScore != null">admission_score = #{admissionScore},</if>
+            <if test="candidateType != null">candidate_type = NULLIF(#{candidateType}, ''),</if>
+            <if test="examCategory != null">exam_category = NULLIF(#{examCategory}, ''),</if>
+            <if test="candidateCategory != null">candidate_category = NULLIF(#{candidateCategory}, ''),</if>
+            <if test="graduationCategory != null">graduation_category = NULLIF(#{graduationCategory}, ''),</if>
+            <if test="highSchoolCode != null">high_school_code = NULLIF(#{highSchoolCode}, ''),</if>
+            <if test="nationality1 != null">nationality_1 = NULLIF(#{nationality1}, ''),</if>
+            <if test="idType != null">id_type = NULLIF(#{idType}, ''),</if>
+            <if test="phone2 != null">phone2 = NULLIF(#{phone2}, ''),</if>
+            <if test="recipient != null">recipient = NULLIF(#{recipient}, ''),</if>
+            <if test="rewardsPunishments != null">rewards_punishments = NULLIF(#{rewardsPunishments}, ''),</if>
+            <if test="totalScore != null">total_score = #{totalScore},</if>
+            <if test="informationTechnologyScore != null">information_technology_score = #{informationTechnologyScore},</if>
+            <if test="bonusScore != null">bonus_score = #{bonusScore},</if>
+            <if test="cultureTotalScore != null">culture_total_score = #{cultureTotalScore},</if>
+            <if test="cultureAdmissionScore != null">culture_admission_score = #{cultureAdmissionScore},</if>
+            <if test="majorBaseScore != null">major_base_score = #{majorBaseScore},</if>
             class_id = #{classId},
             <if test="enrollYear != null">enroll_year = NULLIF(#{enrollYear}, ''),</if>
             <if test="status != null">status = #{status},</if>
