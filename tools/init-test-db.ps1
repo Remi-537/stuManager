@@ -71,25 +71,11 @@ Write-Host "② 用 init-full.sql 建库（当前结构：全部表/菜单/基�
 cmd /c "`"$MySql`" --protocol=TCP --host=$DbHost --port=$Port --default-character-set=utf8mb4 -u$User < `"$tmp`"" 2>$null | Select-Object -Last 8
 if ($LASTEXITCODE -ne 0) { throw '全量脚本导入失败；已停止加载测试种子' }
 
-Write-Host "②.5 灌入测试最小组织架构（与 init-full.sql 的学院/专业/班级种子一致）..." -ForegroundColor Cyan
-$academicSeed = @"
-INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (1, 'CS', '计算机学院', 1, 0, 0);
-INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (2, 'FL', '外国语学院', 2, 0, 0);
-INSERT IGNORE INTO `edu_college` (id, college_code, college_name, sort, status, deleted) VALUES (3, 'BS', '商学院', 3, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (1, 'SE', '软件工程', 1, 1, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (2, 'CS', '计算机科学与技术', 1, 2, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (3, 'EN', '英语', 2, 1, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (4, 'JP', '日语', 2, 2, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (5, 'AC', '会计学', 3, 1, 0, 0);
-INSERT IGNORE INTO `edu_major` (id, major_code, major_name, college_id, sort, status, deleted) VALUES (6, 'MK', '市场营销', 3, 2, 0, 0);
-INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (1, 'SE2401', 1, 1, '2024', '2024级软件工程1班', 1, 0, 0);
-INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (2, 'SE2402', 1, 1, '2024', '2024级软件工程2班', 2, 0, 0);
-INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (3, 'CS2401', 1, 2, '2024', '2024级计算机科学与技术1班', 3, 0, 0);
-INSERT IGNORE INTO `edu_class` (id, class_code, college_id, major_id, grade, class_name, sort, status, deleted) VALUES (4, 'EN2401', 2, 3, '2024', '2024级英语1班', 4, 0, 0);
-"@
-& $MySql @mysqlArgs $dbName -e $academicSeed 2>$null
-if ($LASTEXITCODE -ne 0) { throw '组织种子导入失败' }
-
+Write-Host "②.5 验证全量脚本已包含测试最小组织架构..." -ForegroundColor Cyan
+$seedCounts = & $MySql @mysqlArgs -N -B $dbName -e "SELECT CONCAT((SELECT COUNT(*) FROM edu_college),':',(SELECT COUNT(*) FROM edu_major),':',(SELECT COUNT(*) FROM edu_class));" 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $seedCounts -or $seedCounts -ne '3:6:4') {
+    throw "全量脚本的学院/专业/班级种子与预期不符：$seedCounts"
+}
 Write-Host "②.6 灌入院长账号（业务测试默认登录身份）..." -ForegroundColor Cyan
 $deanSeed = @"
 INSERT IGNORE INTO `sys_user` (username, password, real_name, status, user_type, college_id, create_time)
