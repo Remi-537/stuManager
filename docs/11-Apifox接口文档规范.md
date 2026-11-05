@@ -95,7 +95,7 @@ private String collegeName;
 private String idCard;
 ```
 
-- 枚举值**必须去实体/枚举类/`db/init.sql` 的 `sys_dict_data` 里核对**，不能凭印象写，**一个取值都不能少**（这是 Apifox 里最有价值的信息；为保住枚举，个别字段可以超过 50 字）。
+- 枚举值**必须去实体/枚举类/`db/init-full.sql` 的 `sys_dict_data` 里核对**，不能凭印象写，**一个取值都不能少**（这是 Apifox 里最有价值的信息；为保住枚举，个别字段可以超过 50 字）。
 - **不要写**：SQL/XML 片段、表名列名（`来自 stu_student.status`）、`不会为 null`、`DB 默认 0`、`applyScope`/`setDeleted(0)` 这类实现细节、教学标记（「第 X 课」）——它们对 API 使用者没有价值，只会让 Apifox 的模型表格变长变乱。
 - 时间字段写清格式：`格式 yyyy-MM-dd HH:mm:ss（LocalDateTime，ISO-8601）`；纯日期 `yyyy-MM-dd`。
 - 类级 Javadoc 第一行也改成纯模型名（如「系统用户响应模型」），业务说明放后面段落。
@@ -226,7 +226,7 @@ PageResult<T>    { total: Long, records: T[] }
 6. 新增/改名 DTO、VO 字段后，是否补了 `/** */` 字段说明（`//` 不算）？
 7. 内部字段是否写成固定短句「内部字段（前端勿传，Service 填充）：…」并加 `@ignore`？
 8. EasyExcel 行模型（`*Import` / `*Export` / `*ImportResult`）是否在类级 Javadoc 加了 `@ignore`（避免污染「数据模型」树）？
-9. 枚举值是否回 `db/init.sql` / 枚举类核对过？枚举取值**一个都不能少**（这是 Apifox 里最有价值的信息）。
+9. 枚举值是否回 `db/init-full.sql` / 枚举类核对过？枚举取值**一个都不能少**（这是 Apifox 里最有价值的信息）。
 10. 无法确证的地方写 `// TODO: [待确认]`，**不要编**。
 11. 改完执行 `mvn -q compile` + `tools/check-api-javadoc.ps1`，Apifox 里点「重新解析项目」。
 

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 学工管理系统 · 全量初始化脚本（第 2~84 课终态，2026-11-01 同步）
+-- 学工管理系统 · 唯一全量初始化脚本（结构基线，2026-11-01 同步）
 -- =============================================================================
 -- 目标数据库：stuwork_manager（MySQL 8.0+ / InnoDB / utf8mb4_general_ci）
 -- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 基础种子（INSERT IGNORE）
@@ -7,7 +7,7 @@
 --   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
 -- 不含：学生档案、活动、报名、资助、违纪、评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 结构基线：75 张表；92 个外键；20 组「活跃行生成列唯一键」
+-- 结构基线：76 张表；93 个外键；20 组「活跃行生成列唯一键」
 --   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
 -- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
 --   存量库升级依次执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐）、
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS `act_activity` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
-  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（第 43 课：活动院级化，取发布者学院；学生只见本院）',
+  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（活动院级化，取发布者学院；学生只见本院）',
   `org_unit_id` bigint DEFAULT NULL COMMENT '主办组织（→org_unit.id；NULL=学院/校级活动）',
   `pu_score` decimal(4,1) NOT NULL DEFAULT '0.0' COMMENT '兜底 PU 单值（未启用角色档位时使用；0=不计分）',
   `need_checkout` tinyint NOT NULL DEFAULT '0' COMMENT '是否需要签退：0否 1是（开签退的活动签退成功才计分）',
@@ -217,7 +217,7 @@ CREATE TABLE IF NOT EXISTS `aid_fund_item` (
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（第 43 课：资助项目院级化，书记/院长恒本院）',
+  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（资助项目院级化，书记/院长恒本院）',
   CONSTRAINT `fk_aid_fund_item_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`),
@@ -434,7 +434,7 @@ CREATE TABLE IF NOT EXISTS `assess_scheme` (
   `end_date` date NOT NULL COMMENT '打分截止日期（截止后才能计算）',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '归属学院（第 43 课：综测方案院级化，维护/可见范围=本院）',
+  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '归属学院（综测方案院级化，维护/可见范围=本院）',
   `model_version` tinyint NOT NULL DEFAULT '1' COMMENT '1旧人工模型 2PU五维模型',
   `pu_mapping_version` varchar(20) DEFAULT NULL COMMENT 'v2方案绑定的PU映射版本',
   CONSTRAINT `fk_assess_scheme_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
@@ -626,7 +626,7 @@ CREATE TABLE IF NOT EXISTS `ddl_migration_done` (
   `name` varchar(64) NOT NULL,
   `done_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='一次性迁移执行标记（第49课引入）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='一次性迁移执行标记（引入）';
 
 
 CREATE TABLE IF NOT EXISTS `disc_appeal` (
@@ -981,7 +981,7 @@ CREATE TABLE IF NOT EXISTS `leave_apply` (
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态机：0草稿 1待辅导员审批 2待书记审批 3已批准 4已驳回 5已销假 6超期未销假 7已撤销',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `current_level` int NOT NULL DEFAULT '1' COMMENT '当前审批级别（第 57 课：多层级流程；status=1 时有效）',
+  `current_level` int NOT NULL DEFAULT '1' COMMENT '当前审批级别（多层级流程；status=1 时有效）',
   CONSTRAINT `fk_leave_apply_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
   KEY `idx_student` (`student_id`),
@@ -1044,7 +1044,7 @@ CREATE TABLE IF NOT EXISTS `media_article` (
   KEY `idx_college` (`college_id`),
   KEY `idx_level` (`level`),
   KEY `idx_publish_time` (`publish_time`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学院宣传作品登记表（第 48 课）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学院宣传作品登记表';
 
 
 CREATE TABLE IF NOT EXISTS `media_platform` (
@@ -1058,7 +1058,7 @@ CREATE TABLE IF NOT EXISTS `media_platform` (
   `uk_name_active` varchar(50) GENERATED ALWAYS AS (IF(`deleted` = 0, `name`, NULL)) VIRTUAL COMMENT '活跃平台名称唯一键（软删不占位）',
   UNIQUE KEY `uk_name_active` (`uk_name_active`),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='媒体平台字典表（第 48 课，替代旧 MediaPlatform 枚举）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='媒体平台字典表（，替代旧 MediaPlatform 枚举）';
 
 
 CREATE TABLE IF NOT EXISTS `org_apply` (
@@ -1173,7 +1173,7 @@ CREATE TABLE IF NOT EXISTS `party_dev_material` (
   PRIMARY KEY (`id`),
   KEY `idx_profile_step` (`profile_id`,`step_id`),
   KEY `idx_audit` (`audit_status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入党发展材料（图片登记，第 49 课）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入党发展材料（图片登记，）';
 
 
 CREATE TABLE IF NOT EXISTS `party_dev_step` (
@@ -1187,7 +1187,7 @@ CREATE TABLE IF NOT EXISTS `party_dev_step` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_stage` (`stage`,`sort_order`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入党发展步骤字典（第 49 课）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='入党发展步骤字典';
 
 
 CREATE TABLE IF NOT EXISTS `party_process` (
@@ -1592,7 +1592,7 @@ INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`
 INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (4,'student_admin','学生管理员',4,0,0,NULL,'2026-09-06 20:54:10');
 INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (5,'student','学生',5,0,0,NULL,'2026-09-06 20:54:10');
 INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (11,'dean','院长',2,0,0,'业务权限最大角色：全部业务数据范围兜底','2026-09-07 21:29:52');
-INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (169,'club_leader','社团负责人',5,0,0,'社团/学生会负责人：管本组织的事务；数据范围由 org_member.member_role 决定（第 35 课）','2026-09-11 00:14:55');
+INSERT  IGNORE INTO `sys_role` (`id`, `role_code`, `role_name`, `sort`, `status`, `deleted`, `remark`, `create_time`) VALUES (169,'club_leader','社团负责人',5,0,0,'社团/学生会负责人：管本组织的事务；数据范围由 org_member.member_role 决定','2026-09-11 00:14:55');
 
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (1,0,'系统管理','D','/system',NULL,1,0,'2026-09-06 20:54:11');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (2,1,'用户管理','C','/system/user','system:user:list',1,0,'2026-09-06 20:54:11');
@@ -2263,7 +2263,7 @@ INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `del
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (5,'云尚信息原创推文',5,1,0,'2026-09-14 18:06:49','2026-09-14 18:06:49');
 INSERT  IGNORE INTO `media_platform` (`id`, `name`, `sort_order`, `status`, `deleted`, `create_time`, `update_time`) VALUES (19,'验收临时平台1136670708改',98,1,1,'2026-09-14 18:29:37','2026-09-14 18:29:37');
 -- =============================================================================
--- 第 84 课：AI 智能辅助（模型配置 / 知识库 / 分块向量）
+-- AI 智能辅助（模型配置 / 知识库 / 分块向量）
 -- =============================================================================
 CREATE TABLE IF NOT EXISTS `ai_provider` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',

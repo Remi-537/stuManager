@@ -44,13 +44,13 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
-        <!-- AOP：@Aspect 切面（第 8 课操作日志靠它织入；Boot 4 已把 starter-aop 更名为 starter-aspectj） -->
+        <!-- AOP：操作日志切面使用 Spring AspectJ 自动配置。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aspectj</artifactId>
         </dependency>
 
-        <!-- MyBatis-Plus（Boot 4 专用 starter）：本课先用其 MyBatis 注解能力，第 7 课再启用 BaseMapper 免写 SQL -->
+        <!-- Mapper XML 与注解扫描依赖本 starter；替换 MyBatis 实现必须先回归全部 Mapper。 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
@@ -138,17 +138,8 @@
             <artifactId>jedis</artifactId>
         </dependency>
 
-        <!-- Slf4j日志 -->
-        <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-api</artifactId>
-            <version>2.0.18</version>
-        </dependency>
 
-        <!-- EasyExcel：Excel 批量导入导出（第 10 课）。
-     底层是 Apache POI，但 EasyExcel 做流式读写：读一行处理一行，百万行也不吃内存。
-     版本以 Maven Central 最新 4.x 为准（4.0.3 已验证可用）。
-     判断"该不该加依赖"的流程：这个能力 Java 标准库有没有？没有 → 有没有知名开源库？有 → 加。 -->
+        <!-- Excel 导入/导出及模板均依赖 EasyExcel；需与 POI 解析依赖配套测试。 -->
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>easyexcel</artifactId>
@@ -161,47 +152,24 @@
             <version>3.0.5</version>
         </dependency>
 
-        <!-- ZXing 二维码核心库（第 60 课活动签到码）。
-             只引 core 不引 javase：我们需要的能力只有"文本 → BitMatrix"，
-             位矩阵转 PNG 用 JDK 自带的 BufferedImage + ImageIO 即可（见 QrCodeUtils），
-             引 javase 会连带 jai-imageio / jcommander 等一串用不上的依赖。 -->
+        <!-- 签到二维码使用 ZXing core 生成位矩阵，PNG 输出由 JDK ImageIO 完成。 -->
         <dependency>
             <groupId>com.google.zxing</groupId>
             <artifactId>core</artifactId>
             <version>3.5.3</version>
         </dependency>
 
-        <!-- 阿里云 OSS Java SDK V1（第 44 课文件上传）：版本取自 Maven Central 元数据最新 release 3.18.5
-             （https://repo1.maven.org/maven2/com/aliyun/oss/aliyun-sdk-oss/maven-metadata.xml）；
-             官方文档示例当前标注 3.18.4（https://help.aliyun.com/zh/oss/developer-reference/oss-java-sdk）。
-             注意：V4 签名需 SDK 3.15.0+（新建 Bucket 已不支持 V1 签名），故必须用 3.15 以上版本。 -->
+        <!-- OSS 上传使用 SDK V1；升级签名或 SDK 前需验证上传、预览和下载。 -->
         <dependency>
             <groupId>com.aliyun.oss</groupId>
             <artifactId>aliyun-sdk-oss</artifactId>
             <version>3.18.5</version>
         </dependency>
-
-        <!--  -->
+        <!-- 部署环境可能依赖 /actuator/health，确认健康检查配置前保留。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
-        <!-- 官方文档提示：JDK 9+ 需自备 JAXB。但 3.18.5 的 POM 已不再声明 jaxb 依赖（XML 解析走 jdom2），
-             本项目 JDK 17 默认不加；若上传时报 NoClassDefFoundError: javax/xml/bind/... 再取消下面注释补齐
-             （坐标与版本照抄官方文档，勿升级：javax 命名空间止于 2.3.x）。
-             官方文档里的第三件 org.glassfish.jaxb:jaxb-runtime:2.3.3 故意不列：它会拉 jakarta.xml.bind-api:2.3.x，
-             而 Boot 4 的依赖管理把它管到 4.x（jakarta 命名空间），版本错配反而更容易埋雷。
-        <dependency>
-            <groupId>javax.xml.bind</groupId>
-            <artifactId>jaxb-api</artifactId>
-            <version>2.3.1</version>
-        </dependency>
-        <dependency>
-            <groupId>javax.activation</groupId>
-            <artifactId>activation</artifactId>
-            <version>1.1.1</version>
-        </dependency>
-        -->
     </dependencies>
 
 
@@ -212,9 +180,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- 测试隔离（整改 M-28）：默认激活 test profile，避免「不设 SPRING_PROFILES_ACTIVE 就直连开发库」。
-                 隔离库连接见 src/test/resources/application-test.yml；首次使用先跑 tools/init-test-db.ps1。
-                 临时连开发库：mvn test -Dspring.profiles.active=dev -->
+            <!-- Maven 测试默认使用 test profile；集成测试只允许连接隔离测试库。 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>

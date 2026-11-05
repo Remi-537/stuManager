@@ -7,9 +7,7 @@
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
-    "verify:tokens": "node scripts/verify/contrast.mjs",
-    "verify:nav": "node scripts/verify/nav-filter.mjs",
-    "verify:browser": "node scripts/verify/browser-acceptance.mjs"
+    "verify:nav": "node scripts/verify/nav-filter.mjs"
   },
   "dependencies": {
     "docx-preview": "^0.4.1",
@@ -23,7 +21,6 @@
     "@types/node": "^24.13.3",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/tsconfig": "^0.9.1",
-    "playwright-core": "^1.63.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
     "vue-tsc": "^3.3.11"
