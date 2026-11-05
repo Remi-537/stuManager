@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 学生 Excel 导入导出测试（第 10 课）。
+ * 学生 Excel 导入导出测试。
  *
  * 测试思路：不依赖真实 Excel 文件——用 EasyExcel.write 在【内存里】生成一个 xlsx 字节数组，
  * 再交给 importExcel 读回来，形成「写→读」闭环，顺带验证了行模型的正反两个方向。
@@ -90,7 +90,7 @@ class StuStudentExcelTest {
         return r;
     }
 
-    /** 快捷造一行（可指定性别文本：男/女/0/1/2，第 10.5 课兼容测试用） */
+    /** 快捷造一行（可指定性别文本：男/女/0/1/2，兼容测试用） */
     private StuStudentImport row(String studentNo, String name, String gender, String classCode) {
         StuStudentImport r = row(studentNo, name, classCode);
         r.setGender(gender);
@@ -141,7 +141,7 @@ class StuStudentExcelTest {
     }
 
     @Test
-    @DisplayName("导入-性别中文兼容（第 10.5 课）")
+    @DisplayName("导入-性别中文兼容")
     void import_shouldAcceptChineseGender() {
         String no1 = uniqueNo();
         List<StuStudentImport> rows = List.of(row(no1, "张三", "男", "SE2401"));
@@ -153,7 +153,7 @@ class StuStudentExcelTest {
     }
 
     @Test
-    @DisplayName("导入-文件内重复学号只处理第一行（第 10.5 课：幂等第一道闸）")
+    @DisplayName("导入-文件内重复学号只处理第一行（幂等第一道闸）")
     void import_shouldDedupWithinFile() {
         String no1 = uniqueNo();
         List<StuStudentImport> rows = List.of(
@@ -166,7 +166,7 @@ class StuStudentExcelTest {
     }
 
     @Test
-    @DisplayName("校验-干跑不建档且错误入明细（第 10.5 课）")
+    @DisplayName("校验-干跑不建档且错误入明细")
     void check_shouldNotPersistAndCollectErrors() {
         String no1 = uniqueNo();
         List<StuStudentImport> rows = List.of(

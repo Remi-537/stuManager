@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 就业升学填报入参（学生本人，第 83 课）。
+ * 就业升学填报入参（学生本人，）。
  *
  * 一人一年可多条协议（换单位/毁约重签）；「已就业」按申请/盖章日期推导协议阶段。
  */

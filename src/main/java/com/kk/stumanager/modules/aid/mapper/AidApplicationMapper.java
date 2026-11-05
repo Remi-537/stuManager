@@ -32,7 +32,7 @@ public interface AidApplicationMapper {
 
 
     /**
-     * 状态 CAS：带"读取时的状态"作为前置条件（第 36 课）。
+     * 状态 CAS：带"读取时的状态"作为前置条件。
      *
      * @return 影响行数；0 = 已被并发处理（调用方必须判 0 并报错，不能静默成功）
      */

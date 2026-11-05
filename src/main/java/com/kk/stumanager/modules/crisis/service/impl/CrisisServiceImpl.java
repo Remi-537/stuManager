@@ -48,14 +48,14 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 危机处理业务实现（第 26 课 · 事件类模块）。
+ * 危机处理业务实现（ · 事件类模块）。
  *
- * 【本课核心一：上报即存 + 分级即时通知】（incidentReport）
+ * 【当前模块核心一：上报即存 + 分级即时通知】（incidentReport）
  *   ① 事件编号自动生成：CJ + 日期 + 3 位流水（业务编号与主键分离）；
  *   ② 落库即"待处置"，没有草稿态；
  *   ③ 等级 ≥ 重大 → 立即站内通知书记 + 管理员（用 LinkedHashSet 去重，一人多角色只发一条）。
  *
- * 【本课核心二：处置时间线】（actionAdd / incidentFinish / summarySubmit）
+ * 【当前模块核心二：处置时间线】（actionAdd / incidentFinish / summarySubmit）
  *   添加处置记录时若事件还是"待处置"，自动推进到"处置中"——
  *   **状态跟着事实走，而不是让人手动点两次**（少一步操作 = 少一次忘记）。
  *
@@ -163,7 +163,7 @@ public class CrisisServiceImpl implements CrisisService {
     }
 
     // ============================================================
-    // 方法 3：incidentReport —— ★上报即存 + 分级即时通知
+    // 方法 3：incidentReport —— 上报即存 + 分级即时通知
     // ============================================================
     @Override
     @Transactional
@@ -246,7 +246,7 @@ public class CrisisServiceImpl implements CrisisService {
         saveAttachments(incident.getId(), dto.getAttachments());
 
         // ── ⑥ 重大及以上：即时通知书记 + 管理员（去重后逐人发）────────
-        // 【知识点】"通知谁"是业务规则（等级驱动），"怎么发"是系统能力（SysMessageService）。
+        // 【维护约束】"通知谁"是业务规则（等级驱动），"怎么发"是系统能力（SysMessageService）。
         // 用 LinkedHashSet 去重：一个人可能同时是书记和管理员，不能收到两条同样的消息。
         CrisisLevel level = CrisisLevel.of(dto.getIncidentLevel());
         if (level.isMajor()) {
@@ -302,7 +302,7 @@ public class CrisisServiceImpl implements CrisisService {
         crisisActionMapper.insert(action);
 
         // ── ⑤ 首次处置：状态自动推进 待处置 → 处置中 ────────────────
-        // 【知识点】状态跟着事实走：有人开始处置了，状态就该变，别让用户再点一次"开始处置"。
+        // 【维护约束】状态跟着事实走：有人开始处置了，状态就该变，别让用户再点一次"开始处置"。
         if (current == CrisisStatus.PENDING) {
             // 已持行锁仍走 CAS：0 行说明状态被并发改走，拒绝静默覆盖
             if (crisisIncidentMapper.updateStatusIf(dto.getIncidentId(),
@@ -336,7 +336,7 @@ public class CrisisServiceImpl implements CrisisService {
                     "只有处置中的事件可以标记已处置（当前：" + current.getText() + "）");
         }
 
-        // ── ③ 状态 + 结论一条 UPDATE 写入（第 36 课：带 status=1 前置条件做 CAS）──
+        // ── ③ 状态 + 结论一条 UPDATE 写入（带 status=1 前置条件做 CAS）──
         if (crisisIncidentMapper.updateHandled(id, dto.getConclusion()) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该事件已被处置，请刷新后重试");
         }
@@ -355,7 +355,7 @@ public class CrisisServiceImpl implements CrisisService {
         requireAnyRole(userId, List.of("secretary"), "总结复盘由书记/院长操作");
 
         // ── ② 事件存在 + 范围 + 状态闸（已处置或已复盘都可写总结）────
-        // 【知识点】复盘文档是"可反复修改"的：第一次提交把事件推进到"已复盘"，
+        // 【维护约束】复盘文档是"可反复修改"的：第一次提交把事件推进到"已复盘"，
         // 之后再次提交是**修改复盘内容**（覆盖），不能因为已到终态就拒绝——
         // 所以状态闸放行 HANDLED 与 REVIEWED 两种，只有"还没处置完"才拦。
         CrisisIncident incident = crisisIncidentMapper.findById(dto.getIncidentId());
@@ -592,17 +592,17 @@ public class CrisisServiceImpl implements CrisisService {
             query.setClassIds(classScopeOrNone(userId));
             return;
         }
-        // 学生等无权限角色：两个范围都置不可能匹配的值（空范围 ≠ 全范围，踩坑 #22/#28）
+        // 学生等无权限角色：两个范围都置不可能匹配的值（空范围 ≠ 全范围，边界场景 #22/#28）
         query.setCollegeId(-1L);
         query.setClassIds(List.of(-1L));
     }
 
     /**
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
-     * XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤（踩坑 #28）。
+     * XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤（边界场景 #28）。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        // 实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
         return eduClassService.findClassIdsOrNone(userId);
     }
 

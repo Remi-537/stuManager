@@ -414,7 +414,7 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 管理员配置请假审批流程：一级/二级审批角色 + 二级审批阈值（第 56 课）
+        // 管理员配置请假审批流程：一级/二级审批角色 + 二级审批阈值
         path: 'flow-config',
         name: 'flow-config',
         component: () => import('@/views/SystemLeaveFlowView.vue'),

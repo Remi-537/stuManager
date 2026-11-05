@@ -18,12 +18,12 @@ import com.kk.stumanager.common.result.PageResult;
 /**
  * 角色业务实现。
  *
- * 第 5 课知识点（事务 @Transactional）：
+ * 设计约束（事务 @Transactional）：
  * 彻底删除角色需要两步——清理关联表 + 物理删角色本身。
  * 两步都是数据库写操作，要么都成功、要么都失败（否则会出现"角色没了但关联还在"的脏数据），
  * 所以用 @Transactional 包住：方法内任何一步抛异常，两步一起回滚。
  *
- * 第 44 课补充（新增角色直接配权限）：
+ * 补充（新增角色直接配权限）：
  * create/update 也变成"多步写"（角色行 + sys_role_menu 关联行），所以同样要 @Transactional。
  * 菜单授权不另写一套 SQL——直接复用 SysMenuService.assignMenus（覆盖式：先清空再插），
  * 一个业务动作只留一个实现出口，避免两处逻辑各自演化后对不上。
@@ -59,7 +59,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
-    @Transactional    // 第 44 课：角色行 + sys_role_menu 关联行，两步写操作必须同生共死
+    @Transactional    // 角色行 + sys_role_menu 关联行，两步写操作必须同生共死
     public Long create(SysRoleCreate dto) {
         SysRole conflict = sysRoleMapper.findActiveByCode(dto.getRoleCode());
         if (conflict != null) {
@@ -82,7 +82,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
-    @Transactional    // 第 44 课：改角色基础信息 + 覆盖式改菜单关联，同样要事务
+    @Transactional    // 改角色基础信息 + 覆盖式改菜单关联，同样要事务
     public void update(Long id, SysRoleCreate dto) {
         findById(id); // 不存在直接抛 404
         SysRole role = new SysRole();

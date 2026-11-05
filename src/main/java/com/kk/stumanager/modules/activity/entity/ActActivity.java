@@ -45,7 +45,7 @@ public class ActActivity {
     /** 状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消 */
     private Integer status;
 
-    /** 主办学院（第43课院级收口）：取发布者学院，非 admin 只能维护/参与本院活动 */
+    /** 主办学院（院级收口）：取发布者学院，非 admin 只能维护/参与本院活动 */
     private Long collegeId;
 
     /** 发布人（sys_user.id） */
@@ -63,7 +63,7 @@ public class ActActivity {
     /** 更新时间（每次修改自动刷新） */
     private LocalDateTime updateTime;
 
-    // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
+    // ===== 主办组织 + PU + 签到/签退窗口 =====
 
     /** 主办组织（→org_unit.id；NULL=学院/校级活动） */
     private Long orgUnitId;

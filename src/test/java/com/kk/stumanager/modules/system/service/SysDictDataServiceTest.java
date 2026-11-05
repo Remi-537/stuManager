@@ -33,7 +33,7 @@ class SysDictDataServiceTest {
         SysDictDataQuery query = new SysDictDataQuery();
         query.setDictCode("gender");
         PageResult<SysDictData> page = sysDictDataService.page(query);
-        // 第 31 课修正后与 stu_student.gender 口径一致：未知 / 男 / 女
+        // 修正后与 stu_student.gender 口径一致：未知 / 男 / 女
         assertThat(page.getTotal()).isEqualTo(3);
         assertThat(page.getRecords()).extracting(SysDictData::getDictLabel)
                 .contains("未知", "男", "女");

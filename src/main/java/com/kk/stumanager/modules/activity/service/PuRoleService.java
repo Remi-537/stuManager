@@ -8,7 +8,7 @@ import com.kk.stumanager.modules.activity.vo.PuRoleVO;
 import java.util.List;
 
 /**
- * PU 角色档位服务（第 60 课）。
+ * PU 角色档位服务。
  *
  * 两个层次别混：
  *   ① **全局档位**（act_pu_role）：管理员统一配置"观众 0.5 / 参赛者 1.0 / 组织者 2.0"，

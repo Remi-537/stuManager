@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 活动服务测试（第 32 课）。
+ * 活动服务测试。
  *
  * 【本文件的分工】
  *   · 第一个用例（创建即草稿 + 学生看不见）我已经写好，直接可跑；
@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 【为什么要用 Admin 身份建档】学生档案要跨模块建（StuStudentService.create 会同时建登录账号），
  * 这条链路只有 admin / 学生管理岗能走；建完之后再切换登录态到学生本人，模拟真实报名场景。
  *
- * 【第 43 课院级收口后】建活动的身份要"推得出学院"：默认用 stuadmin（sys_user.college_id=1，
+ * 【院级收口后】建活动的身份要"推得出学院"：默认用 stuadmin（sys_user.college_id=1，
  * 建的活动自动落计算机学院）；admin 建则必须显式传 collegeId。学生账号挂班级 1（本院）报名可过，
  * 挂班级 4（外国语学院）即跨院——两个新用例分别守住"归属规则"和"跨院 404 防探测"。
  */
@@ -95,7 +95,7 @@ class ActivityServiceTest {
     @Test
     @DisplayName("创建活动-落库即草稿，且学生视角看不见")
     void create_shouldBeDraftAndInvisibleToStudent() {
-        // 学生管理员建活动（stuadmin 归属学院 1 → 第43课院级收口后 college_id 由服务端自动落本院）
+        // 学生管理员建活动（stuadmin 归属学院 1 → 院级收口后 college_id 由服务端自动落本院）
         Long id = activityService.create(newActivity(10));
 
         // 断言：状态是草稿、报名计数为 0、发布人是当前登录账号
@@ -168,7 +168,7 @@ class ActivityServiceTest {
         assertThat(sg.getCancelTime()).isNotNull();
 
         assertThrows(BusinessException.class, () -> activityService.cancelSignup(id));
-        // 第 36 课：重复取消必须被 CAS 拦下，且**不能**再释放一次名额
+        // 重复取消必须被 CAS 拦下，且**不能**再释放一次名额
         // （否则计数会变负，后续 increaseSignupCountIfAvailable 会多放人进来 —— 护栏只防负数不防重复递减）
         assertThat(actActivityMapper.findByIdAny(id).getSignupCount()).isZero();
 
@@ -200,7 +200,7 @@ class ActivityServiceTest {
         assertThat(actActivityMapper.findByIdAny(activityId).getSignupCount()).isEqualTo(1);
     }
 
-    // ===== 第 43 课：院级收口（全校活动池 → 本院活动池） =====
+    // ===== 院级收口（全校活动池 → 本院活动池） =====
 
     @Test
     @DisplayName("创建活动-主办学院归属规则")
@@ -232,7 +232,7 @@ class ActivityServiceTest {
         Long id = createAndPublishActivity(10);
 
         // 外国语学院的来报名：他不在本院活动池里看到它，直接调接口也按"活动不存在"拒绝——
-        // 用 404 而不是 403，连"这场活动存在但你不许报"都不透露（防探测，第 32 课详情接口的老口径）
+        // 用 404 而不是 403，连"这场活动存在但你不许报"都不透露（防探测，详情接口的老口径）
         String foreignNo = createStudentAccount(4L);   // 种子班级 4 = EN2401（外国语学院）
         loginByUsername(foreignNo);
 
@@ -274,7 +274,7 @@ class ActivityServiceTest {
         return createStudentAccount(1L);
     }
 
-    /** 指定班级建档（第 43 课跨院反例用）：班级 1 = SE2401 计算机学院，班级 4 = EN2401 外国语学院 */
+    /** 指定班级建档（跨院反例用）：班级 1 = SE2401 计算机学院，班级 4 = EN2401 外国语学院 */
     private String createStudentAccount(Long classId) {
         String studentNo = uniqueNo();
         loginByUsername("admin");

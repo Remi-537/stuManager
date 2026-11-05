@@ -37,7 +37,7 @@ const unread = useUnread()
 const todo = useTodoCount()
 const userStore = useUserStore()
 
-// 第 57 课：审批层级可配 ⇒ "待办"不再等于某个固定级别，统一进审批页的「待办」页签
+// 审批层级可配 ⇒ "待办"不再等于某个固定级别，统一进审批页的「待办」页签
 // （该页签 = 当前级别配置了我的角色的申请；后端按角色算，前端不猜级别）
 const leaveTodoRoute = computed(() =>
   userStore.hasPerm('leave:approve') ? '/approve?todo=pending' : '/leave',

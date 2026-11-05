@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
- * 平台字典编辑入参（第 48 课）。
+ * 平台字典编辑入参。
  */
 @Data
 public class MediaPlatformUpdate {

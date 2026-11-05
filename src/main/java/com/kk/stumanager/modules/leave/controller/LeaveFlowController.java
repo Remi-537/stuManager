@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** 请假审批流程配置（第 57 课：多层级可配置） */
+/** 请假审批流程配置（多层级可配置） */
 @Slf4j
 @RestController
 @RequestMapping("/leave/flow")

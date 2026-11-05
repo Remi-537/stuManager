@@ -2,7 +2,7 @@ package com.kk.stumanager.modules.activity.vo;
 
 import lombok.Data;
 
-/** 签到/签退二维码响应（第 60 课）：token 10 秒有效，生成即作废旧码。 */
+/** 签到/签退二维码响应：token 10 秒有效，生成即作废旧码。 */
 @Data
 public class CheckinCodeVO {
 

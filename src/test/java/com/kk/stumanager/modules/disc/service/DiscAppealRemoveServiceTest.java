@@ -47,9 +47,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 申诉与解除申请服务测试（第 14 课）。
+ * 申诉与解除申请服务测试。
  *
- * 覆盖本课四大知识点：
+ * 覆盖当前模块四大设计约束：
  * ① 状态是业务前置条件：只有"已生效"的处分才能申诉/申请解除；
  * ② 身份与归属：只能申诉/解除本人处分（403）；
  * ③ 重复提交拦截与"驳回后重提=插新行"；
@@ -339,7 +339,7 @@ class DiscAppealRemoveServiceTest {
         assertThat(row.getStatus()).isEqualTo(DiscRemoveStatus.APPROVED.getCode());
         assertThat(row.getApproveBy()).isEqualTo(secretaryId);
         assertThat(discDecisionMapper.findById(p.decisionId()).getStatus())
-                .isEqualTo(DiscStatus.REMOVED.getCode());   // ★ 决定状态机被联动
+                .isEqualTo(DiscStatus.REMOVED.getCode());   //  决定状态机被联动
         StpUtil.login(p.student().userId());
         PageResult<?> msgs = sysMessageService.myPage(1, 10, null);
         assertThat(msgs.getRecords().toString()).contains("处分已解除");

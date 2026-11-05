@@ -116,7 +116,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
         if (dto.getCollegeId() != null) user.setCollegeId(dto.getCollegeId());
         // 手机号：前端编辑表单回显的是脱敏值（138****0001），原样提交回来时必须保持原值，
-        // 否则会把脱敏串当真实手机号写库（第 31 课整改 3 的配套防护）
+        // 否则会把脱敏串当真实手机号写库（整改 3 的配套防护）
         if (dto.getPhone() != null && !MaskUtils.isMasked(dto.getPhone())) user.setPhone(dto.getPhone());
         if (dto.getEmail() != null) user.setEmail(dto.getEmail());
         if (dto.getAvatarUrl() != null && !dto.getAvatarUrl().isBlank()) user.setAvatarUrl(dto.getAvatarUrl());

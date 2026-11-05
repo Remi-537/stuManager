@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 就业升学研究数据访问层（手写 SQL，第 83 课协议台账口径）。
+ * 就业升学研究数据访问层（手写 SQL，协议台账口径）。
  */
 @Mapper
 public interface EmploymentInfoMapper {

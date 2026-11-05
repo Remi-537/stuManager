@@ -46,18 +46,18 @@ class SysMenuServiceTest {
     }
 
     @Test
-    @DisplayName("权限标识-管理员是系统最高权限：系统+业务权限都有（第 24 课定稿）")
+    @DisplayName("权限标识-管理员是系统最高权限：系统+业务权限都有（定稿）")
     void findPermsByUserId_shouldReturnSuperSetForAdmin() {
         List<String> perms = sysMenuService.findPermsByUserId(1L);
         // 系统管理权限
         assertThat(perms).contains("system:user:list", "system:operlog:list", "system:role:list");
-        // 业务权限同样具备（admin = 系统最高权限，高于 dean——第 24 课回调）
+        // 业务权限同样具备（admin = 系统最高权限，高于 dean——回调）
         assertThat(perms).contains("system:student:list", "leave:approve", "disc:case:list",
                 "aid:fund:list", "party:profile:list", "assess:scheme:list");
     }
 
     @Test
-    @DisplayName("角色菜单-管理员绑定系统+业务全部菜单（第 24 课定稿）")
+    @DisplayName("角色菜单-管理员绑定系统+业务全部菜单（定稿）")
     void findMenuIdsByRoleId_shouldReturnAllMenusForAdmin() {
         List<Long> ids = sysMenuService.findMenuIdsByRoleId(1L);
         // 系统菜单（1~32 抽样）与业务菜单（≥33 抽样）都在列

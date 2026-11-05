@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDate;
 
 /**
- * 宣传作品分页查询（第 48 课）。
+ * 宣传作品分页查询。
  */
 @Data
 public class MediaArticleQuery {

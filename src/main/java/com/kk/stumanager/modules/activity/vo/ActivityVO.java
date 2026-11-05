@@ -76,7 +76,7 @@ public class ActivityVO {
     /** 业务字段：publisherName */
     private String publisherName;
 
-    /** 主办学院 ID（第43课院级收口：非 admin 列表/详情恒为本学院） */
+    /** 主办学院 ID（院级收口：非 admin 列表/详情恒为本学院） */
     /** 业务字段：collegeId */
     private Long collegeId;
 
@@ -100,7 +100,7 @@ public class ActivityVO {
     /** 业务字段：mySignupStatus */
     private Integer mySignupStatus;
 
-    // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
+    // ===== 主办组织 + PU + 签到/签退窗口 =====
 
     /** 主办组织 ID（NULL=学院/校级活动）；与评奖的"组织经历"口径打通 */
     /** 业务字段：orgUnitId */

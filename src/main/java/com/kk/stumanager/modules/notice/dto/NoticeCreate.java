@@ -8,7 +8,7 @@ import lombok.Data;
 import java.util.List;
 
 /**
- * 公告新建/编辑入参（第 44 课⑥）。
+ * 公告新建/编辑入参（⑥）。
  */
 @Data
 public class NoticeCreate {

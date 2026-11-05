@@ -251,7 +251,7 @@ class SysUserServiceTest {
     @Test
     @DisplayName("新增-可选字段传空串不会撞唯一键（空串归一为 null）")
     void create_shouldTreatBlankOptionalFieldsAsNull() {
-        // 背景（第 34 课 E2E 挖出的真 bug）：前端"不填工号"传的是空串而不是 null，
+        // 背景（ E2E 挖出的真 bug）：前端"不填工号"传的是空串而不是 null，
         // 而 user_no 上有唯一键 uk_user_no —— 第一条空串能插进去，第二条就撞唯一键，
         // 表现为「新增用户」点一下弹 500 系统异常。
         SysUserCreate a = new SysUserCreate();

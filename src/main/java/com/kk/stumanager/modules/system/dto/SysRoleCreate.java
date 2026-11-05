@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 角色新增/修改入参。
  * 注意：修改时 role_code 不允许变更（角色编码是身份标识，只增不改）；
- * menuIds 可空——传了就顺带把菜单权限一次配好（第 44 课：新增角色直接授权），不传则不动原有关联。
+ * menuIds 可空——传了就顺带把菜单权限一次配好（新增角色直接授权），不传则不动原有关联。
  */
 @Data
 public class SysRoleCreate {

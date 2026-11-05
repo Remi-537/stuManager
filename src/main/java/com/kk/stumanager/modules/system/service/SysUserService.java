@@ -55,7 +55,7 @@ public interface SysUserService {
     /**
      * 按主键查询（不过滤软删；查不到返回 null，**不抛异常**）。
      *
-     * 第 36 课新增：给"先判存在性、再决定要不要删"的调用方用。
+     * 新增：给"先判存在性、再决定要不要删"的调用方用。
      * 靠 try-catch 吞 {@link #findById} 的异常来判断存在性是错的——被调方法带 @Transactional 时，
      * 异常穿出内层代理会把当前物理事务标记为 rollback-only，外层提交时抛 UnexpectedRollbackException。
      */
@@ -64,7 +64,7 @@ public interface SysUserService {
     Long register(SysUserRegister dto);
 
     /**
-     * 管理员新增用户（第 27 课补齐）：账号查重 + BCrypt 加密 + 可选初始角色。
+     * 管理员新增用户（补齐）：账号查重 + BCrypt 加密 + 可选初始角色。
      * 与 register 的区别：可指定身份/学院/角色，且需 system:user:add 权限（Controller 注解）。
      *
      * @return 新用户 id；账号已存在抛 400

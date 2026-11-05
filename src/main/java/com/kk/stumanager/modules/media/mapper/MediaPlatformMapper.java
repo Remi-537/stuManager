@@ -8,7 +8,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Param;
 
 /**
- * 媒体平台字典数据访问层（第 48 课）。手写 SQL，XML 在 resources/mapper/media/MediaPlatformMapper.xml。
+ * 媒体平台字典数据访问层。手写 SQL，XML 在 resources/mapper/media/MediaPlatformMapper.xml。
  */
 @Mapper
 public interface MediaPlatformMapper {

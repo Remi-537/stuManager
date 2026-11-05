@@ -14,7 +14,7 @@ import com.kk.stumanager.modules.student.entity.EduClass;
 /**
  * 班级业务接口（手写 SQL 风格）。
  *
- * 本课新知识点（与专业模块的两处差异）：
+ * 设计要点（与专业模块的两处差异）：
  * ① 分页条件多 majorId / grade 两个过滤；
  * ② create/update 做三级一致性校验：专业必须属于所选学院。
  */
@@ -55,7 +55,7 @@ public interface EduClassService {
     /** 彻底删除（三模块口径统一：直接物理删除，前端弹窗二次确认兜底） */
     void deleteHard(Long id);
 
-    // ===== 第 10 课作业 4：Excel 导入导出 =====
+    // ===== 作业 4：Excel 导入导出 =====
 
     /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
     EduClassImportResult importExcel(InputStream inputStream);
@@ -66,14 +66,14 @@ public interface EduClassService {
     /** 导出数据准备：按查询条件转换成导出行模型（班级无数据权限，不需要 applyScope） */
     List<EduClassExport> buildExportRows(EduClassQuery query);
 
-    /** 某辅导员所带班级的 ID 列表（第 12 课加：请假审批"本班"数据权限用） */
+    /** 某辅导员所带班级的 ID 列表（加：请假审批"本班"数据权限用） */
     List<Long> findClassIdsByCounselorId(Long counselorId);
 
     /**
-     * 辅导员的班级数据范围（第 36 课：7 个模块曾各抄一份 classScopeOrNone 并已出现漂移，统一收敛到这里）。
+     * 辅导员的班级数据范围（7 个模块曾各抄一份 classScopeOrNone 并已出现漂移，统一收敛到这里）。
      *
      * 没带班时返回 {@code [-1]} 而**不是空列表**——XML 里 {@code <if test="classIds.size() > 0">}
-     * 遇空列表会跳过整段过滤，"空范围"就变成了"全范围"（docs/04 踩坑 #22/#28）。
+     * 遇空列表会跳过整段过滤，"空范围"就变成了"全范围"（docs/04 边界场景 #22/#28）。
      *
      * @param counselorId 辅导员的 sys_user.id
      * @return 所带班级 ID 列表；没带班返回 [-1]（恒不匹配）

@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 资助项目状态机枚举（第 16 课：资助工作模块的第一个工程文件）。
+ * 资助项目状态机枚举（资助工作模块的第一个工程文件）。
  *
  * 【总纲 · 先建立全局认知】
  *   资助项目的一生只有四个状态，且严格单向流转：
@@ -89,7 +89,7 @@ public enum AidFundStatus {
 
     // ── 转移表 ALLOWED：状态机的"宪法"，声明谁可以走到谁 ─────────────
     // Map.of：创建【不可变】Map——规则定义后任何代码都改不了（并发安全、防手滑）；
-    // 注意 Map.of 最多 10 个键值对，本类 4 个键，够用（第 11 课讲过这个限制）。
+    // 注意 Map.of 最多 10 个键值对，本类 4 个键，够用（讲过这个限制）。
     private static final Map<AidFundStatus, Set<AidFundStatus>> ALLOWED = Map.of(
             // 草稿 → 报名中：发布项目（Service 校验申请窗口日期合法后才允许走这一步）
             DRAFT, Set.of(OPEN),

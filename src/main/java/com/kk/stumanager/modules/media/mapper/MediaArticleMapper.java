@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 宣传作品数据访问层（第 48 课）。手写 SQL，XML 在 resources/mapper/media/MediaArticleMapper.xml。
+ * 宣传作品数据访问层。手写 SQL，XML 在 resources/mapper/media/MediaArticleMapper.xml。
  */
 @Mapper
 public interface MediaArticleMapper {

@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 申诉处理与期满提醒测试（第 15 课）。
+ * 申诉处理与期满提醒测试。
  *
  * 覆盖：
  * ① 处理申诉：维持原决定 / 撤销处分（撤销联动决定状态机 已生效→已解除）；

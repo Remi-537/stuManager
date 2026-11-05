@@ -47,7 +47,7 @@ public interface ApartmentService {
      */
     void autoBindDorm(Long studentId, String dormBuilding, String dormRoom);
     /**
-     * 学生编辑档案时的宿舍同步（第 80 课，单一写入口）。
+     * 学生编辑档案时的宿舍同步（，单一写入口）。
      * 编辑口径与导入相反：**文本优先**——按文本绑床/换床/退床，再由床位回写档案冗余文本。
      * 两个入参都为 null 表示本次未改宿舍（不动床位）；都为空串表示清空（退床并清文本）。
      */

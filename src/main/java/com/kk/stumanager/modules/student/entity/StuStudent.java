@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 学生档案实体：与 stu_student 表一一对应（手写 SQL 风格）。
  *
- * 第 9 课新知识点：
+ * 设计要点：
  * ① user_id 挂登录账号（一学生一账号），学号不重复存储——唯一主权在 sys_user.user_no（素材 3.3）；
  * ② class_id 挂班级（可空=未分班），班级/学院/专业名称靠 JOIN 带出（见 StuStudentVO）。
  */

@@ -7,17 +7,17 @@ import java.time.LocalDateTime;
 /**
  * 违纪事件实体：与 disc_case 表一一对应。
  *
- * 【知识点①】实体字段类型与数据库列的对应关系（第 2 课讲过，这里复习）：
+ * 【设计说明①】实体字段类型与数据库列的对应关系（讲过，这里复习）：
  *   BIGINT → Long、VARCHAR → String、TINYINT → Integer、DATETIME → LocalDateTime。
  *
- * 【知识点②】Lombok @Data 的边界：
+ * 【设计说明②】Lombok @Data 的边界：
  *   @Data 生成 getter/setter/toString/equals/hashCode；Jackson 把对象转 JSON 靠 getter。
  *   注意：@Data 生成的 equals 是"所有字段相等"——实体一般只用它的 getter/setter，
  *   真正需要业务比较（如"按 id 判等"）时再手动重写，别迷信工具生成的方法。
  *
- * 【知识点③】审计字段的语义（审计类模块的标配）：
+ * 【设计说明③】审计字段的语义（审计类模块的标配）：
  *   reporter_id（谁登记的）、create_time（什么时候）——出事之后"谁在什么时候做了什么"全靠它们。
- *   与第 12 课 sys_message"事实不可篡改"是同一套思想。
+ *   与 sys_message"事实不可篡改"是同一套思想。
  */
 @Data
 public class DiscCase {

@@ -5,8 +5,8 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 入党发展材料实体：与 party_dev_material 表一一对应（第 49 课）。
- * 一步多图（≤9 张）；图片文件本体走第 44 课 /file/upload，这里只登记返回的 url。
+ * 入党发展材料实体：与 party_dev_material 表一一对应。
+ * 一步多图（≤9 张）；图片文件本体走 /file/upload，这里只登记返回的 url。
  * step_name 是快照列：字典改名不篡改历史材料。
  */
 @Data

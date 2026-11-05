@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 活动域的数据范围闸（第 60 课）。
+ * 活动域的数据范围闸。
  *
  * 【为什么要单独抽一个类】签到码、补签、PU 发放、学生 PU 明细四处都要做同一套判定，
  * 复制四份的后果是"改了一处忘了另一处"——权限漏洞往往就是这么来的。
@@ -38,7 +38,7 @@ public class ActivityAccessGuard {
     /** 院级教师角色（按 sys_user.college_id 收口） */
     private static final List<String> COLLEGE_ROLES = List.of("dean", "secretary");
 
-    /** 空数据范围哨兵值：拿不到学院时落这里，任何真实 college_id 都不等于它（空 ≠ 全量，踩坑 #22） */
+    /** 空数据范围哨兵值：拿不到学院时落这里，任何真实 college_id 都不等于它（空 ≠ 全量，边界场景 #22） */
     private static final long EMPTY_SCOPE = -1L;
 
     private final ActActivityMapper activityMapper;
@@ -63,7 +63,7 @@ public class ActivityAccessGuard {
      * 取活动实体并做"存在性 + 未取消"校验。
      *
      * @param activityId 活动 ID
-     * @return 活动实体（含 org_unit_id / pu_score / need_checkout 等第 60 课字段）
+     * @return 活动实体（含 org_unit_id / pu_score / need_checkout 等字段）
      */
     public ActActivity requireActivity(Long activityId) {
         ActActivity activity = activityId == null ? null : activityMapper.findByIdAny(activityId);
@@ -93,7 +93,7 @@ public class ActivityAccessGuard {
             return;
         }
         if (roles.stream().anyMatch(TEACHER_SIDE_ROLES::contains)) {
-            // 教师侧也要过院级闸：功能权限过了 ≠ 能动别院的数据（踩坑 #22）
+            // 教师侧也要过院级闸：功能权限过了 ≠ 能动别院的数据（边界场景 #22）
             assertCollegeScope(uid, activity.getId(), activity.getCollegeId());
             return;
         }

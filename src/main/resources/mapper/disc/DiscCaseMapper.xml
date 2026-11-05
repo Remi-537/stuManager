@@ -2,10 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.disc.mapper.DiscCaseMapper">
 
-    <!-- 第 13 课：违纪事件 Mapper XML。
-         【知识点①】resultType 用 VO 全限定名：联表字段装不进实体，返回类型放宽到 VO（架构文档 9.3）；
-         【知识点②】动态 <where>：条件为空时自动省略 WHERE 关键字，避免 "WHERE AND" 语法错误；
-         【知识点③】LIKE 用 CONCAT('%', #{kw}, '%') 预编译拼接，防注入（踩坑 #13）。 -->
+    <!-- 违纪事件 Mapper XML。
+         【设计说明①】resultType 用 VO 全限定名：联表字段装不进实体，返回类型放宽到 VO（架构文档 9.3）；
+         【设计说明②】动态 <where>：条件为空时自动省略 WHERE 关键字，避免 "WHERE AND" 语法错误；
+         【设计说明③】LIKE 用 CONCAT('%', #{kw}, '%') 预编译拼接，防注入（边界场景 #13）。 -->
 
     <!-- 新增事件 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
@@ -14,7 +14,7 @@
     </insert>
 
     <!-- 分页查询：三表 JOIN（学生/班级/登记人）+ 决定 LEFT JOIN + 数据权限范围条件。
-         第 44 课：决定侧不再直接 LEFT JOIN disc_decision——case↔decision 是一对多
+         决定侧不再直接 LEFT JOIN disc_decision——case↔decision 是一对多
          （脏数据/并发双写会留多条决定），一行事件会被放大成多行、把分页条数挤乱。
          改为「派生表取每个 case 的最新决定（MAX(id)）」：一个 case 在派生表里恒一行，
          LEFT JOIN 回 disc_decision 也只配这一行 → 列表行数恒等于事件行数；
@@ -69,7 +69,7 @@
         </where>
     </select>
 
-    <!-- 按主键查询（联表，只查未删除）。第 44 课：决定侧同款派生表取最新决定——
+    <!-- 按主键查询（联表，只查未删除）。：决定侧同款派生表取最新决定——
          一事件多条决定时单行映射会抛 TooManyResultsException（500），派生表保证恒一行。 -->
     <select id="findById" resultType="com.kk.stumanager.modules.disc.vo.DiscCaseVO">
         SELECT c.id, c.student_id, s.name AS student_name, cl.class_name,
@@ -93,7 +93,7 @@
     </select>
 
     <!-- 改事件状态：0待处理 → 1已处分 -->
-    <!-- 改事件状态 CAS（第 36 课）：AND status = 期望的当前状态。
+    <!-- 改事件状态 CAS：AND status = 期望的当前状态。
          处分决定是"插决定 + 事件置已处分"双写，原来事件侧无条件 UPDATE：
          两个书记并发点"作出处分决定"会各插一条决定、各发一条通知（disc_decision.case_id 没有唯一键兜底）。
          加 CAS 后只有一方影响行数=1，另一方 0 行 → Service 报错并整体回滚（决定行也不留）。 -->

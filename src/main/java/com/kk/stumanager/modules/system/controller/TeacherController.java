@@ -41,7 +41,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** 教师管理 */
-// 第 51 课：教师人事资料窗口。学生看不到本模块；教师本人只能看到并维护自己那一条。
+// 教师人事资料窗口。学生看不到本模块；教师本人只能看到并维护自己那一条。
 @Slf4j
 @Validated
 @RestController

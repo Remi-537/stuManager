@@ -14,9 +14,9 @@ import com.kk.stumanager.modules.crisis.vo.CrisisStatsVO;
 import java.util.List;
 
 /**
- * 危机处理业务接口（第 26 课 · 事件类模块）。
+ * 危机处理业务接口（ · 事件类模块）。
  *
- * 【本课两大亮点】
+ * 【当前模块两大亮点】
  *   ① 上报即存 + 分级即时通知：危机事件没有"草稿"，上报即落库并生成业务编号；
  *      等级 ≥ 重大时自动站内通知书记/管理员（跨模块调 SysMessageService）；
  *   ② 处置时间线：crisis_action 只增不改，按时间正序构成可追溯的处置过程。
@@ -32,7 +32,7 @@ public interface CrisisService {
     /** 事件详情（含处置时间线 + 总结复盘） */
     CrisisIncidentDetailVO incidentDetail(Long id);
 
-    /** 上报事件（★上报即存：自动编号 + 重大事件即时通知），返回事件 ID */
+    /** 上报事件（上报即存：自动编号 + 重大事件即时通知），返回事件 ID */
     Long incidentReport(CrisisIncidentCreate dto);
 
     /** 添加处置记录（待处置 → 处置中 自动流转），返回记录 ID */

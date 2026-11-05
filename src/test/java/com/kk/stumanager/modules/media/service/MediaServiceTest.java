@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 学院宣传统计服务测试（第 48 课重构版）。
+ * 学院宣传统计服务测试（重构版）。
  *
  * 覆盖：平台字典（唯一名/启停/引用保护删除）、作品（平台名快照/学院归属/跨院 404/
  * null 不修改与显式 0 清零）、统计（按平台与级别的院级范围口径）。

@@ -7,7 +7,7 @@ import com.kk.stumanager.modules.activity.vo.PuPendingVO;
 import java.util.List;
 
 /**
- * 活动 PU 发放服务（第 60 课）。
+ * 活动 PU 发放服务。
  *
  * 【本模块最重要的口径】签到/签退**不等于**到账。P0 阶段的默认设计是"签到即到账"，
  * 后来按用户要求改成"**主办组织管理员确认发放后才到账**"，理由是：

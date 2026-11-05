@@ -8,7 +8,7 @@ import com.kk.stumanager.modules.system.entity.SysDictType;
 /**
  * 字典类型业务接口。
  *
- * 第 7 课业务规则：
+ * 业务规则：
  * - 新增：dictCode 重复 → BusinessException("类型编码已存在: xxx")；
  * - 删除：该类型下存在数据（countByCode &gt; 0）→ BusinessException("该类型下存在字典数据，禁止删除")；
  * - 分页：默认 pageNum=1/pageSize=10 + offset 计算（照 SysUserService.page）。

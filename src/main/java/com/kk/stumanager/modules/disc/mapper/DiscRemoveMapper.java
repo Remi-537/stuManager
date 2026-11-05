@@ -29,6 +29,6 @@ public interface DiscRemoveMapper {
 
     long findCountByQuery(DiscRemoveQuery query);
 
-    /** 第 44 课：某违纪事件（经决定表中转）的全部解除申请记录，最新在前——详情弹窗用 */
+    /** 某违纪事件（经决定表中转）的全部解除申请记录，最新在前——详情弹窗用 */
     List<DiscRemoveVO> findVoListByCaseId(@Param("caseId") Long caseId);
 }

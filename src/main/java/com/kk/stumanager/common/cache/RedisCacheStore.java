@@ -15,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 通用 Redis 读缓存（P1-2 性能整改，第 79 课）。
+ * 通用 Redis 读缓存（P1-2 性能整改，）。
  *
  * 【定位】只服务「读多写少、允许短暂陈旧」的数据：角色/权限聚合、仪表盘汇总。
  * 写路径与鉴权放行判断（登录 nonce、失败计数、Sa-Token 会话）不经过这里。

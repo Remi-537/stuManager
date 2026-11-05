@@ -14,7 +14,7 @@ public class AidFundItemQuery {
     /** 业务字段：keyword */
     private String keyword;
 
-    /** @ignore 内部字段：Service 按登录人写入的学院范围（第 43 课项目院级化），null=不过滤(admin) */
+    /** @ignore 内部字段：Service 按登录人写入的学院范围（项目院级化），null=不过滤(admin) */
     /** 业务字段：filterCollegeId */
     private Long filterCollegeId;
 

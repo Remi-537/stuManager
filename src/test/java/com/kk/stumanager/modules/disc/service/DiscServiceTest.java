@@ -48,13 +48,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 违纪处分服务测试（第 13 课）。
+ * 违纪处分服务测试。
  *
- * 覆盖本课四大知识点：
- * ① 写路径数据权限：登记/决定/生效都复核范围（踩坑 #22）；
+ * 覆盖当前模块四大设计约束：
+ * ① 写路径数据权限：登记/决定/生效都复核范围（边界场景 #22）；
  * ② 子状态机：决定 决定中→已生效，非法流转 400；
  * ③ 同事务双写：决定+事件状态+消息 原子完成；
- * ④ 查询数据范围：学生只看到自己的事件（范围断言，不依赖库内无其他数据——踩坑 #24）。
+ * ④ 查询数据范围：学生只看到自己的事件（范围断言，不依赖库内无其他数据——边界场景 #24）。
  */
 @SpringBootTest
 @Transactional
@@ -307,7 +307,7 @@ class DiscServiceTest {
     }
 
     @Test
-    @DisplayName("分页-学生只看到自己的事件（范围断言，踩坑 #24）")
+    @DisplayName("分页-学生只看到自己的事件（范围断言，边界场景 #24）")
     void page_studentSeesOnlyOwn() {
         Long counselorId = createAccount("counselor", 1, null);
         setCounselorOfClass1(counselorId);

@@ -33,7 +33,7 @@ public final class NameNormalizer {
                 continue;
             }
             if (c >= '\uFF01' && c <= '\uFF5E') {
-                // 全角 ASCII → 半角：（ ）→ ( )、， → ,、／ → / 等
+                // 全角 ASCII → 半角：→ ( )、， → ,、／ → / 等
                 c = (char) (c - 0xFEE0);
             }
             if (!Character.isWhitespace(c)) {

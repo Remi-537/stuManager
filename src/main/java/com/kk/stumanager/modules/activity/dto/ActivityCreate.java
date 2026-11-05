@@ -76,7 +76,7 @@ public class ActivityCreate {
     @Pattern(regexp = "^\\d{4}-\\d{4}$", message = "学年格式应为 2026-2027")
     private String academicYear;
 
-    // ===== 第 60 课：主办组织 + PU + 签到/签退窗口 =====
+    // ===== 主办组织 + PU + 签到/签退窗口 =====
 
     /** 主办组织（→org_unit.id；可空 = 学院/校级活动；club_leader 必填，且必须是本人负责的组织） */
     /** 业务字段：orgUnitId */

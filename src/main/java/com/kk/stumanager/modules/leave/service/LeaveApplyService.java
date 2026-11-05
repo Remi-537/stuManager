@@ -11,7 +11,7 @@ import com.kk.stumanager.modules.leave.vo.LeaveApproveVO;
 import java.util.List;
 
 /**
- * 请假申请业务接口（第 11 课：状态机第一步——提交申请 + 我的申请）。
+ * 请假申请业务接口（状态机第一步——提交申请 + 我的申请）。
  *
  * 数据权限铁律：学生只能操作/查看【自己】的申请——
  * 申请人身份从登录态（StpUtil）推导，绝不信任前端传来的任何 id。
@@ -35,7 +35,7 @@ public interface LeaveApplyService {
      */
     void withdraw(Long applyId);
 
-    // ===== 第 12 课：多级审批 =====
+    // ===== 多级审批 =====
 
     /**
      * 审批（辅导员一级 / 书记二级）：
@@ -47,7 +47,7 @@ public interface LeaveApplyService {
     PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query);
 
     /**
-     * 某请假单的审批记录时间线（第 44 课，详情弹窗用）。
+     * 某请假单的审批记录时间线（，详情弹窗用）。
      *
      * 数据范围同审批列表（dean/书记本院 / 辅导员本班）；越权与不存在同口径返回 404（防探测）。
      */

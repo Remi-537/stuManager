@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 资助申请实体：与 aid_application 表一一对应。
  *
- * 【快照设计（本课核心）】difficultyLevel 与 amount 是提交那一刻的复制值：
+ * 【快照设计（当前模块核心）】difficultyLevel 与 amount 是提交那一刻的复制值：
  * 之后项目金额改了、认定被撤销，历史申请依然自洽；评审只依据快照，不回头看源头当前值。
  */
 @Data

@@ -5,7 +5,7 @@ import com.kk.stumanager.modules.file.vo.FileUploadVO;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 文件业务接口（第 44 课：本地磁盘 / 阿里云 OSS 双模式上传）。
+ * 文件业务接口（本地磁盘 / 阿里云 OSS 双模式上传）。
  *
  * 与项目其他模块一样「接口 + impl」：Controller 只依赖接口，
  * 换存储（local ↔ oss）改配置不改调用方代码。
@@ -19,7 +19,7 @@ public interface FileService {
     StoredFile load(String stored);
 
     /**
-     * 保存**服务端生成**的字节内容（第 60 课：活动签到二维码 PNG），返回可访问地址。
+     * 保存**服务端生成**的字节内容（活动签到二维码 PNG），返回可访问地址。
      *
      * <p>为什么要走 FileService 而不是在业务模块自己写文件？落盘路径规则（日期目录 + UUID + 扩展名）、
      * local/OSS 双模式、回显地址拼接这三件事只应该有一份实现——

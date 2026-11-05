@@ -34,8 +34,8 @@ import java.util.stream.Collectors;
 /**
  * 班级业务实现（手写 SQL 风格）。
  *
- * 第 8 课知识点：① 一致性校验（专业必须属于学院）；② 三表 JOIN。
- * 第 9 课增补：① 辅导员字段（counselor_id，数据权限「本班」的来源）；② 删除前检查学生引用（第三环闸门）。
+ * 设计约束：① 一致性校验（专业必须属于学院）；② 三表 JOIN。
+ * 增补：① 辅导员字段（counselor_id，数据权限「本班」的来源）；② 删除前检查学生引用（第三环闸门）。
  */
 @Slf4j
 @Service
@@ -44,11 +44,11 @@ public class EduClassServiceImpl implements EduClassService {
     private final EduClassMapper eduClassMapper;
     private final EduCollegeMapper eduCollegeMapper;   // 学院存在性校验
     private final EduMajorMapper eduMajorMapper;       // 专业存在性 + 一致性校验
-    private final StuStudentMapper stuStudentMapper;   // 删除班级前检查学生引用（第 9 课）
+    private final StuStudentMapper stuStudentMapper;   // 删除班级前检查学生引用
     private final SysUserService sysUserService;       // 辅导员存在性校验（跨模块只走 Service 接口）
 
     /**
-     * 自注入的【代理对象】（第 10 课作业 4 骨架已代建）：导入监听器要跨对象调用 create() 才能让
+     * 自注入的【代理对象】（作业 4 骨架已代建）：导入监听器要跨对象调用 create() 才能让
      * @Transactional 生效，而 this 是原始对象、会绕过代理。@Lazy 打破构造阶段的自引用循环。
      */
     @Lazy
@@ -121,7 +121,7 @@ public class EduClassServiceImpl implements EduClassService {
 
     @Override
     public List<Long> findClassIdsByCounselorId(Long counselorId) {
-        // 跨模块面门（第 12 课加）：leave 审批模块按"辅导员 → 所带班级"拼数据范围。只做转发。
+        // 跨模块面门（加）：leave 审批模块按"辅导员 → 所带班级"拼数据范围。只做转发。
         return eduClassMapper.findIdsByCounselorId(counselorId);
     }
 
@@ -135,7 +135,7 @@ public class EduClassServiceImpl implements EduClassService {
     @Override
     @Transactional
     public Long create(EduClassCreate dto) {
-        // ④.5 编码解析（第 10 课作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。
+        // ④.5 编码解析（作业 4 骨架已代建）：Excel 导入按「学院编码+专业编码」找 id，前端按 id 找，两种入参都支持。
         //      只解析未删除记录，避免同码历史记录干扰父级定位。
         if (dto.getCollegeId() == null && dto.getCollegeCode() != null) {
             EduCollege byCode = eduCollegeMapper.findActiveByCode(dto.getCollegeCode().trim());
@@ -166,8 +166,8 @@ public class EduClassServiceImpl implements EduClassService {
         if (major == null || major.getDeleted() == 1) {
             throw new BusinessException("所属专业不存在: majorId=" + dto.getMajorId());
         }
-        // ④ ★一致性校验：专业必须属于所选学院。
-        //    Long 是对象，比较值必须用 equals（== 比的是对象地址，大数值时必踩坑）
+        // ④ 一致性校验：专业必须属于所选学院。
+        //    Long 是对象，比较值必须用 equals（== 比的是对象地址，大数值时必边界场景）
         if (!major.getCollegeId().equals(dto.getCollegeId())) {
             throw new BusinessException("所选专业不属于该学院");
         }
@@ -198,7 +198,7 @@ public class EduClassServiceImpl implements EduClassService {
     @Override
     public void update(Long id, EduClassCreate dto) {
         // ① 用 findByIdAny（不过滤 deleted）拿到实体——「基于查出来的实体改造」，
-        //    只覆盖要改的字段，避免把 NOT NULL 列写坏（踩坑 11）
+        //    只覆盖要改的字段，避免把 NOT NULL 列写坏（边界场景 11）
         EduClass eduClass = eduClassMapper.findByIdAny(id);
         // 不存在或已被软删 → 404
         if (eduClass == null || eduClass.getDeleted() == 1) {
@@ -248,7 +248,7 @@ public class EduClassServiceImpl implements EduClassService {
         if (eduClass == null || eduClass.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "班级不存在: id=" + id);
         }
-        // ② 第三环闸门（第 9 课）：班级下存在未删除的学生时拒绝，并把名单提示给用户。
+        // ② 第三环闸门：班级下存在未删除的学生时拒绝，并把名单提示给用户。
         //    设计决策（答「删班级学生怎么办」）：不级联删除学生档案（有审计价值）、
         //    不置空 class_id（破坏数据完整性）——只能阻止删除；学生先转班/毕业/退学，班级才允许删。
         List<String> studentNames = stuStudentMapper.findStudentNamesByClassId(id);
@@ -301,11 +301,11 @@ public class EduClassServiceImpl implements EduClassService {
         }
     }
 
-    // ===== 第 10 课作业 4：Excel 导入导出 =====
+    // ===== 作业 4：Excel 导入导出 =====
 
     @Override
     public EduClassImportResult importExcel(InputStream inputStream) {
-        // ★★ 本方法【故意不加 @Transactional】：批量导入要「逐行容错」——
+        //  本方法【故意不加 @Transactional】：批量导入要「逐行容错」——
         // 每行的建档在监听器里走 create()（自带 @Transactional），一行一个事务、一行一提交。
         EduClassImportListener listener = new EduClassImportListener(eduClassService, eduClassMapper, eduCollegeMapper, eduMajorMapper, false);
         try {

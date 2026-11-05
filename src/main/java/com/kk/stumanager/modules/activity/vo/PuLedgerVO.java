@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * PU 流水响应模型（第 60 课）——学生端"我的 PU"与教师端学生明细共用。
+ * PU 流水响应模型——学生端"我的 PU"与教师端学生明细共用。
  *
  * 字段命名与前端既有约定对齐（sourceName/puScore/statusText/occurDate），
  * 其中 `sourceName` 是**活动标题**这类人话，而不是让前端拿 sourceId 再去查一遍。

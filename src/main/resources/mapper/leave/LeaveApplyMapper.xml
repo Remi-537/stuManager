@@ -2,12 +2,12 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.leave.mapper.LeaveApplyMapper">
 
-    <!-- 第 11 课：请假申请 Mapper XML（手写 SQL，单表）。
+    <!-- 请假申请 Mapper XML（手写 SQL，单表）。
          resultType 写短名 LeaveApply：application.yml 的 type-aliases-package 已包含 leave 实体包。
-         第 29 课整改：销假功能已移除（列 return_time/return_remark 同步下线）。 -->
+         整改：销假功能已移除（列 return_time/return_remark 同步下线）。 -->
 
     <!-- 新增申请：useGeneratedKeys + keyProperty 回填自增主键
-         （对比第 3 课 JdbcTemplate 手写 KeyHolder，MyBatis 一行属性搞定） -->
+         （对比 JdbcTemplate 手写 KeyHolder，MyBatis 一行属性搞定） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO leave_apply (student_id, leave_type, start_time, end_time, days, reason, status, current_level, deleted, create_time)
         VALUES (#{studentId}, #{leaveType}, #{startTime}, #{endTime}, #{days}, #{reason}, #{status}, #{currentLevel}, 0, #{createTime})
@@ -41,7 +41,7 @@
         WHERE student_id = #{studentId} AND deleted = 0
     </select>
 
-    <!-- ===== 第 12 课：审批列表 ===== -->
+    <!-- ===== 审批列表 ===== -->
 
     <!-- 审批列表分页：JOIN 学生（姓名）、班级（名称+学院，数据权限范围条件）、字典（类型文案） -->
     <select id="findByQuery" resultType="com.kk.stumanager.modules.leave.vo.LeaveApplyVO">
@@ -100,7 +100,7 @@
     </select>
 
     <!-- 审批：只改状态（转移合法性由 Service 用 LeaveStatus 状态机校验） -->
-    <!-- 审批状态 CAS（第 36 课）：AND status = 读取时的状态。
+    <!-- 审批状态 CAS：AND status = 读取时的状态。
          没有它，两个审批人同时点"同意/驳回"会各插一条 leave_approve、各改一次状态、各发一条通知，
          最终状态由后写者决定（结论互相覆盖）。加 CAS 后只有一方影响行数=1。 -->
     <update id="updateStatusIf">

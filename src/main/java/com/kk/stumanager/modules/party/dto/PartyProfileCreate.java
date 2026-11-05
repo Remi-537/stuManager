@@ -12,7 +12,7 @@ import lombok.Data;
  * 建档对象由 personType 区分：2 学生（必填 studentId，忽略 userId）、1 教师（必填 userId，忽略 studentId）。
  *
  * profileType 可空（null 时 Service 默认 3 团员）——建档场景多为新入学的团员，默认值替用户少填一项。
- * 第 49 课：profileType 只允许 1入党流程 / 3团员；2预备党员已废弃（身份由流程阶段推导，传 2 → 400）。
+ * ：profileType 只允许 1入党流程 / 3团员；2预备党员已废弃（身份由流程阶段推导，传 2 → 400）。
  */
 @Data
 public class PartyProfileCreate {

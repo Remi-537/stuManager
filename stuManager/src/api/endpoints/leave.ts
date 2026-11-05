@@ -8,7 +8,7 @@
  *   - 审批是"状态机 + 角色闸 + 数据范围"三重校验，前端按钮显隐只是体验层；
  *   - statusText / leaveTypeText / resultText 全部由后端翻译，前端不建映射表。
  *
- * 【第 29 课整改】销假已下线：已批准即为终态（LeaveStatus.APPROVED 无后继状态）。
+ * 【整改】销假已下线：已批准即为终态（LeaveStatus.APPROVED 无后继状态）。
  */
 import { http } from '../http'
 import type { PageResult } from '../types'
@@ -21,7 +21,7 @@ import type { PageResult } from '../types'
  */
 export const LEAVE_STATUS = {
   DRAFT: 0,
-  /** 审批中（第 57 课起不再区分级别；走到第几级看 currentLevel） */
+  /** 审批中（起不再区分级别；走到第几级看 currentLevel） */
   PENDING: 1,
   APPROVED: 3,
   REJECTED: 4,
@@ -57,7 +57,7 @@ export interface LeaveApplyVO {
 }
 
 /**
- * 审批层级配置（LeaveFlowLevelVO，第 57 课：层级数不限）。
+ * 审批层级配置（LeaveFlowLevelVO，：层级数不限）。
  *
  * 语义：levelNo 越小越先审批；maxDays = 本级负责的天数上限，超过则进入下一级；
  * 最后一级 maxDays 为 null（不设上限）。roleText / levelText 由后端翻译。

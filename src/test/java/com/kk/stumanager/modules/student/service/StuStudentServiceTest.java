@@ -37,9 +37,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 学生档案服务测试（第 9 课）。
+ * 学生档案服务测试。
  *
- * 重点覆盖本课两个新知识点：
+ * 重点覆盖当前模块两个设计要点：
  * ① 建档 = 跨模块事务双写（登录账号 + 学生角色 + 档案）；
  * ② 数据权限第一版：dean/书记本院 / 辅导员本班 / 学生本人 + 越权与"不存在"同口径 404（整改 H-15）。
  */
@@ -262,7 +262,7 @@ class StuStudentServiceTest {
         stuStudentService.create(dto(no1));
         stuStudentService.create(dto(no2));
         // 外院学生：班级 4（EN2401 → 外国语学院）——由外院书记创建
-        // （院长数据范围=本院，写闸拦外院班级；这是第 22 课整改后的新语义）
+        // （院长数据范围=本院，写闸拦外院班级；这是整改后的新语义）
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.logout();
         StpUtil.login(secretary2Id);
@@ -271,7 +271,7 @@ class StuStudentServiceTest {
         out.setClassId(4L);
         stuStudentService.create(out);
 
-        // 院长（计算机学院 1）视角断言：本院全见、外院不可见（范围断言，踩坑 #24）
+        // 院长（计算机学院 1）视角断言：本院全见、外院不可见（范围断言，边界场景 #24）
         // 【pageSize 显式放大】默认 10 条分页 + ORDER BY id ASC：库里学生变多后，
         // 本用例新造的学生会掉出第一页 → 断言假失败（用户导入真实学生后果然踩到）
         loginDean();
@@ -341,7 +341,7 @@ class StuStudentServiceTest {
         StuStudentCreate e = dto(noE);
         e.setClassId(1L);            // SE2401 → 计算机学院(1)
         stuStudentService.create(e);
-        // 外院学生：由外院(2)书记创建——第 22 课起院长/书记写范围=本院，跨院建档须由该院账号执行
+        // 外院学生：由外院(2)书记创建——起院长/书记写范围=本院，跨院建档须由该院账号执行
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.logout();
         StpUtil.login(secretary2Id);

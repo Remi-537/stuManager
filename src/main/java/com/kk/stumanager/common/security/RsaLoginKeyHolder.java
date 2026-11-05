@@ -25,12 +25,12 @@ import java.util.Base64;
 /**
  * 登录用 RSA 密钥对持有者：公钥下发给前端加密，私钥只在服务端解密。
  *
- * 【知识点：为什么选 RSA-OAEP + SHA-256】
+ * 【设计说明：为什么选 RSA-OAEP + SHA-256】
  *   - 浏览器 Web Crypto API 原生支持 RSA-OAEP，前端零依赖（本项目不引第三方加密库）；
  *   - OAEP 是**随机化**填充：同一密码两次加密的密文不同，密文不能当"密码等价物"长期重放；
  *   - 旧写法 PKCS#1 v1.5 存在 Bleichenbacher 类 padding-oracle 风险，
  *     "RSA/ECB/PKCS1Padding" 一律不要用；
- *   - ★ 本项目实测过的坑：JCE 里 "OAEPWithSHA-256AndMGF1Padding" 的 **MGF1 默认用 SHA-1**，
+ *   -  本项目实测过的坑：JCE 里 "OAEPWithSHA-256AndMGF1Padding" 的 **MGF1 默认用 SHA-1**，
  *     而浏览器 RSA-OAEP 的 MGF1 跟随 hash=SHA-256。两侧必须显式对齐，
  *     否则前端"加密成功"、后端必抛 BadPaddingException，且报错信息看不出原因。
  *
@@ -47,7 +47,7 @@ public class RsaLoginKeyHolder {
 
     private static final String TRANSFORMATION = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
 
-    /** 显式指定 MGF1 也用 SHA-256，与浏览器 Web Crypto 对齐（见类注释 ★） */
+    /** 显式指定 MGF1 也用 SHA-256，与浏览器 Web Crypto 对齐（见类注释 ） */
     private static final OAEPParameterSpec OAEP_SPEC = new OAEPParameterSpec(
             "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
 

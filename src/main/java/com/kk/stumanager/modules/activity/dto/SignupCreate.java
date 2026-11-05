@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.activity.dto;
 import lombok.Data;
 
 /**
- * 活动报名入参（第 60 课）。
+ * 活动报名入参。
  *
  * 【为什么要选角色】PU 按身份分档（观众 0.5 / 参赛者 1.0 / 组织者 2.0…），
  * 因此报名时必须声明"我以什么身份参加"。活动开放了档位则**必选一个**；

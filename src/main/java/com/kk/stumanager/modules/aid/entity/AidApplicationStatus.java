@@ -4,15 +4,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 资助申请状态机枚举（第 16 课）。
+ * 资助申请状态机枚举。
  *
  * 【总纲】资助申请的一生（三级评审，全项目最长的审批链）：
  *   待评议(0) ──班级通过──> 待学院审核(1) ──学院通过──> 待学院复审(2) ──复审通过──> 已通过(3)
  *       │                        │                        │
  *       └─────── 任一级不通过 → 未通过(4)（终态）───────────┘
  * "待X审核"与 aid_review.review_level（1班级评议 2学院审核 3学院复审）一一对应。
- * 第 43 课"院级收口"：第三级由"学校审定"改名为"学院复审"（状态码 2 不变、库值零迁移）。
- * （本文件曾被外部工具以 a→i 方式字符级损坏，第 43 课按 git 内容重写。）
+ * "院级收口"：第三级由"学校审定"改名为"学院复审"（状态码 2 不变、库值零迁移）。
+ * （本文件曾被外部工具以 a→i 方式字符级损坏，按 git 内容重写。）
  */
 public enum AidApplicationStatus {
 
@@ -67,7 +67,7 @@ public enum AidApplicationStatus {
     /**
      * 转移表：
      *  - 兼容原三级评审：待评议/待学院审核/待学院复审均可逐级推进；
-     *  - 第 68 课起改为**单级审核**：任一待审状态可直接通过（→已通过）或驳回（→未通过）。
+     *  - 起改为**单级审核**：任一待审状态可直接通过（→已通过）或驳回（→未通过）。
      */
     private static final Map<AidApplicationStatus, Set<AidApplicationStatus>> ALLOWED = Map.of(
             PENDING_CLASS, Set.of(PENDING_FIRST, APPROVED, REJECTED),

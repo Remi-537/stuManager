@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.notice.entity;
 
 /**
- * 公告类型枚举（第 44 课⑥）：1公告 2通知 3紧急。
+ * 公告类型枚举（⑥）：1公告 2通知 3紧急。
  *
  * 项目"四件套"惯例：code/text/of()/textOf()——编码入库、文案出库，前端标签不翻译数字。
  */

@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 请假审批层级配置服务（第 57 课：层级数不限，每级可配角色 + 天数上限）。
+ * 请假审批层级配置服务（层级数不限，每级可配角色 + 天数上限）。
  *
  * 被三处使用：
  *   ① 配置页（管理员维护）—— listLevels / replaceLevels；

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.org.entity;
 
 /**
- * 入社/任职申请类型枚举（第 35 课补充）。
+ * 入社/任职申请类型枚举（补充）。
  *
  * 两类申请共用 org_member_apply 一张表，靠 apply_type 区分；
  * 审批人不同：入社 = 组织管理身份（正职/副职/团委副书记）或院级；

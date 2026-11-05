@@ -7,18 +7,18 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 仪表盘统计数据访问层（第 44 课⑦）。
+ * 仪表盘统计数据访问层（⑦）。
  *
  * 【为什么允许跨模块表】仪表盘是"只读聚合视图"：它把各模块的表当作数据源做 count，
  * 不承载任何业务规则（规则仍在各模块 Service）。写操作一律不在此处——
- * 教学上把它理解成"报表 SQL"，与"业务跨模块走 Service"的规矩不冲突。
+ * 架构上把它理解成"报表 SQL"，与"业务跨模块走 Service"的规矩不冲突。
  *
- * 【第 51 课】下线社团/学生会两项统计（首页改版为党团 + 师生四张数字卡）；
+ * 下线社团/学生会两项统计（首页改版为党团 + 师生四张数字卡）；
  * 新增党员/团员两项，口径与党团模块"身份推导"完全一致（见 XML 内注释），
  * 不在这里再实现一套身份判断——单一事实源仍在 PartyServiceImpl。
  *
  * 【统计口径】collegeId 有值 = 只统计该学院；null = 全校（admin）。
- * 空范围传 -1 而不是 null（空范围 ≠ 全范围，踩坑 #22）。
+ * 空范围传 -1 而不是 null（空范围 ≠ 全范围，边界场景 #22）。
  */
 @Mapper
 public interface DashboardMapper {
@@ -46,8 +46,8 @@ public interface DashboardMapper {
      * counselor=本班中"由辅导员级别负责"的单；college=本院中"由院长/学工书记级别负责"的单；
      * student=本人进行中；admin=全部进行中。
      *
-     * 【第 57 课】层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，调用方按配置翻译成级别集合传入；
-     * 空集合一律传 [-1]（空范围 ≠ 全范围，踩坑 #22）。
+     * 层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，调用方按配置翻译成级别集合传入；
+     * 空集合一律传 [-1]（空范围 ≠ 全范围，边界场景 #22）。
      */
     long countLeaveTodo(@Param("kind") String kind,
                         @Param("userId") Long userId,

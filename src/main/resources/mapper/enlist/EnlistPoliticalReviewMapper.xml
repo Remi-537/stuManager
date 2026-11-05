@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.enlist.mapper.EnlistPoliticalReviewMapper">
 
-    <!-- 第 81 课：政审统计导入落库（无学生主键，按批次/学院/班级登记寄件信息） -->
+    <!-- 政审统计导入落库（无学生主键，按批次/学院/班级登记寄件信息） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO enlist_political_review (apply_year, batch, college_name, class_name,
                                              class_teacher, review_students, education_status,
@@ -14,7 +14,7 @@
                 #{receiverAddress}, #{sender}, #{remark}, 0, NOW())
     </insert>
 
-    <!-- 政审统计分页（第 81 课配套查询）：年份 + 关键词 + 数据范围（辅导员按班级名、书记/院长按学院名） -->
+    <!-- 政审统计分页（配套查询）：年份 + 关键词 + 数据范围（辅导员按班级名、书记/院长按学院名） -->
     <sql id="politicalWhere">
         WHERE deleted = 0
         <if test="applyYear != null and applyYear != ''">

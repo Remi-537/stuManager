@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.party.entity;
 
 /**
- * 材料审核状态枚举（第 49 课）：party_dev_material.audit_status 的取值。
+ * 材料审核状态枚举：party_dev_material.audit_status 的取值。
  *
  * 【打回联动】任何一条材料置 2(打回) → 所属阶段 stage_status 从 1(待审) 自动回 0(进行中)，
  * 学生恢复可改可重传，改完重新提交——审核意见必填，告诉学生"改什么"。

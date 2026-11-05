@@ -46,10 +46,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 党团档案服务测试（第 49 课改造版）。
+ * 党团档案服务测试（改造版）。
  *
  * 覆盖：
- * ① 同学生同类型重复建档 400（uk_student_type；第 58 课下线团员档案后只剩入党流程一种）；
+ * ① 同学生同类型重复建档 400（uk_student_type；下线团员档案后只剩入党流程一种）；
  * ② 建档类型闸：2(预备党员) 停用 → 400；profileType=1 学生档案双写阶段1流程行；=3 无流程行；
  * ③ 身份推导：列表 derivedIdentityText/stageProgressText；存量 stage=6 → 正式党员 + finished；
  * ④ 推进闸（角色与范围）：辅导员 403、跨院 404（防探测）、dean 兜底；
@@ -59,7 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 @SpringBootTest
 @Transactional
-@DisplayName("党团档案服务测试（第49课）")
+@DisplayName("党团档案服务测试")
 class PartyServiceTest {
 
     @Autowired private PartyService partyService;
@@ -183,7 +183,7 @@ class PartyServiceTest {
     // ===== 一、建档（双档案并存 + 类型闸 + 双写） =====
 
     @Test
-    @DisplayName("建档-默认类型=入党流程：自动开阶段1行（第 58 课起默认不再是团员）")
+    @DisplayName("建档-默认类型=入党流程：自动开阶段1行（起默认不再是团员）")
     void createProfile_defaultType_isPartyFlow() {
         StudentPair s = createStudent(1L);
         loginDean();
@@ -299,7 +299,7 @@ class PartyServiceTest {
         StpUtil.login(secretary1Id);
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> partyService.advance(profileOutId));
-        // 第 49 课统一口径：跨院=不存在（不给"存在但无权"的探测信号）
+        // 统一口径：跨院=不存在（不给"存在但无权"的探测信号）
         assertThat(ex.getErrorCode().getCode()).isEqualTo(404);
         assertThat(ex.getMessage()).contains("党团档案不存在");
     }
@@ -437,7 +437,7 @@ class PartyServiceTest {
     }
 
     @Test
-    @DisplayName("分页-没带班的辅导员看空页（空范围≠全范围，踩坑 #22）")
+    @DisplayName("分页-没带班的辅导员看空页（空范围≠全范围，边界场景 #22）")
     void profilePage_counselorWithoutClasses_emptyPage() {
         StudentPair s = createStudent(1L);
         loginDean();

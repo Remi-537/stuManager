@@ -2,8 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.org.mapper.OrgUnitMapper">
 
-    <!-- 第 35 课：组织 Mapper XML（org_unit）。
-         【知识点】负责人不在主表落单列（主席团 3 人，正职可多人），
+    <!-- 组织 Mapper XML（org_unit）。
+         【维护约束】负责人不在主表落单列（主席团 3 人，正职可多人），
          负责人/在册人数用标量子查询从 org_member 推导——主表永远只存"自己的事实"。 -->
 
     <!-- 树/详情联查列：组织 → 学院名 + 上级名 + 负责人拼接 + 在册人数（子查询，免 GROUP BY） -->

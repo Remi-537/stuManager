@@ -160,7 +160,6 @@ public class StuProfileServiceImpl implements StuProfileService {
     private StuProfileChangeVO fillText(StuProfileChangeVO vo) {
         if (vo != null) {
             vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
-            // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
             vo.setPhone(vo.getPhone());
             vo.setStatusText(switch (vo.getStatus()) { case 1 -> "已通过"; case 2 -> "已驳回"; default -> "待审核"; });
         }

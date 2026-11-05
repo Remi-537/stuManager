@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 宣传作品编辑入参（第 48 课）：全部可选，null=不修改该字段。
+ * 宣传作品编辑入参：全部可选，null=不修改该字段。
  *
  * 数值类计数（read/like/…）语义是"绝对值不是增量"——传 null 保持原值，
  * 想把某项清零需显式传 0，所以这里不能复用 Create 的"null→默认 0"逻辑。

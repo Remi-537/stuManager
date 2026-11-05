@@ -60,7 +60,7 @@ public interface SysUserMapper {
     SysUser findByUserNoActive(@Param("userNo") String userNo);
 
     /**
-     * 登录账号双通道（第 44 课）：用户名 或 学号/工号（user_no）都命中；只查未删除。
+     * 登录账号双通道：用户名 或 学号/工号（user_no）都命中；只查未删除。
      *
      * @return 命中的用户；查不到返回 null（调用方与"密码错"共用一句提示，防账号枚举）
      */
@@ -70,7 +70,7 @@ public interface SysUserMapper {
     SysUser findIdentityOwner(@Param("username") String username, @Param("userNo") String userNo,
                               @Param("excludeId") Long excludeId);
 
-    // ===== 教师管理（第 51 课）：同表不同视角，SQL 里固定"教师角色池 + user_type=1" =====
+    // ===== 教师管理：同表不同视角，SQL 里固定"教师角色池 + user_type=1" =====
 
     /**
      * 教师分页/导出查询（一次 SQL 带出角色编码串、角色中文名与学院名，避免逐行查角色的 N+1）。

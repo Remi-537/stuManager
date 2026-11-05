@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 就业协议台账服务测试（第 40 课立项 · 第 83 课改为纸质协议口径）。
+ * 就业协议台账服务测试（立项 · 改为纸质协议口径）。
  *
  * 覆盖：
  *  1. 学生填报（一人一年多条、阶段推导、日期校验、非就业类型不落阶段字段）；

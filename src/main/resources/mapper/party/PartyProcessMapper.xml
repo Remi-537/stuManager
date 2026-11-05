@@ -2,10 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.party.mapper.PartyProcessMapper">
 
-    <!-- 第 49 课：流程 Mapper。状态机 0进行中 →1已提交待审 →2已通过已推进；打回 1→0。
+    <!-- 流程 Mapper。状态机 0进行中 →1已提交待审 →2已通过已推进；打回 1→0。
          全部状态迁移带期望值做 CAS（WHERE stage_status=期望），影响行数 0 = 并发已改 → Service 抛 400。 -->
 
-    <!-- 全列 INSERT（第 49 课修复）：complete_date/approver_id/opinion 必须入库——
+    <!-- 全列 INSERT（修复）：complete_date/approver_id/opinion 必须入库——
          旧列清单是 17 课手写的，缺列导致"存量归一 migrate"在测试里永远打不中（教训：insert 列集要跟实体字段核对） -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO party_process (student_id, stage, stage_status, enter_date, complete_date, approver_id, opinion, create_time)

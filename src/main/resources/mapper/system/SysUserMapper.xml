@@ -91,7 +91,7 @@
         SELECT <include refid="userColumns"/> FROM sys_user WHERE user_no = #{userNo} AND deleted = 0 LIMIT 1
     </select>
 
-    <!-- 登录账号双通道（第 44 课）：学生用学号、教师用工号（都存 user_no），
+    <!-- 登录账号双通道：学生用学号、教师用工号（都存 user_no），
          username 通道保留——admin 不变 + 兼容旧习惯。
          ORDER BY FIELD(username=?) 让"用户名精确命中"优先于"编号命中"（两列各有唯一键，正常数据不会同时命中两行）。 -->
     <select id="findByLoginAccount" resultType="SysUser">
@@ -167,7 +167,7 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </delete>
 
-    <!-- ===== 教师管理（第 51 课）=====
+    <!-- ===== 教师管理=====
          教师 = user_type=1 且 持有 dean/secretary/counselor 任一角色的未删账号（与仪表盘 countTeachers 同口径）。
          admin 刻意排除在教师名册之外：它是系统账号，归"用户管理"维护。
          角色用相关子查询 GROUP_CONCAT 一次带出（编码串 + 中文名），既不会因多角色产生重复行，也不逐行回查。 -->

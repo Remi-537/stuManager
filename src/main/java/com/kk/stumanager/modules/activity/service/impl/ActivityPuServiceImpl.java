@@ -30,7 +30,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 活动 PU 发放实现（第 60 课）。
+ * 活动 PU 发放实现。
  *
  * 【发放是写动作，所以三层防线都要有】
  *   ① 权限注解在 Controller（能否调用接口）；

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.enlist.entity;
 
 /**
- * 入伍来源枚举（第 75 课）。
+ * 入伍来源枚举。
  *
  * 需求口径：征兵分地方入伍和学校入伍，来源决定后续学费资助的办理渠道。
  */

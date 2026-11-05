@@ -34,7 +34,7 @@ public interface ActSignupMapper {
 
 
     /**
-     * 改报名状态（CAS，第 36 课）：只有当前状态落在 fromStatuses 内才生效。
+     * 改报名状态（CAS，）：只有当前状态落在 fromStatuses 内才生效。
      *
      * @return 影响行数；0 = 状态已被并发改变（重复取消 / 重复恢复）。
      *         调用方**必须**据此决定是否维护名额计数，否则计数会漂移：
@@ -57,7 +57,7 @@ public interface ActSignupMapper {
      */
     List<Long> findActiveStudentUserIdsByActivity(@Param("activityId") Long activityId);
 
-    // ===== 第 60 课：签到 / 签退 / PU 快照 =====
+    // ===== 签到 / 签退 / PU 快照 =====
 
     /** 签到：status→3，写签到时间与方式（CAS：仅在已报名态生效，防重复签到） */
     int updateCheckin(@Param("id") Long id,
@@ -73,7 +73,7 @@ public interface ActSignupMapper {
     int updatePuSnapshot(@Param("id") Long id, @Param("puScore") java.math.BigDecimal puScore);
 
     /**
-     * 写入报名所选档位（第 60 课）。
+     * 写入报名所选档位。
      *
      * 取消后重新报名允许换身份（比如先报"观众"后改"参赛者"），因此复报路径也要调它；
      * 报名一旦签到，档位就随流水快照定格，不能再改（改分只影响之后的签到）。
@@ -98,7 +98,7 @@ public interface ActSignupMapper {
     int updateRemark(@Param("id") Long id, @Param("remark") String remark);
 
     /**
-     * 活动 PU 发放名单（第 60 课）：已签到/已签退的报名行 + 学生信息 + 所选档位 + 流水发放状态。
+     * 活动 PU 发放名单：已签到/已签退的报名行 + 学生信息 + 所选档位 + 流水发放状态。
      *
      * 为什么以 act_signup 为驱动表而不是 act_pu_ledger？因为"该生签到了但还没签退"这种情况
      * **没有流水**，却必须出现在名单里并标明"不可发放：未签退"——否则组织者会以为漏了人。

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.org.entity;
 
 /**
- * 组织成员身份枚举（第 35 课）。
+ * 组织成员身份枚举。
  *
  * 【口径一：身份不是角色】"我是计算机协会社长"是业务身份，存在 org_member.member_role；
  * "我能进哪些页面"才是系统角色（sys_role）。绝不能给每个社团建一个系统角色。

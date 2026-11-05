@@ -14,7 +14,7 @@ import com.kk.stumanager.modules.aid.vo.AidFundItemVO;
 import com.kk.stumanager.modules.aid.entity.AidFundItem;
 
 /**
- * 资助工作业务接口（第 16 课）。
+ * 资助工作业务接口。
  * 接口 = 模块的"能力契约"：方法名只说做什么，不说怎么做——Controller 只认这里。
  */
 public interface AidService {
@@ -51,7 +51,7 @@ public interface AidService {
 
     void review(AidReviewCreate dto);
 
-    // ===== 跨模块能力（第 25 课为 award 开放） =====
+    // ===== 跨模块能力（为 award 开放） =====
 
     /**
      * 学生最近一次"已认定"的困难等级（跨模块资格校验入口：award 评励志奖学金时查困难认定）。

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.org.entity;
 
 /**
- * 组织成员状态枚举（第 35 课）。
+ * 组织成员状态枚举。
  *
  * 退出不删行：保留入社/退社痕迹，便于统计"曾经参加过哪些组织"
  * （与 act_signup"取消不删行"是同一个留痕思路）。

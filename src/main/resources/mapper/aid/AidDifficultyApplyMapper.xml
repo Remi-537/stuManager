@@ -71,7 +71,7 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
-    <!-- 认定通过：一次性回填 等级+状态+意见；带 fromStatus 做 CAS（第 36 课，防并发双审互相覆盖） -->
+    <!-- 认定通过：一次性回填 等级+状态+意见；带 fromStatus 做 CAS（，防并发双审互相覆盖） -->
     <update id="updateResult">
         UPDATE aid_difficulty_apply
         SET level = #{level}, status = #{status}, remark = #{remark}

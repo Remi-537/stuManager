@@ -51,7 +51,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** 就业升学（第 40 课立项；第 83 课改为纸质协议台账 + 导入导出）。 */
+/** 就业升学（立项；改为纸质协议台账 + 导入导出）。 */
 @Slf4j
 @Validated
 @RestController

@@ -30,7 +30,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
- * 签到 / 签退实现（第 60 课）。
+ * 签到 / 签退实现。
  *
  * 【三道校验，缺一不可】
  *   ① 二维码 token 有效且未过期（10 秒，生成新码即作废旧码）；

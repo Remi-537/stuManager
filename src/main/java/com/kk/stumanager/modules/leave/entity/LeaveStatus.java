@@ -4,9 +4,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 请假状态机枚举（第 11 课：Java 枚举进阶）。
+ * 请假状态机枚举（Java 枚举进阶）。
  *
- * 本课知识点：
+ * 当前模块设计约束：
  * 1. 枚举不是普通常量列表——每个枚举值都是本类的一个"单例对象"，可以带字段、构造器、方法；
  * 2. code 入库（TINYINT 列存 0~7），text 给前端展示——"编码入库、文案出库"原则；
  * 3. of(int)：静态工厂，把数据库读出来的数字翻译回枚举；
@@ -18,7 +18,7 @@ public enum LeaveStatus {
     /** L-01：当前不可达（apply 直接落 PENDING）—— 保留为扩展位，勿静默删除，避免历史脏数据 of() 抛错 */
     DRAFT(0, "草稿"),
     /**
-     * 审批中（第 57 课：由"待辅导员审批"改为"审批中"）。
+     * 审批中（由"待辅导员审批"改为"审批中"）。
      *
      * 走到第几级不再由状态码表达，而是由 leave_apply.current_level 表达：
      *   状态机管"结论"（审批中 / 已批准 / 已驳回 / 已撤销），级别管"走到第几步"。
@@ -64,8 +64,8 @@ public enum LeaveStatus {
      * 状态机的规则集中在这一张表里——改业务规则只改这里，Service 不用翻 if-else。
      *
      * 说明：Map.of 最多 10 个键值对，返回的是不可变 Map——规则定义后不允许改。
-     * 第 29 课整改：移除销假（RETURNED/OVERDUE），已批准即为终态。
-     * 第 57 课：多层级流程下，升级到下一级**不是状态转移**（仍是"审批中"），
+     * 整改：移除销假（RETURNED/OVERDUE），已批准即为终态。
+     * 多层级流程下，升级到下一级**不是状态转移**（仍是"审批中"），
      *          只是 current_level +1；因此表里没有 PENDING → PENDING 这一项。
      */
     private static final Map<LeaveStatus, Set<LeaveStatus>> ALLOWED = Map.of(

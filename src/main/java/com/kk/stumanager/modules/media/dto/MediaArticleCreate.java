@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 宣传作品登记入参（第 48 课）。
+ * 宣传作品登记入参。
  *
  * 前端可传 platformId，但 platform_name 快照、college_id、creator_id 一律服务端推导——
  * 身份与归属字段绝不信任请求体（全项目铁律）。

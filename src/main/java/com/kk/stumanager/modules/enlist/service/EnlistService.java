@@ -26,7 +26,7 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * 征兵入伍业务接口（第 38 课：学生申请型模块；第 75 课扩展花名册与学费资助）。
+ * 征兵入伍业务接口（学生申请型模块；扩展花名册与学费资助）。
  *
  * 数据范围规则：学生本人（登记/我的应征/本人材料）、辅导员本班（初审/信息维护）、
  * 书记/院长本院（终审/驳回/入伍/导入导出）、admin 全量。
@@ -66,16 +66,16 @@ public interface EnlistService {
     /** 学费资助单行落库（导入循环经代理调用，每行一个事务） */
     void importTuitionRow(EnlistTuitionImport row, Integer source, String applyYear);
 
-    /** 学费补偿单行落库（第 81 课，每行一个事务） */
+    /** 学费补偿单行落库（，每行一个事务） */
     void importCompensationRow(EnlistTuitionImport row, Integer source, String applyYear);
 
-    /** 助学金单行落库（第 81 课，每行一个事务） */
+    /** 助学金单行落库（，每行一个事务） */
     void importGrantRow(EnlistTuitionImport row, Integer source, String applyYear);
 
-    /** 信息采集表单行落库：只覆盖家长/优待金字段（第 81 课，每行一个事务） */
+    /** 信息采集表单行落库：只覆盖家长/优待金字段（，每行一个事务） */
     void importFamilyRow(EnlistFamilyImport row, String applyYear);
 
-    /** 政审统计单行落库（第 81 课，每行一个事务） */
+    /** 政审统计单行落库（，每行一个事务） */
     void importPoliticalRow(EnlistPoliticalReview review, String applyYear);
 
     /** 花名册导出数据（数据范围与分页一致，全量不分页） */
@@ -84,13 +84,13 @@ public interface EnlistService {
     /** 学费减免汇总导出数据（数据范围与分页一致，全量不分页；仅含有减免数据的记录） */
     List<EnlistTuitionExport> buildTuitionExportRows(EnlistRecordQuery query);
 
-    /** 学费补偿汇总导出数据（第 81 课；仅含有补偿数据的记录） */
+    /** 学费补偿汇总导出数据（；仅含有补偿数据的记录） */
     List<EnlistCompensationExport> buildCompensationExportRows(EnlistRecordQuery query);
 
-    /** 助学金汇总导出数据（第 81 课；仅含有助学金数据的记录） */
+    /** 助学金汇总导出数据（；仅含有助学金数据的记录） */
     List<EnlistGrantExport> buildGrantExportRows(EnlistRecordQuery query);
 
-    /** 信息采集表导出数据（第 81 课；含家长/优待金字段，全部范围内记录） */
+    /** 信息采集表导出数据（；含家长/优待金字段，全部范围内记录） */
     List<EnlistFamilyExport> buildFamilyExportRows(EnlistRecordQuery query);
 
     /** 政审统计分页（admin 全量、书记/院长本院、辅导员本班，按导入行的班级/学院文本匹配） */

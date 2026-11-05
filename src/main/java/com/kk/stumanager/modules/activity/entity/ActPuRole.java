@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * PU 角色档位（第 60 课）——全局模板 + 活动专属身份两种作用域。
+ * PU 角色档位——全局模板 + 活动专属身份两种作用域。
  *
  * 【设计取舍】`activity_id = NULL` 的是管理员维护的全局模板（观众/参赛者/志愿者/组织者…），
  * 活动可直接复用；发布者在活动里改名时，后端派生一份 `activity_id = 本活动` 的专属身份，

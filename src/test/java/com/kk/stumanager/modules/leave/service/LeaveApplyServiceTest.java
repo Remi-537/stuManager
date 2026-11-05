@@ -37,9 +37,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 请假申请服务测试（第 11 课）。
+ * 请假申请服务测试。
  *
- * 覆盖本课四个知识点：
+ * 覆盖当前模块四个设计约束：
  * ① 状态机初始流转：提交即"待辅导员审批"；
  * ② 天数计算：0.5 步进向上取整（BigDecimal 精度）；
  * ③ 校验分层：时间先后/类型字典是 Service 的业务规则；
@@ -105,7 +105,7 @@ class LeaveApplyServiceTest {
     /** 建一个测试学生（事务双写：登录账号 + 档案），并把登录态切换成该学生 */
     private StudentPair createStudent() {
         String no = uniqueNo();
-        // ★ 建档走"写路径数据权限"（踩坑 #22）：学生不能把档案建进班级——
+        //  建档走"写路径数据权限"（边界场景 #22）：学生不能把档案建进班级——
         //   上一个用例可能已把登录态切成学生，所以建档前必须先切回院长
         loginDean();
         StuStudentCreate sc = new StuStudentCreate();
@@ -145,7 +145,7 @@ class LeaveApplyServiceTest {
         assertThat(row).isNotNull();
         assertThat(row.getStudentId()).isEqualTo(s.studentId());
         assertThat(row.getStatus()).isEqualTo(LeaveStatus.PENDING.getCode());
-        assertThat(row.getCurrentLevel()).isEqualTo(1);   // 第 57 课：初始级别 = 1
+        assertThat(row.getCurrentLevel()).isEqualTo(1);   // 初始级别 = 1
         assertThat(row.getDays()).isEqualByComparingTo(new BigDecimal("1.0"));   // 精确小数用 compareTo 断言
     }
 
@@ -221,7 +221,7 @@ class LeaveApplyServiceTest {
         assertThat(pageA.getRecords()).hasSize(2);
         assertThat(pageA.getRecords()).allMatch(v -> v.getStudentId().equals(a.studentId()));
         assertThat(pageA.getRecords().get(0).getId()).isEqualTo(aSecond);          // ORDER BY id DESC
-        // 第 57 课：状态文案 = 状态 + 当前级别（级别文案按配置角色拼出）
+        // 状态文案 = 状态 + 当前级别（级别文案按配置角色拼出）
         assertThat(pageA.getRecords().get(0).getStatusText()).isEqualTo("审批中（第1级 · 辅导员）");
         assertThat(pageA.getRecords().get(0).getCurrentLevel()).isEqualTo(1);
         assertThat(pageA.getRecords().get(0).getLeaveTypeText()).isEqualTo("事假");     // 字典 JOIN 翻译
@@ -241,10 +241,10 @@ class LeaveApplyServiceTest {
         assertThat(ex.getMessage()).contains("仅学生可查看请假记录");
     }
 
-    // ===== 第 56 课：可配置审批流程 + 有权限审批人 =====
+    // ===== 可配置审批流程 + 有权限审批人 =====
 
     /**
-     * 临时替换审批层级配置（第 57 课：层级可配）。
+     * 临时替换审批层级配置（层级可配）。
      *
      * 用例事务回滚后配置自动恢复，不影响其他用例与开发库。
      */

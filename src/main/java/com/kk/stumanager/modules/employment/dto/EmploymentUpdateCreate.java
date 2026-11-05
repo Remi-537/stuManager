@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 就业协议信息维护入参（辅导员 / admin，第 83 课）。
+ * 就业协议信息维护入参（辅导员 / admin，）。
  *
  * 用于导入后的编辑：单位、单位性质、申请/盖章日期、指导老师、阶段、备注。
  */

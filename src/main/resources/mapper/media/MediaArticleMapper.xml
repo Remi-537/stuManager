@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.media.mapper.MediaArticleMapper">
 
-    <!-- 第 48 课：学院宣传作品登记。数据范围（filterCollegeId）由 Service 算好，XML 只拼条件。 -->
+    <!-- 学院宣传作品登记。数据范围（filterCollegeId）由 Service 算好，XML 只拼条件。 -->
 
     <sql id="articleWhere">
         a.deleted = 0
@@ -59,7 +59,7 @@
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
     </select>
 
-    <!-- count 与列表共用 articleWhere，口径永远对称（第 35 课审查教训） -->
+    <!-- count 与列表共用 articleWhere，口径永远对称（审查教训） -->
     <select id="findCountByQuery" resultType="long">
         SELECT COUNT(*)
         FROM media_article a

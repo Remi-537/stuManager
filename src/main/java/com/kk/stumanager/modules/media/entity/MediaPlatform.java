@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 媒体平台字典实体（第 48 课）。
+ * 媒体平台字典实体。
  *
  * 【为什么从枚举改成字典表】旧 MediaPlatform 枚举把平台写死在代码里，学院每加一个
  * 发布渠道都要改代码、重新发版；平台/栏目类数据的变化频率由业务决定，属于"配置数据"，

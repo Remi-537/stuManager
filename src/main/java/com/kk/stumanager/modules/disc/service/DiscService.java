@@ -16,7 +16,7 @@ import com.kk.stumanager.modules.disc.vo.DiscCaseVO;
 import com.kk.stumanager.modules.disc.vo.DiscRemoveVO;
 
 /**
- * 违纪处分业务接口（第 13 课：登记 + 决定 + 状态机第一讲）。
+ * 违纪处分业务接口（登记 + 决定 + 状态机第一讲）。
  *
  * 数据权限铁律（与请假模块同源）：
  * 辅导员只能登记/处理本班学生，书记只能本院，学生只能查自己的事件——
@@ -37,7 +37,7 @@ public interface DiscService {
     PageResult<DiscCaseVO> page(DiscCaseQuery query);
 
     /**
-     * 事件详情聚合（第 44 课）：事件 + 最新处分决定 + 全部申诉记录 + 全部解除申请记录。
+     * 事件详情聚合：事件 + 最新处分决定 + 全部申诉记录 + 全部解除申请记录。
      *
      * 数据范围同事件分页（dean/书记本院 / 辅导员本班 / 学生本人）；
      * 越权与不存在同口径返回 404（防探测——别人的事件"不存在"）。

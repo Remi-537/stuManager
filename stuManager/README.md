@@ -1,5 +1,9 @@
-# Vue 3 + TypeScript + Vite
+# 学生管理系统前端
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+基于 Vue 3、TypeScript 和 Vite。应用源码位于 `src/`，业务接口位于 `src/api/endpoints/`。
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+- `npm ci`：安装锁文件指定的依赖。
+- `npm run dev`：启动本地开发服务（接口地址见 `.env.development`）。
+- `npm run build`：运行类型检查并生成生产资源。
+
+后端运行配置位于项目根目录 `src/main/resources/application*.yml`。切换环境时请核对 API 地址和登录、Redis、文件存储设置。

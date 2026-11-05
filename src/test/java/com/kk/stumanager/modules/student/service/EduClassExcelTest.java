@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 班级 Excel 导入导出测试（第 10 课作业 4，照抄 StuStudentExcelTest）。
+ * 班级 Excel 导入导出测试（作业 4，照抄 StuStudentExcelTest）。
  */
 @SpringBootTest
 @Transactional

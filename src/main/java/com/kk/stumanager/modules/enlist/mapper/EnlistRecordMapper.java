@@ -11,8 +11,8 @@ import java.util.List;
 /**
  * 应征登记数据访问层（手写 SQL）。SQL 在 resources/mapper/enlist/EnlistRecordMapper.xml。
  *
- * 【知识点：状态流转全部走 CAS UPDATE】每一步推进都带"期望状态"前置条件
- * （WHERE status = 读取时的状态），影响行数 0 即并发冲突（第 36 课口径）。
+ * 【设计说明：状态流转全部走 CAS UPDATE】每一步推进都带"期望状态"前置条件
+ * （WHERE status = 读取时的状态），影响行数 0 即并发冲突（口径）。
  */
 @Mapper
 public interface EnlistRecordMapper {
@@ -50,13 +50,13 @@ public interface EnlistRecordMapper {
     /** 学费资助导入更新：只覆盖资助/复学字段，保留花名册联系人字段 */
     int updateTuitionImport(EnlistRecord record);
 
-    /** 学费补偿导入更新：只覆盖补偿/持卡字段（第 81 课） */
+    /** 学费补偿导入更新：只覆盖补偿/持卡字段 */
     int updateCompensationImport(EnlistRecord record);
 
-    /** 助学金导入更新：只覆盖助学金/退役身份字段（第 81 课） */
+    /** 助学金导入更新：只覆盖助学金/退役身份字段 */
     int updateGrantImport(EnlistRecord record);
 
-    /** 信息采集表导入更新：只覆盖家长/优待金字段（第 81 课） */
+    /** 信息采集表导入更新：只覆盖家长/优待金字段 */
     int updateFamilyImport(EnlistRecord record);
 
     /** 初审：0→1 + 初审信息一次写入（CAS：WHERE status=0） */

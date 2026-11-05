@@ -30,7 +30,7 @@ public interface AidDifficultyApplyMapper {
     List<AidDifficultyApply> findAttachmentsByIds(@Param("ids") List<Long> ids);
 
     /**
-     * 回填认定结果（等级+状态+意见一次 UPDATE），带状态前置条件做 CAS（第 36 课）。
+     * 回填认定结果（等级+状态+意见一次 UPDATE），带状态前置条件做 CAS。
      *
      * @return 影响行数；0 = 已被并发处理
      */

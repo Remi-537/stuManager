@@ -8,8 +8,8 @@
 #   1) 建隔离库：powershell -ExecutionPolicy Bypass -File tools/init-test-db.ps1
 #   2) 跑测试：  $env:SPRING_PROFILES_ACTIVE='test'; mvn test
 #
-# 不设 SPRING_PROFILES_ACTIVE 时仍走 dev（直连开发库），既有习惯不变——
-# 这是刻意选择：本项目是教学项目，平时在 IDEA 里点单个测试更顺手；CI/换机时用 test profile 保证可复现。
+# Maven 测试由 pom.xml 默认启用 test profile；IDE 单独运行测试时需显式指定 test，
+# 并先初始化 stuwork_manager_test。严禁让集成测试连接开发或生产数据库。
 #
 # 这里只覆盖数据源与 Redis 开关，其余配置（sa-token / mybatis / jasypt / 日志）继承 application.yml。
 spring:

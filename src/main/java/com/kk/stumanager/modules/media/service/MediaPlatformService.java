@@ -9,7 +9,7 @@ import com.kk.stumanager.modules.media.entity.MediaPlatform;
 import java.util.List;
 
 /**
- * 媒体平台字典业务层（第 48 课）。
+ * 媒体平台字典业务层。
  */
 public interface MediaPlatformService {
 

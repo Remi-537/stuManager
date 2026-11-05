@@ -59,7 +59,7 @@ public class ActivityQuery {
     private Long publisherId;
 
     /**
-     * 内部字段（前端勿传，Service 填充）：本院活动池数据范围（第43课院级收口；admin 不填=全量，拿不到学院时落 -1 恒不匹配）
+     * 内部字段（前端勿传，Service 填充）：本院活动池数据范围（院级收口；admin 不填=全量，拿不到学院时落 -1 恒不匹配）
      *
      * @ignore
      */

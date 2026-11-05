@@ -10,17 +10,24 @@
 # 日志与构建产物
 /logs
 /target
-frontend/dist
-frontend/node_modules
+stuManager/dist
+stuManager/node_modules
 
 # 端到端测试产物（Playwright 报告/截图/录像）
-frontend/playwright-report
-frontend/test-results
+stuManager/playwright-report
+stuManager/test-results
 .vscode/
-scripts/
 
 # 本地文件上传目录（file.storage=local 模式）
 uploads/
 
 # 临时备份/导入文件（不入库）
 /temp/
+
+# 本机生成资料和临时备份
+/.tmp/
+/.trae-html-share-packages/
+/local_backup.sql
+/temp
+/vite-err.log
+/vite-out.log

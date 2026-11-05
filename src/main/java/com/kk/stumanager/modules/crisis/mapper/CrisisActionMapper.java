@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 处置过程数据访问层（手写 SQL）。SQL 在 resources/mapper/crisis/CrisisActionMapper.xml。
  *
- * 【知识点】只有 insert + 查询两个方法——处置过程 append-only，
+ * 【维护约束】只有 insert + 查询两个方法——处置过程 append-only，
  * 与 award_review 同款：**接口没有 update/delete，审计约束靠 API 形状落地**。
  */
 @Mapper

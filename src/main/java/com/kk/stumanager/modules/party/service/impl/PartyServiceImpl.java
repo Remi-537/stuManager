@@ -59,7 +59,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 党团业务实现（第 49 课：党团发展流程改造）。
+ * 党团业务实现（党团发展流程改造）。
  *
  * 【这一课的三个核心套路】
  * ① 身份推导不落库：profile_type 只标"走不走入党流程"，真实身份（积极分子/预备党员…）
@@ -84,7 +84,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     /** 教师侧判定权限点：有"材料审核"权限 = 可跨阶段代传/改/删、可审材料、可代提交 */
     private static final String PERM_MATERIAL_AUDIT = "party:material:audit";
 
-    /** 本地模式回显地址前缀（dev=/api-dev、prod=/api 两个 context-path 都放行，见 docs 第 44 课） */
+    /** 本地模式回显地址前缀（dev=/api-dev、prod=/api 两个 context-path 都放行，见 docs ） */
     private static final String LOCAL_VIEW_PREFIX_DEV = "/api-dev/file/view/";
     private static final String LOCAL_VIEW_PREFIX_PROD = "/api/file/view/";
 
@@ -153,11 +153,11 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         Long userId = StpUtil.getLoginIdAsLong();
         requireAnyRole(userId, List.of("counselor", "secretary"), "仅辅导员/书记/院长可建档");
 
-        // ── ② 档案类型闸：第 58 课下线团员档案，只剩 1入党流程 ─────────
+        // ── ② 档案类型闸：下线团员档案，只剩 1入党流程 ─────────
         int profileType = dto.getProfileType() == null ? PartyProfileType.MEMBER.getCode() : dto.getProfileType();
         requireSelectableProfileType(profileType);
 
-        // ── ③ 人员类型分流（第 29 课整改 18）：学生档案 / 教师账号 ──────
+        // ── ③ 人员类型分流（整改 18）：学生档案 / 教师账号 ──────
         int personType = dto.getPersonType() == null ? 2 : dto.getPersonType();
         PartyProfile profile = new PartyProfile();
         profile.setPersonType(personType);
@@ -184,7 +184,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         }
 
         // ── ④ 同类型判重 + 软删旧行探测（F2/M-09 复活式重建的前置）────────
-        // 第 49 课：一个学生允许"团员档案 + 入党流程档案"并存，判重必须按 (studentId, profileType) 口径，
+        // 一个学生允许"团员档案 + 入党流程档案"并存，判重必须按 (studentId, profileType) 口径，
         // 不能再按"学生有没有档案"——否则有团员档案的学生永远建不了入党档案。
         // F2/M-09：这里查"不限删除状态"：命中未删 → 400；
         // 命中软删 → ⑤ 走复活岔路复用旧行 id（保留旧档案的发展材料）。
@@ -251,7 +251,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     }
 
     // ============================================================
-    // 方法 1.5：updateProfile / deleteProfile / deleteProfileHard（第 29 课整改 17，第 49 课类型闸）
+    // 方法 1.5：updateProfile / deleteProfile / deleteProfileHard（整改 17，类型闸）
     // ============================================================
     @Override
     @Transactional
@@ -362,7 +362,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅学生本人可递交入党申请书");
         }
 
-        // 判重按 (studentId, profileType=1) 口径：团员档案不挡入党申请（第 49 课双档案并存）。
+        // 判重按 (studentId, profileType=1) 口径：团员档案不挡入党申请（双档案并存）。
         // 活跃唯一键已不让软删行占位；这里仍查"不限删除状态"是为了重新申请时复活旧档案、
         // 复用其 id 继续挂新流程行/材料——历史记录不丢，也不会散落多份软删档案。
         PartyProfile anyProfile = partyProfileMapper.findByStudentAndTypeAny(
@@ -966,7 +966,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return "已传" + requiredUploaded + "/应传" + requiredTotal + "·待审" + pending;
     }
 
-    /** 该步骤是否"计入必答"：required=1（第 58 课下线"仅团员"步骤后不再有例外）。submit/advance/进度三处同口径 */
+    /** 该步骤是否"计入必答"：required=1（下线"仅团员"步骤后不再有例外）。submit/advance/进度三处同口径 */
     private boolean countsAsRequiredBase(PartyDevStep step) {
         return step.getRequired() == 1;
     }
@@ -975,7 +975,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     // 私有助手 —— 闸与装载
     // ============================================================
 
-    /** 档案类型闸：第 58 课起只许 1入党流程（团员与"2预备党员"均已下线） */
+    /** 档案类型闸：起只许 1入党流程（团员与"2预备党员"均已下线） */
     private void requireSelectableProfileType(int profileType) {
         if (profileType == PartyProfileType.PROBATIONARY.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "预备党员身份由流程推导，请选择入党流程档案");
@@ -1174,7 +1174,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
     }
 
     // ============================================================
-    // 私有助手 —— 角色与数据范围（沿用第 22 课口径）
+    // 私有助手 —— 角色与数据范围（沿用口径）
     // ============================================================
 
     /** 角色闸：dean 恒放行（业务最高角色） */
@@ -1217,7 +1217,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该学生");
     }
 
-    /** 教师档案的数据范围复核：admin 全量；dean/书记仅本院教师（第 29 课整改 18） */
+    /** 教师档案的数据范围复核：admin 全量；dean/书记仅本院教师（整改 18） */
     private void assertCollegeInScope(Long userId, Long personUserId) {
         List<String> roles = sysUserService.findRoleCodes(userId);
         if (roles.contains("admin")) return;
@@ -1237,7 +1237,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
-            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——边界场景 #22）
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
@@ -1251,10 +1251,10 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
     /**
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
-     * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
+     * 【边界场景 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        // 实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
         return eduClassService.findClassIdsOrNone(userId);
     }
 

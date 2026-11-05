@@ -130,8 +130,6 @@ class EduCodeReuseTest {
                 Integer.class, first)).isEqualTo(1);
         assertThat(count(kind, code, 0)).isEqualTo(1);
         assertThat(count(kind, code, 1)).isEqualTo(2);
-        System.out.println("复用及恢复验证 " + kind + ": code=" + code + ", 历史ID=" + first
-                + ", 新ID=" + current + ", 冲突=" + conflict.getMessage());
     }
 
     private int count(Kind kind, String code, int deleted) {
@@ -188,9 +186,7 @@ class EduCodeReuseTest {
             String b = requests.get(1).get(30, TimeUnit.SECONDS);
             assertThat(List.of(a, b)).filteredOn(value -> value.equals("200")).hasSize(1);
             assertThat(List.of(a, b)).filteredOn(value -> value.startsWith("400:")).hasSize(1);
-            assertThat(count(kind, code, 0)).isEqualTo(1);
-            System.out.println("并发验证 " + kind + ": " + a + " / " + b + "; active=1");
-        } finally {
+            assertThat(count(kind, code, 0)).isEqualTo(1);        } finally {
             executor.shutdownNow();
             assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
             jdbc.update("DELETE FROM " + kind.table + " WHERE " + kind.codeColumn + "=?", code);

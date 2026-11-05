@@ -31,7 +31,7 @@ public class EduClass {
     /** 所属专业 ID（逻辑外键 → edu_major.id；要求该专业必须属于上面的学院） */
     private Long majorId;
 
-    /** 辅导员 ID（→sys_user.id；数据权限「本班」的来源，第 9 课增补） */
+    /** 辅导员 ID（→sys_user.id；数据权限「本班」的来源，增补） */
     private Long counselorId;
 
     /** 显示排序 */

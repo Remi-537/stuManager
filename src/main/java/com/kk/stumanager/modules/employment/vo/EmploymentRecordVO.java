@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 就业升学协议响应模型（第 83 课：纸质协议台账口径）
+ * 就业升学协议响应模型（纸质协议台账口径）
  */
 @Data
 public class EmploymentRecordVO {

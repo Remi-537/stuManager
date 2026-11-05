@@ -4,7 +4,7 @@ import com.kk.stumanager.modules.activity.entity.ActCheckinToken;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** 签到/签退二维码 token（第 60 课）。 */
+/** 签到/签退二维码 token。 */
 @Mapper
 public interface ActCheckinTokenMapper {
 

@@ -20,7 +20,7 @@ spring:
       database: ${REDIS_DATABASE:0}
       timeout: 3s
       connect-timeout: 3s
-  # Sa-Token 的 Redis DAO 由 RedisSecurityConfig 按 app.redis.enabled 条件注册，
+  # Sa-Token 的 Redis DAO 由 RedisSaTokenConfig 按 app.redis.enabled 条件注册，
   # 这里排除官方自动配置，避免开关关闭时仍强制使用 Redis。
   autoconfigure:
     exclude:

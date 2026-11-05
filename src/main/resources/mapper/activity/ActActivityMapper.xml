@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.activity.mapper.ActActivityMapper">
 
-    <!-- 列表/详情联查列：活动 → 发布人姓名（sys_user.real_name）→ 主办学院名（第43课院级收口，JOIN edu_college）
+    <!-- 列表/详情联查列：活动 → 发布人姓名（sys_user.real_name）→ 主办学院名（院级收口，JOIN edu_college）
          注意 resultType 用 VO 的全限定名（type-aliases-package 只登记了 entity 包）。 -->
     <sql id="activityVoColumns">
         a.id, a.title, a.category, a.content, a.location,
@@ -40,7 +40,7 @@
         <if test="studentVisibleOnly != null and studentVisibleOnly == true">
             AND a.status IN (1, 2, 3, 4)
         </if>
-        <!-- 第43课院级收口：非 admin 只看本院活动池。Service 的 applyScope 填值，
+        <!-- 院级收口：非 admin 只看本院活动池。Service 的 applyScope 填值，
              admin 不填（=全量）；拿不到学院时 Service 填 -1（恒不匹配，绝不放行全量）。
              条件只引用 a 表列，所以列表（有 JOIN）与 count（无 JOIN）共用不会报错。 -->
         <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
@@ -107,7 +107,7 @@
     <!-- 编辑：只覆盖"可编辑字段"。
          status / signup_count / publisher_id / college_id / capacity 都不在这里——
          状态走状态机、报名计数由报名接口维护、发布人一经确定不可改、
-         主办学院以创建时为准（第43课：跨院搬迁不是"编辑"该碰的事）、
+         主办学院以创建时为准（跨院搬迁不是"编辑"该碰的事）、
          名额只能由 updateCapacityIf 带前置条件原子收窄（H-19）。 -->
     <update id="update">
         UPDATE act_activity
@@ -121,7 +121,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- ★ H-19：收窄名额的原子 UPDATE（判断 + 写入同一条 SQL，杜绝 TOCTOU）。
+    <!--  H-19：收窄名额的原子 UPDATE（判断 + 写入同一条 SQL，杜绝 TOCTOU）。
          capacity = 0 = 不限名额直接放行；否则要求"已报人数 <= 新名额"。
          返回 0 = 已报名人数已超过新名额（并发报名把 signup_count 顶了上去）。 -->
     <update id="updateCapacityIf">
@@ -135,7 +135,7 @@
         WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
-    <!-- ★ 本课重点 ①：原子占名额。
+    <!--  实现要点 ①：原子占名额。
          把"容量判断"和"计数 +1"写进**同一条 UPDATE**，靠 InnoDB 行锁串行化：
            · capacity = 0            → 不限名额，直接放行
            · signup_count < capacity → 还有空位，放行
@@ -148,7 +148,7 @@
           AND (capacity = 0 OR signup_count &lt; capacity)
     </update>
 
-    <!-- ★ 本课重点 ②：原子释放名额。
+    <!--  实现要点 ②：原子释放名额。
          signup_count > 0 是防"减成负数"的护栏（重复取消、脏数据都不会把计数搞坏）。 -->
     <update id="decreaseSignupCount">
         UPDATE act_activity
@@ -176,7 +176,7 @@
             </if>
             <if test="category != null"> AND a.category = #{category}</if>
             <if test="status != null"> AND a.status = #{status}</if>
-            <!-- 第43课：我的报名同样限本院（学生报不到跨院活动，历史脏数据也不该在此露出） -->
+            <!-- 我的报名同样限本院（学生报不到跨院活动，历史脏数据也不该在此露出） -->
             <if test="filterCollegeId != null"> AND a.college_id = #{filterCollegeId}</if>
         </where>
         ORDER BY a.start_time DESC, a.id DESC

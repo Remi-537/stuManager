@@ -34,7 +34,7 @@ class SysConfigServiceTest {
     }
 
     @Test
-    @DisplayName("分页-包含两条基础种子参数（范围断言，踩坑 #24：不断言总数）")
+    @DisplayName("分页-包含两条基础种子参数（范围断言，边界场景 #24：不断言总数）")
     void page_shouldContainSeededConfigs() {
         PageResult<SysConfig> page = sysConfigService.page(new SysConfigQuery());
         // 库里可能陆续新增参数（如 leave.maxDays），所以断言"包含"而不是"恰好两条"

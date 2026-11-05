@@ -47,7 +47,7 @@ import java.util.UUID;
 /**
  * 学生档案业务实现。
  *
- * 第 9 课两大新知识点：
+ * 两大设计要点：
  * ① 数据权限第一版：Service 层按当前登录角色手工拼查询范围——
  *    dean/书记本院（sys_user.college_id）/ 辅导员本班（edu_class.counselor_id）/ 学生本人；
  *    架构文档 8.3 的渐进路线：先手动拼条件学会「为什么」，阶段 7 再升级拦截器方案。
@@ -68,8 +68,8 @@ public class StuStudentServiceImpl implements StuStudentService {
     private final StuArchiveLogMapper archiveLogMapper; // 归档操作留痕
 
     /**
-     * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
-     * 而 this 是原始对象、会绕过代理（动态代理知识点）。@Lazy 打破构造阶段的自引用循环。
+     * 自注入的【代理对象】：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
+     * 而 this 是原始对象、会绕过代理（动态代理设计约束）。@Lazy 打破构造阶段的自引用循环。
      */
     @Lazy
     @Autowired
@@ -110,7 +110,6 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ④ 敏感字段脱敏输出（安全红线：敏感字段不出网）：身份证前4后4、手机号前3后4
         list.forEach(vo -> {
             vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
-            // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
             vo.setPhone(vo.getPhone());
         });
         return new PageResult<>(total, list);
@@ -123,46 +122,45 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         // 越权防护：详情也必须过数据权限复核（不能只信前端传的 id）
         assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
-        // 详情同样脱敏（第 31 课整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
+        // 详情同样脱敏（整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
         vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
-        // vo.setPhone(MaskUtils.maskPhone(vo.getPhone()));
         vo.setPhone(vo.getPhone());
         return vo;
     }
 
     @Override
     public StuStudent findByUserId(Long userId) {
-        // 跨模块面门（第 11 课加）：leave 等模块按"登录账号 → 档案"推导当前学生，
+        // 跨模块面门（加）：leave 等模块按"登录账号 → 档案"推导当前学生，
         // 数据权限"本人"的起点。只做转发，业务校验留给调用方。
         return stuStudentMapper.findByUserId(userId);
     }
 
     @Override
     public StuStudent findByStudentNo(String studentNo) {
-        // 跨模块面门（第 29 课加）：综测打分模板导入按学号匹配学生档案。只做转发。
+        // 跨模块面门（加）：综测打分模板导入按学号匹配学生档案。只做转发。
         return stuStudentMapper.findByStudentNo(studentNo);
     }
 
     @Override
     public StuStudent findByIdCard(String idCard) {
-        // 跨模块面门（第 75 课加）：征兵学费资助汇总按身份证号匹配学生档案。只做转发。
+        // 跨模块面门（加）：征兵学费资助汇总按身份证号匹配学生档案。只做转发。
         return stuStudentMapper.findByIdCard(idCard);
     }
 
     @Override
     public List<StuStudent> findByName(String name) {
-        // 跨模块面门（第 81 课加）：征兵导入行缺身份证号时按姓名兜底匹配。只做转发。
+        // 跨模块面门（加）：征兵导入行缺身份证号时按姓名兜底匹配。只做转发。
         return stuStudentMapper.findByName(name);
     }
 
     @Override
     public StuStudent findByIdAny(Long id) {
-        // 跨模块面门（第 12 课加）：审批/销假要拿到"档案的 userId/classId"做范围校验与发消息，
+        // 跨模块面门（加）：审批/销假要拿到"档案的 userId/classId"做范围校验与发消息，
         // 不能用带数据权限的 findById（那会先抛 403，范围校验反而没法自己做）。只做转发。
         return stuStudentMapper.findByIdAny(id);
     }
 
-    /** 批量查档案（第 36 课）：一次 IN 查询替代循环里的 N 次单查；空集合直接短路 */
+    /** 批量查档案：一次 IN 查询替代循环里的 N 次单查；空集合直接短路 */
     @Override
     public List<StuStudent> findByIds(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
@@ -211,7 +209,7 @@ public class StuStudentServiceImpl implements StuStudentService {
                 .findFirst()
                 .orElseThrow(() -> new BusinessException("学生角色未初始化，无法建档"));
         sysUserService.assignRoles(userId, List.of(studentRoleId));
-        // ④.5 班级解析（第 10 课骨架已代建）：Excel 导入按「班级编码」找班，前端建档按「班级 id」找班，两种入参都支持。
+        // ④.5 班级解析（骨架已代建）：Excel 导入按「班级编码」找班，前端建档按「班级 id」找班，两种入参都支持。
         //      只解析未删除班级；历史班级保留原 ID，不作为新业务目标。
         if (dto.getClassId() == null && dto.getClassCode() != null) {
             EduClass byCode = eduClassMapper.findActiveByCode(dto.getClassCode().trim());
@@ -229,7 +227,7 @@ public class StuStudentServiceImpl implements StuStudentService {
             }
             // 数据权限复核（写路径）：只能把学生建到自己范围内的班级（评审修复：防辅导员把学生建到别人班）
             assertClassInScope(dto.getClassId());
-            // ⑤.5 归属学院同步（第 30 课修复）：sys_user.college_id ← 班级所属学院
+            // ⑤.5 归属学院同步（修复）：sys_user.college_id ← 班级所属学院
             // 否则导入/建档出来的学生，用户管理里"归属学院"是空的（学生档案能看到学院是因为五表 JOIN 出来的）
             SysUserUpdate collegeUpd = new SysUserUpdate();
             collegeUpd.setCollegeId(c.getCollegeId());
@@ -263,7 +261,7 @@ public class StuStudentServiceImpl implements StuStudentService {
     }
 
     @Override
-    @Transactional   // 第 36 课补：本方法同时写 sys_user（学院/姓名）与 stu_student，缺事务会两处漂移
+    @Transactional   // 补：本方法同时写 sys_user（学院/姓名）与 stu_student，缺事务会两处漂移
     public void update(Long id, StuStudentCreate dto) {
         // ① 先查（未删）+ 数据权限复核
         StuStudentVO vo = stuStudentMapper.findById(id);
@@ -277,7 +275,7 @@ public class StuStudentServiceImpl implements StuStudentService {
             }
             // 数据权限复核（写路径）：转班目标必须在自己范围内（评审修复：防把学生转出本院/本班）
             assertClassInScope(dto.getClassId());
-            // ⑤.5 转班时同步账号归属学院（第 30 课修复）：与班级保持一致，避免用户管理与档案两处学院漂移
+            // ⑤.5 转班时同步账号归属学院（修复）：与班级保持一致，避免用户管理与档案两处学院漂移
             SysUserUpdate collegeUpd = new SysUserUpdate();
             collegeUpd.setCollegeId(c.getCollegeId());
             sysUserService.update(vo.getUserId(), collegeUpd);
@@ -300,7 +298,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setIdCard(MaskUtils.isMasked(dto.getIdCard()) ? null : dto.getIdCard());
         // 手机号可能是「列表/详情脱敏后原样提交回来」的占位值（138****0001）——
         // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null"> 跳过该列），
-        // 否则会把脱敏串当真实手机号写进库（第 31 课整改 3 的配套防护）；
+        // 否则会把脱敏串当真实手机号写进库（整改 3 的配套防护）；
         // 用户主动清空时前端传 ''，XML 用 NULLIF 落 NULL
         s.setPhone(MaskUtils.isMasked(dto.getPhone()) ? null : dto.getPhone());
         s.setNativePlace(dto.getNativePlace());
@@ -309,7 +307,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         s.setEnrollYear(dto.getEnrollYear());
         s.setStatus(dto.getStatus());
         // ④ 动态 UPDATE：文本列 null=保持原值、''=清空；日期/数值列 null=清空（整表单 PUT 语义）
-        //    宿舍两列不再直写（第 80 课）：dorm_building/dorm_room 由公寓模块单点维护，
+        //    宿舍两列不再直写：dorm_building/dorm_room 由公寓模块单点维护，
         //    见下方 syncDormEdit——避免"档案文本改了、apt_bed 没动"的双事实源漂移
         stuStudentMapper.update(s);
         // ⑤ 姓名同步（评审修复）：档案改名时联动登录账号 real_name，防两处姓名漂移
@@ -318,7 +316,7 @@ public class StuStudentServiceImpl implements StuStudentService {
             nameUpd.setRealName(dto.getName());
             sysUserService.update(s.getUserId(), nameUpd);
         }
-        // ⑥ 宿舍同步（第 80 课，编辑口径 = 文本优先）：按文本绑床/换床，清空则退床；文本由床位回写
+        // ⑥ 宿舍同步（，编辑口径 = 文本优先）：按文本绑床/换床，清空则退床；文本由床位回写
         apartmentService.syncDormEdit(id, dto.getDormBuilding(), dto.getDormRoom());
     }
 
@@ -381,7 +379,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (Integer.valueOf(1).equals(vo.getArchived())) {
             throw new BusinessException("已归档学生不可删除，请先在归档数据中查看");
         }
-        // ② 先退床再软删（第 80 课）：软删后 apt_bed.student_id 仍指向本行，
+        // ② 先退床再软删：软删后 apt_bed.student_id 仍指向本行，
         //    外键 ON DELETE SET NULL 只在物理删除时生效——不退床会出现"床位占用但入住人已删"的幽灵占用
         apartmentService.releaseBed(id);
         // ③ 软删档案 + 停用账号（评审修复：档案软删后账号必须同步停用，防"已删学生"仍可登录）
@@ -401,13 +399,13 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (Integer.valueOf(1).equals(s.getArchived())) {
             throw new BusinessException("已归档学生不可物理删除");
         }
-        // ② 先退床再物理删（第 80 课）：显式退床不依赖外键 ON DELETE SET NULL，
+        // ② 先退床再物理删：显式退床不依赖外键 ON DELETE SET NULL，
         //    外键未迁移的库上也能保证 apt_bed 不留孤儿占用
         apartmentService.releaseBed(id);
         // ③ 物理删除档案 + 账号（评审修复：一学生一账号，档案删了账号即孤儿；
         //    关联业务表为 RESTRICT 外键时删除会被拒绝，需先彻底删除关联记录）
         stuStudentMapper.hardDeleteById(id);
-        // 【第 36 课修正】原来用 try-catch 吞掉 BusinessException 来表达"账号已被先删就跳过"：
+        // 【修正】原来用 try-catch 吞掉 BusinessException 来表达"账号已被先删就跳过"：
         //   sysUserService.deleteHard 带 @Transactional(REQUIRED)，会加入当前物理事务；
         //   异常一旦穿出内层代理，事务即被标记 rollback-only，外层继续执行到提交时抛
         //   UnexpectedRollbackException —— 本意"跳过"反而让整个彻底删除失败（500）且档案删除被回滚。
@@ -475,7 +473,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + studentId);
     }
 
-    // 身份证脱敏已抽到 common/utils/MaskUtils（第 31 课：脱敏规则统一一处，避免各模块各写一份）
+    // 身份证脱敏已抽到 common/utils/MaskUtils（脱敏规则统一一处，避免各模块各写一份）
 
     /** 数据权限复核（写路径，评审修复）：目标班级必须落在操作者的数据范围内 */
     private void assertClassInScope(Long classId) {
@@ -500,7 +498,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该班级的学生");
     }
 
-    // ===== 第 10 课：Excel 导入导出 =====
+    // ===== ：Excel 导入导出 =====
 
     @Override
     public StuStudentImportResult importExcel(InputStream inputStream) {
@@ -509,7 +507,7 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     @Override
     public StuStudentImportResult importExcel(InputStream inputStream, java.util.Map<String, Long> classMappings) {
-        // ★★ 重点知识二：本方法【故意不加 @Transactional】。
+        //  重点知识二：本方法【故意不加 @Transactional】。
         // 如果整个导入包在一个大事务里：第 500 行失败 → 前 499 行全部回滚，白导。
         // 正确姿势：这里只负责"驱动读取"，每一行的建档在监听器里走 create()（自带 @Transactional），
         // 一行一个事务、一行一提交——这就是批量导入的「逐行容错」。
@@ -556,7 +554,7 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     @Override
     public StuStudentImportResult checkImport(InputStream inputStream) {
-        // dry-run 校验（第 10.5 课）：与正式导入同一套监听器、同一套校验规则，只是不落库。
+        // dry-run 校验：与正式导入同一套监听器、同一套校验规则，只是不落库。
         // 用途：导入前先"体检"——把错误行回写成 Excel 报告（Controller 负责写文件），
         // 用户照着报告改完再正式导入，避免"导完才发现一堆错误"。
         StuStudentImportListener listener = new StuStudentImportListener(stuStudentService, sysUserService, eduClassMapper, eduCollegeMapper, eduMajorMapper, true);
@@ -578,7 +576,7 @@ public class StuStudentServiceImpl implements StuStudentService {
 
     @Override
     public List<StuStudentExport> buildExportRows(StuStudentQuery query) {
-        // ★★ 重点知识四：导出与查询同一把尺子——辅导员导出的花名册只能含本班。
+        //  重点知识四：导出与查询同一把尺子——辅导员导出的花名册只能含本班。
         // 任何"出数据的口子"（列表/详情/导出/统计）都必须过 applyScope，漏一个就是数据泄露。
         applyScope(query);
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {

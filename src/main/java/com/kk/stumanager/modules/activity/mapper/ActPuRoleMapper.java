@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * PU 角色档位数据访问层（第 60 课）。SQL 在 resources/mapper/activity/ActPuRoleMapper.xml。
+ * PU 角色档位数据访问层。SQL 在 resources/mapper/activity/ActPuRoleMapper.xml。
  *
  * 档位是全局字典：读多写少，findAll 一次性返回（不做分页）——
  * 档位总量是个位数级别，硬套分页只会让前端多写一层翻页逻辑。

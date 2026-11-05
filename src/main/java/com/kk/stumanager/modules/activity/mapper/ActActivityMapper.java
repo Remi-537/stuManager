@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * 活动数据访问层（手写 SQL）。SQL 在 resources/mapper/activity/ActActivityMapper.xml。
  *
- * 【本 Mapper 的两个特殊方法，是本课重点】
+ * 【本 Mapper 的两个特殊方法，是实现要点】
  *   increaseSignupCountIfAvailable / decreaseSignupCount：把"容量判断 + 计数维护"压进一条 UPDATE，
  *   靠数据库的行锁保证原子性——避免"先查再改"的并发漏洞（详见 Service 注释）。
  */
@@ -69,7 +69,7 @@ public interface ActActivityMapper {
     int softDeleteById(Long id);
     int hardDeleteById(@Param("id") Long id);
 
-    /** "我的报名"分页：按学生档案 ID 关联 act_signup 过滤；学院范围条件与总数查询成对维护（第 43 课） */
+    /** "我的报名"分页：按学生档案 ID 关联 act_signup 过滤；学院范围条件与总数查询成对维护 */
     List<ActivityVO> findBySignupStudent(ActivityQuery query);
 
     /** "我的报名"总数（条件必须与 findBySignupStudent 完全一致，含学院过滤） */

@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * 我的 PU 汇总（第 60 课）。
+ * 我的 PU 汇总。
  *
  * 【口径一：已到账才算数】`totalPu` 只累加 status=1；`pendingPu` 单独给，
  * 并在前端文案里说明"待发放不计入评奖资格" —— 信息透明，别让学生误判系统算错。

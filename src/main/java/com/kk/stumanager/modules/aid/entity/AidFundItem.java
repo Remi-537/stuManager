@@ -26,7 +26,7 @@ public class AidFundItem {
     /** 学年，如 2025-2026 */
     private String academicYear;
 
-    /** 主办学院（第 43 课项目院级化：书记/辅导员建项目自动本院，admin 必传） */
+    /** 主办学院（项目院级化：书记/辅导员建项目自动本院，admin 必传） */
     private Long collegeId;
 
     /** 主办学院名称（非库列：仅列表 LEFT JOIN edu_college 回显用） */

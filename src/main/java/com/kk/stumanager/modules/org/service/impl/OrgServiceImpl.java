@@ -58,11 +58,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * 组织服务实现（第 35 课）。
+ * 组织服务实现。
  *
  * 【数据范围的两道闸】（docs/13 第 7.3 节）
  *   组织/成员管理闸：正职(1)、团委副书记(3) + 院级管理者（admin / 本院 secretary、student_admin）
- *   活动与名单闸　  ：正职(1)、副职(2)、团委副书记(3) + 院级管理者——副职"能干活，不能动建制"
+ *   活动与名单闸　  正职(1)、副职(2)、团委副书记(3) + 院级管理者——副职"能干活，不能动建制"
  * 【身份解析链】sys_user(登录) → stu_student(档案) → org_member.member_role → unit_id 集合；
  *   空范围一律落 [-1]（docs/04 第 22、28 条：空范围 ≠ 全范围）。
  */
@@ -300,7 +300,7 @@ public class OrgServiceImpl implements OrgService {
         try {
             if (existing != null) {
                 // 复籍：uk_unit_student 是无条件唯一键，已退出/已软删的历史行仍占着它——
-                // 直接 insert 会 DuplicateKeyException → 500（第 35 课审查发现的真 bug）
+                // 直接 insert 会 DuplicateKeyException → 500（审查发现的真 bug）
                 member.setId(existing.getId());
                 if (orgMemberMapper.revive(member) == 0) {
                     throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生已在本组织在册");
@@ -380,7 +380,7 @@ public class OrgServiceImpl implements OrgService {
     /**
      * 当前登录学生是否是该组织的管理身份（正职/副职/团委副书记）。
      *
-     * 【第 60 课跨模块能力】活动模块的 club_leader 闸要用它做"限本组织"复核。
+     * 【跨模块能力】活动模块的 club_leader 闸要用它做"限本组织"复核。
      * 口径与 managedUnitIdsByRoles 完全一致，因此这里直接复用同一个私有方法——
      * 两处各写一套判定，早晚会出现"发活动放行、发 PU 拦住"这类不一致。
      */
@@ -891,7 +891,7 @@ public class OrgServiceImpl implements OrgService {
         if (parent == null || parent.getDeleted() == 1) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "上级组织不存在: id=" + parentId);
         }
-        // 第 47 课：团委与学生会同为"有部门的组织"，部门类型必须与上级一致（团委部门挂团委、学生会部门挂学生会）
+        // 团委与学生会同为"有部门的组织"，部门类型必须与上级一致（团委部门挂团委、学生会部门挂学生会）
         if (parent.getUnitType() != OrgUnitType.STUDENT_UNION.getCode()
                 && parent.getUnitType() != OrgUnitType.LEAGUE.getCode()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "上级组织必须是学生会或团委");

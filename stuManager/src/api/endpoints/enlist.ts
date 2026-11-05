@@ -94,39 +94,39 @@ export interface EnlistRecordVO {
   tuitionCompensated: number | null
   tuitionCompensatedText: string | null
   compensationAmount: number | null
-  /** 补偿明细（第 81 课） */
+  /** 补偿明细 */
   compensationDetail: string | null
-  /** 与学生关系（第 81 课） */
+  /** 与学生关系 */
   relationship: string | null
-  /** 持卡人手机号（第 81 课） */
+  /** 持卡人手机号 */
   cardHolderPhone: string | null
-  /** 联系人手机号（第 81 课） */
+  /** 联系人手机号 */
   contactPersonPhone: string | null
-  /** 复学就读学制/在校就读时间（第 81 课） */
+  /** 复学就读学制/在校就读时间 */
   studyDuration: string | null
-  /** 退役身份：士兵/士官/军官（第 81 课） */
+  /** 退役身份：士兵/士官/军官 */
   retireIdentity: string | null
-  /** 参加何种考试考入本校（第 81 课） */
+  /** 参加何种考试考入本校 */
   entranceExam: string | null
-  /** 退役证书编号（第 81 课） */
+  /** 退役证书编号 */
   retireCertNo: string | null
-  /** 助学金档次（第 81 课） */
+  /** 助学金档次 */
   grantLevel: string | null
-  /** 助学金学年（第 81 课） */
+  /** 助学金学年 */
   grantYear: string | null
-  /** 助学金学期（第 81 课） */
+  /** 助学金学期 */
   grantTerm: string | null
-  /** 父亲姓名（第 81 课） */
+  /** 父亲姓名 */
   fatherName: string | null
-  /** 父亲身份证号（第 81 课） */
+  /** 父亲身份证号 */
   fatherIdCard: string | null
-  /** 母亲姓名（第 81 课） */
+  /** 母亲姓名 */
   motherName: string | null
-  /** 母亲身份证号（第 81 课） */
+  /** 母亲身份证号 */
   motherIdCard: string | null
-  /** 家庭优待金称谓（第 81 课） */
+  /** 家庭优待金称谓 */
   preferentialTitle: string | null
-  /** 家庭优待金姓名（第 81 课） */
+  /** 家庭优待金姓名 */
   preferentialName: string | null
   cardHolder: string | null
   bankCardNo: string | null
@@ -198,7 +198,7 @@ export interface EnlistEditForm {
   grantAmount: number | null
   tuitionCompensated: number | null
   compensationAmount: number | null
-  // ===== 第 81 课新增 =====
+  // ===== 新增 =====
   compensationDetail: string | null
   relationship: string | null
   cardHolderPhone: string | null
@@ -221,7 +221,7 @@ export interface EnlistEditForm {
   bankBranch: string | null
 }
 
-/** 政审统计行（第 81 课，/enlist/political/page）。 */
+/** 政审统计行（，/enlist/political/page）。 */
 export interface EnlistPoliticalVO {
   id: number
   applyYear: string

@@ -16,7 +16,7 @@ import com.kk.stumanager.modules.party.entity.PartyProfile;
 import com.kk.stumanager.modules.party.entity.PartyDevMaterial;
 
 /**
- * 党团业务接口（第 49 课改造）。
+ * 党团业务接口（改造）。
  * 接口 = 能力契约：Controller 只认这里；Impl 负责兑现。
  *
  * 入党发展主线：递交申请（apply）→ 逐阶段传材料（material）→ 学生提交审核（submitStage）
@@ -63,13 +63,13 @@ public interface PartyService {
     /** 审核发展材料：打回必填意见；任一材料被打回 → 所属阶段 1→0 联动回"进行中" */
     void auditMaterial(Long id, PartyMaterialAuditCreate dto);
 
-    /** 编辑档案（类型/支部/日期/备注；2 预备党员禁止；第 29 课整改 17） */
+    /** 编辑档案（类型/支部/日期/备注；2 预备党员禁止；整改 17） */
     void updateProfile(Long id, PartyProfileCreate dto);
 
-    /** 逻辑删除档案（第 29 课整改 17） */
+    /** 逻辑删除档案（整改 17） */
     void deleteProfile(Long id);
 
-    /** 彻底删除档案（第 29 课整改 17） */
+    /** 彻底删除档案（整改 17） */
     void deleteProfileHard(Long id);
 
     /** 回收站分页（管理员）：查询已软删（deleted=1）的党团档案记录 */

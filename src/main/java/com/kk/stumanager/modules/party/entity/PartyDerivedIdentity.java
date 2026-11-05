@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.party.entity;
 
 /**
- * 推导身份枚举（第 49 课新增）：党团列表"身份"列的取值，由 Service 按流程进度推导，不落库。
+ * 推导身份枚举（新增）：党团列表"身份"列的取值，由 Service 按流程进度推导，不落库。
  *
  * 【为什么推导而不落库】旧版把身份写死在 party_profile.profile_type、阶段写在 party_process，
  * 两个维度各写各的 → "当前阶段与档案身份互相打架"的逻辑错误（lesson49 修复点）。

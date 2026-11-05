@@ -75,7 +75,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
     }
     /**
      * 自注入的【代理对象】：导入监听器要跨对象调用 create() 才能让 @Transactional 生效，
-     * 而 this 是原始对象、会绕过代理（第 10 课同一坑）。@Lazy 打破构造阶段的自引用循环。
+     * 而 this 是原始对象、会绕过代理（同一坑）。@Lazy 打破构造阶段的自引用循环。
      */
     @Lazy
     @Autowired
@@ -286,7 +286,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
 
     @Override
     public TeacherImportResult importExcel(InputStream inputStream) {
-        // ★ 故意不加 @Transactional：批量导入要"逐行容错"，一行一个事务（监听器内调 create()）
+        //  故意不加 @Transactional：批量导入要"逐行容错"，一行一个事务（监听器内调 create()）
         TeacherImportListener listener = newTeacherListener(false);
         readExcel(inputStream, listener);
         return guardResult(listener.getResult());
@@ -402,7 +402,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         query.setOffset((long) (query.getPageNum() - 1) * query.getPageSize());
     }
 
-    /** 把"当前登录者能看哪些教师"翻译成 SQL 范围参数（空范围 ≠ 全范围，踩坑 #22） */
+    /** 把"当前登录者能看哪些教师"翻译成 SQL 范围参数（空范围 ≠ 全范围，边界场景 #22） */
     private void applyScope(TeacherQuery query) {
         Long uid = StpUtil.getLoginIdAsLong();
         List<String> roles = sysUserService.findRoleCodes(uid);
@@ -535,7 +535,7 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         permCache.evictUser(userId);
     }
 
-    /** 空串归一成 null：唯一键列（user_no）存空串会让第二条空值记录撞键（第 34 课踩坑） */
+    /** 空串归一成 null：唯一键列（user_no）存空串会让第二条空值记录撞键（边界场景） */
     private static String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value.trim();
     }

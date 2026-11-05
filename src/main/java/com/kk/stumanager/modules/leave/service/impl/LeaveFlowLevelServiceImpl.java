@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 审批层级配置实现（第 57 课）。
+ * 审批层级配置实现。
  *
  * 【保存策略：覆盖式全量替换】配置本身是一个有序列表，逐条 upsert 会留下"被删掉的旧级别"，
  * 于是全量 DELETE + INSERT（同事务）。leave_apply.current_level 存的是**序号**不是外键，

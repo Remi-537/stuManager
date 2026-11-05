@@ -57,7 +57,7 @@ public class LeaveApplyVO {
     /** 失败原因 */
     private String reason;
 
-    /** 请假状态（0草稿 1审批中 3已批准 4已驳回 7已撤销）—— 第 57 课起"审批中"不再区分级别 */
+    /** 请假状态（0草稿 1审批中 3已批准 4已驳回 7已撤销）—— 起"审批中"不再区分级别 */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 

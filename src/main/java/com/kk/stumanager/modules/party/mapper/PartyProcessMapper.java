@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 流程数据访问层（手写 SQL）。SQL 在 resources/mapper/party/PartyProcessMapper.xml。
  *
- * 第 49 课状态机：0进行中 →(submit CAS) 1已提交待审 →(advance CAS) 2已通过已推进；
+ * 状态机：0进行中 →(submit CAS) 1已提交待审 →(advance CAS) 2已通过已推进；
  * 打回联动 1→0。所有状态迁移都带期望值做 CAS——影响行数 0 = 并发已被改，Service 翻译为 400，
  * 杜绝双击"推进"连着完成两个阶段。流程行是审计数据，只 insert + 状态/完成字段 CAS，不删不改内容。
  */

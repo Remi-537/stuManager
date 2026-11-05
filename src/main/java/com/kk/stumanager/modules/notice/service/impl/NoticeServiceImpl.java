@@ -28,11 +28,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 公告通知业务层实现（第 44 课⑥）。
+ * 公告通知业务层实现（⑥）。
  *
  * 【可见性模型】college_id=本院 的教师公告本院可见；college_id=NULL 是 admin 发的"全校公告"。
  * 非管理角色强制只看已发布——草稿是内部状态，不该出现在学生视野里。
- * 发布/撤回/删除全部走"带期望状态的 CAS UPDATE"（第 36 课口径），并发双击只会生效一次。
+ * 发布/撤回/删除全部走"带期望状态的 CAS UPDATE"（口径），并发双击只会生效一次。
  */
 @Service
 @RequiredArgsConstructor

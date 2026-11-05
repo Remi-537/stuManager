@@ -11,7 +11,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 
 /**
- * PU 档位新增/编辑入参（第 60 课，管理员维护）。
+ * PU 档位新增/编辑入参（，管理员维护）。
  *
  * 分值口径与请假等模块一致：**0.5 步进、0~20**（0 = 不计分）。
  * 步进校验放在 Service（注解的 @DecimalMin/@DecimalMax 管不了"必须是 0.5 的倍数"）。

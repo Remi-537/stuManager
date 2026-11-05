@@ -31,17 +31,17 @@ public interface StuStudentMapper {
     /** 按账号 ID 查档案（学生本人数据权限用） */
     StuStudent findByUserId(Long userId);
 
-    /** 按学号查档案（第 29 课：综测模板导入按学号匹配；兼容 sys_user.user_no 与 username） */
+    /** 按学号查档案（综测模板导入按学号匹配；兼容 sys_user.user_no 与 username） */
     StuStudent findByStudentNo(@Param("studentNo") String studentNo);
 
-    /** 按身份证号查档案（第 75 课：学费资助汇总按身份证号匹配；X 大小写不敏感） */
+    /** 按身份证号查档案（学费资助汇总按身份证号匹配；X 大小写不敏感） */
     StuStudent findByIdCard(@Param("idCard") String idCard);
 
-    /** 按姓名查档案列表（第 81 课：征兵导入兜底匹配；可能多条，调用方处理重名） */
+    /** 按姓名查档案列表（征兵导入兜底匹配；可能多条，调用方处理重名） */
     List<StuStudent> findByName(@Param("name") String name);
 
     /**
-     * 按主键批量查档案（第 36 课：消除综测计算/打分导入的 N+1）。
+     * 按主键批量查档案（消除综测计算/打分导入的 N+1）。
      *
      * 不过滤 deleted（与 findByIdAny 同口径），调用方自行判断；ids 为空时调用方应先短路，不要发空 IN。
      */

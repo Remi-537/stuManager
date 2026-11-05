@@ -50,9 +50,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 危机处理服务测试（第 26 课）。
+ * 危机处理服务测试。
  *
- * 覆盖本课核心知识点：
+ * 覆盖当前模块核心设计约束：
  * ① 上报即存：无草稿态、自动生成事件编号（CJ+日期+流水）、落库即"待处置"；
  * ② 分级即时通知：等级 ≥ 重大时给书记/管理员发站内消息（等级 < 重大不发）；
  * ③ 状态机：待处置→处置中（添加记录自动推进）→已处置→已复盘；越级流转拦截；
@@ -222,7 +222,7 @@ class CrisisServiceTest {
         assertThat(empty.getMessage()).contains("至少选择一名涉及学生");
     }
 
-    // ===== 二、★上报即存 + 分级即时通知 =====
+    // ===== 二、上报即存 + 分级即时通知 =====
 
     @Test
     @DisplayName("上报即存-状态为待处置、编号自动生成、可查回")
@@ -240,7 +240,7 @@ class CrisisServiceTest {
         assertThat(saved.getIncidentNo()).hasSize(13);          // CJ + 8 位日期 + 3 位流水
         assertThat(saved.getReporterId()).isEqualTo(counselorId);
         assertThat(saved.getReportTime()).isNotNull();
-        // 第 71 课：事件所属学院由涉及学生绑定，不再依赖主责学生
+        // 事件所属学院由涉及学生绑定，不再依赖主责学生
         assertThat(saved.getCollegeId()).isEqualTo(1L);
         assertThat(saved.getClassId()).isEqualTo(1L);
         assertThat(saved.getInvolveStudentIds()).isEqualTo(String.valueOf(studentId));

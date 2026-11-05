@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 宣传作品列表/详情返回（第 48 课）。
+ * 宣传作品列表/详情返回。
  */
 @Data
 public class MediaArticleVO {

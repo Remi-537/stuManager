@@ -26,7 +26,7 @@ public class EnlistApplyCreate {
     /** 业务字段：branch */
     @NotNull(message = "军种意向不能为空")
     @Min(value = 1, message = "军种意向取值 1~6")
-    @Max(value = 6, message = "军种意向取值 1~6")   // 第 41 课：TINYINT 不校验范围，脏码入库翻译才暴雷
+    @Max(value = 6, message = "军种意向取值 1~6")   // TINYINT 不校验范围，脏码入库翻译才暴雷
     private Integer branch;
 
     /** 联系电话（可空，最长 20 个字符） */

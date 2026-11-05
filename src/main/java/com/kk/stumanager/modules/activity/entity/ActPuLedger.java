@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * PU 流水（第 60 课）——PU 的唯一事实源。
+ * PU 流水——PU 的唯一事实源。
  *
  * 【两条关键口径】
  *   ① 签到/签退只产生 **待发放（status=0）**，必须由主办组织管理员确认发放后才 **到账（1）**；

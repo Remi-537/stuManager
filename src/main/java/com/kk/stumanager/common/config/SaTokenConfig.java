@@ -10,7 +10,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * Web MVC 配置：注册两个拦截器（顺序敏感）。
  *
  * - SaInterceptor（order 1）：Sa-Token 注解校验（@SaCheckLogin/@SaCheckPermission 等），
- *       未注册则注解形同虚设（第 5 课踩坑）；
+ *       未注册则注解形同虚设（边界场景）；
  * - UserStatusInterceptor（order 2）：兜底校验"已登录用户是否被软删"，
  *       已删 → 强制登出 + 401（防残留会话钻 @SaCheckLogin 端点的空子）。
  */

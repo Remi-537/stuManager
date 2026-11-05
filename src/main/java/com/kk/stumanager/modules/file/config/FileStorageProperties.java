@@ -8,7 +8,7 @@ import org.springframework.util.unit.DataSize;
 /**
  * 文件存储配置（对应 application.yml 的 file 配置节）。
  *
- * 第 44 课知识点（类型安全的配置绑定 @ConfigurationProperties）：
+ * 设计约束（类型安全的配置绑定 @ConfigurationProperties）：
  * - prefix="file"：把 file.* 那一坨 YAML 一次性绑到本类字段，比到处写 @Value 更好维护；
  * - 字段名与配置名靠「松散绑定」对应：local-dir ↔ localDir、access-key-id ↔ accessKeyId；
  * - ${ENV:默认值} 写在 YAML 里，本类只声明类型——环境变量、Jasypt ENC() 都在 Environment 层就解析完了；

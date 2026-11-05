@@ -52,14 +52,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 征兵入伍服务测试（第 38 课）。
+ * 征兵入伍服务测试。
  *
- * 覆盖本课核心知识点：
+ * 覆盖当前模块核心设计约束：
  * ① 登记：学生本人、一人一年一条在途查重、驳回后可重新登记（新记录）、无档案 400；
  * ② 数据范围：辅导员本班、书记本院、未带班辅导员 0 条、学生不可见管理列表；
  * ③ 状态机：0→1→2→3 主干 + 0/1→9 驳回旁路、终态不可推进、CAS 语义；
  * ④ 越权：辅导员操作他班 404（与不存在同口径防探测）、学生调用管理列表 403。
- * 第 75 课补充：详情范围、教师维护全量字段、材料附件、花名册/学费资助导入导出。
+ * 补充：详情范围、教师维护全量字段、材料附件、花名册/学费资助导入导出。
  */
 @SpringBootTest
 @Transactional
@@ -448,7 +448,7 @@ class EnlistServiceTest {
         assertThat(ex.getErrorCode().getCode()).isEqualTo(404);
     }
 
-    // ===== 八、详情与维护（第 75 课） =====
+    // ===== 八、详情与维护 =====
 
     @Test
     @DisplayName("详情-管理员可查看任意记录（角色判定必须包含 admin）")
@@ -542,7 +542,7 @@ class EnlistServiceTest {
         assertThat(ex.getErrorCode().getCode()).isEqualTo(404);
     }
 
-    // ===== 十、导入 / 导出（第 75 课） =====
+    // ===== 十、导入 / 导出 =====
 
     @Test
     @DisplayName("导入花名册-逐行容错 + 同年二次导入更新原记录")
@@ -678,7 +678,7 @@ class EnlistServiceTest {
         assertThat(exportEx.getErrorCode().getCode()).isEqualTo(403);
     }
 
-    // ===== 工具方法（第 75 课：导入/导出/维护） =====
+    // ===== 工具方法（导入/导出/维护） =====
 
     private String studentNoOf(Long studentId) {
         return jdbcTemplate.queryForObject(

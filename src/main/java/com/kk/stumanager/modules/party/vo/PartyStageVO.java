@@ -29,7 +29,7 @@ public class PartyStageVO {
         PartyStageVO vo = new PartyStageVO();
         vo.setCode(stage.getCode());
         vo.setText(stage.getText());
-        // 第 59 课：建档案允许直接补录到终态「正式党员」；后端 createProfile 对 stage=6
+        // 建档案允许直接补录到终态「正式党员」；后端 createProfile 对 stage=6
         // 只落档案、不开流程行，列表/详情按"无停留行 = 正式党员"推导，不会产生半成品流程。
         vo.setSelectable(true);
         return vo;

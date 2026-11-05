@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 活动签到/签退 + PU 发放测试（第 60 课）。
+ * 活动签到/签退 + PU 发放测试。
  *
  * 【本文件守住的五条口径】（对应设计文档 §13 的三条口径与 §11.4 的签退规则）
  * ① 签到只产生"待发放"，重复扫码幂等不重复计分；
@@ -108,7 +108,7 @@ class ActivityCheckinServiceTest {
         loginByUsername(studentNo);
         CheckinResultVO first = activityCheckinService.checkin(code.getToken());
         assertThat(first.getStatusText()).isEqualTo("已签到");
-        // 到账说明必须说清"待发放"，因为 PU 要组织管理员确认后才到账（第 60 课新口径）
+        // 到账说明必须说清"待发放"，因为 PU 要组织管理员确认后才到账（新口径）
         assertThat(first.getPuNote()).contains("待发放");
 
         Long studentId = studentIdOf(studentNo);

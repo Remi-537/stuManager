@@ -56,16 +56,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 资助工作服务测试（第 22 课 · 批次 1）。
+ * 资助工作服务测试（ · 批次 1）。
  *
- * 覆盖第 16~17 课知识点 + 第 21~22 课权限整改语义：
+ * 覆盖第 16~17 课设计约束 + 第 21~22 课权限整改语义：
  * ① 项目状态机：草稿 → 报名中 → 评审中 → 已结束（单向线性，转移表是唯一权威）；
  * ② 角色闸：项目 CRUD 仅 dean（admin 不参与业务，secretary 也不行）；
  * ③ 困难认定：学生申请 → 班级评议 → 学院审核（通过回填等级，缺等级 400）；
  * ④ 资格五道校验：项目报名中 / 窗口期 / 困难等级 / 同项目去重 /（快照断言）；
- * ⑤ 单级审核 + 名额校验（第 68 课）：拥有 aid:review:add 的教师一次审定即到终态；
+ * ⑤ 单级审核 + 名额校验：拥有 aid:review:add 的教师一次审定即到终态；
  *    通过数 ≥ 名额时拦截"名额已满"；
- * ⑥ 数据范围（第 22 课新语义）：dean/书记本院、辅导员本班、自定义审核老师本院、学生本人；
+ * ⑥ 数据范围（新语义）：dean/书记本院、辅导员本班、自定义审核老师本院、学生本人；
  *    dean 功能上兜底放行（任何级别都能评），但数据同样以本院为界。
  */
 @SpringBootTest
@@ -214,7 +214,7 @@ class AidServiceTest {
         d.setReason("测试认定");
         d.setCreateTime(LocalDateTime.now());
         aidDifficultyApplyMapper.insert(d);
-        // 第 36 课：updateResult 现在带 fromStatus 做 CAS（insert 后恒为"待评议"=0）
+        // updateResult 现在带 fromStatus 做 CAS（insert 后恒为"待评议"=0）
         aidDifficultyApplyMapper.updateResult(d.getId(), level,
                 AidDifficultyStatus.PASSED.getCode(), "测试认定通过",
                 AidDifficultyStatus.PENDING_CLASS.getCode());
@@ -239,7 +239,7 @@ class AidServiceTest {
     @Test
     @DisplayName("项目-无权限账号创建403；截止早于开始400")
     void createFundItem_byNonDeanOrBadDate_shouldThrow() {
-        // 第 68 课起项目创建改为权限闸：学生管理员没有 aid:fund:add → 403
+        // 起项目创建改为权限闸：学生管理员没有 aid:fund:add → 403
         Long stuadminId = createAccount("student_admin", 1, 1L);
         StpUtil.login(stuadminId);
         BusinessException ex1 = assertThrows(BusinessException.class,
@@ -336,7 +336,7 @@ class AidServiceTest {
                 () -> aidService.applyDifficulty(dto));
         assertThat(dup.getMessage()).contains("进行中");
 
-        // dean 无学生档案 → 403（第 22 课新语义：院长业务权限最大但也不能替学生申请）
+        // dean 无学生档案 → 403（新语义：院长业务权限最大但也不能替学生申请）
         loginDean();
         BusinessException notStudent = assertThrows(BusinessException.class,
                 () -> aidService.applyDifficulty(dto));
@@ -545,12 +545,12 @@ class AidServiceTest {
         assertThat(notStarted.getMessage()).contains("尚未开始");
     }
 
-    // ===== 四、单级审核 + 名额校验（第 68 课） =====
+    // ===== 四、单级审核 + 名额校验 =====
 
     @Test
     @DisplayName("评审-报名中即可审核（无需等截止）；单级审核到已通过；名额满时拦截")
     void reviewAid_singleLevel_andQuotaExceeded() {
-        // 第 68 课：项目保持"报名中"（尚未开始评审）也应能直接审核学生。
+        // 项目保持"报名中"（尚未开始评审）也应能直接审核学生。
         AidFundItemCreate fundDto = fundItemDto("名额1个", 1, null, new BigDecimal("500"));
         fundDto.setEndDate(LocalDate.now());
         Long itemId = aidService.createFundItem(fundDto);
@@ -589,7 +589,7 @@ class AidServiceTest {
                 .isEqualTo(AidApplicationStatus.PENDING_CLASS.getCode());
     }
 
-    // ===== 五、数据范围（第 22 课新语义） =====
+    // ===== 五、数据范围（新语义） =====
 
     @Test
     @DisplayName("数据范围-认定分页：学生只看自己；院长只看本院")
@@ -600,7 +600,7 @@ class AidServiceTest {
         dto.setReason("本院学生的申请");
         Long applyA = aidService.applyDifficulty(dto);
 
-        // 外院学生 B（班级 4=外国语学院）：由外院书记创建（第 22 课起写范围=本院）
+        // 外院学生 B（班级 4=外国语学院）：由外院书记创建（起写范围=本院）
         Long secretary2Id = createAccount("secretary", 1, 2L);
         StpUtil.login(secretary2Id);
         String noB = uniqueNo();
@@ -615,7 +615,7 @@ class AidServiceTest {
         dto.setReason("外院学生的申请");
         aidService.applyDifficulty(dto);
 
-        // 学生 A 视角：只有自己的（范围断言，踩坑 #24）
+        // 学生 A 视角：只有自己的（范围断言，边界场景 #24）
         StpUtil.login(a.userId());
         AidDifficultyApplyQuery q1 = new AidDifficultyApplyQuery();
         q1.setPageNum(1);

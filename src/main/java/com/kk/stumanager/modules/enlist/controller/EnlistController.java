@@ -53,7 +53,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-/** 征兵入伍（第 38 课；第 75 课扩展花名册/学费资助/材料附件）。 */
+/** 征兵入伍（；扩展花名册/学费资助/材料附件）。 */
 @Slf4j
 @Validated
 @RestController
@@ -228,7 +228,7 @@ public class EnlistController {
     /**
      * 导入花名册
      *
-     * 多 Sheet 自动识别（第 81 课）：花名册（按学号匹配）、政审统计（寄件记录落
+     * 多 Sheet 自动识别：花名册（按学号匹配）、政审统计（寄件记录落
      * enlist_political_review）、信息采集表（只覆盖家长/优待金字段）三类 Sheet
      * 各自导入；带标题行/表头不在首行的文件自动定位表头；Excel 串行日期（45536）可解析。
      * 花名册导入后记录状态为「已入伍」。每行独立事务，失败行不影响其他行，错误明细随响应返回。
@@ -255,7 +255,7 @@ public class EnlistController {
     /**
      * 导入学费资助汇总
      *
-     * 多 Sheet 自动识别（第 81 课）：按表头关键词区分退役复学学费减免（原学费资助）、
+     * 多 Sheet 自动识别：按表头关键词区分退役复学学费减免（原学费资助）、
      * 应征入伍学费补偿、退役学生助学金三种布局，全部按身份证号匹配学生（缺身份证号
      * 按姓名兜底，重名需补身份证号）；各自只更新本布局字段，互不覆盖。
      * 每行独立事务，失败行不影响其他行，错误明细随响应返回。
@@ -417,7 +417,7 @@ public class EnlistController {
 
     // 权限：需拥有 enlist:record:export 权限。
     /**
-     * 导出信息采集表（第 81 课）
+     * 导出信息采集表
      *
      * 列结构与「征兵工作资料」信息采集表逐列一致（含父亲信息/母亲信息/家庭优待金双层表头），
      * 家长数据取自 enlist_record 维护字段，导出文件可回灌导入。
@@ -438,7 +438,7 @@ public class EnlistController {
 
     // 权限：需拥有 enlist:record:list 权限。
     /**
-     * 政审统计分页（第 81 课）
+     * 政审统计分页
      *
      * admin 全量、书记/院长本院、辅导员本班（按导入行的班级/学院文本匹配）。
      *
@@ -456,7 +456,7 @@ public class EnlistController {
 
     // 权限：需拥有 enlist:record:export 权限。
     /**
-     * 导出政审统计（第 81 课）
+     * 导出政审统计
      *
      * 列结构与「征兵工作资料」政审统计 Sheet 逐列一致，导出文件可回灌导入。
      *

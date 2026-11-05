@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * 阿里云 OSS 客户端装配。
  *
- * 第 44 课知识点（按需装配 Bean @ConditionalOnProperty）：
+ * 设计约束（按需装配 Bean @ConditionalOnProperty）：
  * - 只有 file.storage=oss 时才创建 OSSClient。本地开发（storage=local）压根不读 AK/SK，
  *       少了这个条件注解，没配 AK 的开发机一启动就炸——"配置类也要讲条件"；
  * - 单例复用：官方明确 OSSClient 线程安全、内部维护连接池，一个应用一个就够，

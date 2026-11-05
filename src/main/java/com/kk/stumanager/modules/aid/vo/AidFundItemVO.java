@@ -29,7 +29,7 @@ public class AidFundItemVO {
     /** 业务字段：academicYear */
     private String academicYear;
 
-    /** 主办学院 ID（第 43 课项目院级化） */
+    /** 主办学院 ID（项目院级化） */
     /** 业务字段：collegeId */
     private Long collegeId;
 

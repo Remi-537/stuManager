@@ -1,9 +1,9 @@
 package com.kk.stumanager.modules.enlist.entity;
 
 /**
- * 军种意向枚举（第 38 课）。
+ * 军种意向枚举。
  *
- * 【知识点：封闭集合枚举化】军种集合由政策决定、系统内稳定，
+ * 【设计说明：封闭集合枚举化】军种集合由政策决定、系统内稳定，
  * 用枚举集中取值与文案（字典表适合运营频繁改配的场景）。
  */
 public enum EnlistBranch {

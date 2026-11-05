@@ -44,9 +44,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 重点关注服务测试（第 37 课）。
+ * 重点关注服务测试。
  *
- * 覆盖本课核心知识点：
+ * 覆盖当前模块核心设计约束：
  * ① 建档：三列冗余同源（classId/collegeId 从学生档案带出）、同学生同类别在档查重；
  * ② 数据范围：dean 本院、辅导员本班、未带班辅导员 0 条、学生完全不可见；
  * ③ 状态机：在档 → 已解除（终态不可回退）、重复解除 400、CAS 语义；
@@ -212,7 +212,7 @@ class KeyedServiceTest {
     @DisplayName("建档-辅导员越权为他班学生建档 403")
     void create_shouldRejectCounselorOutOfScope() {
         Long counselorId = createAccount("counselor", 1, 1L);
-        // 该辅导员不带班：空范围落 [-1]，任何学生都不在范围内（踩坑 #28 语义）
+        // 该辅导员不带班：空范围落 [-1]，任何学生都不在范围内（边界场景 #28 语义）
         Long studentId = createStudent(1L);
         StpUtil.login(counselorId);
 
@@ -368,7 +368,7 @@ class KeyedServiceTest {
         assertThat(page.getRecords()).noneMatch(r -> r.getId().equals(id));
     }
 
-    // ===== 五、附件（第 74 课） =====
+    // ===== 五、附件 =====
 
     @Test
     @DisplayName("附件-建档随单落库、详情按提交顺序返回；无附件返回空数组")

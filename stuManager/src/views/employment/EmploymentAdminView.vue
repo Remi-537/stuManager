@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 就业升学管理（教师端 /employment-admin，第 83 课）。
+ * 就业升学管理（教师端 /employment-admin，）。
  *
  * 【三个页签】
  *   班级总览：班级人数 / 申请纸质协议数 / 网签完成数 / 个体工商户数量 / 网签完成百分比；

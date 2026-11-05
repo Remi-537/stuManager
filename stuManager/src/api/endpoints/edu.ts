@@ -2,7 +2,7 @@
  * 教学组织（学院 / 专业 / 班级）接口。
  *
  * 【口径】
- *  - `/edu/college/options` 与 `/edu/class/options` 只需登录（第 29 课整改后开放），
+ *  - `/edu/college/options` 与 `/edu/class/options` 只需登录（整改后开放），
  *    学生、辅导员、书记、院长都能取到，用于业务页筛选与表单下拉；
  *  - 分页 / 详情 / 增删改属于"系统管理"，各自要求 `system:college:*` / `system:major:*` / `system:class:*` 权限点。
  *  - 后端业务错误时 HTTP 仍为 200，由 http 层按 body.code 抛 BizError（非 silent 时会自动弹 Toast）。

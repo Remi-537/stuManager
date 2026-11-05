@@ -6,7 +6,7 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 用户角色/权限聚合缓存（P1-2 性能整改，第 79 课）。
+ * 用户角色/权限聚合缓存（P1-2 性能整改，）。
  *
  * 背景：一个业务请求里 sysUserService.findRoleCodes(uid) 会被反复调用 3~5 次，
  * 且每次 @SaCheckPermission 校验都要打库聚合——数据是「用户 ↔ 角色 ↔ 菜单」三表 JOIN，

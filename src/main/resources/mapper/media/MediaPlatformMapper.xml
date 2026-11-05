@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.media.mapper.MediaPlatformMapper">
 
-    <!-- 第 48 课：媒体平台字典。平台从枚举改为字典表——"会变的数据进表，不变的规则进代码"。 -->
+    <!-- 媒体平台字典。平台从枚举改为字典表——"会变的数据进表，不变的规则进代码"。 -->
 
     <sql id="platformColumns">
         id, name, sort_order, status, deleted, create_time, update_time

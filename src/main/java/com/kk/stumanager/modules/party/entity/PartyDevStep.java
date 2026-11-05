@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 入党发展步骤字典实体：与 party_dev_step 表一一对应（第 49 课，39 步五大阶段）。
+ * 入党发展步骤字典实体：与 party_dev_step 表一一对应（，39 步五大阶段）。
  * 字典是全局共享的"流程模板"，不含学生数据；材料表按 step_id 挂过来。
  */
 @Data

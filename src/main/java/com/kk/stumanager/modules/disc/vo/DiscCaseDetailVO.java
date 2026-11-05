@@ -7,7 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * 违纪事件详情响应模型（第 44 课）
+ * 违纪事件详情响应模型
  *
  * 对应接口：GET /disc/case/{id}/detail。
  *

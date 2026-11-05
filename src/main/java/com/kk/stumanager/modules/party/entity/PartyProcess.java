@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 入党流程记录实体：与 party_process 表一一对应（一阶段一行，形成时间线）。
  * 流程行只 insert + 补完成信息——不 update 全字段、不 delete（审计留痕）。
- * 第 49 课：阶段 6（正式党员）为终态标记，新流程推进到 5 完成即毕业不再开行，仅存量数据保留 6 行。
+ * 阶段 6（正式党员）为终态标记，新流程推进到 5 完成即毕业不再开行，仅存量数据保留 6 行。
  */
 @Data
 public class PartyProcess {

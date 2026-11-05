@@ -77,7 +77,7 @@ public class EnlistTuitionImport {
     @ExcelProperty(value = "开户行（填写到支行）", index = 20)
     private String bankBranch;
 
-    // ===== 第 81 课：真实汇总表的补偿/助学金布局字段（导入改按表头名匹配，注解仅防模板写出） =====
+    // ===== 真实汇总表的补偿/助学金布局字段（导入改按表头名匹配，注解仅防模板写出） =====
 
     /** 手机号码（助学金布局） */
     @ExcelIgnore

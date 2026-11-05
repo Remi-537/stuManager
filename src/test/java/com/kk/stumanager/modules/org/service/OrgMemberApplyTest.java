@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 入社/任职申请服务测试（第 35 课补充口径）。
+ * 入社/任职申请服务测试（补充口径）。
  *
  * ① 普通学生报名入组织（可选部门）→ 组织管理身份（正职/副职/团委副书记）或院级审批；
  * ② 在册成员申请任职 → 组织正职/团委副书记或院级审批（副职不能批人事——"权限分正副"）；

@@ -27,7 +27,7 @@ public class KeyedCaseCreate {
     /** 业务字段：category */
     @NotNull(message = "关注类别不能为空")
     @Min(value = 1, message = "关注类别不合法")
-    @Max(value = 7, message = "关注类别不合法")   // 第 73 课：7 类建档口径
+    @Max(value = 7, message = "关注类别不合法")   // 7 类建档口径
     private Integer category;
 
     /** 关注等级（必填）：1一般 2重点 3紧急 */

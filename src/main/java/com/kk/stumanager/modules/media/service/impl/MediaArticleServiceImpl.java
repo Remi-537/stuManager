@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 宣传作品业务层实现（第 48 课）。
+ * 宣传作品业务层实现。
  *
  * 【三条口径】
  * ① 平台名快照：create/update 时按 platformId 查字典写入 platform_name，

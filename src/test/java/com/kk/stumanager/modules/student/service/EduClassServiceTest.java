@@ -16,9 +16,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 班级服务测试（第 8 课之三）。
+ * 班级服务测试（之三）。
  *
- * 重点覆盖本课两个新知识点：
+ * 重点覆盖当前模块两个设计要点：
  * ① 三表 JOIN：分页/详情带 collegeName + majorName；
  * ② 一致性校验：专业必须属于所选学院（create/update 双重拦截）。
  */

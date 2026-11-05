@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.employment.entity;
 import java.util.Map;
 
 /**
- * 就业单位性质（第 83 课）：个体工商户数量是「网签完成」的子集。
+ * 就业单位性质：个体工商户数量是「网签完成」的子集。
  */
 public enum EmployerNature {
 

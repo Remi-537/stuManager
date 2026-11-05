@@ -10,7 +10,7 @@ import java.util.Map;
 import com.kk.stumanager.modules.media.entity.MediaArticle;
 
 /**
- * 宣传作品业务层（第 48 课）。
+ * 宣传作品业务层。
  */
 public interface MediaArticleService {
 

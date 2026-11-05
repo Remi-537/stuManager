@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 征兵政审统计（第 81 课）：政审表寄送记录，按批次/学院/班级登记，无学生主键。
+ * 征兵政审统计：政审表寄送记录，按批次/学院/班级登记，无学生主键。
  *
  * 数据来源为「征兵工作资料」政审统计 Sheet 导入；寄件流转信息，独立于 enlist_record。
  */

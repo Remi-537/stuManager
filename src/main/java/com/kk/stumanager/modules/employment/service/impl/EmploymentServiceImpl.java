@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 就业升学业务实现（第 40 课立项 · 第 83 课改为纸质协议台账）。
+ * 就业升学业务实现（立项 · 改为纸质协议台账）。
  *
  * 【核心一：两阶段协议】
  *   已就业：申请纸质协议（apply_date）→ 盖章上传（stamp_date）→ 网签完成；

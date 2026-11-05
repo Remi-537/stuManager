@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 /**
- * 媒体平台字典业务层实现（第 48 课）。
+ * 媒体平台字典业务层实现。
  *
  * 字典是全局资产（不分学院）：平台被所有学院的登记共用，所以无 college 过滤；
  * 删除走"引用校验 + 软删"——被作品引用的平台只能停用不能删（快照虽不丢，

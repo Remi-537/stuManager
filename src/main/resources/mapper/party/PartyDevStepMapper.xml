@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.party.mapper.PartyDevStepMapper">
 
-    <!-- 第 49 课：入党发展步骤字典（39 步五大阶段，全局共享模板，只读） -->
+    <!-- 入党发展步骤字典（39 步五大阶段，全局共享模板，只读） -->
 
     <select id="findAllNotDeleted" resultType="PartyDevStep">
         SELECT id, stage, step_name, sort_order, required, time_hint, deleted, create_time

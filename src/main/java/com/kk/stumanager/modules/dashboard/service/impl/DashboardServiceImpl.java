@@ -19,14 +19,14 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * 仪表盘业务层实现（第 44 课⑦，第 51 课改版）。
+ * 仪表盘业务层实现（⑦，改版）。
  *
  * 【口径】数字卡与图表按**登录人所属学院**统计，本院所有成员（学生/教师/管理员）看到的都是同一组本院数字；
  * admin 不设学院限制，看全校口径。学生账号的 sys_user.college_id 为空时回退到"档案→班级→学院"。
  * 因此前端必须把口径写清楚，不能让人误读成"我能管的范围"。
  * "待办"按登录人角色切换：辅导员=本班中由辅导员级别负责的单、书记/院长=本院中由院级级别负责的单、
  * 学生/学生管理员=我进行中的申请、admin=全部进行中。
- * 第 57 课起层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，这里按配置翻译成级别集合后再打库。
+ * 起层级可配 ⇒ "第几级归谁"由 leave_flow_level 决定，这里按配置翻译成级别集合后再打库。
  * 跨模块数字直查聚合 SQL（只读，见 DashboardMapper 注释）。
  */
 @Service
@@ -46,7 +46,7 @@ public class DashboardServiceImpl implements DashboardService {
     private static final String KIND_COUNSELOR = "counselor";
     private static final String KIND_STUDENT = "student";
 
-    /** 仪表盘统计缓存键前缀与 TTL（P1-2，第 79 课） */
+    /** 仪表盘统计缓存键前缀与 TTL（P1-2，） */
     private static final String DASHBOARD_SUMMARY_PREFIX = "cache:dashboard:summary:";
     private static final Duration SUMMARY_TTL = Duration.ofSeconds(60);
 
@@ -84,7 +84,7 @@ public class DashboardServiceImpl implements DashboardService {
     /**
      * 汇总统计范围：admin 全校（null）；其他账号限本人学院。
      * 学生账号的 sys_user.college_id 缺失时回退到"档案→班级→学院"；
-     * 仍拿不到落 -1（空范围恒不匹配，踩坑 #22）。
+     * 仍拿不到落 -1（空范围恒不匹配，边界场景 #22）。
      */
     private Long summaryCollegeScope(Long userId) {
         if (sysUserService.findRoleCodes(userId).contains(KIND_ADMIN)) {
@@ -112,7 +112,7 @@ public class DashboardServiceImpl implements DashboardService {
             StuStudent self = stuStudentService.findByUserId(userId);
             studentId = self == null ? -1L : self.getId();
         }
-        // 第 57 课：层级可配 ⇒ "哪几级归辅导员/院领导"必须按配置算；空范围传 [-1]（不是不传）
+        // 层级可配 ⇒ "哪几级归辅导员/院领导"必须按配置算；空范围传 [-1]（不是不传）
         List<Integer> counselorLevels = levelScope(leaveFlowLevelService.levelNosForRoles(List.of("counselor")));
         List<Integer> collegeLevels = levelScope(
                 leaveFlowLevelService.levelNosForRoles(List.of("dean", "secretary")));
@@ -146,7 +146,7 @@ public class DashboardServiceImpl implements DashboardService {
     /**
      * 级别范围收敛：空集合传 [-1]（恒不匹配）。
      *
-     * 【为什么不能传空】SQL 里 `IN ()` 是非法语句；而"不过滤"会让空范围变成全范围（踩坑 #22）。
+     * 【为什么不能传空】SQL 里 `IN ()` 是非法语句；而"不过滤"会让空范围变成全范围（边界场景 #22）。
      * 语义上"没有任何级别归这个角色"就等于"待办数 0"，用 [-1] 表达得最准确。
      */
     private List<Integer> levelScope(List<Integer> levels) {

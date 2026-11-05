@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 组织成员服务测试（第 35 课）。
+ * 组织成员服务测试。
  *
  * 重点验证"权限分正副"：正职(1)/团委副书记(3) 能增删改成员；副职(2) 不能动建制（403）；
  * 院级角色（secretary/student_admin/dean）限本院；uk_unit_student 防重复入社。

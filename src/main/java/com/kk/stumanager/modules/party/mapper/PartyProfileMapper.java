@@ -31,7 +31,7 @@ public interface PartyProfileMapper {
     PartyProfileVO findVOById(@Param("id") Long id);
 
     /**
-     * 某学生某类型的未删档案（第 49 课双档案并存后，所有"有没有入党流程/团员身份"判断的唯一入口）。
+     * 某学生某类型的未删档案（双档案并存后，所有"有没有入党流程/团员身份"判断的唯一入口）。
      * uk_student_type(student_id, profile_type) 保证最多一行。
      */
     PartyProfile findByStudentAndType(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
@@ -52,16 +52,16 @@ public interface PartyProfileMapper {
                 @Param("remark") String remark);
 
 
-    /** 已存在的支部名称去重列表（第 29 课：建档时下拉选择支部） */
+    /** 已存在的支部名称去重列表（建档时下拉选择支部） */
     List<String> findDistinctBranches();
 
-    /** 编辑档案（身份/支部/日期/备注；第 29 课整改 17） */
+    /** 编辑档案（身份/支部/日期/备注；整改 17） */
     int update(PartyProfile profile);
 
-    /** 逻辑删除（第 29 课整改 17） */
+    /** 逻辑删除（整改 17） */
     int softDelete(Long id);
 
-    /** 彻底删除（第 29 课整改 17） */
+    /** 彻底删除（整改 17） */
     int hardDelete(Long id);
 
     /** 回收站分页：只查已软删（deleted=1）记录 */

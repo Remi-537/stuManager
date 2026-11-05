@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.dashboard.mapper.DashboardMapper">
 
-    <!-- 第 44 课⑦：仪表盘只读统计。每个数字一句话能说清口径，全部走索引列。 -->
+    <!-- ⑦：仪表盘只读统计。每个数字一句话能说清口径，全部走索引列。 -->
 
     <select id="countTeachers" resultType="long">
         SELECT COUNT(DISTINCT ur.user_id)
@@ -24,11 +24,11 @@
         <if test="collegeId != null">AND c.college_id = #{collegeId}</if>
     </select>
 
-    <!-- 党员数（第 51 课）：口径 = PartyServiceImpl.deriveIdentity 的 SQL 化，两者必须同结论：
+    <!-- 党员数：口径 = PartyServiceImpl.deriveIdentity 的 SQL 化，两者必须同结论：
            档案 profile_type=1（入党流程）或 2（存量预备党员，已废止不再新增）；
            有"停留行"（stage_status 0进行中/1已提交待审）时按该行阶段推身份，阶段>=5 才是预备党员/正式党员；
            没有停留行时该模块判定为终态正式党员（含教师本人档案：无流程行）。
-         ★ 注意 party_process 以 student_id 关联，教师档案 student_id 为 NULL ⇒ 必然"无停留行"⇒ 计入正式党员，
+          注意 party_process 以 student_id 关联，教师档案 student_id 为 NULL ⇒ 必然"无停留行"⇒ 计入正式党员，
            与 Java 侧行为一致，不是 SQL 写错。 -->
     <select id="countPartyMembers" resultType="long">
         SELECT COUNT(*) FROM party_profile p
@@ -114,7 +114,7 @@
             la.deleted = 0
             AND c.deleted = 0
             <choose>
-                <!-- 第 57 课：状态只有"审批中(1)"一种进行态，具体第几级看 current_level；
+                <!-- 状态只有"审批中(1)"一种进行态，具体第几级看 current_level；
                      级别与角色的对应关系来自配置，由 Service 翻译成级别集合传入 -->
                 <when test="kind == 'counselor'">
                     AND la.status = 1

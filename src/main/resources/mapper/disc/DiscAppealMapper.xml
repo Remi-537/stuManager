@@ -12,7 +12,7 @@
         FROM disc_appeal WHERE id = #{id}
     </select>
 
-    <!-- 该处分下的最新一条申诉（第 47 课 M-05）：
+    <!-- 该处分下的最新一条申诉（ M-05）：
          单行映射必须 ORDER BY id DESC LIMIT 1——否则并发/脏数据留下多行时
          抛 TooManyResultsException（500），"重复提交"守卫直接失效。 -->
     <select id="findByDecisionId" resultType="DiscAppeal">
@@ -23,7 +23,7 @@
     </select>
 
     <!-- 处理申诉：状态 + 处理人/时间/意见回填（同表回填模式）
-         第 36 课：加 status=0（待处理）前置条件做 CAS，防并发双处理互相覆盖结论 -->
+         加 status=0（待处理）前置条件做 CAS，防并发双处理互相覆盖结论 -->
     <update id="updateHandle">
         UPDATE disc_appeal
         SET status = #{status}, handle_by = #{handleBy}, handle_time = #{handleTime}, remark = #{remark}
@@ -66,7 +66,7 @@
         </where>
     </select>
 
-    <!-- 第 44 课：某事件的全部申诉（经决定表中转：appeal.decision_id → decision.case_id），
+    <!-- 某事件的全部申诉（经决定表中转：appeal.decision_id → decision.case_id），
          展示字段与分页查询同一套 JOIN，最新在前——事件详情弹窗用。 -->
     <select id="findVoListByCaseId" resultType="com.kk.stumanager.modules.disc.vo.DiscAppealVO">
         SELECT a.id, a.decision_id, d.decision_no, a.student_id, s.name AS student_name, cl.class_name,

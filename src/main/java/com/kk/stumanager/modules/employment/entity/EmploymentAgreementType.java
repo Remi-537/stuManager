@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.employment.entity;
 import java.util.Map;
 
 /**
- * 就业去向类型（第 83 课）。
+ * 就业去向类型。
  *
  * <pre>
  *   1 升学：录取院校/专业

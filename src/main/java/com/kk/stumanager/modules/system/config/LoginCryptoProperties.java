@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 /**
  * 登录传输加密配置（对应 application.yml 的 security.login.crypto 配置节）。
  *
- * 知识点（@ConfigurationProperties 松散绑定，与 file.* 同一套写法）：
+ * 设计约束（@ConfigurationProperties 松散绑定，与 file.* 同一套写法）：
  *   - private-key ↔ security.login.crypto.private-key；
  *   - YAML 里的 ${ENV:默认} 与 Jasypt ENC() 在 Environment 层就已解析完，本类只声明类型；
  *   - 必须 @Component，否则注解读了也白读（扫描不到就不生效）。

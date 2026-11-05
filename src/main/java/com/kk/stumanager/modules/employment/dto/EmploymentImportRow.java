@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.employment.dto;
 import lombok.Data;
 
 /**
- * 就业协议导入行（第 83 课）：解析阶段只保留原始文本，落库前再统一校验与转换。
+ * 就业协议导入行：解析阶段只保留原始文本，落库前再统一校验与转换。
  */
 @Data
 public class EmploymentImportRow {

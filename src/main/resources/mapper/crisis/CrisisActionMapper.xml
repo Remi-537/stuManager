@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.crisis.mapper.CrisisActionMapper">
 
-    <!-- 第 26 课：处置过程 Mapper XML。整个文件只有 insert + select——
+    <!-- 处置过程 Mapper XML。整个文件只有 insert + select——
          处置记录是审计证据，改/删的 SQL 根本不写。 -->
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

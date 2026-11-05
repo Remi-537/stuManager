@@ -63,7 +63,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 征兵入伍业务实现（第 38 课 · 学生申请型模块；第 75 课扩展花名册与学费资助）。
+ * 征兵入伍业务实现（ · 学生申请型模块；扩展花名册与学费资助）。
  *
  * 【核心一：学生申请 → 教师审核的完整闭环】
  *   登记（本人，一人一年一条）→ 初审（辅导员本班）→ 终审（书记/院长本院）→ 已入伍；
@@ -74,9 +74,9 @@ import java.util.stream.Collectors;
  *   （辅导员只能审本班学生的记录）——与请假模块的三重校验同构。
  *
  * 【核心三：状态流转全 CAS】
- *   每一步 UPDATE 带"期望状态"前置条件，影响行数 0 = 并发下已被别人处理（第 36 课口径）。
+ *   每一步 UPDATE 带"期望状态"前置条件，影响行数 0 = 并发下已被别人处理（口径）。
  *
- * 【第 75 课：花名册 / 学费资助】
+ * 【花名册 / 学费资助】
  *   教师可按花名册（学号匹配）或学费资助汇总（身份证号匹配）批量导入，
  *   导入行逐行事务；学生本人可查看自己的资助信息并上传入伍通知书等材料。
  */
@@ -109,7 +109,7 @@ public class EnlistServiceImpl implements EnlistService {
     private final SysMessageService sysMessageService;
 
     /**
-     * 自注入的【代理对象】（第 10 课）：导入监听器要跨对象调用单行方法才能让 @Transactional 生效，
+     * 自注入的【代理对象】：导入监听器要跨对象调用单行方法才能让 @Transactional 生效，
      * this 是原始对象、会绕过代理。@Lazy 打破构造阶段的自引用循环。
      */
     @Lazy
@@ -159,7 +159,7 @@ public class EnlistServiceImpl implements EnlistService {
         // ── ③ 组装落库（classId/collegeId 从学生档案冗余同源）─────────
         EnlistRecord record = new EnlistRecord();
         record.setStudentId(student.getId());
-        // 第 41 课：不拦未分班学生会写出 class_id=NULL 的行，被列表的 class_id IN / college_id= 条件永久挡在教师视野外（孤儿记录）——入口即拒
+        // 不拦未分班学生会写出 class_id=NULL 的行，被列表的 class_id IN / college_id= 条件永久挡在教师视野外（孤儿记录）——入口即拒
         if (student.getClassId() == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "你尚未分班，请先联系辅导员完成分班后再应征");
         }
@@ -471,7 +471,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 11.1：importCompensationRow —— 学费补偿单行落库（第 81 课）
+    // 方法 11.1：importCompensationRow —— 学费补偿单行落库
     // ============================================================
     @Override
     @Transactional
@@ -510,7 +510,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 11.2：importGrantRow —— 助学金单行落库（第 81 课）
+    // 方法 11.2：importGrantRow —— 助学金单行落库
     // ============================================================
     @Override
     @Transactional
@@ -550,7 +550,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 11.3：importFamilyRow —— 信息采集表单行落库（第 81 课，只覆盖家长/优待金字段）
+    // 方法 11.3：importFamilyRow —— 信息采集表单行落库（，只覆盖家长/优待金字段）
     // ============================================================
     @Override
     @Transactional
@@ -579,7 +579,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 11.4：importPoliticalRow —— 政审统计单行落库（第 81 课）
+    // 方法 11.4：importPoliticalRow —— 政审统计单行落库
     // ============================================================
     @Override
     @Transactional
@@ -591,7 +591,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 第 81 课：多 Sheet 布局识别与逐行调度
+    // 多 Sheet 布局识别与逐行调度
     //
     // 真实下发文件（征兵工作资料 / 退役复学汇总表）带大标题行且每个文件的
     // Sheet 布局不同，因此不再用固定 headRowNumber + 注解模型，而是：
@@ -606,13 +606,13 @@ public class EnlistServiceImpl implements EnlistService {
         ROSTER,
         /** 退役复学学费减免汇总（按身份证号匹配） */
         TUITION,
-        /** 应征入伍学费补偿汇总（第 81 课） */
+        /** 应征入伍学费补偿汇总 */
         COMPENSATION,
-        /** 退役学生助学金汇总（第 81 课） */
+        /** 退役学生助学金汇总 */
         GRANT,
-        /** 政审统计（寄件记录，无学生主键，第 81 课） */
+        /** 政审统计（寄件记录，无学生主键，） */
         POLITICAL,
-        /** 信息采集表（家长信息，第 81 课） */
+        /** 信息采集表（家长信息，） */
         FAMILY
     }
 
@@ -1085,7 +1085,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 13：学费类导出（第 81 课起一个文件三 Sheet：减免/补偿/助学金，按数据归属自动归类）
+    // 方法 13：学费类导出（起一个文件三 Sheet：减免/补偿/助学金，按数据归属自动归类）
     //   归类口径看字段不看状态：有资助金额或减免明细 → 减免表；有补偿金额或补偿标记 → 补偿表；
     //   有助学金金额/档次或发放标记 → 助学金表。一条记录可同时进多表，与真实汇总表一人一行的口径一致。
     //   日期与真实文件同格式（yyyyMMdd）。
@@ -1199,7 +1199,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     // ============================================================
-    // 方法 13A：buildFamilyExportRows —— 信息采集表导出（第 81 课；含双层表头，全部范围内记录）
+    // 方法 13A：buildFamilyExportRows —— 信息采集表导出（；含双层表头，全部范围内记录）
     // ============================================================
     @Override
     public List<EnlistFamilyExport> buildFamilyExportRows(EnlistRecordQuery query) {
@@ -1510,7 +1510,7 @@ public class EnlistServiceImpl implements EnlistService {
     }
 
     /**
-     * 导入行学生匹配（第 81 课口径）：身份证号优先；缺身份证号按姓名兜底，
+     * 导入行学生匹配（口径）：身份证号优先；缺身份证号按姓名兜底，
      * 重名时若行内带了班级全称则按班级收窄，仍不唯一即报错要求补身份证号。
      * 命中后再校验行内姓名与档案一致（防身份证/姓名错配）。
      */

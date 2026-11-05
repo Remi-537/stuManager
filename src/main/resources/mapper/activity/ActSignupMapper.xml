@@ -34,7 +34,7 @@
     <delete id="hardDeleteByActivity">DELETE FROM act_signup WHERE activity_id = #{activityId}</delete>
 
     <!-- 改状态：取消时写 cancel_time，恢复/签到时清空 cancel_time（保持"字段语义 = 当前状态"一致） -->
-    <!-- 改状态 CAS（第 36 课）：AND status IN (期望的当前状态)。
+    <!-- 改状态 CAS：AND status IN (期望的当前状态)。
          没有这条前置，两个"取消报名"并发会各释放一次名额（计数低于实际在册），
          两个"恢复报名"并发会各占一次名额（一个座位计两人）；
          increaseSignupCountIfAvailable / decreaseSignupCount 的护栏只防"超卖"和"负数"，防不住重复增减。
@@ -90,7 +90,7 @@
         </where>
     </select>
 
-    <!-- ===== 第 60 课：签到 / 签退 / PU 快照 =====
+    <!-- ===== 签到 / 签退 / PU 快照 =====
          CAS 口径：签到仅从"已报名(1)"转"已签到(3)"，签退仅从"已签到(3)"转"已签退(4)"；
          影响行数 0 = 状态已变（重复扫码/并发）→ Service 据此给"已签到/已签退"的幂等文案。 -->
     <update id="updateCheckin">
@@ -119,7 +119,7 @@
         UPDATE act_signup SET remark = #{remark} WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- ===== 第 60 课：PU 发放名单 =====
+    <!-- ===== ：PU 发放名单 =====
          驱动表是 act_signup（不是流水表）：签到了但没签退的行必须出现且标明"不可发放"。
          流水按 uk_source(source_type=1, source_id=活动ID, student_id) 一对一挂上
          （冲正行的 source_id 为 NULL，因此不会被误挂到别人身上）。

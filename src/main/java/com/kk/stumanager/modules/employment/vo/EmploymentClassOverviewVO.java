@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.employment.vo;
 import lombok.Data;
 
 /**
- * 就业协议班级总览（第 83 课）。
+ * 就业协议班级总览。
  *
  * 网签完成百分比 = 网签完成数 ÷ 班级人数（学生去重，取最新一条未作废且已确认记录）。
  */

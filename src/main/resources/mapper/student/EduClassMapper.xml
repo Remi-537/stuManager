@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.student.mapper.EduClassMapper">
 
-    <!-- 联查列：班级 → 学院（college_name）、班级 → 专业（major_name）、辅导员（counselor_name，第 9 课） -->
+    <!-- 联查列：班级 → 学院（college_name）、班级 → 专业（major_name）、辅导员（counselor_name，） -->
     <sql id="classVoColumns">
         c.id, c.class_code, c.class_name, c.grade, c.college_id, c.major_id, c.counselor_id,
         c.sort, c.status, c.deleted, c.create_time,
@@ -101,7 +101,7 @@
         SELECT id FROM edu_class WHERE counselor_id = #{counselorId} AND deleted = 0 ORDER BY id
     </select>
 
-    <!-- 删除班级前的引用检查：该班级下未删学生姓名（第 9 课加：阻止删除并提示名单） -->
+    <!-- 删除班级前的引用检查：该班级下未删学生姓名（加：阻止删除并提示名单） -->
     <select id="findStudentNamesByClassId" resultType="string">
         SELECT s.name FROM stu_student s WHERE s.class_id = #{classId} AND s.deleted = 0 ORDER BY s.id
     </select>

@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 组织服务测试（组织信息 + 数据范围，第 35 课）。
+ * 组织服务测试（组织信息 + 数据范围，）。
  *
  * 每个身份逐一过闸：admin 全量 / secretary·dean·student_admin 本院可写 / club_leader 本组织（正副分权）/ 学生只读。
  * 口径对照 docs/13 第 7 章；测试直接调 Service（绕过 Web 注解），验证的正是第二层数据范围闸。

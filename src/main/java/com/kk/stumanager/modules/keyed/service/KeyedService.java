@@ -10,7 +10,7 @@ import com.kk.stumanager.modules.keyed.vo.KeyedCaseVO;
 import com.kk.stumanager.modules.keyed.entity.KeyedStudent;
 
 /**
- * 重点关注业务接口（第 37 课：长期关注类模块）。
+ * 重点关注业务接口（长期关注类模块）。
  *
  * 数据范围规则（与危机模块同口径）：dean/书记本院、辅导员本班；学生完全不可见。
  */

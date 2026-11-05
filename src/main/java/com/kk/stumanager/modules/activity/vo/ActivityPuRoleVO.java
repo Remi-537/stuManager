@@ -5,7 +5,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 
 /**
- * 活动开放的 PU 档位响应模型（第 60 课）。
+ * 活动开放的 PU 档位响应模型。
  *
  * 同时服务于两个场景：
  *   ① 发布者配置页：改"开放哪几档 + 本活动覆盖分值"；

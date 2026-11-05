@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.media.dto;
 import lombok.Data;
 
 /**
- * 平台字典分页查询（第 48 课）。
+ * 平台字典分页查询。
  */
 @Data
 public class MediaPlatformQuery {

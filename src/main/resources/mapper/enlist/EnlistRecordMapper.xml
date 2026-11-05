@@ -2,10 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.enlist.mapper.EnlistRecordMapper">
 
-    <!-- 第 38 课：征兵入伍 Mapper XML。
+    <!-- 征兵入伍 Mapper XML。
          管理列表与"我的应征"共用 <sql id="scope">：本人范围走 userId 条件，
          管理范围走 collegeId/classIds 条件（Service 按角色二选一填充）。
-         第 75 课扩展花名册/学费资助字段，列表与详情共用 voColumns。 -->
+         扩展花名册/学费资助字段，列表与详情共用 voColumns。 -->
 
     <sql id="scope">
         AND e.deleted = 0
@@ -217,7 +217,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 第 81 课 学费补偿导入：只覆盖补偿/持卡字段，保留复学减免与花名册字段 -->
+    <!--  学费补偿导入：只覆盖补偿/持卡字段，保留复学减免与花名册字段 -->
     <update id="updateCompensationImport">
         UPDATE enlist_record SET
             class_id = #{classId}, college_id = #{collegeId}, source = #{source},
@@ -233,7 +233,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 第 81 课 助学金导入：只覆盖助学金/退役身份字段，保留补偿与花名册字段 -->
+    <!--  助学金导入：只覆盖助学金/退役身份字段，保留补偿与花名册字段 -->
     <update id="updateGrantImport">
         UPDATE enlist_record SET
             class_id = #{classId}, college_id = #{collegeId}, source = #{source},
@@ -248,7 +248,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- 第 81 课 信息采集表导入：只覆盖家长/优待金字段，不动其他字段 -->
+    <!--  信息采集表导入：只覆盖家长/优待金字段，不动其他字段 -->
     <update id="updateFamilyImport">
         UPDATE enlist_record SET
             father_name = #{fatherName}, father_id_card = #{fatherIdCard}, father_phone = #{fatherPhone},
@@ -258,7 +258,7 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- ===== 状态流转：全部带期望状态前置条件做 CAS（第 36 课口径） ===== -->
+    <!-- ===== 状态流转：全部带期望状态前置条件做 CAS（口径） ===== -->
 
     <update id="updateConfirmed">
         UPDATE enlist_record SET status = 1, confirm_by = #{confirmBy},

@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 组织成立/解散申请服务测试（第 35 课）。
+ * 组织成立/解散申请服务测试。
  *
  * 链路：学生提交 → 院团委（secretary）审批（dean 同权、counselor 无权）。
  * 通过副作用：成立→建组织+申请人自动成为正职+补绑 club_leader 角色；解散→组织解散+成员退出。

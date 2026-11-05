@@ -36,16 +36,16 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 重点关注业务实现（第 37 课 · 长期关注类模块）。
+ * 重点关注业务实现（ · 长期关注类模块）。
  *
- * 【本课核心一：与危机模块的分工】crisis 管"突发事件"（上报即存、分级即时通知），
+ * 【当前模块核心一：与危机模块的分工】crisis 管"突发事件"（上报即存、分级即时通知），
  * keyed 管"长期关注"（建档 → 跟踪时间线 → 解除）。两者表结构相似但业务节奏完全不同。
  *
- * 【本课核心二：一行 = 一个完整关注周期】同一学生同类别在档不允许重复建档；
+ * 【当前模块核心二：一行 = 一个完整关注周期】同一学生同类别在档不允许重复建档；
  * 解除后再次出现同类问题应新建档案，跟踪记录不跨周期混在一起。
  *
- * 【本课核心三：终态不可回退】已解除是终态（转移表 KeyedStatus），
- * 解除动作用 CAS（WHERE status=0）防并发双击——第 36 课口径的延续。
+ * 【当前模块核心三：终态不可回退】已解除是终态（转移表 KeyedStatus），
+ * 解除动作用 CAS（WHERE status=0）防并发双击——口径的延续。
  */
 @Slf4j
 @Service
@@ -158,7 +158,7 @@ public class KeyedServiceImpl implements KeyedService {
         // ── ④ 组装落库（classId/collegeId 从学生档案冗余，同源保证一致）──
         KeyedStudent keyed = new KeyedStudent();
         keyed.setStudentId(dto.getStudentId());
-        // 第 41 课：不拦未分班学生会写出 class_id=NULL 的行，被列表的 class_id IN / college_id= 条件永久挡在教师视野外（孤儿记录）——入口即拒
+        // 不拦未分班学生会写出 class_id=NULL 的行，被列表的 class_id IN / college_id= 条件永久挡在教师视野外（孤儿记录）——入口即拒
         if (student.getClassId() == null) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该学生尚未分班，请先完成分班再建档");
         }
@@ -379,7 +379,7 @@ public class KeyedServiceImpl implements KeyedService {
             query.setClassIds(eduClassService.findClassIdsOrNone(userId));
             return;
         }
-        // 学生等无权限角色：范围置不可能匹配的值（空范围 ≠ 全范围，踩坑 #22/#28）
+        // 学生等无权限角色：范围置不可能匹配的值（空范围 ≠ 全范围，边界场景 #22/#28）
         query.setCollegeId(-1L);
         query.setClassIds(List.of(-1L));
     }
@@ -451,17 +451,17 @@ public class KeyedServiceImpl implements KeyedService {
 
     /** 类别文案（未知码兜底，列表展示不能因为脏数据整体 500） */
     private String categoryText(Integer code) {
-        return KeyedCategory.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
+        return KeyedCategory.textOf(code);   // 四件套口径统一在枚举里（原来私有 switch 且兜底不一致）
     }
 
     /** 等级文案 */
     private String levelText(Integer code) {
-        return KeyedLevel.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
+        return KeyedLevel.textOf(code);   // 四件套口径统一在枚举里（原来私有 switch 且兜底不一致）
     }
 
     /** 状态文案 */
     private String statusText(Integer code) {
-        return KeyedStatus.textOf(code);   // 四件套口径统一在枚举里（第 41 课：原来私有 switch 且兜底不一致）
+        return KeyedStatus.textOf(code);   // 四件套口径统一在枚举里（原来私有 switch 且兜底不一致）
     }
 
     // ============================================================

@@ -5,7 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 
 /**
- * 请假审批记录响应模型（第 44 课）
+ * 请假审批记录响应模型
  *
  * 对应接口：GET /leave/apply/{id}/approves。
  *

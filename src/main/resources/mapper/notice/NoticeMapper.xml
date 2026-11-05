@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.notice.mapper.NoticeMapper">
 
-    <!-- 第 44 课⑥：公告通知。可见性=发布范围（本校 or 全院）在 Service 算好参数，XML 只做条件拼装。 -->
+    <!-- ⑥：公告通知。可见性=发布范围（本校 or 全院）在 Service 算好参数，XML 只做条件拼装。 -->
 
     <sql id="noticeVoColumns">
         n.id, n.title, n.content, n.notice_type, n.status, n.publisher_id,
@@ -12,7 +12,7 @@
 
     <!-- 可见范围片段：filterCollegeId=null → admin 全量；
          否则"本院公告 或（includeGlobal 时的）全校公告（college_id IS NULL）"。
-         列表与 count 共用，保证口径对称（第 35 课审查的 JOIN 不对称教训）。 -->
+         列表与 count 共用，保证口径对称（审查的 JOIN 不对称教训）。 -->
     <sql id="visibility">
         n.deleted = 0
         <if test="filterCollegeId != null">

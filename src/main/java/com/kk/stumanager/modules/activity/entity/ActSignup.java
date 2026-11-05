@@ -33,7 +33,7 @@ public class ActSignup {
     /** 取消时间（未取消为 null） */
     private LocalDateTime cancelTime;
 
-    /** 报名时选择的 PU 角色档位（→act_pu_role.id；第 60 课起报名必选） */
+    /** 报名时选择的 PU 角色档位（→act_pu_role.id；起报名必选） */
     private Long puRoleId;
 
     /** 签到时间 / 方式（1扫码 2教师补签） */

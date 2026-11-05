@@ -4,7 +4,7 @@ import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
 /**
- * 就业协议班级明细导出模型（第 83 课）。
+ * 就业协议班级明细导出模型。
  *
  * 比真实文件多「去向类型」「单位性质」两列，保证导出文件可直接回灌导入。
  *

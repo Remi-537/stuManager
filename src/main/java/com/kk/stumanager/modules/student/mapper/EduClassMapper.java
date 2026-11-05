@@ -57,7 +57,7 @@ public interface EduClassMapper {
     /** 某辅导员带的班级 ID 列表（数据权限「本班」：edu_class.counselor_id = 当前用户） */
     List<Long> findIdsByCounselorId(Long counselorId);
 
-    /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删，第 9 课加） */
+    /** 某班级下未删学生姓名列表（删除班级前的引用检查：有学生禁止删，加） */
     List<String> findStudentNamesByClassId(Long classId);
 
     /** 专业跨院移动时同步其下班级的 college_id（评审修复：防班级与专业所属学院失配） */

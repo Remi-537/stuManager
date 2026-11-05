@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 站内消息数据访问层（手写 SQL）。SQL 在 resources/mapper/system/SysMessageMapper.xml。
  *
- * 本课知识点：查询条件 read 可空（null=全部、0=未读、1=已读），
+ * 当前模块设计约束：查询条件 read 可空（null=全部、0=未读、1=已读），
  * XML 里用 &lt;if&gt; 动态拼接——可空条件不拼 WHERE 子句，避免"false 条件"污染查询。
  */
 @Mapper

@@ -1,11 +1,11 @@
 package com.kk.stumanager.modules.org.entity;
 
 /**
- * 组织类型枚举（第 35 课）。
+ * 组织类型枚举。
  *
- * 【知识点：一张表两种类型】社团与学生会在 org_unit 里共用一张表，靠 unit_type 区分——
+ * 【设计说明：一张表两种类型】社团与学生会在 org_unit 里共用一张表，靠 unit_type 区分——
  * 成员管理、活动关联、权限判定只写一套；学生会→部门的层级由 parent_id 自关联表达
- * （与第 25 课 award_item「一张表多类型」是同一个取舍）。
+ * （与 award_item「一张表多类型」是同一个取舍）。
  */
 public enum OrgUnitType {
 
@@ -15,7 +15,7 @@ public enum OrgUnitType {
     /** 学生会：含其下属部门（部门也是本类型，用 parent_id 挂在学生会下） */
     STUDENT_UNION(2, "学生会"),
 
-    /** 团委（学院团委）：第 47 课新增——学生工作的"顶线"，下辖组织部等部门；与学生会平级两类组织 */
+    /** 团委（学院团委）：新增——学生工作的"顶线"，下辖组织部等部门；与学生会平级两类组织 */
     LEAGUE(3, "团委");
 
     private final int code;

@@ -4,7 +4,7 @@ import com.kk.stumanager.modules.dashboard.vo.DashboardVO;
 import com.kk.stumanager.modules.dashboard.vo.TodoCountVO;
 
 /**
- * 仪表盘业务层（第 44 课⑦）。
+ * 仪表盘业务层（⑦）。
  */
 public interface DashboardService {
 

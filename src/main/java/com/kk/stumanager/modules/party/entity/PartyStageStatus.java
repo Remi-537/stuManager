@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.party.entity;
 
 /**
- * 阶段状态枚举（第 49 课统一语义）：入党流程行 party_process.stage_status 的取值。
+ * 阶段状态枚举（统一语义）：入党流程行 party_process.stage_status 的取值。
  *
  * 【为什么不是布尔】旧版只有 0进行中/1已完成 两态，"学生传完 → 教师审 → 书记推进"三段协作
  * 需要中间态：已提交待审(1) 让学生端变只读、让教师端出审核列表；打回则 1→0 回可编辑。

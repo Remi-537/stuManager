@@ -2,8 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.org.mapper.OrgMemberApplyMapper">
 
-    <!-- 第 35 课：入社/任职申请 Mapper XML（org_member_apply）。
-         【知识点】三个视角共用一份 where：我的申请（student_id）、组织待审（unitIds）、
+    <!-- 入社/任职申请 Mapper XML（org_member_apply）。
+         【维护约束】三个视角共用一份 where：我的申请（student_id）、组织待审（unitIds）、
          院级待审（college_id）——Service 按登录身份只填其中一个，绝不能三个都不填（会变成全量）。 -->
 
     <sql id="applyVoColumns">

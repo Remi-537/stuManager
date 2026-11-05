@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 处置总结数据访问层（手写 SQL）。SQL 在 resources/mapper/crisis/CrisisSummaryMapper.xml。
  *
- * 【知识点：一对一关系用"查-改-插"实现 upsert】
+ * 【设计说明：一对一关系用"查-改-插"实现 upsert】
  * 唯一键 uk_incident 保证一个事件只有一份总结；Service 先 findByIncidentId 判断走 update 还是 insert。
  * 与 assess_record 的三段式同款，只是这里判重靠"业务唯一"而不是"业务组合键"。
  */

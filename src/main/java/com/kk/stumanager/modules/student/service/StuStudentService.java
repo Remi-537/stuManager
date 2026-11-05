@@ -15,7 +15,7 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * 学生档案业务接口（第 9 课：数据权限第一版 + 跨模块事务建档）。
+ * 学生档案业务接口（数据权限第一版 + 跨模块事务建档）。
  *
  * 数据范围规则（架构文档 8.3 的渐进第一步，Service 层手工拼条件）：
  * dean/书记本院 / 辅导员本班 / 学生本人。
@@ -40,11 +40,11 @@ public interface StuStudentService {
     /** 按姓名查档案列表（跨模块业务用：征兵导入无身份证号时的兜底匹配；可能多条，调用方处理重名） */
     List<StuStudent> findByName(String name);
 
-    /** 按档案 ID 查实体（不限删除状态；第 12 课加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
+    /** 按档案 ID 查实体（不限删除状态；加：审批/销假推导学生账号与数据权限用，不存在返回 null） */
     StuStudent findByIdAny(Long id);
 
     /**
-     * 按主键批量查档案（第 36 课：消除跨模块"循环里逐生查档案"的 N+1）。
+     * 按主键批量查档案（消除跨模块"循环里逐生查档案"的 N+1）。
      *
      * @param ids 学生档案 ID 集合；为空返回空列表（不发空 IN 查询）
      * @return 档案列表（顺序不保证与入参一致，调用方按 id 建 Map 使用）
@@ -70,7 +70,7 @@ public interface StuStudentService {
     /** 彻底删除（物理 DELETE） */
     void deleteHard(Long id);
 
-    // ===== 第 10 课：Excel 导入导出 =====
+    // ===== ：Excel 导入导出 =====
 
     /** 批量导入：读 Excel 逐行建档（逐行独立事务，坏行不影响好行），返回统计与错误明细 */
     StuStudentImportResult importExcel(InputStream inputStream);
@@ -81,7 +81,7 @@ public interface StuStudentService {
     /** 导入预检：返回缺失班级列表，供前端弹窗确认“使用已有班级 / 新建班级” */
     StuStudentImportResult precheckImport(InputStream inputStream);
 
-    /** 导入前校验（dry-run，第 10.5 课）：只体检不建档，返回校验结果（错误行可回写成 Excel 报告） */
+    /** 导入前校验（dry-run，）：只体检不建档，返回校验结果（错误行可回写成 Excel 报告） */
     StuStudentImportResult checkImport(InputStream inputStream);
 
     /** 导出数据准备：按数据权限范围查询并转换成导出行模型（文件写出在 Controller 做——Service 不碰 HTTP） */

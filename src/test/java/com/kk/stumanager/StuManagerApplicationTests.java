@@ -4,7 +4,6 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.system.dto.SysUserQuery;
 import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysUserService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,16 +16,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest
 @Transactional  // 测试后自动回滚
 @DisplayName("用户服务集成测试")
-class StuManagerApplicationTests {
-
-    // ✅ 测试类使用字段注入（简化）
-    @Autowired
+class StuManagerApplicationTests {    @Autowired
     private SysUserService sysUserService;
 
-    @BeforeEach
-    void setUp() {
-        System.out.println("========== 开始执行测试 ==========");
-    }
 
     @Test
     @DisplayName("测试 Spring 上下文加载")
@@ -43,8 +35,6 @@ class StuManagerApplicationTests {
 
         // 验证
         assertNotNull(page.getRecords(), "返回结果不应为 null");
-        System.out.println("查询到用户数量: " + page.getTotal());
-
         page.getRecords().forEach(user -> {
             assertNotNull(user.getId(), "用户 ID 不应为 null");
             assertNotNull(user.getUsername(), "用户名不应为 null");

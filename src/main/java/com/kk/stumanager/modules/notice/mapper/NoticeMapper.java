@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 公告通知数据访问层（手写 SQL，第 44 课⑥）。XML 在 resources/mapper/notice/NoticeMapper.xml。
+ * 公告通知数据访问层（手写 SQL，⑥）。XML 在 resources/mapper/notice/NoticeMapper.xml。
  */
 @Mapper
 public interface NoticeMapper {
@@ -30,7 +30,7 @@ public interface NoticeMapper {
     int update(Notice notice);
 
     /**
-     * 状态 CAS 流转（第 36 课口径）：带期望的当前状态。
+     * 状态 CAS 流转（口径）：带期望的当前状态。
      *
      * @return 影响行数；0 = 已被并发处理
      */

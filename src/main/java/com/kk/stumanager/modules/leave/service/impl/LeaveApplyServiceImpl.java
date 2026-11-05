@@ -47,13 +47,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 请假申请业务实现（第 11 课：状态机第一步）。
+ * 请假申请业务实现（状态机第一步）。
  *
- * 本课新知识点：
+ * 设计要点：
  * ① 跨模块只走 Service 接口：leave 模块需要学生档案，调 StuStudentService（接口），
  *    不直接碰 StuStudentMapper——模块边界规则（架构文档 5.2）；
  * ② 校验分层：DTO 校验"格式对不对"（非空/长度），Service 校验"合不合理"
- *    （时间先后、类型在不在字典里）——第 3 课知识点在本课落地；
+ *    （时间先后、类型在不在字典里）——设计约束在当前模块落地；
  * ③ java.time + BigDecimal：Duration 算分钟差；0.5 步进向上取整（精确小数不用 double）；
  * ④ 数据权限：身份从 StpUtil 拿，绝不信任前端参数——"谁在操作"由登录态决定。
  */
@@ -61,7 +61,7 @@ import java.util.Set;
 @Service
 public class LeaveApplyServiceImpl implements LeaveApplyService {
 
-    // ===== 第 57 课：审批流程改为"多层级可配置"（leave_flow_level 表，管理员在系统管理页维护）=====
+    // ===== 审批流程改为"多层级可配置"（leave_flow_level 表，管理员在系统管理页维护）=====
     //
     // 状态机管"结论"（审批中/已批准/已驳回/已撤销），级别管"走到第几步"（current_level）。
     // 因此层级可以任意增减，不需要为每一级新增一个状态码。
@@ -72,14 +72,14 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     private static final String ROLE_COUNSELOR = "counselor";
 
     private final LeaveApplyMapper leaveApplyMapper;
-    private final LeaveApproveMapper leaveApproveMapper; // 审批留痕（第 12 课）
+    private final LeaveApproveMapper leaveApproveMapper; // 审批留痕
     private final StuStudentService stuStudentService;   // 跨模块只走接口（模块边界规则）
     private final SysDictDataService sysDictDataService; // 请假类型必须来自字典（系统唯一权威）
     private final SysUserService sysUserService;         // 角色/用户信息（审批级别与数据范围）
     private final SysRoleService sysRoleService;         // 角色编码 → 角色名称（文案出库）
-    private final LeaveFlowLevelService leaveFlowLevelService; // 审批层级配置（第 57 课）
-    private final EduClassService eduClassService;       // 辅导员"本班"范围（第 12 课）
-    private final SysMessageService sysMessageService;   // 审批结果站内通知（第 12 课）
+    private final LeaveFlowLevelService leaveFlowLevelService; // 审批层级配置
+    private final EduClassService eduClassService;       // 辅导员"本班"范围
+    private final SysMessageService sysMessageService;   // 审批结果站内通知
 
     public LeaveApplyServiceImpl(LeaveApplyMapper leaveApplyMapper,
                                  LeaveApproveMapper leaveApproveMapper,
@@ -124,7 +124,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         }
 
         // ④ 组装实体：状态机初始流转 = 审批中（第 1 级）
-        //    （第 57 课：走到第几级由 leave_flow_level 配置决定，同意时若超过本级天数上限则级别 +1）
+        //    （走到第几级由 leave_flow_level 配置决定，同意时若超过本级天数上限则级别 +1）
         LeaveApply apply = new LeaveApply();
         apply.setStudentId(student.getId());
         apply.setLeaveType(dto.getLeaveType());
@@ -210,7 +210,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         }
     }
 
-    // ===== 第 12 课：多级审批 =====
+    // ===== 多级审批 =====
 
     @Override
     @Transactional
@@ -260,7 +260,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
             throw new BusinessException("状态流转不合法: " + current.getText() + " -> " + next.getText());
         }
 
-        // ⑥ 数据范围复核：只能批自己范围（本班/本院）的学生（踩坑 #22：写路径也要过数据权限）
+        // ⑥ 数据范围复核：只能批自己范围（本班/本院）的学生（边界场景 #22：写路径也要过数据权限）
         StuStudent student = stuStudentService.findByIdAny(apply.getStudentId());
         if (student == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + apply.getStudentId());
         assertApproverScope(userId, student.getClassId(), applyId);
@@ -287,7 +287,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     public PageResult<LeaveApplyVO> approvePage(LeaveApplyQuery query) {
         // ① 数据权限第一版：把"当前角色能看哪些行"翻译成查询条件（dean/书记本院/辅导员本班）
         applyScope(query);
-        // ①' 第 57 课："只看该我批的" —— 按配置把"我的角色"翻译成级别集合（层级可配，不能写死 1/2 级）
+        // ①' ："只看该我批的" —— 按配置把"我的角色"翻译成级别集合（层级可配，不能写死 1/2 级）
         if (Boolean.TRUE.equals(query.getMine())) {
             List<String> myRoles = sysUserService.findRoleCodes(StpUtil.getLoginIdAsLong());
             List<Integer> myLevels = (myRoles.contains(ROLE_ADMIN) || myRoles.contains(ROLE_DEAN))
@@ -297,7 +297,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
             query.setCurrentLevels(myLevels.isEmpty() ? List.of(-1) : myLevels);
             query.setStatus(LeaveStatus.PENDING.getCode());
         }
-        // 辅导员没带任何班 → 空页（空范围 ≠ 全范围，踩坑 #22）
+        // 辅导员没带任何班 → 空页（空范围 ≠ 全范围，边界场景 #22）
         if (query.getClassIds() != null && query.getClassIds().isEmpty()) {
             return new PageResult<>(0, List.of());
         }
@@ -327,7 +327,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return list;
     }
 
-    // ===== 第 44 课：审批记录时间线（请假审批详情弹窗，前端一次请求） =====
+    // ===== 审批记录时间线（请假审批详情弹窗，前端一次请求） =====
 
     @Override
     public List<LeaveApproveVO> approveRecords(Long applyId) {
@@ -347,7 +347,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return records;
     }
 
-    // ===== 第 56 课：可配置审批流程 + "有权限审批人"名单 =====
+    // ===== 可配置审批流程 + "有权限审批人"名单 =====
 
     /**
      * 某单**有权限审批的人**（不是"谁批过"）。
@@ -388,7 +388,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
         List<LeaveApproverVO> list = new ArrayList<>();
         Set<String> seen = new HashSet<>();   // key = level + '-' + userId：同一个人不重复出现
-        // ⑤ 第 57 课：层级可配 ⇒ 按配置的**每一级**分别取人（前端据此渲染 N 个审批节点）
+        // ⑤ 层级可配 ⇒ 按配置的**每一级**分别取人（前端据此渲染 N 个审批节点）
         for (LeaveFlowLevelVO config : leaveFlowLevelService.listLevels()) {
             collectApprovers(list, seen, config.getLevelNo(), config.getRoleCodes(), clazz, collegeId, roleNames);
         }
@@ -464,10 +464,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         return (name == null || name.isBlank()) ? roleCode : name;
     }
 
-    // ===== 第 12 课私有助手 =====
+    // ===== 私有助手 =====
 
     /**
-     * 审批人资格闸（第 57 课：角色来自层级配置 leave_flow_level）。
+     * 审批人资格闸（角色来自层级配置 leave_flow_level）。
      *
      * 判定顺序：
      *   ① admin（系统最高权限）/ dean（业务兜底）恒放行 —— 硬编码，配置改不掉（否则可能把流程配成没人能批）；
@@ -515,7 +515,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     }
 
     /**
-     * 审批记录读路径数据范围复核（第 44 课，与 applyScope 同口径）：
+     * 审批记录读路径数据范围复核（，与 applyScope 同口径）：
      * admin 全部 / dean·书记本院 / 辅导员本班；其余角色（含学生）不在审批详情可见范围内。
      * 越权不报 403 而是 404——防探测口径：别人范围内的单子对你而言"不存在"。
      */
@@ -541,7 +541,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     /** 审批级别码 → 文案：1辅导员 2书记（未知码返回 null，前端兜底显示码值） */
     private String approveLevelText(Integer level) {
         if (level == null) return null;
-        // 第 57 课：层级可配 ⇒ 文案必须按配置生成（如 第1级 · 辅导员 / 第3级 · 院长），不能再写死
+        // 层级可配 ⇒ 文案必须按配置生成（如 第1级 · 辅导员 / 第3级 · 院长），不能再写死
         return leaveFlowLevelService.levelText(level);
     }
 
@@ -582,7 +582,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         if (roles.contains("admin")) return;   // admin = 系统最高权限：全量数据范围
         if (roles.contains("dean") || roles.contains("secretary")) {
             SysUser me = sysUserService.findById(userId);
-            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——踩坑 #22）
+            // 未配置归属学院 → -1（空范围恒不匹配，绝不放行为"全部"——边界场景 #22）
             query.setCollegeId(me.getCollegeId() != null ? me.getCollegeId() : -1L);
             return;
         }
@@ -595,10 +595,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
     /**
      * 辅导员班级范围：没带班时返回 [-1]（恒不匹配），**不能返回空列表**。
-     * 【踩坑 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
+     * 【边界场景 #22 的"空范围 = 全范围"】XML 里 `<if test="classIds.size() > 0">` 遇空列表会跳过整段过滤。
      */
     private List<Long> classScopeOrNone(Long userId) {
-        // 第 36 课：实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
+        // 实现收敛到 EduClassService.findClassIdsOrNone（7 个模块曾各抄一份，已出现行为漂移）
         return eduClassService.findClassIdsOrNone(userId);
     }
 
@@ -619,7 +619,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
                 content = "你的请假申请（ID=" + apply.getId() + "）被驳回" + tip;
             }
             case PENDING -> {
-                // 第 57 课：层级可配 ⇒ 文案按配置生成，不再写死"超过 3 天转学工书记"
+                // 层级可配 ⇒ 文案按配置生成，不再写死"超过 3 天转学工书记"
                 title = "请假进入下一级审批";
                 content = "你的请假申请（ID=" + apply.getId() + "，共 " + apply.getDays()
                         + " 天）已进入" + leaveFlowLevelService.levelText(nextLevel) + "。";
@@ -634,7 +634,7 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
     /**
      * 计算请假天数：时长(分钟) ÷ 1440，按 0.5 天步进【向上取整】——不足半天按半天算。
      *
-     * BigDecimal 三步（本课精度知识点）：
+     * BigDecimal 三步（当前模块精度设计约束）：
      *   ÷1440 得带小数的天数 → ×2 把 0.5 步进放大成整数步进 → CEILING 向上取整 → ÷2 还原
      * 例：6 小时=0.25 天 → 0.5 天；30 小时=1.25 天 → 1.5 天；48 小时=2.0 天 → 2.0 天
      */

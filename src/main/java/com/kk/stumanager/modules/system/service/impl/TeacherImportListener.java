@@ -20,7 +20,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 教师导入监听器（照抄 EduClassImportListener 的骨架，第 51 课）。
+ * 教师导入监听器（照抄 EduClassImportListener 的骨架，）。
  *
  * 【为什么导入不经 Controller，所以 @NotBlank 全部失效】
  *   EasyExcel 只做"一行 → 一个对象"的装配，不触发 Bean Validation，

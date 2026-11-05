@@ -8,19 +8,19 @@ import java.time.LocalDateTime;
 /**
  * 处分决定实体：与 disc_decision 表一一对应。
  *
- * 【知识点①】为什么 student_id 在两张表里都存（冗余设计）？
+ * 【设计说明①】为什么 student_id 在两张表里都存（冗余设计）？
  *   disc_case.student_id 是"事实归属"，disc_decision.student_id 是"查询便利"——
  *   查某个学生的所有处分时，直接按决定表的 student_id 过滤，不必每次 JOIN 回事件表。
  *   冗余的代价是"两处要一致"——所以本模块所有写入都走 Service 层（由 Service 保证同源写入），
  *   这是"冗余换性能"与"一致性靠服务层"的典型组合（论文"设计决策"素材）。
  *
- * 【知识点②】LocalDate 与 LocalDateTime 的区别：
+ * 【设计说明②】LocalDate 与 LocalDateTime 的区别：
  *   decision_date 用 LocalDate（只有年月日，处分文号上的日期），
  *   create_time 用 LocalDateTime（精确到时分秒，审计时间线）——
  *   能用 LocalDate 就别用 LocalDateTime，语义越精确越不容易用错。
  *
- * 【知识点③】valid_period 为什么用 Integer 而不是 VARCHAR：
- *   处分期限要参与计算（第 14 课：到期提醒 = decision_date + valid_period 月），
+ * 【设计说明③】valid_period 为什么用 Integer 而不是 VARCHAR：
+ *   处分期限要参与计算（到期提醒 = decision_date + valid_period 月），
  *   数字类型才能算，存字符串将来还得转。**要参与计算的数据，类型在入库时就定好**。
  */
 @Data

@@ -2,8 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.crisis.mapper.CrisisIncidentMapper">
 
-    <!-- 第 26 课：突发事件 Mapper XML。
-         【知识点：<sql> 片段复用】列表、计数、三条统计共用同一套筛选/范围条件，
+    <!-- 突发事件 Mapper XML。
+         【设计说明：<sql> 片段复用】列表、计数、三条统计共用同一套筛选/范围条件，
          抽成 <sql id="scope"> 后用 <include refid="scope"/> 引用——
          改一处、五处生效，避免"加了个筛选条件忘了改统计"的经典事故。 -->
 
@@ -109,14 +109,14 @@
         </where>
     </select>
 
-    <!-- 状态流转 CAS（第 36 课口径）：带期望的前置状态，0 行 = 并发下状态已变（防互相覆盖） -->
+    <!-- 状态流转 CAS（口径）：带期望的前置状态，0 行 = 并发下状态已变（防互相覆盖） -->
     <update id="updateStatusIf">
         UPDATE crisis_incident SET status = #{toStatus}
         WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
     <!-- 标记已处置：状态 1→2 与结论一次写入（避免"状态变了结论没写"的中间态）
-         第 36 课：加 status=1 前置条件做 CAS，防并发双击互相覆盖处置结论（影响行数 0 = 已被处理） -->
+         加 status=1 前置条件做 CAS，防并发双击互相覆盖处置结论（影响行数 0 = 已被处理） -->
     <update id="updateHandled">
         UPDATE crisis_incident SET status = 2, conclusion = #{conclusion}
         WHERE id = #{id} AND status = 1 AND deleted = 0

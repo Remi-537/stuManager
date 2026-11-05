@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * PU 流水数据访问层（第 60 课）。SQL 在 resources/mapper/activity/ActPuLedgerMapper.xml。
+ * PU 流水数据访问层。SQL 在 resources/mapper/activity/ActPuLedgerMapper.xml。
  *
  * 【只增不改】流水是审计事实源：撤销不删行、不改历史金额，而是插一条负值冲正。
  * 由于 act_pu_ledger 有唯一键 uk_source(source_type, source_id, student_id)，

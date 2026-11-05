@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 就业升学状态机枚举（第 40 课）。
+ * 就业升学状态机枚举。
  *
  * <pre>
  *   待确认(0) ──确认──> 已确认(1)

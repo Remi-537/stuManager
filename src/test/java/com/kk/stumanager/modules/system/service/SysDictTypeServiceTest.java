@@ -26,7 +26,7 @@ class SysDictTypeServiceTest {
     private SysDictTypeService sysDictTypeService;
 
     @Test
-    @DisplayName("分页-包含基础种子类型（范围断言，踩坑 #24：不断言总数）")
+    @DisplayName("分页-包含基础种子类型（范围断言，边界场景 #24：不断言总数）")
     void page_shouldReturnThreeSeededTypes() {
         PageResult<SysDictType> page = sysDictTypeService.page(new SysDictTypeQuery());
         // 字典类型会随业务模块增加（如资助的 fund_type/difficulty_level），断言"包含"而非"恰好 N 个"
@@ -57,7 +57,7 @@ class SysDictTypeServiceTest {
     @Test
     @DisplayName("删除-有数据的类型禁止删除")
     void delete_shouldRefuseWhenDataExists() {
-        // Arrange：gender 类型下有"未知/男/女"三条数据（第 31 课口径）→ 查它的 id
+        // Arrange：gender 类型下有"未知/男/女"三条数据（口径）→ 查它的 id
         PageResult<SysDictType> page = sysDictTypeService.page(new SysDictTypeQuery());
         Long genderId = page.getRecords().stream()
                 .filter(t -> "gender".equals(t.getDictCode()))

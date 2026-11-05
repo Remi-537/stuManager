@@ -3,7 +3,7 @@ package com.kk.stumanager.common.result;
 /**
  * 错误码枚举：把系统里散落的数字统一收编，禁止在业务代码里出现"魔法数字"。
  *
- * 本课知识点（枚举 enum）：
+ * 当前模块设计约束（枚举 enum）：
  * - 枚举是「有限个常量实例的类」：SUCCESS、BAD_REQUEST……都是 ErrorCode 类型的唯一实例；
  * - 枚举可以有字段和构造器：code 是响应码，msg 是默认提示文案；
  * - 用法示例：ErrorCode.SUCCESS.getCode()、ErrorCode.ERROR.getMsg()。

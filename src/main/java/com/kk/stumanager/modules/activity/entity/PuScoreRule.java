@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * PU 分值口径（第 60 课）——全站唯一的校验入口。
+ * PU 分值口径——全站唯一的校验入口。
  *
  * 【口径】0.5 步进、0~20、0 = 不计分。
  * 与请假"0.5 天步进"是同一套习惯，学生和老师不用重新理解一套规则。

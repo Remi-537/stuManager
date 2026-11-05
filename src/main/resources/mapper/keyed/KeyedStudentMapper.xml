@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.keyed.mapper.KeyedStudentMapper">
 
-    <!-- 第 37 课：重点关注 Mapper XML。
+    <!-- 重点关注 Mapper XML。
          与危机事件同构：列表/计数共用 <sql id="scope"> 片段，
          class_id/college_id 冗余列直接做范围过滤（不 JOIN 学生表算范围）。 -->
 
@@ -110,7 +110,7 @@
     </update>
 
     <!-- 解除：状态推进与解除信息一条 UPDATE 原子完成；
-         第 36 课口径：加 status=0 前置条件做 CAS，防并发双击（影响行数 0 = 已被解除） -->
+         口径：加 status=0 前置条件做 CAS，防并发双击（影响行数 0 = 已被解除） -->
     <update id="updateResolved">
         UPDATE keyed_student SET status = 1, resolve_reason = #{resolveReason},
                                  resolve_by = #{resolveBy}, resolve_time = NOW()

@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 入党发展流程端到端测试（第 49 课）：递交申请 → 传材料 → 提交审核 → 逐条审 → 推进 → 毕业。
+ * 入党发展流程端到端测试：递交申请 → 传材料 → 提交审核 → 逐条审 → 推进 → 毕业。
  *
  * 覆盖清单（与 lesson49 验收对齐）：
  * ① 群众 apply：三步一体（档案+阶段1行+101 材料），重复递交 400，非学生 403；
@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 @SpringBootTest
 @Transactional
-@DisplayName("入党发展流程端到端测试（第49课）")
+@DisplayName("入党发展流程端到端测试")
 class PartyDevelopFlowTest {
 
     @Autowired private PartyService partyService;
@@ -407,7 +407,7 @@ class PartyDevelopFlowTest {
         assertThat(wrongStage.getMessage()).contains("当前阶段不包含该步骤");
     }
 
-    // ===== ⑦ 阶段2 必答步骤（第 58 课下线"仅团员"步骤后，阶段2 必答从 111 双推会开始）=====
+    // ===== ⑦ 阶段2 必答步骤（下线"仅团员"步骤后，阶段2 必答从 111 双推会开始）=====
 
     @Test
     @DisplayName("阶段2必答口径：缺项清单从「双推会」开始（团组织推荐表已随团员业务下线）")
@@ -460,7 +460,7 @@ class PartyDevelopFlowTest {
     // ===== 杂项：步骤字典 =====
 
     @Test
-    @DisplayName("stepList 返回 38 步全量（第 58 课删除「团组织推荐表」后）")
+    @DisplayName("stepList 返回 38 步全量（删除「团组织推荐表」后）")
     void stepDict_afterLeagueRemoval() {
         assertThat(partyService.stepList()).hasSize(38)
                 .allMatch(v -> v.getRequired() == 0 || v.getRequired() == 1);

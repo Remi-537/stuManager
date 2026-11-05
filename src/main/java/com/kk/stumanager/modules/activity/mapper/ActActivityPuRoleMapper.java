@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 活动开放档位数据访问层（第 60 课）。SQL 在 resources/mapper/activity/ActActivityPuRoleMapper.xml。
+ * 活动开放档位数据访问层。SQL 在 resources/mapper/activity/ActActivityPuRoleMapper.xml。
  *
  * 写入采用「清空 + 批量插入」（同一事务）：配置项语义是覆盖式，
  * 差量合并容易在并发编辑时写出半新半旧的口径，不值得省这一条 DELETE。

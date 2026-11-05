@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 就业协议导入结果（第 83 课）。
+ * 就业协议导入结果。
  *
  * 逐行容错：单行失败不影响其余行，错误明细随响应返回，前端展示后照单修正重导。
  */

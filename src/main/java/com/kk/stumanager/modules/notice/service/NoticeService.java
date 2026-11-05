@@ -7,7 +7,7 @@ import com.kk.stumanager.modules.notice.vo.NoticeVO;
 import com.kk.stumanager.modules.notice.entity.Notice;
 
 /**
- * 公告通知业务层（第 44 课⑥）。
+ * 公告通知业务层（⑥）。
  */
 public interface NoticeService {
 

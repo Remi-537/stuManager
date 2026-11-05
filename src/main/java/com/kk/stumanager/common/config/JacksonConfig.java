@@ -15,7 +15,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 /**
- * Jackson 时间格式配置（第 29 课整改：危机上报报"无法反序列化 LocalDateTime"）。
+ * Jackson 时间格式配置（整改：危机上报报"无法反序列化 LocalDateTime"）。
  *
  * 【背景】后端默认只认 ISO-8601（`2026-09-09T01:04:00`，T 分隔）。
  * 前端日期控件与手拼默认值很容易产出空格分隔（`2026-09-09 01:04:00`），

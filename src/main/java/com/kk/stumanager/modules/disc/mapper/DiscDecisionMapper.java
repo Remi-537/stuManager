@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * 处分决定数据访问层（手写 SQL）。SQL 在 resources/mapper/disc/DiscDecisionMapper.xml。
  *
- * 【知识点】决定表只提供 insert + 查 + 改状态——没有 update 全字段、没有 delete：
+ * 【维护约束】决定表只提供 insert + 查 + 改状态——没有 update 全字段、没有 delete：
  *   处分决定是审计数据，"改"和"删"都是禁区；状态流转走专用的 updateStatus，
  *   且流转合法性由 Service 用 DiscStatus 状态机校验（Mapper 永远不做业务判断）。
  */
@@ -24,12 +24,12 @@ public interface DiscDecisionMapper {
     DiscDecision findById(Long id);
 
 
-    /** 第 44 课：某事件的最新一条决定（详情弹窗用；脏数据多条时不抛 TooManyResults） */
+    /** 某事件的最新一条决定（详情弹窗用；脏数据多条时不抛 TooManyResults） */
     DiscDecision findLatestByCaseId(Long caseId);
 
 
     /**
-     * 状态流转 CAS（第 36 课）：只有当前状态等于 fromStatus 才生效。
+     * 状态流转 CAS：只有当前状态等于 fromStatus 才生效。
      *
      * @return 影响行数；0 = 已被并发处理
      */

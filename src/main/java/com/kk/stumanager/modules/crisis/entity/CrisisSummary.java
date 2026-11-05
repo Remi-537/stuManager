@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 /**
  * 处置总结实体：与 crisis_summary 表一一对应。
  *
- * 【知识点：一对一关系怎么表达】一个事件一份总结——唯一键 uk_incident(incident_id) 表达。
+ * 【设计说明：一对一关系怎么表达】一个事件一份总结——唯一键 uk_incident(incident_id) 表达。
  * Service 层用"查到就更新、没有就插入"（upsert）实现"可反复修改的复盘文档"，
  * 与 assess_record 的 upsert 同款思路；但这里改的是整篇总结，所以直接覆盖四个字段。
  */

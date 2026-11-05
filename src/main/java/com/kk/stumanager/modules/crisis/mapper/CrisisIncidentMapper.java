@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 突发事件数据访问层（手写 SQL）。SQL 在 resources/mapper/crisis/CrisisIncidentMapper.xml。
  *
- * 【知识点：统计方法为什么也放这里】三条 GROUP BY 统计与列表查询共用同一套范围条件，
+ * 【设计说明：统计方法为什么也放这里】三条 GROUP BY 统计与列表查询共用同一套范围条件，
  * 放在同一个 Mapper 里可以复用 &lt;sql id="scope"&gt; 片段——**SQL 片段复用是 MyBatis 的 DRY**。
  */
 @Mapper

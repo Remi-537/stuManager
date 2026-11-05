@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 /**
  * 党团档案实体：与 party_profile 表一一对应（一名学生每个档案类型至多一行，
- * uk_student_type(student_id, profile_type) 兜底——第 49 课起团员档案与入党流程档案可并存）。
+ * uk_student_type(student_id, profile_type) 兜底——起团员档案与入党流程档案可并存）。
  */
 @Data
 public class PartyProfile {
@@ -15,10 +15,10 @@ public class PartyProfile {
     /** 主键 */
     private Long id;
 
-    /** 学生档案ID（→stu_student.id；教师档案为 NULL，第 29 课整改 18） */
+    /** 学生档案ID（→stu_student.id；教师档案为 NULL，整改 18） */
     private Long studentId;
 
-    /** 人员类型：1教师 2学生（第 29 课整改 18：党团档案支持教师） */
+    /** 人员类型：1教师 2学生（整改 18：党团档案支持教师） */
     private Integer personType;
 
     /** 登录账号ID（→sys_user.id；教师档案必填） */

@@ -16,7 +16,7 @@
         ORDER BY id ASC
     </select>
 
-    <!-- 第 44 课：某申请的审批历史 VO（LEFT JOIN sys_user 带出审批人姓名；
+    <!-- 某申请的审批历史 VO（LEFT JOIN sys_user 带出审批人姓名；
          LEFT 而非 JOIN：审批人被物理删也要留痕可见，姓名位显示 null 由前端兜底）。 -->
     <select id="findVoListByApplyId" resultType="com.kk.stumanager.modules.leave.vo.LeaveApproveVO">
         SELECT a.id, a.apply_id, a.approve_level, a.approver_id, u.real_name AS approver_name,

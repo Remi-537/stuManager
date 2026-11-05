@@ -14,10 +14,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 站内消息业务实现（第 12 课：通用通知能力）。
+ * 站内消息业务实现（通用通知能力）。
  *
- * 本课新知识点：
- * ① 消息归属校验：markRead 前先查出来比对 userId——不能只信前端传的 id（越权防护，同踩坑 #22）；
+ * 设计要点：
+ * ① 消息归属校验：markRead 前先查出来比对 userId——不能只信前端传的 id（越权防护，同边界场景 #22）；
  * ② 分页兜底与动态条件：read 参数三态（null 全部 / 0 未读 / 1 已读）交给 XML <if> 拼接；
  * ③ sendMessage 不标 @Transactional：它被调用方（审批事务）包裹，随业务事务一起提交或回滚。
  */

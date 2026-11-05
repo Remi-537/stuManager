@@ -2,8 +2,8 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.org.mapper.OrgMemberMapper">
 
-    <!-- 第 35 课：组织成员 Mapper XML（org_member）。
-         【知识点】findManagedUnitIds 是"本组织数据范围"的来源：
+    <!-- 组织成员 Mapper XML（org_member）。
+         【维护约束】findManagedUnitIds 是"本组织数据范围"的来源：
          正职(1)/副职(2)/团委副书记(3) → 组织 ID 集合；空集合在 Service 落 [-1]，绝不能不拼条件。 -->
 
     <sql id="memberVoColumns">

@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  *
  * 联表字段：studentName / className 联表带出；personName 取学生学籍姓名或教师账号姓名；
  * currentStage 取进行中/待审的流程阶段。personTypeText / profileTypeText / currentStageText 由 Service 用枚举翻译。
- * 第 49 课：列表"身份"列改用 derivedIdentityText（流程推导，单一事实源），stageProgressText 给材料进度小尾巴。
+ * 列表"身份"列改用 derivedIdentityText（流程推导，单一事实源），stageProgressText 给材料进度小尾巴。
  */
 @Data
 public class PartyProfileVO {

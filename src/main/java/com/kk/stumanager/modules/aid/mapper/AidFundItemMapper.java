@@ -26,7 +26,7 @@ public interface AidFundItemMapper {
     AidFundItem findByIdAny(Long id);
 
     /**
-     * 加行锁读取项目（SELECT ... FOR UPDATE，第 36 课）。
+     * 加行锁读取项目（SELECT ... FOR UPDATE，）。
      *
      * 名额并发用：审定"通过"前先锁住项目行，把"数名额 + 推状态"串行化——
      * 否则两个并发审定都读到 approved &lt; quota，双双通过就超发了。

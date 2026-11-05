@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * 班级导入监听器（照抄 StuStudentImportListener，第 10 课作业 4）。
+ * 班级导入监听器（照抄 StuStudentImportListener，作业 4）。
  *
  * 与学生的差异：
  * ① 必填项 5 个：班级编码/班级名称/年级/学院编码/专业编码；
@@ -106,7 +106,7 @@ public class EduClassImportListener extends AnalysisEventListener<EduClassImport
                         + "」(id=" + conflict.getId() + ")占用，请更换编码");
                 return;
             }
-            // ★一致性：专业必须属于所选学院（Long 比较值必须用 equals，不能用 ==）
+            // 一致性：专业必须属于所选学院（Long 比较值必须用 equals，不能用 ==）
             if (!major.getCollegeId().equals(college.getId())) {
                 fail(excelRowNum, row, "所选专业不属于该学院");
                 return;

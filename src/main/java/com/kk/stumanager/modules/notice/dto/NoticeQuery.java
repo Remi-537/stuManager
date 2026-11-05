@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.notice.dto;
 import lombok.Data;
 
 /**
- * 公告分页查询（第 44 课⑥）。
+ * 公告分页查询（⑥）。
  */
 @Data
 public class NoticeQuery {

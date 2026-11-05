@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * PU 角色档位响应模型（第 60 课）。
+ * PU 角色档位响应模型。
  *
  * 管理端维护页与"报名选角色"下拉共用：**状态文案由后端枚举产出**（编码入库、文案出库），
  * 前端不写死 0/1 的中文映射。

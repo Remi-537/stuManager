@@ -6,7 +6,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 公告列表/详情返回（第 44 课⑥）。
+ * 公告列表/详情返回（⑥）。
  */
 @Data
 public class NoticeVO {

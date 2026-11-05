@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.employment.entity;
 
 /**
- * 就业协议阶段（第 83 课）：仅「已就业」类型适用。
+ * 就业协议阶段：仅「已就业」类型适用。
  *
  * <pre>
  *   1 已申请纸质协议（apply_date 有值）

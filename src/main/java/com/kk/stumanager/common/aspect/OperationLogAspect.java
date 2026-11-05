@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 操作日志切面（第 8 课：AOP 第一个实战）
+ * 操作日志切面（AOP 第一个实战）
  *
  * 原理一句话：对标注了 @OperationLog 的 Controller 方法"织入环绕通知"——
  * 方法执行前记录开始时间，执行后（无论成功失败）记录：谁、做了什么、参数、IP、耗时、结果。

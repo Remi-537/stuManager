@@ -7,12 +7,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 学院宣传作品实体（第 48 课）。
+ * 学院宣传作品实体。
  *
  * 两个刻意的冗余字段：
  * ① platformName —— 平台名称快照：字典改名/停用都不能篡改历史登记的统计口径；
  * ② collegeId —— 登记人所属学院：宣传作品是院级资产，数据权限按它过滤
- *    （第 43 课"院级收口"口径；作品表没有班级维度，辅导员同样看本院）。
+ *    （"院级收口"口径；作品表没有班级维度，辅导员同样看本院）。
  */
 @Data
 public class MediaArticle {

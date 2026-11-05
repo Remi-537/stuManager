@@ -5,7 +5,7 @@ import com.kk.stumanager.modules.activity.vo.CheckinPreviewVO;
 import com.kk.stumanager.modules.activity.vo.CheckinResultVO;
 
 /**
- * 活动签到 / 签退（第 60 课）。
+ * 活动签到 / 签退。
  *
  * 鉴权口径：token 只回答"哪个活动、什么用途、是否过期"；**身份一律由 Sa-Token 登录态认定**，
  * 因此二维码外传不能替他人签到。计分口径：签到（或需签退活动的签退）只产生 **PU 待发放**，

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.org.entity;
 
 /**
- * 组织申请类型枚举（第 35 课）。
+ * 组织申请类型枚举。
  *
  * 成立与解散共用一张 org_apply，靠 apply_type 区分；
  * 两者的审批副作用不同（成立=建组织+申请人入册，解散=组织置解散+成员全部退出），在 Service 分支处理。

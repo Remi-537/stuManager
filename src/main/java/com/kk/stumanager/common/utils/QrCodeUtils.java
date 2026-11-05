@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * 二维码生成工具（第 60 课）。
+ * 二维码生成工具。
  *
  * 【为什么不用 zxing 的 MatrixToImageWriter？】那需要额外引入 zxing-javase（连带 jai-imageio 等）。
  * 我们只需要"BitMatrix → PNG 字节"这一步，用 JDK 自带的 BufferedImage + ImageIO 就够了，

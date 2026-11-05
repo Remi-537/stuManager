@@ -4,7 +4,7 @@ import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
 /**
- * 就业情况总览导出模型（第 83 课）：表头与真实工作文件一致。
+ * 就业情况总览导出模型：表头与真实工作文件一致。
  *
  * @ignore
  */

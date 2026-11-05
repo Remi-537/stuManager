@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Jackson 时间格式兼容测试（第 29 课整改：危机上报空格格式 400）。
+ * Jackson 时间格式兼容测试（整改：危机上报空格格式 400）。
  *
  * 验证：ISO（T 分隔）、空格含秒、空格不含秒三种写法都能反序列化成 LocalDateTime。
  */
