@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,10 +28,20 @@ class ApartmentServiceTest {
     @Autowired
     private ApartmentMapper apartmentMapper;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Test
     @DisplayName("导入床位安排时自动创建不存在的楼栋房间和床位")
     void importOne_shouldCreateMissingHousing() {
-        ApartmentStudentOptionVO student = apartmentService.studentOptions(null).stream()
+        // 测试自行建档，避免依赖开发库中偶然存在的学生数据。
+        String studentNo = "APT" + System.nanoTime();
+        jdbcTemplate.update("INSERT INTO sys_user (username, user_no, password, real_name, status, user_type, college_id) VALUES (?, ?, ?, ?, 0, 2, 1)",
+                studentNo, studentNo, "x", "公寓测试学生");
+        Long userId = jdbcTemplate.queryForObject("SELECT id FROM sys_user WHERE username=?", Long.class, studentNo);
+        jdbcTemplate.update("INSERT INTO stu_student (user_id, name, gender, class_id, status, deleted) VALUES (?, ?, 1, 1, 0, 0)",
+                userId, "公寓测试学生");
+        ApartmentStudentOptionVO student = apartmentService.studentOptions(studentNo).stream()
                 .findFirst().orElseThrow();
         String buildingName = "自动导入测试楼" + System.currentTimeMillis();
 

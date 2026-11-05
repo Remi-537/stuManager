@@ -86,7 +86,8 @@ class StuStudentExcelTest {
         r.setStudentNo(studentNo);
         r.setName(name);
         r.setGender("1");
-        r.setClassName(classCode);
+        // Excel 当前以班级名称匹配，测试仍允许使用种子编码构造入参。
+        r.setClassName("SE2401".equals(classCode) ? "2024级软件工程1班" : classCode);
         return r;
     }
 
