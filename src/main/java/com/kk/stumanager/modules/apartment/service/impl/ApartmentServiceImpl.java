@@ -1,6 +1,8 @@
 package com.kk.stumanager.modules.apartment.service.impl;
 
 import com.alibaba.excel.EasyExcel;
+import com.alibaba.excel.context.AnalysisContext;
+import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.ErrorCode;
@@ -403,29 +405,23 @@ public class ApartmentServiceImpl implements ApartmentService {
 
     @Override
     public ApartmentImportResult importExcel(InputStream inputStream) {
-        List<ApartmentBedRow> rows;
+        ApartmentImportListener listener = new ApartmentImportListener();
         try {
-            rows = EasyExcel.read(inputStream).head(ApartmentBedRow.class).sheet().doReadSync();
+            EasyExcel.read(inputStream, ApartmentBedRow.class, listener)
+                    .sheet()
+                    .headRowNumber(1)
+                    .doRead();
         } catch (Exception e) {
+            log.error("公寓床位导入 Excel 读取失败", e);
             throw new BusinessException("Excel 读取失败，请确认使用床位安排入住模板");
         }
-        if (rows.isEmpty()) throw new BusinessException("Excel 中没有可导入的数据");
-
-        ApartmentImportResult result = new ApartmentImportResult();
-        for (int index = 0; index < rows.size(); index++) {
-            ApartmentBedRow row = rows.get(index);
-            result.setTotal(result.getTotal() + 1);
-            try {
-                apartmentService.importOne(row);
-                result.setSuccess(result.getSuccess() + 1);
-            } catch (BusinessException e) {
-                result.setFail(result.getFail() + 1);
-                result.addError(index + 2, row.getStudentNo(), e.getMessage());
-            } catch (Exception e) {
-                result.setFail(result.getFail() + 1);
-                result.addError(index + 2, row.getStudentNo(), "数据冲突，请检查该学生或床位是否重复");
-            }
+        ApartmentImportResult result = listener.result;
+        if (result.getTotal() == 0) {
+            throw new BusinessException("Excel 中没有可导入的数据");
         }
+        result.setMode("IMPORT");
+        result.setCommitted(true);
+        result.setPartialSuccess(result.getSuccess() > 0 && result.getFail() > 0);
         return result;
     }
 
@@ -737,6 +733,33 @@ public class ApartmentServiceImpl implements ApartmentService {
         String normalized = blankToNull(value);
         if (normalized == null) throw new BusinessException(message);
         return normalized;
+    }
+
+    /** 流式处理床位导入，避免将整个工作簿加载到内存。每行独立提交，失败行继续处理。 */
+    private final class ApartmentImportListener extends AnalysisEventListener<ApartmentBedRow> {
+        private final ApartmentImportResult result = new ApartmentImportResult();
+
+        @Override
+        public void invoke(ApartmentBedRow row, AnalysisContext context) {
+            int excelRowNum = context.readRowHolder().getRowIndex() + 1;
+            result.setTotal(result.getTotal() + 1);
+            try {
+                importOne(row);
+                result.setSuccess(result.getSuccess() + 1);
+            } catch (BusinessException e) {
+                result.setFail(result.getFail() + 1);
+                result.addError(excelRowNum, row == null ? null : row.getStudentNo(), e.getMessage());
+            } catch (Exception e) {
+                result.setFail(result.getFail() + 1);
+                result.addError(excelRowNum, row == null ? null : row.getStudentNo(), "数据冲突，请检查该学生或床位是否重复");
+                log.warn("公寓导入第 {} 行处理失败", excelRowNum, e);
+            }
+        }
+
+        @Override
+        public void doAfterAllAnalysed(AnalysisContext context) {
+            // 结果在 importExcel 中统一补充提交模式与部分成功状态。
+        }
     }
 
     private record ImportLocation(String building, int floorNo, String roomNo, String bedNo) {}

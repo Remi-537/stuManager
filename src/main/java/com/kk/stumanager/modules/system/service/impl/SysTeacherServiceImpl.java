@@ -289,7 +289,11 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         //  故意不加 @Transactional：批量导入要"逐行容错"，一行一个事务（监听器内调 create()）
         TeacherImportListener listener = newTeacherListener(false);
         readExcel(inputStream, listener);
-        return guardResult(listener.getResult());
+        TeacherImportResult result = guardResult(listener.getResult());
+        result.setMode("IMPORT");
+        result.setCommitted(true);
+        result.setPartialSuccess(result.getSuccess() > 0 && result.getFail() > 0);
+        return result;
     }
 
     @Override
@@ -297,7 +301,11 @@ public class SysTeacherServiceImpl implements SysTeacherService {
         // dry-run：与正式导入同一套监听器、同一套规则，只是不落库
         TeacherImportListener listener = newTeacherListener(true);
         readExcel(inputStream, listener);
-        return guardResult(listener.getResult());
+        TeacherImportResult result = guardResult(listener.getResult());
+        result.setMode("CHECK");
+        result.setCommitted(false);
+        result.setPartialSuccess(false);
+        return result;
     }
 
     @Override

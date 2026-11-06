@@ -16,6 +16,13 @@ import java.util.List;
 @Data
 public class StuStudentImportResult {
 
+    /** 当前结果对应的流程：IMPORT=正式导入，CHECK=只校验，PRECHECK=预检。 */
+    private String mode;
+    /** 读取流程是否完成；逐行容错导入即使存在失败行也会完成。 */
+    private boolean committed;
+    /** 正式导入中同时存在成功和失败行。 */
+    private boolean partialSuccess;
+
     private int total;      // 数据总行数（不含表头）
     private int success;    // 成功建档数（dry-run 模式下 = 校验通过行数）
     private int fail;       // 失败行数

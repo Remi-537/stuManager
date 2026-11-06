@@ -8,6 +8,13 @@ import java.util.List;
 /** 公寓床位导入结果，坏行不影响其他行。 */
 @Data
 public class ApartmentImportResult {
+
+    /** 当前结果对应的流程：IMPORT=正式导入，CHECK=只校验，PRECHECK=预检。 */
+    private String mode;
+    /** 读取流程是否完成；逐行容错导入即使存在失败行也会完成。 */
+    private boolean committed;
+    /** 正式导入中同时存在成功和失败行。 */
+    private boolean partialSuccess;
     /** 总记录数 */
     private int total;
     /** 成功条数 */

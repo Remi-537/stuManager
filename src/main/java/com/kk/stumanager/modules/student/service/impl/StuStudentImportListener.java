@@ -109,7 +109,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
     @Override
     public void invoke(StuStudentImport row, AnalysisContext context) {
-        int excelRowNum = context.readRowHolder().getRowIndex() + 2;
+        int excelRowNum = context.readRowHolder().getRowIndex() + 1;
 
         // ① 统一清洗；整行空白直接跳过，不参与统计
         cleanRow(row);

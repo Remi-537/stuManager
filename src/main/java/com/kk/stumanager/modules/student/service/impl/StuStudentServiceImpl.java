@@ -529,6 +529,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (result.getTotal() == 0) {
             throw new BusinessException("Excel 中没有数据或文件格式不正确");
         }
+        result.setMode("IMPORT");
+        result.setCommitted(true);
+        result.setPartialSuccess(result.getSuccess() > 0 && result.getFail() > 0);
         return result;
     }
 
@@ -549,6 +552,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (result.getTotal() == 0) {
             throw new BusinessException("Excel 中没有数据或文件格式不正确");
         }
+        result.setMode("PRECHECK");
+        result.setCommitted(false);
+        result.setPartialSuccess(false);
         return result;
     }
 
@@ -571,6 +577,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (result.getTotal() == 0) {
             throw new BusinessException("Excel 中没有数据或文件格式不正确");
         }
+        result.setMode("CHECK");
+        result.setCommitted(false);
+        result.setPartialSuccess(false);
         return result;
     }
 

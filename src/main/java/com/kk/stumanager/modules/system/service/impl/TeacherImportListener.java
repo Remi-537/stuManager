@@ -56,8 +56,8 @@ public class TeacherImportListener extends AnalysisEventListener<TeacherImport> 
     /** EasyExcel 每读到一个数据行调用一次 */
     @Override
     public void invoke(TeacherImport row, AnalysisContext context) {
-        // Excel 实际行号 = 数据行下标 + 2（表头占第 1 行、下标从 0 数）
-        int excelRowNum = context.readRowHolder().getRowIndex() + 2;
+        // Excel 实际行号 = 数据行下标 + 1（表头占第 1 行、下标从 0 数，包含表头偏移）
+        int excelRowNum = context.readRowHolder().getRowIndex() + 1;
         result.setTotal(result.getTotal() + 1);
 
         // ① 基础必填校验（导入不经 Controller，注解不生效，必须手补）
