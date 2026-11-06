@@ -30,7 +30,7 @@ interface ChatStep {
   /** retrieve / think / tool:{调用id} */
   key: string
   label: string
-  status: 'running' | 'done'
+  status: 'running' | 'done' | 'error' | 'stopped'
   detail?: string
   sources?: AiChatSource[]
   /** 是否展开：思考过程在生成中展开，结束后自动折叠 */
@@ -288,6 +288,20 @@ function finishRetrieve(reply: ChatMessage, items: AiChatSource[]): void {
   step.detail = items.length ? `${items.length} 条` : '未命中'
 }
 
+/**
+ * 结束本轮：未完成的步骤必须明确收尾。
+ * 失败时保留错误态而不是落成"完成"，否则会出现"已完成但仍显示检索中"的假进度。
+ */
+function settleSteps(reply: ChatMessage, status: 'done' | 'error' | 'stopped'): void {
+  for (const step of reply.steps ?? []) {
+    if (step.status === 'running') {
+      step.status = status
+      step.detail = status === 'error' ? '已中止' : status === 'stopped' ? '已停止' : '已完成'
+    }
+    if (step.key === 'think') step.open = false
+  }
+}
+
 /** 某条回答的引用文档列表（编号 [1] 对应数组下标 0） */
 function sourcesOf(message: ChatMessage): AiChatSource[] {
   return message.steps?.find((step) => step.key === 'retrieve')?.sources ?? []
@@ -428,12 +442,12 @@ async function send(preset?: string): Promise<void> {
           bump()
         },
         onDone: () => {
-          for (const step of reply.steps ?? []) {
-            step.status = 'done'
-          }
+          settleSteps(reply, 'done')
         },
         onError: (message) => {
           reply.error = message
+          settleSteps(reply, 'error')
+          bump()
           toast.error(message)
         },
       },
@@ -451,13 +465,7 @@ async function send(preset?: string): Promise<void> {
       toast.error(reply.error)
     }
   } finally {
-    for (const step of reply.steps ?? []) {
-      step.status = 'done'
-      // 输出结束（含停止/失败）后把思考过程折叠，正文成为视觉主体
-      if (step.key === 'think') {
-        step.open = false
-      }
-    }
+    settleSteps(reply, reply.error ? 'error' : reply.stopped ? 'stopped' : 'done')
     reply.streaming = false
     streaming.value = false
     controller = null
@@ -1207,6 +1215,14 @@ restoreSession()
 
 .step__dot--done {
   background: var(--color-success);
+}
+
+.step__dot--error {
+  background: var(--color-danger);
+}
+
+.step__dot--stopped {
+  background: var(--color-border-control);
 }
 
 @keyframes dot-pulse {

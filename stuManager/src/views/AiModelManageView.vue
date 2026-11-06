@@ -8,7 +8,7 @@
  *
  * 密钥只写不读：列表只显示掩码；编辑时留空表示沿用原值。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -56,8 +56,6 @@ const dialogRef = ref<HTMLDialogElement | null>(null)
 const editingId = ref<number | null>(null)
 
 const form = reactive<AiProviderSavePayload>(emptyForm('CHAT'))
-
-const kindHint = computed(() => KINDS.find((item) => item.value === activeKind.value)?.hint ?? '')
 
 function emptyForm(kind: AiProviderKind): AiProviderSavePayload {
   return kind === 'EMBEDDING'
@@ -214,11 +212,8 @@ onMounted(reload)
 
 <template>
   <div class="crud-page">
+    <h1 class="visually-hidden">模型管理</h1>
     <header class="page-head">
-      <div>
-        <h1 class="page-title">模型管理</h1>
-        <p class="page-desc">{{ kindHint }}</p>
-      </div>
       <AppButton variant="primary" icon="plus" @click="openCreate">
         {{ activeKind === 'CHAT' ? '新增聊天模型' : '新增向量模型' }}
       </AppButton>
@@ -433,23 +428,11 @@ onMounted(reload)
 <style scoped>
 .page-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
-}
-
-.page-title {
-  margin: 0;
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-semibold);
-}
-
-.page-desc {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
 }
 
 .tabs {
