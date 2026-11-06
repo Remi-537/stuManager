@@ -744,7 +744,7 @@ public class ApartmentServiceImpl implements ApartmentService {
             int excelRowNum = context.readRowHolder().getRowIndex() + 1;
             result.setTotal(result.getTotal() + 1);
             try {
-                importOne(row);
+                apartmentService.importOne(row);
                 result.setSuccess(result.getSuccess() + 1);
             } catch (BusinessException e) {
                 result.setFail(result.getFail() + 1);
