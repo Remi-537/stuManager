@@ -480,7 +480,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                 <option :value="1">男</option>
                 <option :value="2">女</option>
               </select></label>
-            <AppInput v-else-if="field.self" v-model="personalForm[field.key]" :label="field.label"
+            <AppInput v-else-if="field.self" :model-value="String(personalForm[field.key] ?? '')" @update:model-value="personalForm[field.key] = $event" :label="field.label"
               :type="field.type || 'text'" />
             <div v-else class="info-item"><span>{{ field.label }}</span><strong>{{ fieldValue(rows[0], field)
             }}</strong>
@@ -686,7 +686,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
       </template>
     </dialog>
     <dialog ref="editDialogRef" class="dialog wide" @close="editOpen = false">
-      <form @submit.prevent="saveEdit">
+      <form v-if="editOpen" @submit.prevent="saveEdit">
         <header>
           <div>
             <h2>编辑学生完整档案</h2>
@@ -697,7 +697,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           <section>
             <h3>账号与归属</h3>
             <div class="form-grid">
-              <AppInput v-model="editForm.userNo" label="学号 / 登录账号" required />
+              <AppInput :model-value="String(editForm.userNo ?? '')" label="学号 / 登录账号" required @update:model-value="editForm.userNo = $event" />
               <label
                 class="select-field"><span>班级</span><select v-model="editForm.classId">
                   <option value="">未分班</option>
@@ -720,7 +720,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                     <option :value="1">男</option>
                     <option :value="2">女</option>
                   </select></label>
-                <AppInput v-else v-model="editForm[field.key]" :label="field.label" :type="field.type || 'text'" />
+                <AppInput v-else :model-value="String(editForm[field.key] ?? '')" :label="field.label" :type="field.type || 'text'" @update:model-value="editForm[field.key] = $event" />
               </template>
             </div>
           </section>
