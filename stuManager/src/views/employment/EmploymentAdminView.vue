@@ -27,6 +27,7 @@ import {
   EMPLOYER_NATURES,
   agreementTypeText,
   confirmEmployment,
+  downloadEmploymentTemplate,
   exportEmployment,
   fetchEmploymentOverview,
   fetchEmploymentStats,
@@ -284,6 +285,16 @@ function saveBlob(blob: Blob, filename: string): void {
   anchor.download = filename
   anchor.click()
   URL.revokeObjectURL(url)
+}
+
+/** 下载导入模板：表头与导入解析一致，示例行（学号=「例」）会被后端自动跳过。 */
+async function downloadTemplate(): Promise<void> {
+  try {
+    saveBlob(await downloadEmploymentTemplate(), '就业升学导入模板.xlsx')
+    toast.success('导入模板已下载')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '模板下载失败')
+  }
 }
 
 function openImport(): void {
@@ -573,6 +584,7 @@ onMounted(async () => {
       description="班级网签完成情况、协议明细维护与去向统计；导入真实工作簿即可生成台账，导出与工作文件同结构。"
     >
       <template #actions>
+        <AppButton v-if="canImport" @click="downloadTemplate">下载模板</AppButton>
         <AppButton v-if="canImport" @click="openImport">导入</AppButton>
         <AppButton v-if="canExport" @click="exportList">导出</AppButton>
         <AppButton variant="ghost" @click="refreshAll">刷新</AppButton>
@@ -847,6 +859,11 @@ onMounted(async () => {
             <input ref="importFileInput" type="file" accept=".xlsx,.xls" @change="onImportFileSelected">
             <small>{{ importForm.file ? importForm.file.name : '选择与工作文件同结构的 .xlsx 文件' }}</small>
           </label>
+          <p class="crud-hint">
+            没有现成文件？可先
+            <AppButton type="button" size="s" variant="ghost" @click="downloadTemplate">下载模板</AppButton>
+            ，按表头填写后再导入。
+          </p>
           <p v-if="importError" class="crud-form-error" role="alert">{{ importError }}</p>
         </div>
 

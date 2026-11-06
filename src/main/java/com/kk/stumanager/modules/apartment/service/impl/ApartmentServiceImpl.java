@@ -6,7 +6,6 @@ import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.result.ErrorCode;
-import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedAssign;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBedRow;
 import com.kk.stumanager.modules.apartment.dto.ApartmentBuildingSave;
@@ -27,6 +26,7 @@ import com.kk.stumanager.modules.apartment.vo.ApartmentRoomVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentOptionVO;
 import com.kk.stumanager.modules.apartment.vo.ApartmentStudentDetailVO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
@@ -42,6 +42,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** 公寓管理业务实现。 */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ApartmentServiceImpl implements ApartmentService {

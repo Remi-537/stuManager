@@ -255,6 +255,11 @@ export function importEmployment(
   })
 }
 
+/** 下载就业协议导入模板（表头与导入解析一致，含一行会被跳过的示例数据）。 */
+export function downloadEmploymentTemplate(): Promise<Blob> {
+  return downloadFile('/employment/import-template')
+}
+
 /** 导出总览 + 每班明细工作簿。 */
 export function exportEmployment(query: EmploymentRecordQuery = {}): Promise<Blob> {
   return downloadFile('/employment/export', { ...query })

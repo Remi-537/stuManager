@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
 import com.alibaba.excel.EasyExcel;
 import com.kk.stumanager.common.annotation.OperationLog;
+import com.kk.stumanager.common.excel.ExcelTemplateUtils;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
@@ -14,6 +15,8 @@ import com.kk.stumanager.modules.employment.dto.EmploymentFillCreate;
 import com.kk.stumanager.modules.employment.dto.EmploymentImportResult;
 import com.kk.stumanager.modules.employment.dto.EmploymentRecordQuery;
 import com.kk.stumanager.modules.employment.dto.EmploymentUpdateCreate;
+import com.kk.stumanager.modules.employment.entity.EmployerNature;
+import com.kk.stumanager.modules.employment.entity.EmploymentAgreementType;
 import com.kk.stumanager.modules.employment.service.EmploymentService;
 import com.kk.stumanager.modules.employment.vo.EmploymentClassOverviewVO;
 import com.kk.stumanager.modules.employment.vo.EmploymentDetailExport;
@@ -249,6 +252,35 @@ public class EmploymentController {
         try (InputStream inputStream = file.getInputStream()) {
             return Result.success(employmentService.importExcel(inputStream, graduateYear));
         }
+    }
+
+    // 权限：需登录且拥有 employment:import 权限（能导入的人才有必要拿到模板）。
+    /**
+     * 下载就业协议导入模板
+     *
+     * 生成「就业升学导入模板.xlsx」：一张「班级明细」Sheet（表头与导入识别一致）+ 一行示例数据。
+     * 示例行学号固定为「例」，导入解析会按约定跳过，不会误入库。
+     *
+     * @return 无统一返回体：直接输出 Excel 文件流
+     */
+    @SaCheckPermission("employment:import")
+    @GetMapping("/import-template")
+    public void downloadImportTemplate(HttpServletResponse response) throws IOException {
+        EmploymentDetailExport sample = new EmploymentDetailExport();
+        sample.setSeq(1);
+        sample.setClassName("（示例）软件工程1班");
+        sample.setStudentNo("例");
+        sample.setStudentName("张三（示例）");
+        sample.setCompanyName("XX科技有限公司");
+        sample.setEmployerNatureText(EmployerNature.ENTERPRISE.getText());
+        sample.setAgreementTypeText(EmploymentAgreementType.EMPLOYED.getText());
+        sample.setApplyDate("2026-01-10");
+        sample.setStampDate("2026-01-15");
+        sample.setTeacherName("李老师");
+        sample.setRemark("示例行：导入时会自动跳过，可删除后按学号逐行填写");
+
+        ExcelTemplateUtils.writeSingleSheet(response, "就业升学导入模板.xlsx", "班级明细",
+                EmploymentDetailExport.class, List.of(sample), List.of());
     }
 
     // 权限：需登录且拥有 employment:export 权限（辅导员/书记/院长/admin 导出）。
