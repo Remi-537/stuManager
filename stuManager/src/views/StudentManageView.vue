@@ -9,7 +9,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { archiveStudent, batchArchiveStudents, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, precheckImport, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
+import { archiveStudent, batchArchiveStudents, createStudent, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, precheckImport, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type InitialCredentialVO, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
 import { createClass } from '@/api/endpoints/edu'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
@@ -36,7 +36,7 @@ const FIELDS: FieldMeta[] = [
 const userStore = useUserStore(), confirm = useConfirm(), toast = useToast()
 const canUpdate = computed(() => userStore.hasPerm('system:student:update')), canDelete = computed(() => userStore.hasPerm('system:student:delete'))
 const isStudent = computed(() => userStore.hasRole('student') && !canUpdate.value), isAdmin = computed(() => userStore.hasRole('admin')), isCounselor = computed(() => userStore.hasRole('counselor'))
-const canImport = computed(() => userStore.hasPerm('system:student:add')), canExport = computed(() => !isStudent.value && userStore.hasPerm('system:student:list'))
+const canCreate = computed(() => userStore.hasPerm('system:student:add')), canImport = canCreate, canExport = computed(() => !isStudent.value && userStore.hasPerm('system:student:list'))
 const importReport = ref<StudentImportResult | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const classResolveOpen = ref(false), classResolveDialogRef = ref<HTMLDialogElement | null>(null)
 const pendingImportFile = ref<File | null>(null), missingClassRows = ref<MissingClassRow[]>([]), classResolving = ref(false)
@@ -46,6 +46,8 @@ const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(
 const personalForm = reactive<Record<string, any>>({}), personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
 const detail = ref<StudentVO | null>(null), detailOpen = ref(false), detailDialogRef = ref<HTMLDialogElement | null>(null)
 const editOpen = ref(false), editDialogRef = ref<HTMLDialogElement | null>(null), editForm = reactive<Record<string, any>>({})
+const createOpen = ref(false), createDialogRef = ref<HTMLDialogElement | null>(null), createError = ref(''), creating = ref(false), createdCredential = ref<InitialCredentialVO | null>(null)
+const createForm = reactive<Record<string, any>>({ studentNo: '', name: '', gender: 0, classId: '', enrollYear: '', phone: '', idCard: '', password: '', status: 0 })
 const pendingChanges = ref<ProfileChange[]>([]), reviewChangeRow = ref<ProfileChange | null>(null), reviewStudent = ref<StudentVO | null>(null), reviewRemark = ref(''), reviewDialogRef = ref<HTMLDialogElement | null>(null), reviewing = ref(false)
 const canArchiveList = computed(() => userStore.hasPerm('system:student:archive:list'))
 const canArchiveManage = computed(() => userStore.hasPerm('system:student:archive:manage'))
@@ -54,6 +56,7 @@ const archiveOpen = ref(false), archiveDialogRef = ref<HTMLDialogElement | null>
 const batchOpen = ref(false), batchDialogRef = ref<HTMLDialogElement | null>(null), batchClassId = ref(''), batchReason = ref(''), batchCandidates = ref<StudentVO[]>([]), batchSelectedIds = ref<number[]>([]), batchLoading = ref(false), batchArchiving = ref(false)
 const logsOpen = ref(false), logsDialogRef = ref<HTMLDialogElement | null>(null), logsStudent = ref<StudentVO | null>(null), archiveLogs = ref<ArchiveLogVO[]>([]), logsLoading = ref(false)
 watch(detailOpen, async open => { await nextTick(); if (open && !detailDialogRef.value?.open) detailDialogRef.value?.showModal(); if (!open && detailDialogRef.value?.open) detailDialogRef.value.close() })
+watch(createOpen, async open => { await nextTick(); if (open && !createDialogRef.value?.open) createDialogRef.value?.showModal(); if (!open && createDialogRef.value?.open) createDialogRef.value.close() })
 watch(editOpen, async open => { await nextTick(); if (open && !editDialogRef.value?.open) editDialogRef.value?.showModal(); if (!open && editDialogRef.value?.open) editDialogRef.value.close() })
 watch(archiveOpen, async open => { await nextTick(); if (open && !archiveDialogRef.value?.open) archiveDialogRef.value?.showModal(); if (!open && archiveDialogRef.value?.open) archiveDialogRef.value.close() })
 watch(batchOpen, async open => { await nextTick(); if (open && !batchDialogRef.value?.open) batchDialogRef.value?.showModal(); if (!open && batchDialogRef.value?.open) batchDialogRef.value.close() })
@@ -73,6 +76,51 @@ async function submitPersonal() { const payload = Object.fromEntries(FIELDS.filt
 async function openDetail(row: StudentVO) { detail.value = await fetchStudent(row.id); detailOpen.value = true }
 async function openEdit(row: StudentVO) { const full = await fetchStudent(row.id); Object.keys(editForm).forEach(k => delete editForm[k]); Object.assign(editForm, full, { classId: full.classId == null ? '' : String(full.classId) }); editOpen.value = true }
 async function saveEdit() { if (!editForm.id || !String(editForm.name || '').trim()) return; const payload: Record<string, unknown> = { ...editForm };['id', 'userId', 'avatarUrl', 'collegeId', 'collegeName', 'majorId', 'majorName', 'className', 'createTime'].forEach(k => delete payload[k]); payload.studentNo = String(editForm.userNo || '').trim(); payload.classId = editForm.classId === '' ? null : Number(editForm.classId); await updateStudent(Number(editForm.id), payload); editOpen.value = false; toast.success('学生完整档案已更新'); await load() }
+
+function openCreate(): void {
+  Object.assign(createForm, { studentNo: '', name: '', gender: 0, classId: '', enrollYear: '', phone: '', idCard: '', password: '', status: 0 })
+  createError.value = ''
+  createOpen.value = true
+}
+
+async function submitCreate(): Promise<void> {
+  if (creating.value) return
+  const studentNo = String(createForm.studentNo || '').trim()
+  const name = String(createForm.name || '').trim()
+  if (studentNo.length < 3) { createError.value = '学号至少 3 位'; return }
+  if (!name) { createError.value = '请填写学生姓名'; return }
+  if (createForm.password && String(createForm.password).length < 6) { createError.value = '初始密码至少 6 位'; return }
+  creating.value = true
+  createError.value = ''
+  try {
+    createdCredential.value = await createStudent({
+      studentNo,
+      name,
+      gender: Number(createForm.gender) || 0,
+      classId: createForm.classId === '' ? null : Number(createForm.classId),
+      enrollYear: String(createForm.enrollYear || '').trim() || null,
+      phone: String(createForm.phone || '').trim() || null,
+      idCard: String(createForm.idCard || '').trim() || null,
+      password: createForm.password ? String(createForm.password) : undefined,
+      status: Number(createForm.status) || 0,
+    })
+    createOpen.value = false
+    dataMode.value = 'active'
+    pageNum.value = 1
+    toast.success(`学生「${name}」已建档，登录账号 ${studentNo}`)
+    await load()
+  } catch (caught) {
+    createError.value = caught instanceof Error ? caught.message : '学生建档失败'
+  } finally {
+    creating.value = false
+  }
+}
+
+function downloadCreatedCredential(): void {
+  const item = createdCredential.value
+  if (!item) return
+  saveCredentialCsv('学生初始密码清单.csv', ['学号', '姓名', '初始密码'], [[item.account, item.realName, item.initialPassword]])
+}
 async function remove(row: StudentVO) { if (!await confirm.ask({ title: '删除学生档案', message: `确定将“${row.name}（${row.userNo}）”移入回收站吗？`, confirmText: '删除', tone: 'danger' })) return; await deleteStudent(row.id); toast.success('学生档案已移入回收站'); await load() }
 async function openReview(change: ProfileChange) { reviewChangeRow.value = change; reviewStudent.value = await fetchStudent(change.studentId); reviewRemark.value = ''; reviewDialogRef.value?.showModal() }
 async function decideReview(decision: 1 | 2) { if (!reviewChangeRow.value || reviewing.value) return; if (decision === 2 && !reviewRemark.value.trim()) { toast.warning('驳回时请填写审核意见'); return } reviewing.value = true; try { await reviewProfileChange(reviewChangeRow.value.id, decision, reviewRemark.value.trim() || undefined); toast.success(decision === 1 ? '学生信息变更已通过' : '学生信息变更已驳回'); reviewDialogRef.value?.close(); pendingChanges.value = await fetchPendingProfileChanges(); await load() } finally { reviewing.value = false } }
@@ -314,6 +362,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
     <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'"
       :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
         <template v-if="!isStudent">
+          <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">新增学生</AppButton>
           <AppButton v-if="canArchiveList" :variant="dataMode === 'archived' ? 'primary' : 'secondary'"
             @click="switchDataMode(dataMode === 'archived' ? 'active' : 'archived')">
             {{ dataMode === 'archived' ? '返回在册学生' : '归档数据' }}</AppButton>
@@ -331,6 +380,16 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
           {{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
       </template>
     </AppPageHeader>
+
+    <section v-if="createdCredential" class="import-report" aria-live="polite">
+      <div><strong>新建学生成功</strong><span>{{ createdCredential.realName }} · 登录账号
+          {{ createdCredential.account }} · 初始密码 {{ createdCredential.initialPassword }}</span></div>
+      <button type="button" aria-label="关闭新建结果" @click="createdCredential = null">×</button>
+      <div class="import-credentials">
+        <p><strong>初始凭据（仅显示一次）</strong><span>请转交本人；首次登录会强制改密。</span>
+          <AppButton size="s" @click="downloadCreatedCredential">下载初始密码清单</AppButton></p>
+      </div>
+    </section>
 
     <section v-if="importReport" class="import-report" aria-live="polite">
       <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
@@ -542,6 +601,56 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
         <footer>
           <AppButton type="button" @click="classResolveOpen = false">取消</AppButton>
           <AppButton type="submit" variant="primary" :loading="classResolving">确认并导入</AppButton>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog ref="createDialogRef" class="dialog wide" @close="createOpen = false">
+      <form @submit.prevent="submitCreate">
+        <header>
+          <div>
+            <h2>新增学生</h2>
+            <p>同时创建登录账号（学号即账号）、学生角色与档案；初始密码留空时使用统一密码 123456，本人首次登录必须改密。</p>
+          </div><button type="button" @click="createOpen = false">×</button>
+        </header>
+        <div class="dialog-body">
+          <section>
+            <h3>账号与学籍</h3>
+            <div class="form-grid">
+              <AppInput v-model="createForm.studentNo" label="学号 / 登录账号" required :maxlength="50"
+                hint="3~50 位，全局唯一" />
+              <AppInput v-model="createForm.name" label="姓名" required :maxlength="50" />
+              <label class="select-field"><span>性别</span><select v-model.number="createForm.gender">
+                  <option :value="0">未知</option>
+                  <option :value="1">男</option>
+                  <option :value="2">女</option>
+                </select></label>
+              <label class="select-field"><span>班级</span><select v-model="createForm.classId">
+                  <option value="">未分班</option>
+                  <option v-for="item in classes" :key="item.id" :value="String(item.id)">{{ item.className }} ·
+                    {{ item.collegeName }}</option>
+                </select></label>
+              <label class="select-field"><span>学籍状态</span><select v-model.number="createForm.status">
+                  <option v-for="(text, index) in ['在读', '休学', '退学', '毕业', '入伍保留学籍']" :key="text"
+                    :value="index">{{ text }}</option>
+                </select></label>
+              <AppInput v-model="createForm.enrollYear" label="入学年份" :maxlength="10" hint="如 2026" />
+            </div>
+          </section>
+          <section>
+            <h3>联系方式与初始密码</h3>
+            <div class="form-grid">
+              <AppInput v-model="createForm.phone" label="手机号码" type="tel" :maxlength="20" />
+              <AppInput v-model="createForm.idCard" label="身份证号" :maxlength="18" />
+              <AppInput v-model="createForm.password" label="初始密码（可选）" type="password" revealable
+                :maxlength="100" hint="留空使用 123456" />
+            </div>
+          </section>
+          <p v-if="createError" class="create-error" role="alert">{{ createError }}</p>
+        </div>
+        <footer>
+          <AppButton type="button" @click="createOpen = false">取消</AppButton>
+          <AppButton type="submit" variant="primary" :loading="creating">确认建档</AppButton>
         </footer>
       </form>
     </dialog>
@@ -1289,6 +1398,12 @@ td small {
 .archive-hint {
   margin: 0 0 var(--space-3);
   color: var(--color-text-tertiary);
+  font-size: var(--font-size-s)
+}
+
+.create-error {
+  margin: var(--space-3) 0 0;
+  color: var(--color-danger-text);
   font-size: var(--font-size-s)
 }
 

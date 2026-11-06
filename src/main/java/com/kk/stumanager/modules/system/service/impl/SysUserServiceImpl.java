@@ -437,6 +437,11 @@ public class SysUserServiceImpl implements SysUserService {
         assertIdentityAvailable(username, userNo, null);
     }
 
+    @Override
+    public SysUser findIdentityOwner(String username, String userNo) {
+        return sysUserMapper.findIdentityOwner(blankToNull(username), blankToNull(userNo), null);
+    }
+
     /** 仅返回活跃账号占用状态（软删账号由活跃唯一键让位），不泄露其他账号姓名、ID或凭据。 */
     private void assertIdentityAvailable(String username, String userNo, Long excludeId) {
         SysUser owner = sysUserMapper.findIdentityOwner(blankToNull(username), blankToNull(userNo), excludeId);

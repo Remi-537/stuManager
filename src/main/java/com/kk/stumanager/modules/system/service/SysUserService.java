@@ -76,6 +76,12 @@ public interface SysUserService {
     /** 核验账号和学工号的活跃占用（软删账号不占位，可复用）；用于创建/导入预检。 */
     void assertIdentifiersAvailable(String username, String userNo);
 
+    /**
+     * 查询账号/学号的活跃占用者（软删账号不占位）；不存在返回 null。
+     * 与 assertIdentifiersAvailable 的区别：不抛异常，供调用方拼接更具体的重复提示。
+     */
+    SysUser findIdentityOwner(String username, String userNo);
+
     SysUser login(SysUserLogin dto);   // 整改 C-01：登录双通道（用户名 或 学号/工号）后返回认证实体，供 Controller 直接使用
 
     /**

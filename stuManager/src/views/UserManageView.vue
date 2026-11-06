@@ -21,7 +21,7 @@ import AppInput from '@/components/AppInput.vue'
 import AppPageHeader from '@/components/AppPageHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
+import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
 import { fetchRoles, type RoleVO } from '@/api/endpoints/role'
 import {
   assignUserRoles,
@@ -50,6 +50,7 @@ const isAdmin = computed(() => userStore.hasRole('admin'))
 
 // --- 基础下拉 ---------------------------------------------------------------
 const collegeOptions = ref<CollegeOption[]>([])
+const classOptions = ref<ClassOption[]>([])
 const roles = ref<RoleVO[]>([])
 
 const roleNameByCode = computed(() => {
@@ -64,11 +65,9 @@ function roleLabel(codes: string[] | null): string {
 }
 
 async function loadOptions(): Promise<void> {
-  try {
-    collegeOptions.value = await fetchCollegeOptions()
-  } catch {
-    collegeOptions.value = []
-  }
+  const [colleges, classes] = await Promise.allSettled([fetchCollegeOptions(), fetchClassOptions()])
+  collegeOptions.value = colleges.status === 'fulfilled' ? colleges.value : []
+  classOptions.value = classes.status === 'fulfilled' ? classes.value : []
   if (canAssign.value || canUpdate.value) {
     try {
       roles.value = (await fetchRoles()) ?? []
@@ -161,6 +160,7 @@ const form = reactive<{
   userType: number
   userNo: string
   collegeId: number | null
+  classId: number | null
   phone: string
   email: string
   status: number
@@ -172,6 +172,7 @@ const form = reactive<{
   userType: 1,
   userNo: '',
   collegeId: null,
+  classId: null,
   phone: '',
   email: '',
   status: 0,
@@ -186,6 +187,7 @@ function openCreate(): void {
   form.userType = 1
   form.userNo = ''
   form.collegeId = null
+  form.classId = null
   form.phone = ''
   form.email = ''
   form.status = 0
@@ -193,6 +195,11 @@ function openCreate(): void {
   formError.value = ''
   formOpen.value = true
   void nextTick(() => dialogRef.value?.showModal())
+}
+
+function onUserTypeChange(): void {
+  formError.value = ''
+  if (form.userType !== 2) form.classId = null
 }
 
 function openEdit(row: SysUserVO): void {
@@ -203,6 +210,7 @@ function openEdit(row: SysUserVO): void {
   form.userType = row.userType ?? 1
   form.userNo = row.userNo ?? ''
   form.collegeId = row.collegeId
+  form.classId = null
   form.phone = row.phone ?? ''
   form.email = row.email ?? ''
   form.status = row.status ?? 0
@@ -219,47 +227,63 @@ function closeForm(): void {
 
 async function saveForm(): Promise<void> {
   await guard(async () => {
+    const username = form.username.trim()
+    if (!username) {
+      formError.value = '请填写登录账号'
+      return
+    }
     if (editingId.value === null) {
-      const username = form.username.trim()
-      if (!username) {
-        formError.value = '请填写登录账号'
-        return
-      }
       if (form.password.length < 6) {
         formError.value = '初始密码至少 6 位'
         return
       }
+      if (form.userType === 2) {
+        if (!form.realName.trim()) {
+          formError.value = '请填写学生姓名'
+          return
+        }
+        if (!form.userNo.trim()) {
+          formError.value = '请填写学生学号'
+          return
+        }
+      }
       formError.value = ''
-      await createUser({
-        username,
-        password: form.password,
-        realName: form.realName.trim() || null,
-        userType: form.userType,
-        userNo: form.userNo.trim() || null,
-        collegeId: form.collegeId,
-        phone: form.phone.trim() || null,
-        email: form.email.trim() || null,
-        status: form.status,
-        roleIds: form.roleIds.length ? form.roleIds : null,
-      })
-      toast.success('用户已新增')
-    } else {
-      formError.value = ''
-      const username = form.username.trim()
-      if (!username) {
-        formError.value = '请填写登录账号'
+      try {
+        await createUser({
+          username,
+          password: form.password,
+          realName: form.realName.trim() || null,
+          userType: form.userType,
+          userNo: form.userNo.trim() || null,
+          collegeId: form.userType === 2 ? null : form.collegeId,
+          classId: form.userType === 2 ? form.classId : null,
+          phone: form.phone.trim() || null,
+          email: form.email.trim() || null,
+          status: form.status,
+          roleIds: form.roleIds.length ? form.roleIds : null,
+        }, { silent: true })
+      } catch (caught) {
+        formError.value = caught instanceof Error ? caught.message : '新增用户失败'
         return
       }
-      await updateUser(editingId.value, {
-        username,
-        realName: form.realName.trim() || null,
-        userType: form.userType,
-        userNo: form.userNo.trim() || null,
-        collegeId: form.collegeId,
-        phone: form.phone.trim() || null,
-        email: form.email.trim() || null,
-        status: form.status,
-      })
+      toast.success(form.userType === 2 ? '学生账号与档案已创建，可在学生管理中查看' : '用户已新增')
+    } else {
+      formError.value = ''
+      try {
+        await updateUser(editingId.value, {
+          username,
+          realName: form.realName.trim() || null,
+          userType: form.userType,
+          userNo: form.userNo.trim() || null,
+          collegeId: form.collegeId,
+          phone: form.phone.trim() || null,
+          email: form.email.trim() || null,
+          status: form.status,
+        }, { silent: true })
+      } catch (caught) {
+        formError.value = caught instanceof Error ? caught.message : '保存用户失败'
+        return
+      }
       toast.success('用户已保存')
     }
     closeForm()
@@ -487,7 +511,11 @@ onMounted(() => {
           <div>
             <h2 class="crud-dialog__title">{{ editingId === null ? '新增用户' : '编辑用户' }}</h2>
             <p class="crud-dialog__desc">
-              {{ editingId === null ? '账号与初始密码创建后由本人首次登录时修改；可同时指定初始角色。' : '登录账号可修改（全局唯一，修改后本人需用新账号重新登录）；密码请使用「修改密码」。' }}
+              {{ editingId === null
+                ? (form.userType === 2
+                  ? '学生账号会同时创建学生档案并分配「学生」角色；可选择班级，重复的学号/账号会给出提示。'
+                  : '账号与初始密码创建后由本人首次登录时修改；可同时指定初始角色。')
+                : '登录账号可修改（全局唯一，修改后本人需用新账号重新登录）；密码请使用「修改密码」。' }}
             </p>
           </div>
           <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeForm">×</button>
@@ -498,16 +526,27 @@ onMounted(() => {
             hint="3~50 位，唯一；修改后本人需用新账号重新登录" />
           <AppInput v-if="editingId === null" v-model="form.password" label="初始密码" type="password"
             required revealable :maxlength="100" hint="至少 6 位；本人首次登录会强制改密" />
-          <AppInput v-model="form.realName" label="真实姓名" :maxlength="50" />
+          <AppInput v-model="form.realName" label="真实姓名" :maxlength="50" :required="form.userType === 2" />
           <label class="crud-field">
             <span>身份</span>
-            <select v-model.number="form.userType">
+            <select v-model.number="form.userType" @change="onUserTypeChange">
               <option :value="1">教师 / 管理岗</option>
               <option :value="2">学生</option>
             </select>
           </label>
-          <AppInput v-model="form.userNo" label="学号 / 工号" :maxlength="50" hint="学生填学号，教师填工号" />
-          <label class="crud-field">
+          <AppInput v-model="form.userNo" :label="form.userType === 2 ? '学号' : '学号 / 工号'"
+            :required="form.userType === 2" :maxlength="50"
+            :hint="form.userType === 2 ? '学生必填，作为学号用于学生档案与登录识别' : '教师填工号'" />
+          <label v-if="editingId === null && form.userType === 2" class="crud-field">
+            <span>班级</span>
+            <select v-model.number="form.classId">
+              <option :value="null">未分班</option>
+              <option v-for="item in classOptions" :key="item.id" :value="item.id">
+                {{ item.className }}{{ item.collegeName ? ` · ${item.collegeName}` : '' }}
+              </option>
+            </select>
+          </label>
+          <label v-if="form.userType !== 2" class="crud-field">
             <span>归属学院</span>
             <select v-model.number="form.collegeId">
               <option :value="null">不指定</option>
@@ -526,7 +565,7 @@ onMounted(() => {
             </select>
           </label>
           <fieldset v-if="editingId === null && canAssign" class="crud-field">
-            <legend>初始角色（可多选，可不选）</legend>
+            <legend>初始角色（可多选，可不选）{{ form.userType === 2 ? '；学生角色会自动分配' : '' }}</legend>
             <label v-for="role in roles" :key="role.id" class="crud-check">
               <input type="checkbox" :checked="form.roleIds.includes(role.id)"
                 @change="toggleFormRole(role.id, ($event.target as HTMLInputElement).checked)" />

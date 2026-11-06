@@ -24,9 +24,11 @@ import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.student.vo.StuArchiveLogVO;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
+import com.kk.stumanager.modules.system.dto.SysUserCreate;
 import com.kk.stumanager.modules.system.dto.SysUserRegister;
 import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysRole;
+import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysRoleService;
 import com.kk.stumanager.modules.system.service.SysUserService;
 import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
@@ -258,6 +260,86 @@ public class StuStudentServiceImpl implements StuStudentService {
         credential.setRealName(dto.getName());
         credential.setInitialPassword(initialPassword);
         return credential;
+    }
+
+    @Override
+    @Transactional
+    public Long createStudentAccount(SysUserCreate dto) {
+        if (dto == null) {
+            throw new BusinessException("学生信息不能为空");
+        }
+        String studentNo = dto.getUserNo() == null ? null : dto.getUserNo().trim();
+        if (studentNo == null || studentNo.isEmpty()) {
+            throw new BusinessException("学生学号不能为空");
+        }
+        String realName = dto.getRealName() == null ? null : dto.getRealName().trim();
+        if (realName == null || realName.isEmpty()) {
+            throw new BusinessException("学生姓名不能为空");
+        }
+        // ① 查重先给具体提示：已有学生档案 / 账号或学号被其他用户占用
+        SysUser owner = sysUserService.findIdentityOwner(dto.getUsername(), studentNo);
+        if (owner != null) {
+            throwDuplicateStudent(owner);
+        }
+        // ② 班级校验 + 数据范围复核（未分班时非 admin 会被范围校验拒绝）
+        EduClass targetClass = null;
+        if (dto.getClassId() != null) {
+            targetClass = eduClassMapper.findByIdAny(dto.getClassId());
+            if (targetClass == null || targetClass.getDeleted() == 1) {
+                throw new BusinessException("班级不存在: classId=" + dto.getClassId());
+            }
+        }
+        assertClassInScope(dto.getClassId());
+        // ③ 归一入参：学生身份、学号、姓名必填；学院以班级所属学院为准
+        dto.setUserType(2);
+        dto.setUserNo(studentNo);
+        dto.setRealName(realName);
+        if (targetClass != null) {
+            dto.setCollegeId(targetClass.getCollegeId());
+        }
+        Long userId;
+        try {
+            userId = sysUserService.create(dto);
+        } catch (BusinessException e) {
+            // 并发窗口：预检查通过后身份被另一请求占用，重新查一次仍给具体提示
+            SysUser holder = sysUserService.findIdentityOwner(dto.getUsername(), studentNo);
+            if (holder != null) {
+                throwDuplicateStudent(holder);
+            }
+            throw e;
+        }
+        // ④ 自动补「学生」角色（管理员额外勾选的角色保持不变）
+        sysUserService.addRoleIfAbsent(userId, "student");
+        // ⑤ 档案与账号同事务落库，避免"用户管理建了学生、学生管理看不到"
+        StuStudent s = new StuStudent();
+        s.setUserId(userId);
+        s.setName(realName);
+        s.setGender(0);
+        s.setPhone(dto.getPhone());
+        s.setClassId(dto.getClassId());
+        s.setEnrollYear(targetClass == null ? null : targetClass.getGrade());
+        s.setStatus(0);
+        s.setCreateTime(LocalDateTime.now());
+        stuStudentMapper.insert(s);
+        return userId;
+    }
+
+    /** 新增学生撞身份时的具体提示：区分「已有学生档案」与「账号/学号被其他用户占用」。 */
+    private void throwDuplicateStudent(SysUser owner) {
+        StuStudent profile = stuStudentMapper.findByUserId(owner.getId());
+        if (profile != null) {
+            EduClass clazz = profile.getClassId() == null ? null : eduClassMapper.findByIdAny(profile.getClassId());
+            String className = clazz == null ? "未分班" : clazz.getClassName();
+            String ownerNo = owner.getUserNo() == null || owner.getUserNo().isBlank()
+                    ? owner.getUsername() : owner.getUserNo();
+            throw new BusinessException(ErrorCode.BAD_REQUEST,
+                    "该学号已存在学生档案：" + profile.getName() + "（" + ownerNo + "，" + className
+                            + "），请勿重复创建；如需修改请前往学生管理");
+        }
+        String ownerName = owner.getRealName() == null || owner.getRealName().isBlank()
+                ? owner.getUsername() : owner.getRealName();
+        throw new BusinessException(ErrorCode.BAD_REQUEST,
+                "该登录账号或学号已被现有用户「" + ownerName + "」占用，不能重复创建；请更换账号/学号");
     }
 
     @Override

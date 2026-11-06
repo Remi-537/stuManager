@@ -98,6 +98,36 @@ export function fetchStudent(id: number): Promise<StudentVO> {
   return http.get<StudentVO>(`/student/${id}`)
 }
 
+/** 学生建档入参（POST /student）：学号同时作为登录账号，密码留空时后端使用统一初始密码 123456。 */
+export interface StudentCreatePayload {
+  studentNo: string
+  name: string
+  password?: string
+  gender?: number
+  birthDate?: string | null
+  idCard?: string | null
+  phone?: string | null
+  email?: string | null
+  classId?: number | null
+  enrollYear?: string | null
+  status?: number
+}
+
+/** 建档后返回的初始凭据（明文密码仅此一次）。 */
+export interface InitialCredentialVO {
+  /** 学生档案 ID */
+  id: number
+  /** 登录账号（=学号） */
+  account: string
+  realName: string
+  initialPassword: string
+}
+
+/** 学生建档：POST /student（需 system:student:add）。同时创建登录账号、学生角色与档案。 */
+export function createStudent(payload: StudentCreatePayload): Promise<InitialCredentialVO> {
+  return http.post<InitialCredentialVO>('/student', { data: payload, silent: true })
+}
+
 /** 归档学生分页（仅在档数据，常规列表默认不展示） */
 export function fetchArchiveStudents(query: StudentQuery): Promise<PageResult<StudentVO>> {
   return http.get<PageResult<StudentVO>>('/student/archive/page', { params: { ...query } })

@@ -9,6 +9,7 @@ import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.vo.StuArchiveLogVO;
 import com.kk.stumanager.modules.student.vo.StuStudentExport;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
+import com.kk.stumanager.modules.system.dto.SysUserCreate;
 import com.kk.stumanager.modules.system.vo.InitialCredentialVO;
 
 import java.io.InputStream;
@@ -60,6 +61,16 @@ public interface StuStudentService {
      * 未指定密码时使用统一初始密码 123456；无论哪种方式，本人首次登录都必须改密。
      */
     InitialCredentialVO createWithCredential(StuStudentCreate dto);
+
+    /**
+     * 用户管理「新增学生」：创建登录账号（身份=学生）+ 学生角色 + 学生档案，同一事务落库。
+     *
+     * 与 {@link #createWithCredential} 的区别：登录账号与学号可分别指定，密码由管理员填写，
+     * 班级可空（未分班）；账号/学号已存在时抛出带具体占用信息的业务异常。
+     *
+     * @return 新登录账号 ID
+     */
+    Long createStudentAccount(SysUserCreate dto);
 
     /** 编辑（studentNo/userId 不可改；class_id 可改=转班） */
     void update(Long id, StuStudentCreate dto);

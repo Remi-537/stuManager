@@ -76,6 +76,8 @@ export interface SysUserCreate {
   userType?: number | null
   userNo?: string | null
   collegeId?: number | null
+  /** 学生班级 ID（仅 userType=2 生效；可空=未分班） */
+  classId?: number | null
   phone?: string | null
   email?: string | null
   status?: number | null
@@ -120,14 +122,14 @@ export function fetchUserDetail(id: number): Promise<SysUserVO> {
   return http.get<SysUserVO>(`/system/user/${id}`)
 }
 
-/** 新增用户：POST /system/user（需 system:user:add）。返回新用户 ID。 */
-export function createUser(dto: SysUserCreate): Promise<number> {
-  return http.post<number>('/system/user', { data: dto })
+/** 新增用户：POST /system/user（需 system:user:add）。返回新用户 ID；userType=2 时同时创建学生档案。 */
+export function createUser(dto: SysUserCreate, options?: RequestOptions): Promise<number> {
+  return http.post<number>('/system/user', { data: dto, ...options })
 }
 
 /** 编辑用户：PUT /system/user/{id}（需 system:user:update）。 */
-export function updateUser(id: number, dto: SysUserUpdate): Promise<null> {
-  return http.put<null>(`/system/user/${id}`, { data: dto })
+export function updateUser(id: number, dto: SysUserUpdate, options?: RequestOptions): Promise<null> {
+  return http.put<null>(`/system/user/${id}`, { data: dto, ...options })
 }
 
 /** 逻辑删除用户：DELETE /system/user/{id}（进回收站，可恢复）。 */

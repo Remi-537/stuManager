@@ -13,7 +13,9 @@ import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.student.dto.EduClassCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
 import com.kk.stumanager.modules.student.dto.StuStudentQuery;
+import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.vo.StuStudentVO;
+import com.kk.stumanager.modules.system.dto.SysUserCreate;
 import com.kk.stumanager.modules.system.dto.SysUserRegister;
 import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysRole;
@@ -106,6 +108,18 @@ class StuStudentServiceTest {
         return d;
     }
 
+    /** 用户管理「新增学生」入参：账号与学号可分别指定，默认挂种子班级 1 */
+    private SysUserCreate studentAccountDto(String username, String studentNo) {
+        SysUserCreate d = new SysUserCreate();
+        d.setUsername(username);
+        d.setPassword("123456");
+        d.setRealName("用户管理建档");
+        d.setUserType(2);
+        d.setUserNo(studentNo);
+        d.setClassId(1L);
+        return d;
+    }
+
     /** 按编码找角色 ID */
     private Long roleId(String code) {
         return sysRoleService.findAll().stream()
@@ -181,6 +195,60 @@ class StuStudentServiceTest {
         d.setClassId(classId);
         BusinessException ex = assertThrows(BusinessException.class, () -> stuStudentService.create(d));
         assertThat(ex.getMessage()).contains("班级不存在");
+    }
+
+    // ===== 用户管理「新增学生」：账号 + 档案 + 查重提示 =====
+
+    @Test
+    @DisplayName("用户管理新增学生-账号与档案双写并自动分配学生角色")
+    void createStudentAccount_shouldCreateProfileAndStudentRole() {
+        String username = "ut" + uniqueNo();
+        String studentNo = uniqueNo();
+
+        Long userId = stuStudentService.createStudentAccount(studentAccountDto(username, studentNo));
+
+        SysUser account = sysUserService.findById(userId);
+        assertThat(account.getUserType()).isEqualTo(2);
+        assertThat(account.getUserNo()).isEqualTo(studentNo);
+        assertThat(account.getCollegeId()).isEqualTo(1L);            // 归属学院按班级自动同步
+        assertThat(sysUserService.findRoleCodes(userId)).contains("student");
+
+        StuStudent profile = stuStudentService.findByUserId(userId);
+        assertThat(profile).isNotNull();                             // 学生管理可见的关键：档案必须落库
+        assertThat(profile.getName()).isEqualTo("用户管理建档");
+        assertThat(profile.getClassId()).isEqualTo(1L);
+        assertThat(profile.getEnrollYear()).isNotBlank();            // 入学年份取自班级年级
+    }
+
+    @Test
+    @DisplayName("用户管理新增学生-学号已有学生档案时提示具体占用者")
+    void createStudentAccount_duplicateStudent_shouldPromptExistingProfile() {
+        String studentNo = uniqueNo();
+        stuStudentService.createStudentAccount(studentAccountDto("ut" + uniqueNo(), studentNo));
+
+        SysUserCreate duplicate = studentAccountDto("ut" + uniqueNo(), studentNo);
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> stuStudentService.createStudentAccount(duplicate));
+
+        assertThat(ex.getMessage()).contains("已存在学生档案").contains(studentNo).contains("学生管理");
+    }
+
+    @Test
+    @DisplayName("用户管理新增学生-账号被普通用户占用时提示占用者")
+    void createStudentAccount_occupiedAccount_shouldPromptOwner() {
+        String username = "ut" + uniqueNo();
+        SysUserCreate teacher = new SysUserCreate();
+        teacher.setUsername(username);
+        teacher.setPassword("123456");
+        teacher.setRealName("已有教师");
+        teacher.setUserType(1);
+        sysUserService.create(teacher);
+
+        SysUserCreate student = studentAccountDto(username, uniqueNo());
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> stuStudentService.createStudentAccount(student));
+
+        assertThat(ex.getMessage()).contains("已被现有用户").contains("已有教师");
     }
 
     @Test

@@ -47,9 +47,12 @@ public class SysUserCreate {
     @Size(max = 50, message = "工号/学号最长 50 个字符")
     private String userNo;
 
-    /** 归属学院 ID（可空；教师数据范围依赖此字段） */
+    /** 归属学院 ID（可空；教师数据范围依赖此字段；学生建档时会按班级所属学院自动覆盖） */
     /** 业务字段：collegeId */
     private Long collegeId;
+
+    /** 学生班级 ID（仅 userType=2 时生效；可空=未分班） */
+    private Long classId;
 
     /** 联系电话（可空，最长 20 字符） */
     /** 联系电话，响应时脱敏 */

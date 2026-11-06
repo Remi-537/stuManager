@@ -13,6 +13,7 @@ import com.kk.stumanager.modules.system.dto.SysUserQuery;
 import com.kk.stumanager.modules.system.dto.SysUserUpdate;
 import com.kk.stumanager.modules.system.entity.SysUser;
 import com.kk.stumanager.modules.system.service.SysUserService;
+import com.kk.stumanager.modules.student.service.StuStudentService;
 import com.kk.stumanager.modules.system.vo.SysUserVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -41,9 +42,11 @@ import cn.dev33.satoken.annotation.SaCheckRole;
 public class SysUserController {
 
     private final SysUserService sysUserService;
+    private final StuStudentService stuStudentService;
 
-    public SysUserController(SysUserService sysUserService) {
+    public SysUserController(SysUserService sysUserService, StuStudentService stuStudentService) {
         this.sysUserService = sysUserService;
+        this.stuStudentService = stuStudentService;
     }
 
     // 权限：需登录且拥有 system:user:add 权限。
@@ -54,11 +57,14 @@ public class SysUserController {
      *
      * @param dto 新增入参 `SysUserCreate`（JSON 请求体，必填）：username 登录账号（必填，3~50 位且唯一）、
      *            password 初始密码（必填，6~100 位，BCrypt 加密入库）、realName 真实姓名（可空，最长 50 字符）、
-     *            userType 用户身份（可空，1教师/2学生，不传默认 1）、userNo 学号/工号（可空，最长 50 字符）、
-     *            collegeId 归属学院 ID（可空，教师数据范围依据）、phone 联系电话（可空，最长 20 字符）、
+     *            userType 用户身份（可空，1教师/2学生，不传默认 1）、userNo 学号/工号（学生时必填）、
+     *            collegeId 归属学院 ID（可空，教师数据范围依据；学生按班级所属学院自动覆盖）、
+     *            classId 学生班级 ID（仅学生生效，可空=未分班）、phone 联系电话（可空，最长 20 字符）、
      *            email 邮箱（可空，最长 100 字符且需符合邮箱格式）、roleIds 初始角色 ID 数组（可空，传了则覆盖式绑定）、
      *            status 账号状态（可空，0正常/1停用，不传默认 0）
-     * @return 统一返回体；成功时 code=200 且 data 为新用户 ID（Long）；登录账号已存在时 code=400
+     * @return 统一返回体；成功时 code=200 且 data 为新用户 ID（Long）；
+     *         学生身份会同时创建学生档案并自动分配「学生」角色；
+     *         登录账号/学号已存在（含已有学生档案）时 code=400，msg 会说明占用者
      */
     @SaCheckPermission("system:user:add")
     @OperationLog(module = "系统管理", action = "新增用户")
@@ -66,6 +72,10 @@ public class SysUserController {
     public Result<Long> create(@RequestBody @Valid SysUserCreate dto, HttpServletRequest request) {
         log.info("用户[{}] 请求[新增用户 {}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), dto.getUsername(), IPUtils.getClientIp(request));
+        // 学生账号必须同时建档案：只写 sys_user 会导致"用户管理有、学生管理看不到"
+        if (Integer.valueOf(2).equals(dto.getUserType())) {
+            return Result.success(stuStudentService.createStudentAccount(dto));
+        }
         return Result.success(sysUserService.create(dto));
     }
 

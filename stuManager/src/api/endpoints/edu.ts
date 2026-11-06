@@ -27,7 +27,10 @@ export interface ClassOption {
   id: number
   className: string
   grade: string
+  collegeId: number | null
   collegeName: string | null
+  majorId: number | null
+  majorName: string | null
 }
 
 /** 学院下拉：GET /edu/college/options */
