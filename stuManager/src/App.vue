@@ -9,6 +9,10 @@ import { RouterView } from 'vue-router'
 
 import AppConfirmHost from '@/components/AppConfirmHost.vue'
 import AppToastHost from '@/components/AppToastHost.vue'
+import { useUiStore } from '@/stores/ui'
+
+// 登录页与 Teleport 浮层也通过 html 根节点继承主题。
+useUiStore()
 </script>
 
 <template>

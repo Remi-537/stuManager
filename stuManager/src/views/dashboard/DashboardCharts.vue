@@ -27,6 +27,8 @@ const branchEl = ref<HTMLDivElement | null>(null)
 let genderChart: ECharts | null = null
 let branchChart: ECharts | null = null
 let resizeObserver: ResizeObserver | null = null
+let themeObserver: MutationObserver | null = null
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 const studentTotal = computed(() => props.studentGender.reduce((sum, item) => sum + item.value, 0))
 const hasGenderData = computed(() => studentTotal.value > 0)
@@ -50,7 +52,7 @@ function genderOption(): EChartsCoreOption {
     }
   }
   return {
-    animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    animation: !motionQuery.matches,
     color: [cssVar('--color-brand'), cssVar('--color-chart-female'), cssVar('--color-border-control')],
     tooltip: {
       trigger: 'item',
@@ -162,6 +164,10 @@ onMounted(async () => {
   if (genderEl.value) genderChart = init(genderEl.value)
   if (branchEl.value) branchChart = init(branchEl.value)
   renderCharts()
+  // Canvas 图表不会自动继承 CSS 更新；主题变化后重新读取语义色。
+  themeObserver = new MutationObserver(renderCharts)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  motionQuery.addEventListener('change', renderCharts)
   resizeObserver = new ResizeObserver(() => {
     genderChart?.resize()
     branchChart?.resize()
@@ -174,6 +180,8 @@ watch(() => [props.studentGender, props.partyBranches], renderCharts, { deep: tr
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
+  themeObserver?.disconnect()
+  motionQuery.removeEventListener('change', renderCharts)
   genderChart?.dispose()
   branchChart?.dispose()
 })

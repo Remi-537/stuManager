@@ -1,16 +1,31 @@
 /**
  * 应用外壳的界面状态（不涉及任何凭据）。
  *
- * 刻意保持**内存态**：不落 localStorage。
- * （凭据本就不可存；界面临时状态也一并保持内存，避免"换账号后看到上一个账号的布局残留"。）
+ * 导航临时状态仅保留在内存；主题作为不含凭据的浏览器偏好持久保存。
  */
 import { ref } from 'vue'
+import { readString, writeString, STORAGE_KEYS } from '@/utils/localStore'
 import { defineStore } from 'pinia'
 
 /** 默认展开的导航分组：社团学生会管理是日常高频入口，收起会让用户以为入口消失。 */
 const DEFAULT_EXPANDED_GROUPS = new Set(['org'])
 
 export const useUiStore = defineStore('ui', () => {
+  /** 默认深色；仅接受受支持的主题值，不把浏览器偏好当成登录状态。 */
+  const theme = ref<'light' | 'dark'>(readString(STORAGE_KEYS.theme) === 'light' ? 'light' : 'dark')
+
+  function setTheme(value: 'light' | 'dark'): void {
+    theme.value = value
+    document.documentElement.dataset.theme = value
+    writeString(STORAGE_KEYS.theme, value)
+  }
+
+  function toggleTheme(): void {
+    setTheme(theme.value === 'dark' ? 'light' : 'dark')
+  }
+
+  setTheme(theme.value)
+
   /** 宽屏下用户主动收起的侧栏（窄屏走抽屉，不使用此值） */
   const sidebarCollapsedByUser = ref(false)
   /** 窄屏抽屉开关 */
@@ -46,6 +61,9 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   return {
+    theme,
+    setTheme,
+    toggleTheme,
     sidebarCollapsedByUser,
     drawerOpen,
     expandedGroups,

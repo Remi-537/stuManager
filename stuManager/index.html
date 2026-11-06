@@ -4,7 +4,13 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // 在样式绘制前恢复偏好，避免已选择浅色的用户刷新时闪回深色。
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('stu-manager:theme') === 'light' ? 'light' : 'dark'
+      } catch { /* 存储不可用时保持默认深色。 */ }
+    </script>
     <meta
       name="description"
       content="高校学工管理系统：请假、违纪、资助、党团、综测、评奖、组织社团等学生工作一体化平台"

@@ -20,6 +20,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { BizError, NetError } from '@/api/http'
 import AppButton from '@/components/AppButton.vue'
+import AppThemeToggle from '@/components/AppThemeToggle.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
@@ -123,6 +124,7 @@ async function onSubmit(): Promise<void> {
 
 <template>
   <div class="login">
+    <div class="login__appearance"><AppThemeToggle /></div>
     <!-- 品牌区：宽屏为左侧面板，窄屏折叠为顶部标题 -->
     <section class="login__brand" aria-labelledby="brand-title">
       <div class="login__orbit" aria-hidden="true"><span class="login__orbit-core" /></div>
@@ -213,6 +215,8 @@ async function onSubmit(): Promise<void> {
 </template>
 
 <style scoped>
+.login__appearance { position: absolute; top: var(--space-4); right: var(--space-4); z-index: var(--z-sticky); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); }
+
 .login {
   display: flex;
   flex-direction: column;

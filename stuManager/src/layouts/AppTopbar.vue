@@ -21,6 +21,7 @@ import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
 import { useUserStore } from '@/stores/user'
+import AppThemeToggle from '@/components/AppThemeToggle.vue'
 
 defineProps<{
   /** 宽屏侧栏是否已收起（决定按钮图标方向与 aria-label） */
@@ -76,6 +77,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
     </div>
 
     <div class="topbar__actions">
+      <AppThemeToggle />
       <RouterLink class="topbar__bell" to="/message" aria-label="我的消息">
         <AppIcon name="bell" :size="20" />
         <AppBadge class="topbar__badge" :count="unread.count.value" />

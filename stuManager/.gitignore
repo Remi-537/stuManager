@@ -23,3 +23,10 @@ scripts
 *.njsproj
 *.sln
 *.sw?
+
+# 保留可重复执行的主题回归检查；其他本机脚本仍忽略。
+!scripts/
+scripts/*
+!scripts/verify/
+scripts/verify/*
+!scripts/verify/theme-layout.mjs

@@ -446,7 +446,8 @@ onMounted(() => {
 
 <style scoped>
 .assess-page {
-  max-width: 1280px;
+  width: 100%;
+  min-width: 0;
 }
 
 .section {
@@ -461,8 +462,8 @@ onMounted(() => {
 }
 
 .filters :deep(.field) {
-  min-width: 15rem;
-  flex: 1 1 15rem;
+  min-width: min(15rem, 100%);
+  flex: 2 1 24rem;
 }
 
 .filters__actions {
@@ -475,7 +476,8 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  flex: 0 1 13rem;
+  min-width: min(10rem, 100%);
+  flex: 1 1 12rem;
   color: var(--color-text-secondary);
   font-size: var(--font-size-s);
   font-weight: var(--font-weight-medium);

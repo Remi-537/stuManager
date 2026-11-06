@@ -247,6 +247,60 @@
   --elevation-3: 0 12px 24px -6px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.5);
 }
 
+/* 浅色阅读模式：保持绿色品牌，使用深绿文字/按钮以保证白底可读性。 */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg-canvas: #f0f3f0;
+  --color-bg-surface: #ffffff;
+  --color-bg-sunken: #e9eeea;
+  --color-bg-hover: rgba(40, 116, 30, .06);
+  --color-bg-pressed: rgba(40, 116, 30, .12);
+  --color-bg-selected: #e4f2db;
+  --color-bg-overlay: rgba(16, 24, 20, .4);
+  --color-border-subtle: #d9e1da;
+  --color-border-control: #77867b;
+  --color-border-focus: #28741e;
+  --color-text-primary: #182119;
+  --color-text-secondary: #455547;
+  --color-text-tertiary: #536656;
+  --color-text-disabled: #7a857b;
+  --color-text-inverse: #ffffff;
+  --color-brand: #28741e;
+  --color-brand-hover: #205d19;
+  --color-brand-pressed: #194d16;
+  --color-brand-weak: #e4f2db;
+  --color-accent: #8ce646;
+  --color-accent-hover: #9bef65;
+  --color-accent-pressed: #76c93a;
+  --color-accent-soft: #376f25;
+  --color-accent-weak: #e4f2db;
+  --color-accent-border: #aacb95;
+  --color-chart-female: #588463;
+  --color-hero-start: #e1f4d0;
+  --color-hero-end: #f4faee;
+  --color-hero-ink: #182d16;
+  --color-hero-muted: #405a37;
+  --color-grid-dot: rgba(35, 65, 40, .055);
+  --color-danger: #c82d24;
+  --color-danger-text: #b62920;
+  --color-danger-inverse: #ffffff;
+  --color-danger-weak: #fdecea;
+  --color-danger-border: #e7b3ad;
+  --color-warning: #a25808;
+  --color-warning-text: #87500d;
+  --color-warning-weak: #fff4e5;
+  --color-warning-border: #d9bd8c;
+  --color-success: #28741e;
+  --color-success-text: #28741e;
+  --color-success-weak: #e4f2db;
+  --color-success-border: #aacb95;
+  --color-info-text: #455547;
+  --color-info-weak: #e9eeea;
+  --elevation-1: 0 1px 3px rgba(16, 30, 20, .06);
+  --elevation-2: 0 4px 16px rgba(16, 30, 20, .08);
+  --elevation-3: 0 12px 32px rgba(16, 30, 20, .14);
+}
+
 /* =============================================================================
  * 低运动偏好 —— 去掉位移与缩放，保留必要的不透明度/颜色反馈
  * （H1：WCAG 2.2 SC 2.3.3 动画交互；本项目的温和替代策略为 H4）

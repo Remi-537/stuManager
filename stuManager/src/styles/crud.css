@@ -6,7 +6,8 @@
  */
 
 .crud-page {
-  max-width: 1200px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 筛选区：可换行，操作按钮靠右 */
