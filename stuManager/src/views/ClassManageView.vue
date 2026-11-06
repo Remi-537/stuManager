@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { enabledStatusText } from '@/utils/format'
 /**
  * 班级管理（系统管理 → 班级，M3）。
  *
@@ -16,7 +15,9 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import EducationHeader from '@/components/education/EducationHeader.vue'
+import EducationStatus from '@/components/education/EducationStatus.vue'
+import '@/styles/education.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -346,17 +347,19 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
+  <div class="crud-page education-page">
+    <EducationHeader current="class" :total="total" :visible-count="rows.length" :loading="loading" title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
       <template #actions>
-        <AppButton v-if="canImportOrg" @click="router.push('/org-import')">架构导入</AppButton>
+        <AppButton v-if="canImportOrg" icon="inbox" @click="router.push('/org-import')">架构导入</AppButton>
         <AppButton v-if="canAdd" @click="downloadTemplate">下载模板</AppButton>
         <AppButton v-if="canAdd" @click="fileInput?.click()">导入</AppButton>
         <AppButton v-if="canExport" @click="exportList">导出</AppButton>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增班级</AppButton>
         <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
       </template>
-    </AppPageHeader>
+    </EducationHeader>
+
+    <aside class="edu-guidance"><strong>班级与辅导员</strong><span>先选择学院再选择专业；辅导员可暂不绑定。班级存在学生时不能直接删除。</span></aside>
 
     <section v-if="importReport" class="import-report" aria-live="polite">
       <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败
@@ -387,15 +390,15 @@ onMounted(() => {
         <AppInput v-model="gradeFilter" class="crud-toolbar__field" label="年级" inputmode="numeric"
           placeholder="如 2024" />
         <div class="crud-toolbar__actions">
-          <AppButton type="submit">查询</AppButton>
+          <AppButton type="submit" icon="search" :loading="loading">查询</AppButton>
           <AppButton variant="ghost" @click="resetSearch">重置</AppButton>
         </div>
       </form>
 
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="班级列表加载失败" @retry="load" />
-      <AppEmptyState v-else-if="!rows.length" compact icon="class" title="暂无班级"
-        description="点击右上角「新增班级」开始维护。" />
+      <AppEmptyState v-else-if="!rows.length" compact icon="class" :title="appliedKeyword || collegeFilter !== null || gradeFilter ? '未找到匹配班级' : '暂无班级'"
+        :description="appliedKeyword || collegeFilter !== null || gradeFilter ? '请调整筛选条件，或重置后查看。' : canAdd ? '点击右上角新增班级开始维护。' : '当前没有可显示的数据，请联系管理员。'" />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>
@@ -419,7 +422,7 @@ onMounted(() => {
                 <small>{{ row.majorName ?? '—' }}</small>
               </td>
               <td>{{ row.counselorName ?? '未绑定' }}</td>
-              <td>{{ enabledStatusText(row.status) }}</td>
+              <td><EducationStatus :status="row.status" /></td>
               <td>
                 <div class="crud-row-actions">
                   <AppButton v-if="canUpdate" size="s" @click="openEdit(row)">编辑</AppButton>
@@ -435,17 +438,17 @@ onMounted(() => {
         :disabled="loading" @update:page-num="onPage" @update:page-size="onPageSize" />
     </AppCard>
 
-    <dialog ref="dialogRef" class="crud-dialog" @close="formOpen = false">
+    <dialog ref="dialogRef" class="crud-dialog" aria-labelledby="class-form-title" @close="formOpen = false">
       <form v-if="formOpen" class="crud-dialog__body" novalidate @submit.prevent="saveForm">
         <header class="crud-dialog__header">
           <div>
-            <h2 class="crud-dialog__title">{{ editingId === null ? '新增班级' : '编辑班级' }}</h2>
+            <h2 id="class-form-title" class="crud-dialog__title">{{ editingId === null ? '新增班级' : '编辑班级' }}</h2>
             <p class="crud-dialog__desc">编码在未删除记录内唯一；专业必须属于所选学院。</p>
           </div>
           <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeForm">×</button>
         </header>
 
-        <div class="crud-form">
+        <div class="crud-form education-form">
           <AppInput v-model="form.classCode" label="班级编码" required :maxlength="20"
             hint="2~20 位，如 SE2401" :disabled="editingId !== null" />
           <AppInput v-model="form.className" label="班级名称" required :maxlength="50" />

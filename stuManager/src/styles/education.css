@@ -1,0 +1,26 @@
+/* 仅作用于教学组织页面，避免改变尚未迁移模块的表格和表单。 */
+.education-page { width:100%; min-width:0; }
+.education-page .crud-toolbar { padding:var(--space-4); margin-bottom:var(--space-4); background:var(--color-bg-sunken); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.education-page .crud-toolbar__field { max-width:none; min-width:min(14rem,100%); flex:1 1 16rem; }
+.education-page .crud-toolbar__actions { margin-left:0; flex-wrap:wrap; }
+.education-page .crud-table { min-width:46rem; }
+.education-page .crud-table th { background:var(--color-bg-sunken); padding:var(--space-3) var(--space-4); font-size:var(--font-size-xs); }
+.education-page .crud-table td { padding:var(--space-4); vertical-align:middle; }
+.education-page .crud-table td:first-child { font-family:var(--font-family-mono); font-variant-numeric:tabular-nums; }
+.education-page .crud-table tbody tr { transition:background-color var(--duration-short) var(--curve-standard); }
+.education-page .crud-table tbody tr:hover { background:var(--color-bg-hover); }
+.education-page .crud-table th:last-child, .education-page .crud-table td:last-child { position:sticky; right:0; background:var(--color-bg-surface); border-left:1px solid var(--color-border-subtle); min-width:10rem; }
+.education-page .crud-table th:last-child { background:var(--color-bg-sunken); }
+.education-page .crud-table-wrap { border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.education-page .crud-dialog { width:min(44rem,calc(100vw - 2rem)); box-shadow:var(--elevation-3); }
+.education-page .crud-dialog__body { gap:var(--space-5); }
+.education-page .crud-dialog__header { padding-bottom:var(--space-4); border-bottom:1px solid var(--color-border-subtle); }
+.education-page .education-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-4); }
+.education-page .education-form > * { min-width:0; }
+.education-page .crud-dialog__footer { padding-top:var(--space-4); border-top:1px solid var(--color-border-subtle); }
+.education-page .crud-form-error { padding:var(--space-3); border-radius:var(--radius-s); background:var(--color-danger-weak); }
+.education-page .edu-guidance { display:flex; align-items:flex-start; gap:var(--space-3); padding:var(--space-4); margin-bottom:var(--space-4); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); background:var(--color-brand-weak); color:var(--color-text-secondary); font-size:var(--font-size-s); }
+.education-page .edu-guidance strong { color:var(--color-brand); flex:none; }
+@media(prefers-reduced-motion:no-preference) { .education-page > .card, .education-page .edu-header { animation:edu-arrive var(--duration-spring) var(--curve-decelerate) both; } .education-page .crud-dialog[open] { animation:edu-arrive var(--duration-local) var(--curve-decelerate) both; } }
+@keyframes edu-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:600px) { .education-page .education-form { grid-template-columns:minmax(0,1fr); } .education-page .crud-toolbar__field { flex-basis:100%; } .education-page .crud-toolbar__actions { width:100%; } .education-page .crud-dialog__body { padding:var(--space-4); } .education-page .edu-guidance { flex-direction:column; } }

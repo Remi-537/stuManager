@@ -10,7 +10,8 @@ import { useRouter } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import EducationHeader from '@/components/education/EducationHeader.vue'
+import '@/styles/education.css'
 import {
   commitOrgImport,
   downloadOrgImportTemplate,
@@ -98,6 +99,7 @@ async function downloadTemplate(): Promise<void> {
 }
 
 function pickFile(): void {
+  if (previewing.value || committing.value || resolvingMissing.value) return
   fileInput.value?.click()
 }
 
@@ -105,7 +107,7 @@ async function onFileSelected(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const selected = input.files?.[0]
   input.value = ''
-  if (!selected) return
+  if (!selected || previewing.value || committing.value || resolvingMissing.value) return
   if (!/\.xlsx$/i.test(selected.name)) {
     toast.warning('请选择 .xlsx 文件')
     return
@@ -126,6 +128,7 @@ async function onFileSelected(event: Event): Promise<void> {
 async function runPreview(): Promise<void> {
   if (!file.value || previewing.value) return
   previewing.value = true
+  result.value = null
   error.value = ''
   try {
     preview.value = await previewOrgImport(file.value, mode.value, collegeMappings.value)
@@ -195,13 +198,13 @@ async function confirmMissing(): Promise<void> {
 }
 
 async function changeMode(next: OrgImportMode): Promise<void> {
-  if (mode.value === next) return
+  if (mode.value === next || previewing.value || committing.value || resolvingMissing.value) return
   mode.value = next
   if (file.value) await runPreview()
 }
 
 async function commit(): Promise<void> {
-  if (!file.value || !preview.value?.canCommit || committing.value) return
+  if (!canCommit.value || !file.value || !preview.value || resolvingMissing.value) return
   const summary = preview.value.sheets
     .map((sheet) => `${sheet.sheet} 新增 ${sheet.create} / 跳过 ${sheet.skip} / 错误 ${sheet.error}`)
     .join('；')
@@ -210,7 +213,7 @@ async function commit(): Promise<void> {
     message: `将按当前预览结果写入数据库：${summary}。导入为整批事务，任意一行失败都不会写入。`,
     confirmText: '确认导入',
   })
-  if (!ok) return
+  if (!ok || !canCommit.value || !file.value || !preview.value || resolvingMissing.value) return
 
   committing.value = true
   error.value = ''
@@ -221,7 +224,7 @@ async function commit(): Promise<void> {
       toast.success('架构导入完成')
       preview.value = null
     } else {
-      toast.error('导入未通过校验，未写入任何数据')
+      toast.error('整批提交未通过校验；此前单独新建的学院仍然保留')
     }
   } catch (caught) {
     // 业务错误请求层已弹 Toast；网络错误这里补一条
@@ -234,6 +237,7 @@ async function commit(): Promise<void> {
 }
 
 function reset(): void {
+  if (previewing.value || committing.value || resolvingMissing.value) return
   file.value = null
   preview.value = null
   result.value = null
@@ -242,21 +246,27 @@ function reset(): void {
   missingOpen.value = false
 }
 
-const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [])
+// 提交时重新校验的结果优先，避免展示提交前的过期预览。
+const issues = computed(() => result.value?.issues ?? preview.value?.issues ?? [])
+const importStep = computed(() => result.value?.committed ? 4 : preview.value ? 3 : file.value ? 2 : 1)
+const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
 </script>
 
 <template>
-  <div class="org-import">
-    <AppPageHeader
+  <div class="org-import education-page">
+    <EducationHeader current="import"
       title="架构导入"
       description="用一个 Excel 同时导入学院、专业、班级；先预览校验，再整批写入。"
     >
       <template #actions>
-        <AppButton @click="downloadTemplate">下载模板</AppButton>
-        <AppButton variant="primary" icon="plus" @click="pickFile">选择文件</AppButton>
+        <AppButton :disabled="previewing || committing || resolvingMissing" @click="downloadTemplate">下载模板</AppButton>
+        <AppButton variant="primary" icon="plus" :disabled="previewing || committing || resolvingMissing" @click="pickFile">选择文件</AppButton>
         <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx" @change="onFileSelected">
       </template>
-    </AppPageHeader>
+    </EducationHeader>
+
+    <ol class="org-import__steps" aria-label="架构导入进度"><li v-for="(step, index) in steps" :key="step" :class="{ 'is-active': importStep === index + 1, 'is-done': importStep > index + 1 }" :aria-current="importStep === index + 1 ? 'step' : undefined"><span>{{ index + 1 }}</span><strong>{{ step }}</strong></li></ol>
+    <aside class="edu-guidance"><strong>整批导入</strong><span>正式提交时会再次校验，全部通过后按学院 → 专业 → 班级写入。注意：在缺失学院弹窗中选择新建并确认，会提前创建学院，不属于这次整批提交。</span></aside>
 
     <AppCard class="org-import__card">
       <template #title>1. 选择导入模式</template>
@@ -266,6 +276,7 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
           <input
             type="radio"
             name="org-import-mode"
+            :disabled="previewing || committing || resolvingMissing"
             :value="item.value"
             :checked="mode === item.value"
             @change="changeMode(item.value)"
@@ -282,7 +293,7 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
       <template #title>2. 上传并预览</template>
       <template #description>模板包含 学院 / 专业 / 班级 / 填写说明，末尾附当前数据库的编码参照页。</template>
 
-      <div v-if="!file" class="org-import__drop" @click="pickFile" @keydown.enter.prevent="pickFile" tabindex="0" role="button">
+      <div v-if="!file" class="org-import__drop" @click="pickFile" @keydown.enter.prevent="pickFile" @keydown.space.prevent="pickFile" tabindex="0" role="button">
         <p><strong>点击选择 .xlsx 文件</strong></p>
         <p>单文件 ≤10MB；建议先下载模板填写</p>
       </div>
@@ -396,8 +407,8 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
       <AppEmptyState
         compact
         icon="warning"
-        title="没有写入任何数据"
-        description="文件在提交前又出现了校验问题，请根据下方问题修改后重新预览。"
+        title="本次整批数据未写入"
+        description="提交校验未通过，未写入本次整批数据。若此前已在弹窗创建学院，该学院不会因本次失败被撤销。请查看问题后重新预览。"
       />
     </AppCard>
 
@@ -464,9 +475,13 @@ const issues = computed(() => preview.value?.issues ?? result.value?.issues ?? [
 </template>
 
 <style scoped>
-.org-import {
-  max-width: 1100px;
-}
+.org-import { width:100%; min-width:0; }
+.org-import__steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); margin:0 0 var(--space-5); padding:0; list-style:none; }
+.org-import__steps li { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); background:var(--color-bg-surface); color:var(--color-text-tertiary); }
+.org-import__steps li > span { display:grid; place-items:center; width:2rem; height:2rem; flex:none; border-radius:50%; background:var(--color-bg-sunken); font-variant-numeric:tabular-nums; }
+.org-import__steps .is-active { color:var(--color-brand); border-color:var(--color-accent-border); background:var(--color-brand-weak); }
+.org-import__steps .is-done > span { color:var(--color-text-inverse); background:var(--color-brand); }
+@media(max-width:600px) { .org-import__steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .org-import__steps li { gap:var(--space-2); font-size:var(--font-size-s); } }
 
 .org-import__card + .org-import__card {
   margin-top: var(--space-4);
