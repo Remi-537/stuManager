@@ -1,6 +1,8 @@
 package com.kk.stumanager.common.cache;
 
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Duration;
 import java.util.List;
@@ -58,15 +60,37 @@ public class UserPermCache {
         store.put(permKey(userId), perms, TTL);
     }
 
-    /** 用户自身维度的角色/权限变化（分配角色、停用、软删、恢复、改资料） */
+    /** 用户自身维度的角色/权限变化；事务提交后才删除，避免旧事务期间回源数据重新写回缓存。 */
     public void evictUser(long userId) {
+        afterCommit(() -> evictUserNow(userId));
+    }
+
+    /** 角色编码/状态变更或角色-菜单重新授权；事务提交后全量清理。 */
+    public void evictAllUsers() {
+        afterCommit(this::evictAllUsersNow);
+    }
+
+    private void evictUserNow(long userId) {
         store.evict(roleKey(userId));
         store.evict(permKey(userId));
     }
 
-    /** 角色编码/状态变更或角色-菜单重新授权：影响该角色全部持有者，全量清 */
-    public void evictAllUsers() {
+    private void evictAllUsersNow() {
         store.evictByPattern("cache:role:*");
         store.evictByPattern("cache:perm:*");
+    }
+
+    private void afterCommit(Runnable action) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()
+                || !TransactionSynchronizationManager.isActualTransactionActive()) {
+            action.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                action.run();
+            }
+        });
     }
 }
