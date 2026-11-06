@@ -1,0 +1,21 @@
+/* 公告和消息页局部样式，保留各自业务数据与权限逻辑。 */
+.information-page.crud-page { width:100%; min-width:0; }
+.information-page .information-note { display:flex; align-items:flex-start; gap:var(--space-3); margin-bottom:var(--space-5); padding:var(--space-4); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); color:var(--color-text-secondary); background:var(--color-brand-weak); font-size:var(--font-size-s); }
+.information-page .information-note strong { flex:none; color:var(--color-brand); }
+.information-page .crud-toolbar { padding:var(--space-4); margin-bottom:var(--space-4); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); background:var(--color-bg-sunken); }
+.information-page .crud-toolbar__field { flex:1 1 12rem; max-width:none; min-width:min(12rem,100%); }
+.information-page .crud-toolbar__actions { margin-left:0; }
+.information-page .crud-table-wrap { border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.information-page .crud-table { min-width:48rem; }
+.information-page .crud-table th { padding:var(--space-3) var(--space-4); background:var(--color-bg-sunken); white-space:nowrap; }
+.information-page .crud-table td { padding:var(--space-4); vertical-align:middle; }
+.information-page .crud-table tbody tr { transition:background-color var(--duration-short) var(--curve-standard); }
+.information-page .crud-table tbody tr:hover { background:var(--color-bg-hover); }
+.information-page .msg-tabs button { border-radius:var(--radius-m); }
+.information-page .msg-item { padding:var(--space-4); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); background:var(--color-bg-surface); transition:border-color var(--duration-short) var(--curve-standard); }
+.information-page .msg-item.is-unread { background:var(--color-brand-weak); border-color:var(--color-accent-border); }
+.information-page .msg-item:hover { border-color:var(--color-border-control); }
+.information-page .crud-dialog { box-shadow:var(--elevation-3); border-radius:var(--radius-xl); }
+@media(prefers-reduced-motion:no-preference) { .information-page > :is(.information-header,.information-note,.card) { animation:information-arrive var(--duration-spring) var(--curve-decelerate) both; } }
+@keyframes information-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:600px) { .information-page .information-note { flex-direction:column; } .information-page .crud-toolbar__field { flex-basis:100%; } .information-page .crud-toolbar__actions { width:100%; flex-wrap:wrap; } .information-page .msg-item { flex-wrap:wrap; } }

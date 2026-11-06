@@ -13,7 +13,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import InformationHeader from '@/components/information/InformationHeader.vue'
+import '@/styles/information.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchMyMessages, markAllMessagesRead, markMessageRead } from '@/api/endpoints/message'
@@ -128,12 +129,13 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader title="我的消息" description="请假审批、党团推进等业务通知都会进入这里；未读数与顶栏铃铛同源。">
+  <div class="crud-page information-page">
+    <InformationHeader current="message" title="我的消息" description="请假审批、党团推进等业务通知都会进入这里；未读数与顶栏铃铛同源。" :count="total" count-label="条当前消息" :unread="unreadCount" :loading="loading">
       <template #actions>
         <AppButton :loading="markingAll" :disabled="unreadCount === 0" @click="markAll">全部已读</AppButton>
       </template>
-    </AppPageHeader>
+    </InformationHeader>
+    <aside class="information-note"><strong>站内消息</strong><span>审批结果与业务提醒只对本人可见；标记已读后，列表和顶栏未读角标同步刷新。</span></aside>
 
     <AppCard divided>
       <template #title>

@@ -14,7 +14,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import InformationHeader from '@/components/information/InformationHeader.vue'
+import '@/styles/information.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -377,12 +378,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader title="公告通知" :description="pageDescription">
+  <div class="crud-page information-page">
+    <InformationHeader current="notice" title="公告通知" :description="pageDescription" :count="total" count-label="条当前公告" :loading="loading">
       <template #actions>
         <AppButton v-if="canManage" variant="primary" icon="plus" @click="openCreate">新建公告</AppButton>
       </template>
-    </AppPageHeader>
+    </InformationHeader>
+    <aside class="information-note"><strong>发布范围</strong><span>{{ canManage ? '你可按权限发布和管理全校或本院公告；学生只能查看已发布内容。' : '当前仅展示你有权查看的已发布公告。' }}公告正文和附件以详情页为准。</span></aside>
 
     <AppCard divided>
       <template #title>公告列表</template>
