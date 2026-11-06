@@ -30,3 +30,4 @@ scripts/*
 !scripts/verify/
 scripts/verify/*
 !scripts/verify/theme-layout.mjs
+!scripts/verify/nav-merged.mjs

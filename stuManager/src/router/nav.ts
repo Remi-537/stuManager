@@ -9,9 +9,7 @@
  *   仅依赖图标类型，便于独立测试导航权限与菜单顺序。
  *   因此**不要**在此文件里引入 pinia / vue / 别名路径。
  *
- * 【文案口径】
- *   角色相关文案与旧前端 Layout.vue 完全一致（含"社团学生会/社团学生会管理"），
- *   以保证历史 E2E 的"七角色菜单集合相等"断言仍成立（已实测复现，见验证脚本）。
+ * 【入口口径】人员与教学组织使用页面内导航承接子模块，侧栏不重复展示同一组入口。
  */
 import type { IconName } from '../components/icons'
 
@@ -49,6 +47,7 @@ export const SYSTEM_GROUP_PERMS = [
   'system:role:list',
   'system:role:assign',
   'system:college:list',
+  'system:college:add',
   'system:major:list',
   'system:class:list',
   'ai:model:list',
@@ -190,6 +189,14 @@ const MAIN_ITEMS: NavItem[] = [
     icon: 'message',  },
 ]
 
+/** 公告与消息共用信息中心页内导航；底部快捷导航仍保留两个高频独立入口。 */
+const INFO_ITEM: NavItem = {
+  key: 'information-hub',
+  label: () => '信息中心',
+  to: (ctx) => ctx.hasPerm('notice:list') ? '/notice' : '/message',
+  icon: 'message',
+}
+
 /** 社团学生会管理分组：组织架构 + 活动管理（"我的组织"已并入组织页签，不再单独占入口）。 */
 const ORG_ITEMS: NavItem[] = [
   {
@@ -208,29 +215,16 @@ const ORG_ITEMS: NavItem[] = [
     when: (ctx) => ctx.hasPerm('activity:manage') || !ctx.isStudent,  },
 ]
 
-/** 人员管理分组：公寓、学生、教师统一收纳，按当前账号权限过滤子项。 */
-const PEOPLE_ITEMS: NavItem[] = [
-  {
-    key: 'apartment',
-    label: () => '公寓管理',
-    to: () => '/apartment',
-    icon: 'apartment',
-    perm: 'apartment:list',
-    when: (ctx) => !ctx.isStudent,  },
-  {
-    key: 'student',
-    label: (ctx) => (ctx.isStudent ? '我的信息' : '学生管理'),
-    to: () => '/student',
-    icon: 'student',
-    perm: 'system:student:list',  },
-  {
-    key: 'teacher',
-    label: () => '教师管理',
-    to: () => '/teacher',
-    icon: 'teacher',
-    perm: 'system:teacher:list',
-    when: (ctx) => !ctx.isStudent,  },
-]
+/** 人员模块已有页面内导航：侧栏保留一个入口，落到当前账号有权访问的第一页。 */
+const PEOPLE_ITEMS: NavItem[] = [{
+  key: 'people-hub',
+  label: (ctx) => ctx.isStudent ? '我的信息' : '人员管理',
+  to: (ctx) => ctx.hasPerm('system:student:list') ? '/student'
+    : ctx.hasPerm('apartment:list') ? '/apartment' : '/teacher',
+  icon: 'user',
+  when: (ctx) => ctx.hasPerm('system:student:list')
+    || (!ctx.isStudent && (ctx.hasPerm('apartment:list') || ctx.hasPerm('system:teacher:list'))),
+}]
 
 /** 系统管理分组（钉在主导航最下方）。 */
 const SYSTEM_ITEMS: NavItem[] = [
@@ -259,29 +253,15 @@ const SYSTEM_ITEMS: NavItem[] = [
     icon: 'branch',
     perm: 'system:config:update',  },
   {
-    key: 'sys-college',
-    label: () => '学院管理',
-    to: () => '/college',
+    key: 'sys-education',
+    label: () => '教学组织',
+    to: (ctx) => ctx.hasPerm('system:college:list') ? '/college'
+      : ctx.hasPerm('system:major:list') ? '/major'
+        : ctx.hasPerm('system:class:list') ? '/class' : '/org-import',
     icon: 'college',
-    perm: 'system:college:list',  },
-  {
-    key: 'sys-major',
-    label: () => '专业管理',
-    to: () => '/major',
-    icon: 'major',
-    perm: 'system:major:list',  },
-  {
-    key: 'sys-class',
-    label: () => '班级管理',
-    to: () => '/class',
-    icon: 'class',
-    perm: 'system:class:list',  },
-  {
-    key: 'sys-org-import',
-    label: () => '架构导入',
-    to: () => '/org-import',
-    icon: 'inbox',
-    perm: 'system:college:add',  },
+    when: (ctx) => ['system:college:list', 'system:major:list', 'system:class:list', 'system:college:add']
+      .some((perm) => ctx.hasPerm(perm)),
+  },
   {
     key: 'sys-pu-role',
     label: () => '活动PU档位',
@@ -317,7 +297,9 @@ export function isItemVisible(item: NavItem, ctx: NavContext): boolean {
 
 /** 按 ctx 过滤后的可见分区（系统管理分组为空时整体不返回）。 */
 export function resolveNavSections(ctx: NavContext): NavSection[] {
-  const main = MAIN_ITEMS.filter((item) => isItemVisible(item, ctx))
+  const main = MAIN_ITEMS.filter((item) => isItemVisible(item, ctx)
+    && item.key !== 'notice' && item.key !== 'message')
+  main.push(INFO_ITEM)
   const sections: NavSection[] = []
   if (main.length) sections.push({ key: 'main', items: main })
 
@@ -332,9 +314,7 @@ export function resolveNavSections(ctx: NavContext): NavSection[] {
   }
 
   const people = PEOPLE_ITEMS.filter((item) => isItemVisible(item, ctx))
-  if (people.length) {
-    sections.push({ key: 'people', title: '人员管理', icon: 'user', items: people })
-  }
+  if (people.length) sections.push({ key: 'people', items: people })
 
   const system = SYSTEM_ITEMS.filter((item) => isItemVisible(item, ctx))
   if (system.length) {
@@ -348,9 +328,9 @@ export function flattenNavLabels(ctx: NavContext): string[] {
   return resolveNavSections(ctx).flatMap((section) => section.items.map((item) => item.label(ctx)))
 }
 
-/** 不受权限过滤的全部条目（供路由表生成：路由必须对所有角色都存在，只是侧栏不显示）。 */
+/** 全部导航条目；底部导航仍需独立访问公告与消息入口。 */
 export function allNavItems(): NavItem[] {
-  return [...MAIN_ITEMS, ...ORG_ITEMS, ...PEOPLE_ITEMS, ...SYSTEM_ITEMS]
+  return [...MAIN_ITEMS, INFO_ITEM, ...ORG_ITEMS, ...PEOPLE_ITEMS, ...SYSTEM_ITEMS]
 }
 
 /** 底部导航（窄屏高频入口）：全员可见的三条。 */

@@ -4,8 +4,8 @@
  *
  * - 导航项由 `router/nav.ts` 静态表 + perms/roles 过滤生成（**不调** /system/menu/tree）；
  * - 收起态（64px）只留图标：用 `title` 提供悬停提示，用视觉隐藏文本提供读屏名称；
- * - 当前项：`aria-current="page"`（RouterLink 自动设置）+ 左侧高亮条 + 字重，
- *   颜色**不是**唯一状态信号；
+ * - 当前项：精确页面标记 `aria-current="page"`，合并入口中的子页面标记 `location`；
+ *   同时用高亮条与字重识别位置，颜色不是唯一信号；
  * - 导航区独立滚动（`overflow-y: auto`），不带动内容区滚动。
  */
 import { computed } from 'vue'
@@ -42,6 +42,9 @@ function label(item: NavItem): string {
 
 /** 当前项判定：完全相等，或处于其子路径下（为后续详情页嵌套预留）。 */
 function isActive(item: NavItem): boolean {
+  if (item.key === 'people-hub') return ['/student', '/teacher', '/apartment'].includes(route.path)
+  if (item.key === 'sys-education') return ['/college', '/major', '/class', '/org-import'].includes(route.path)
+  if (item.key === 'information-hub') return ['/notice', '/message'].includes(route.path)
   const path = target(item)
   return route.path === path || route.path.startsWith(`${path}/`)
 }
@@ -89,6 +92,7 @@ function isActive(item: NavItem): boolean {
                 class="nav-link"
                 :class="{ 'nav-link--active': isActive(item) }"
                 :to="target(item)"
+                :aria-current="isActive(item) ? (route.path === target(item) ? 'page' : 'location') : undefined"
                 :title="collapsed ? label(item) : undefined"
                 @click="emit('navigate')"
               >
@@ -109,6 +113,7 @@ function isActive(item: NavItem): boolean {
               class="nav-link"
               :class="{ 'nav-link--active': isActive(item) }"
               :to="target(item)"
+                :aria-current="isActive(item) ? (route.path === target(item) ? 'page' : 'location') : undefined"
               :title="collapsed ? label(item) : undefined"
               @click="emit('navigate')"
             >
