@@ -7,7 +7,6 @@
  * 【状态文案】EduMajorVO 暂无 statusText，这里本地兜底（后端补齐后替换）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -36,10 +35,8 @@ import { useUserStore } from '@/stores/user'
 const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
-const router = useRouter()
 
 const canAdd = computed(() => userStore.hasPerm('system:major:add'))
-const canImportOrg = computed(() => userStore.hasPerm('system:college:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:major:update'))
 const canDelete = computed(() => userStore.hasPerm('system:major:delete'))
 
@@ -219,7 +216,6 @@ onMounted(() => {
   <div class="crud-page education-page">
     <EducationHeader current="major" :total="total" :visible-count="rows.length" :loading="loading" title="专业管理" description="维护专业编码、名称与所属学院；专业下存在班级时不可删除。">
       <template #actions>
-        <AppButton v-if="canImportOrg" icon="inbox" @click="router.push('/org-import')">架构导入</AppButton>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增专业</AppButton>
       </template>
     </EducationHeader>

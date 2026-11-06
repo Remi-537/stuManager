@@ -3,6 +3,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -480,9 +481,11 @@ onMounted(load)
           <button type="button" :class="{ 'is-active': viewMode === 'rooms' }" @click="viewMode = 'rooms'">床位管理</button>
           <button type="button" :class="{ 'is-active': viewMode === 'statistics' }" @click="viewMode = 'statistics'">统计信息</button>
         </div>
-        <AppButton @click="downloadTemplate">下载模板</AppButton>
-        <AppButton v-if="canManage" :loading="importing" @click="importInput?.click()">一键导入</AppButton>
-        <AppButton @click="exportAssignments">一键导出</AppButton>
+        <AppActionMenu label="文件操作">
+          <AppButton variant="ghost" @click="downloadTemplate">下载入住模板</AppButton>
+          <AppButton v-if="canManage" variant="ghost" :loading="importing" @click="importInput?.click()">导入床位安排</AppButton>
+          <AppButton variant="ghost" @click="exportAssignments">导出床位安排</AppButton>
+        </AppActionMenu>
         <AppButton v-if="canManage && viewMode === 'rooms'" icon="plus" variant="primary" @click="openBuildingDialog()">新增楼栋</AppButton>
         <input ref="importInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onImportSelected">
       </template>

@@ -8,9 +8,9 @@
  * 【依赖】选专业必须先选学院（学院 → 专业 是父子关系），切换学院会清空已选专业。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -44,10 +44,8 @@ import { useUserStore } from '@/stores/user'
 const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
-const router = useRouter()
 
 const canAdd = computed(() => userStore.hasPerm('system:class:add'))
-const canImportOrg = computed(() => userStore.hasPerm('system:college:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:class:update'))
 const canDelete = computed(() => userStore.hasPerm('system:class:delete'))
 const canExport = computed(() => userStore.hasPerm('system:class:list'))
@@ -350,10 +348,11 @@ onMounted(() => {
   <div class="crud-page education-page">
     <EducationHeader current="class" :total="total" :visible-count="rows.length" :loading="loading" title="班级管理" description="维护班级编码、名称、年级与归属；班级下存在学生时不可删除。">
       <template #actions>
-        <AppButton v-if="canImportOrg" icon="inbox" @click="router.push('/org-import')">架构导入</AppButton>
-        <AppButton v-if="canAdd" @click="downloadTemplate">下载模板</AppButton>
-        <AppButton v-if="canAdd" @click="fileInput?.click()">导入</AppButton>
-        <AppButton v-if="canExport" @click="exportList">导出</AppButton>
+        <AppActionMenu v-if="canAdd || canExport">
+          <AppButton v-if="canAdd" variant="ghost" @click="downloadTemplate">下载模板</AppButton>
+          <AppButton v-if="canAdd" variant="ghost" @click="fileInput?.click()">导入班级</AppButton>
+          <AppButton v-if="canExport" variant="ghost" @click="exportList">导出班级</AppButton>
+        </AppActionMenu>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增班级</AppButton>
         <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
       </template>

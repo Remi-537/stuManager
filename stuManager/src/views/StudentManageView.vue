@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import AppButton from '@/components/AppButton.vue'
+import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -366,21 +367,21 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
       :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
         <template v-if="!isStudent">
           <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">新增学生</AppButton>
-          <AppButton v-if="canArchiveList" :variant="dataMode === 'archived' ? 'primary' : 'secondary'"
-            @click="switchDataMode(dataMode === 'archived' ? 'active' : 'archived')">
-            {{ dataMode === 'archived' ? '返回在册学生' : '归档数据' }}</AppButton>
-          <AppButton v-if="canArchiveManage && dataMode === 'active'" @click="openBatch">整班归档</AppButton>
-          <AppButton v-if="canImport" @click="downloadTemplate">下载模板</AppButton>
-          <AppButton v-if="canImport" @click="fileInput?.click()">导入</AppButton>
-          <AppButton v-if="canExport" @click="exportList">导出</AppButton>
+          <AppButton v-if="canArchiveList && dataMode === 'archived'" @click="switchDataMode('active')">返回在册学生</AppButton>
+          <AppActionMenu v-if="canArchiveList || canArchiveManage || canImport || canExport || isAdmin">
+            <AppButton v-if="canArchiveList && dataMode === 'active'" variant="ghost" @click="switchDataMode('archived')">查看归档数据</AppButton>
+            <AppButton v-if="canArchiveManage && dataMode === 'active'" variant="ghost" @click="openBatch">整班归档</AppButton>
+            <AppButton v-if="canImport" variant="ghost" @click="downloadTemplate">下载学生模板</AppButton>
+            <AppButton v-if="canImport" variant="ghost" @click="fileInput?.click()">导入学生</AppButton>
+            <AppButton v-if="canExport" variant="ghost" @click="exportList">导出学生</AppButton>
+            <AppButton v-if="isAdmin" :variant="profileEditEnabled ? 'danger' : 'ghost'" @click="toggleProfileEdit">{{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
+          </AppActionMenu>
           <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
         </template>
         <AppButton v-if="isCounselor" :variant="viewMode === 'review' ? 'primary' : 'secondary'"
           @click="viewMode = viewMode === 'review' ? 'list' : 'review'">
           {{ viewMode === 'review' ? '返回学生列表' : `信息审核${pendingChanges.length ? `（${pendingChanges.length}）` : ''}` }}
         </AppButton>
-        <AppButton v-if="isAdmin" :variant="profileEditEnabled ? 'danger' : 'primary'" @click="toggleProfileEdit">
-          {{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
       </template>
     </PeopleHeader>
 

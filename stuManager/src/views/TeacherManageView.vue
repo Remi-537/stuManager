@@ -4,6 +4,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
@@ -354,9 +355,11 @@ onMounted(async () => {
       :description="isManager ? '维护权限范围内的教师账号、人事归属与联系方式。' : '你只能查看本人档案，并可维护手机号和邮箱。'"
     >
       <template v-if="isManager" #actions>
-        <AppButton v-if="userStore.hasPerm('system:teacher:import')" @click="downloadTemplate">下载模板</AppButton>
-        <AppButton v-if="userStore.hasPerm('system:teacher:import')" @click="fileInput?.click()">导入</AppButton>
-        <AppButton v-if="userStore.hasPerm('system:teacher:export')" @click="exportList">导出</AppButton>
+        <AppActionMenu v-if="userStore.hasPerm('system:teacher:import') || userStore.hasPerm('system:teacher:export')">
+          <AppButton v-if="userStore.hasPerm('system:teacher:import')" variant="ghost" @click="downloadTemplate">下载教师模板</AppButton>
+          <AppButton v-if="userStore.hasPerm('system:teacher:import')" variant="ghost" @click="fileInput?.click()">导入教师</AppButton>
+          <AppButton v-if="userStore.hasPerm('system:teacher:export')" variant="ghost" @click="exportList">导出教师</AppButton>
+        </AppActionMenu>
         <AppButton v-if="userStore.hasPerm('system:teacher:add')" variant="primary" icon="plus" @click="openCreate">新增教师</AppButton>
         <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
       </template>
