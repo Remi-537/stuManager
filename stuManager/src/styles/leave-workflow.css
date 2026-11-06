@@ -1,0 +1,16 @@
+/* 请假申请与审批共用排版；业务状态和权限仍由原页面及后端决定。 */
+.leave-workflow.leave-page,.leave-workflow.approve-page { max-width:none; width:100%; min-width:0; }
+.leave-workflow .leave-workflow__note { display:flex; align-items:flex-start; gap:var(--space-3); padding:var(--space-4); margin-bottom:var(--space-5); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); background:var(--color-brand-weak); color:var(--color-text-secondary); font-size:var(--font-size-s); }
+.leave-workflow .leave-workflow__note strong { flex:none; color:var(--color-brand); }
+.leave-workflow .table-wrap { overflow-x:auto; border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.leave-workflow .table-wrap table { width:100%; }
+.leave-workflow .table-wrap tbody tr { transition:background-color var(--duration-short) var(--curve-standard); }
+.leave-workflow .table-wrap tbody tr:hover { background:var(--color-bg-hover); }
+.leave-workflow .table-wrap th { white-space:nowrap; }
+.leave-workflow .table-wrap td,.leave-workflow .table-wrap th { padding-inline:var(--space-4); }
+.leave-workflow .filters { border:1px solid var(--color-border-subtle); border-radius:var(--radius-l); }
+.leave-workflow .tabs__item.is-active { box-shadow:var(--elevation-1); }
+.leave-workflow :is(.leave-dialog,.approve-dialog) { box-shadow:var(--elevation-3); border-radius:var(--radius-xl); }
+@media(prefers-reduced-motion:no-preference) { .leave-workflow > :is(.leave-header,.filters,.tabs,.leave-list,.approve-list,.leave-workflow__note) { animation:leave-arrive var(--duration-spring) var(--curve-decelerate) both; } }
+@keyframes leave-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:600px) { .leave-workflow .leave-workflow__note { flex-direction:column; } }

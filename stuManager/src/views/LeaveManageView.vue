@@ -23,7 +23,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import LeaveHeader from '@/components/leave/LeaveHeader.vue'
+import '@/styles/leave-workflow.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchDictOptions, type DictOption } from '@/api/endpoints/dict'
@@ -247,16 +248,17 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="leave-page">
-    <AppPageHeader
+  <div class="leave-page leave-workflow">
+    <LeaveHeader current="apply" :count="total" :loading="list.loading.value" count-label="条历史申请"
       title="我的请假"
       description="提交请假申请、查看本人全部请假记录，并撤回尚未审批完成的申请。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="refreshing" @click="reload">刷新</AppButton>
+        <AppButton variant="ghost" icon-only aria-label="刷新请假记录" icon="refresh" :loading="refreshing" @click="reload" />
         <AppButton variant="primary" icon="plus" @click="openForm">新建请假申请</AppButton>
       </template>
-    </AppPageHeader>
+    </LeaveHeader>
+    <aside class="leave-workflow__note"><strong>申请与撤回</strong><span>申请提交后以列表中服务端状态为准；只有审批中的申请可以撤回，已完成记录仍保留供查阅。</span></aside>
 
     <AppCard class="leave-list" divided>
       <template #title>我的请假记录</template>

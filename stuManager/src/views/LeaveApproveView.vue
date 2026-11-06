@@ -20,7 +20,8 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import LeaveHeader from '@/components/leave/LeaveHeader.vue'
+import '@/styles/leave-workflow.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
@@ -311,15 +312,16 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="approve-page">
-    <AppPageHeader
+  <div class="approve-page leave-workflow">
+    <LeaveHeader current="approve" :count="total" :loading="list.loading.value" :count-label="activeTab === 'todo' ? '条待我处理' : '条当前筛选记录'"
       title="请假审批"
       description="按级别处理学生的请假申请；每一级由管理员在「请假流程配置」里指定审批身份与天数上限。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="refreshing" @click="reloadAll">刷新</AppButton>
+        <AppButton variant="ghost" icon-only aria-label="刷新审批列表" icon="refresh" :loading="refreshing" @click="reloadAll" />
       </template>
-    </AppPageHeader>
+    </LeaveHeader>
+    <aside class="leave-workflow__note"><strong>审批权限</strong><span>待办只展示当前轮到你的申请；审批级别由流程配置决定，能否审批以服务端返回的按钮权限为准。</span></aside>
 
     <AppCard class="filters" compact>
       <form class="filters__grid" @submit.prevent="search">
