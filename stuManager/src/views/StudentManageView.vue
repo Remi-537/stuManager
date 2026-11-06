@@ -40,7 +40,7 @@ const canImport = computed(() => userStore.hasPerm('system:student:add')), canEx
 const importReport = ref<StudentImportResult | null>(null), fileInput = ref<HTMLInputElement | null>(null)
 const classResolveOpen = ref(false), classResolveDialogRef = ref<HTMLDialogElement | null>(null)
 const pendingImportFile = ref<File | null>(null), missingClassRows = ref<MissingClassRow[]>([]), classResolving = ref(false)
-const rows = ref<StudentVO[]>([]), total = ref(0), loading = ref(false), error = ref<Error | null>(null), pageNum = ref(1), pageSize = ref(10), keyword = ref(''), status = ref('')
+const rows = ref<StudentVO[]>([]), total = ref(0), loading = ref(false), error = ref<Error | null>(null), pageNum = ref(1), pageSize = ref(10), keyword = ref(''), status = ref(''), classId = ref<number | ''>('')
 const classes = ref<ClassOption[]>([]), viewMode = ref<'list' | 'review'>('list')
 const profileEditEnabled = ref(false), latestChange = ref<ProfileChange | null>(null), personalEditing = ref(false), personalTab = ref<GroupKey>('basic')
 const personalForm = reactive<Record<string, any>>({}), personalAvatarUrl = computed(() => userStore.user?.avatarUrl || rows.value[0]?.avatarUrl || null)
@@ -67,7 +67,7 @@ function display(v: unknown) { return v === null || v === undefined || v === '' 
 function fieldValue(source: Partial<StudentVO> | null, field: FieldMeta) { if (!source) return '—'; const v = source[field.key]; return field.key === 'gender' ? genderText(v) : field.key === 'status' ? statusText(v) : display(v) }
 function isChanged(field: FieldMeta) { return !!reviewChangeRow.value && !!reviewStudent.value && display(reviewChangeRow.value[field.key]) !== display(reviewStudent.value[field.key]) }
 
-async function load() { loading.value = true; error.value = null; try { const query = { keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value), pageNum: pageNum.value, pageSize: pageSize.value }; const result = dataMode.value === 'archived' ? await fetchArchiveStudents(query) : await fetchStudents(query); rows.value = result.records ?? []; total.value = result.total ?? 0; if (isStudent.value && rows.value[0]) { Object.assign(personalForm, rows.value[0]); const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()]); profileEditEnabled.value = config.enabled; latestChange.value = change } if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled; if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges() } catch (e) { error.value = e instanceof Error ? e : new Error('学生数据加载失败') } finally { loading.value = false } }
+async function load() { loading.value = true; error.value = null; try { const query = { keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value), filterClassId: classId.value === '' ? undefined : classId.value, pageNum: pageNum.value, pageSize: pageSize.value }; const result = dataMode.value === 'archived' ? await fetchArchiveStudents(query) : await fetchStudents(query); rows.value = result.records ?? []; total.value = result.total ?? 0; if (isStudent.value && rows.value[0]) { Object.assign(personalForm, rows.value[0]); const [config, change] = await Promise.all([fetchProfileEditConfig(), fetchMyProfileChange()]); profileEditEnabled.value = config.enabled; latestChange.value = change } if (isAdmin.value) profileEditEnabled.value = (await fetchProfileEditConfig()).enabled; if (isCounselor.value) pendingChanges.value = await fetchPendingProfileChanges() } catch (e) { error.value = e instanceof Error ? e : new Error('学生数据加载失败') } finally { loading.value = false } }
 async function toggleProfileEdit() { await setProfileEditConfig(!profileEditEnabled.value); profileEditEnabled.value = !profileEditEnabled.value; toast.success(profileEditEnabled.value ? '已开放学生个人信息编辑' : '已关闭学生个人信息编辑') }
 async function submitPersonal() { const payload = Object.fromEntries(FIELDS.filter(f => f.self).map(f => [f.key, personalForm[f.key] === '' ? null : personalForm[f.key]])); await submitProfileChange(payload); latestChange.value = await fetchMyProfileChange(); personalEditing.value = false; toast.success('个人信息已提交，等待辅导员审核') }
 async function openDetail(row: StudentVO) { detail.value = await fetchStudent(row.id); detailOpen.value = true }
@@ -195,7 +195,11 @@ function saveBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url)
 }
 function exportQuery() {
-  return { keyword: keyword.value.trim() || undefined, status: status.value === '' ? undefined : Number(status.value) }
+  return {
+    keyword: keyword.value.trim() || undefined,
+    status: status.value === '' ? undefined : Number(status.value),
+    filterClassId: classId.value === '' ? undefined : classId.value,
+  }
 }
 async function downloadTemplate(): Promise<void> {
   try { saveBlob(await downloadStudentTemplate(), '学生导入模板.xlsx') }
@@ -371,6 +375,12 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
       <AppCard v-if="!isStudent" class="filters" compact>
         <form @submit.prevent="search">
           <AppInput v-model="keyword" label="关键词" label-hidden type="search" icon="search" placeholder="姓名 / 学号 / 账号" />
+          <label class="select-field"><span>班级</span><select v-model="classId">
+              <option value="">全部班级</option>
+              <option v-for="item in classes" :key="item.id" :value="item.id">
+                {{ item.className }}{{ item.collegeName ? `（${item.collegeName}）` : '' }}
+              </option>
+            </select></label>
           <label class="select-field"><span>学籍状态</span><select v-model="status">
               <option value="">全部状态</option>
               <option v-for="(text, index) in ['在读', '休学', '退学', '毕业', '入伍保留学籍']" :key="text" :value="index">{{ text }}
@@ -784,8 +794,23 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
 }
 
 .filters form {
-  grid-template-columns: minmax(16rem, 2fr) minmax(10rem, 1fr) auto;
+  grid-template-columns: minmax(16rem, 2.2fr) minmax(12rem, 1fr) minmax(9rem, .8fr) auto;
   align-items: end
+}
+
+/* 中等宽度：两列排布（关键字独占一行，班级/状态与查询按钮对齐），避免按钮被挤到下一行左侧 */
+@media(max-width:900px) {
+  .filters form {
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+  }
+
+  .filters form>:first-child {
+    grid-column: 1 / -1
+  }
+
+  .filters form>:last-child {
+    justify-self: end
+  }
 }
 
 .select-field {
