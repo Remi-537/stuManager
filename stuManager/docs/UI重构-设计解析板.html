@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>UI 重构 · 设计解析板</title>
+<style>
+  :root {
+    --accent: #8CE646;
+    --accent-hover: #9BEF65;
+    --accent-pressed: #76C93A;
+    --accent-weak: #E4F7D2;
+    --accent-border: #B7E890;
+    --form-blue: #2563EB;
+    --danger: #D92D20;
+    --radius-m: 12px;
+    --radius-l: 16px;
+    --radius-xl: 20px;
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  [data-theme="dark"] {
+    --canvas: #0F1217;
+    --surface: #1A1D22;
+    --sunken: #23262B;
+    --text: #E9ECE8;
+    --text-2: #A8AEB5;
+    --text-3: #7C828A;
+    --weak: #1E2A12;
+    --hero-grad-a: #16220E;
+    --hero-grad-b: #121710;
+    --pill-btn: #8CE646;
+    --pill-btn-text: #10130A;
+    --shadow-1: 0 1px 2px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.3);
+    --shadow-2: 0 4px 12px -2px rgba(0,0,0,.5), 0 8px 24px -4px rgba(0,0,0,.35);
+    --shadow-3: 0 12px 32px -8px rgba(0,0,0,.65);
+    --dot: rgba(255,255,255,.035);
+    --line: rgba(255,255,255,.07);
+  }
+  [data-theme="light"] {
+    --canvas: #F0F2F1;
+    --surface: #FFFFFF;
+    --sunken: #F2F4F2;
+    --text: #14161A;
+    --text-2: #565C66;
+    --text-3: #82888F;
+    --weak: #E4F7D2;
+    --hero-grad-a: #E1F4D0;
+    --hero-grad-b: #F4FAEE;
+    --pill-btn: #16181D;
+    --pill-btn-text: #FFFFFF;
+    --shadow-1: 0 1px 2px rgba(16,20,26,.04), 0 2px 8px rgba(16,20,26,.06);
+    --shadow-2: 0 4px 12px -2px rgba(16,20,26,.08), 0 8px 24px -4px rgba(16,20,26,.08);
+    --shadow-3: 0 12px 32px -8px rgba(16,20,26,.16);
+    --dot: rgba(16,20,26,.04);
+    --line: rgba(16,20,26,.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    background: var(--canvas);
+    background-image: radial-gradient(circle, var(--dot) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--text);
+    line-height: 1.55;
+    padding: 48px max(24px, calc((100vw - 1180px) / 2)) 80px;
+    transition: background-color .25s ease, color .25s ease;
+  }
+  .top-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; }
+  .chapter {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--weak); color: var(--accent);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px; font-weight: 600; letter-spacing: .05em;
+    padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--accent-border);
+  }
+  [data-theme="dark"] .chapter { border-color: #3E5A24; }
+  .theme-btn {
+    border: 1px solid var(--line); background: var(--surface); color: var(--text-2);
+    width: 42px; height: 42px; border-radius: 999px; cursor: pointer;
+    font-size: 17px; box-shadow: var(--shadow-1);
+    transition: transform .15s var(--spring), color .2s;
+  }
+  .theme-btn:hover { color: var(--accent); transform: scale(1.08); }
+  h1 { font-size: 36px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 10px; }
+  .sub { color: var(--text-2); font-size: 15px; max-width: 720px; margin-bottom: 44px; }
+  .sec-title {
+    font-size: 13px; font-weight: 600; color: var(--text-3);
+    letter-spacing: .12em; text-transform: uppercase;
+    margin: 44px 0 16px; display: flex; align-items: center; gap: 10px;
+  }
+  .sec-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+  /* 色板 */
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .sw {
+    background: var(--surface); border-radius: var(--radius-l); padding: 0;
+    overflow: hidden; box-shadow: var(--shadow-1); border: 1px solid var(--line);
+  }
+  .sw__chip { height: 72px; display: flex; align-items: flex-end; padding: 8px 10px; }
+  .sw__chip span {
+    font-family: ui-monospace, monospace; font-size: 11px;
+    background: rgba(0,0,0,.45); color: #fff; padding: 2px 7px; border-radius: 999px;
+  }
+  .sw__meta { padding: 10px 12px; }
+  .sw__meta b { display: block; font-size: 13px; font-weight: 600; }
+  .sw__meta small { color: var(--text-3); font-size: 11px; }
+
+  /* 排版 */
+  .type-row { display: flex; align-items: baseline; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .type-row label { width: 130px; flex: none; color: var(--text-3); font-size: 12px; font-family: ui-monospace, monospace; }
+  .type-row .demo { flex: 1; }
+  .t-display { font-size: 36px; font-weight: 700; }
+  .t-stat { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .t-stat small { font-size: 15px; color: var(--text-3); font-weight: 500; margin-left: 4px; }
+  .t-page { font-size: 28px; font-weight: 700; }
+  .t-card { font-size: 18px; font-weight: 600; }
+  .t-body { font-size: 14px; }
+  .t-tag { font-size: 12px; font-family: ui-monospace, monospace; color: var(--accent); }
+
+  /* 组件演示 */
+  .grid { display: grid; gap: 18px; }
+  .grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-2 { grid-template-columns: 1.6fr 1fr; }
+  @media (max-width: 900px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border-radius: var(--radius-l);
+    padding: 22px; box-shadow: var(--shadow-1); border: 1px solid var(--line);
+  }
+  .hero {
+    background: linear-gradient(135deg, var(--hero-grad-a), var(--hero-grad-b));
+    border-radius: var(--radius-xl); padding: 28px; box-shadow: var(--shadow-2);
+    position: relative; overflow: hidden;
+  }
+  .hero h3 { font-size: 15px; font-weight: 600; margin-bottom: 14px; opacity: .85; }
+  .hero .big { font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .hero .big small { font-size: 16px; color: var(--text-3); font-weight: 500; }
+  .delta {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--weak); color: var(--accent-pressed);
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; margin-top: 12px;
+  }
+  [data-theme="dark"] .delta { color: var(--accent); }
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--pill-btn); color: var(--pill-btn-text);
+    border: none; border-radius: 999px; padding: 11px 22px;
+    font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 20px;
+    box-shadow: var(--shadow-2); transition: transform .15s var(--spring);
+  }
+  .pill-btn:hover { transform: scale(1.05); }
+  .blue-btn {
+    background: var(--form-blue); color: #fff; border: none;
+    border-radius: 999px; padding: 11px 34px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .stat-card .k { font-size: 13px; color: var(--text-3); margin-bottom: 8px; }
+  .stat-card .v { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-card .v small { font-size: 14px; color: var(--text-3); font-weight: 500; }
+  .stat-card .foot { font-size: 12px; color: var(--text-3); margin-top: 6px; }
+
+  /* 刻度环 */
+  .gauge-wrap { display: flex; align-items: center; gap: 22px; }
+  .gauge { position: relative; width: 130px; height: 130px; flex: none; }
+  .gauge svg { width: 100%; height: 100%; }
+  .gauge .center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+  }
+  .gauge .center b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .gauge .center small { font-size: 11px; color: var(--text-3); }
+
+  /* 热力图 */
+  .heat { display: grid; grid-template-columns: repeat(12, 1fr); gap: 5px; }
+  .heat i {
+    aspect-ratio: 1; border-radius: 5px; display: block;
+    animation: heatIn .5s var(--spring) both;
+  }
+  @keyframes heatIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+  .legend { display: flex; gap: 6px; align-items: center; margin-top: 14px; font-size: 12px; color: var(--text-3); }
+  .legend i { width: 14px; height: 14px; border-radius: 4px; }
+
+  /* 动效时间线 */
+  .motion-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .motion-item {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-l); padding: 18px; box-shadow: var(--shadow-1);
+  }
+  .motion-item b { font-size: 14px; display: block; margin-bottom: 6px; }
+  .motion-item p { font-size: 12px; color: var(--text-3); font-family: ui-monospace, monospace; line-height: 1.7; }
+
+  .spring-demo {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); margin-right: 8px;
+    animation: bounce 1.6s var(--spring) infinite;
+  }
+  @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .foot-note { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="top-meta">
+    <span class="chapter">00 / 设计解析板</span>
+    <button class="theme-btn" id="themeBtn" aria-label="切换主题">☾</button>
+  </div>
+
+  <h1>暗色科技 · 荧光酸橙绿</h1>
+  <p class="sub">近黑深色面板、超大数字与粗体问候、刻度环与节点链路语言，配合弹簧物理动效。本板自身即目标风格演示，可右上角切换浅/深主题。</p>
+
+  <div class="sec-title">01 · 色板（帧采样）</div>
+  <div class="swatches" id="swatches"></div>
+
+  <div class="sec-title">02 · 排版阶梯</div>
+  <div class="type-row"><label>display 36px</label><span class="demo t-display">下午好，周明远</span></div>
+  <div class="type-row"><label>stat 48px</label><span class="demo t-stat">66<small>次</small> &nbsp; 9<small>人</small> &nbsp; 54<small>次</small></span></div>
+  <div class="type-row"><label>page 28px</label><span class="demo t-page">用户管理</span></div>
+  <div class="type-row"><label>card 18px</label><span class="demo t-card">登录脉搏</span></div>
+  <div class="type-row"><label>body 14px</label><span class="demo t-body">维护后台账号、所属部门、岗位与角色；停用的账号无法登录。</span></div>
+  <div class="type-row"><label>tag 12px mono</label><span class="demo t-tag">01 / LOGIN</span></div>
+
+  <div class="sec-title">03 · 组件与表面</div>
+  <div class="grid grid-2">
+    <div class="hero">
+      <h3>登录脉搏</h3>
+      <div class="big">66 <small>次</small></div>
+      <span class="delta">▲ +360% &nbsp;较上一周期</span>
+      <div>
+        <button class="pill-btn">查看登录日志 →</button>
+      </div>
+    </div>
+    <div class="grid" style="gap:14px">
+      <div class="card stat-card">
+        <div class="k">在线用户 · 近 1 小时</div>
+        <div class="v">9<small> 人</small></div>
+        <div class="foot">最近 1 小时登录</div>
+      </div>
+      <div class="card stat-card">
+        <div class="k">接口调用 · 近 24 小时</div>
+        <div class="v">54<small> 次</small></div>
+        <div class="foot" style="color:var(--accent-pressed)">▲ +260%</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">04 · 刻度环与热力图</div>
+  <div class="grid grid-2">
+    <div class="card gauge-wrap">
+      <div class="gauge">
+        <svg viewBox="0 0 120 120" id="gaugeSvg"></svg>
+        <div class="center"><b>98.1%</b><small>成功</small></div>
+      </div>
+      <div>
+        <b style="font-size:15px">操作成功率</b>
+        <p style="font-size:12px;color:var(--text-3);margin-top:6px;max-width:200px">长短交替的径向刻度，按百分比点亮为荧光绿，未激活刻度为中性灰。</p>
+      </div>
+    </div>
+    <div class="card">
+      <b style="font-size:15px">登录热力（近 7 天）</b>
+      <div class="heat" id="heat" style="margin-top:14px"></div>
+      <div class="legend">
+        少 <i style="background:#E3F0D7"></i><i style="background:#CCF0B4"></i><i style="background:#B8ED8E"></i><i style="background:#8CE646"></i><i style="background:#5FAE2E"></i> 多
+      </div>
+    </div>
+  </div>
+
+  <div class="sec-title">05 · 动效规格</div>
+  <div class="motion-list">
+    <div class="motion-item"><b><span class="spring-demo"></span>卡片弹射归位</b><p>translateY 16→0 + scale .96→1<br/>420ms · cubic-bezier(.34,1.56,.64,1)<br/>stagger 60ms</p></div>
+    <div class="motion-item"><b>节点拼出对勾</b><p>光点汇聚 + SVG stroke-dashoffset<br/>350ms 描边，随后跳转</p></div>
+    <div class="motion-item"><b>热力图波浪铺开</b><p>delay = (row + col) × 20ms<br/>scale .8→1 对角线波浪</p></div>
+    <div class="motion-item"><b>环形扫描</b><p>conic-gradient 旋转 2.5s<br/>linear infinite · 刻度逐点亮</p></div>
+  </div>
+
+  <div class="foot-note">
+    蓝色 #2563EB 已降级为表单专用（登录按钮）<button class="blue-btn" style="margin-left:12px">登录</button>
+    ，品牌识别统一由荧光绿 #8CE646 承担。完整提示词见同目录《UI重构-提示词手册.md》。
+  </div>
+
+<script>
+  // 主题切换
+  const root = document.documentElement;
+  const btn = document.getElementById('themeBtn');
+  const saved = localStorage.getItem('board-theme');
+  if (saved) root.dataset.theme = saved;
+  btn.textContent = root.dataset.theme === 'dark' ? '☾' : '☀';
+  btn.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    btn.textContent = root.dataset.theme === 'dark' ? '☾' : '☀';
+    localStorage.setItem('board-theme', root.dataset.theme);
+  });
+
+  // 色板
+  const sw = [
+    ['#8CE646','荧光绿主色','accent'], ['#9BEF65','荧光绿 hover','accent hover'],
+    ['#76C93A','荧光绿 pressed','accent pressed'], ['#E4F7D2','荧光绿弱底','accent weak'],
+    ['#0F1217','深色画布','dark canvas'], ['#1A1D22','深色表面','dark surface'],
+    ['#23262B','深色 sunken','dark sunken'], ['#F0F2F1','浅色画布','light canvas'],
+    ['#FFFFFF','浅色表面','light surface'], ['#16181D','黑色主按钮','dark pill btn'],
+    ['#2563EB','表单蓝（降级）','form blue'], ['#D92D20','危险色','danger'],
+  ];
+  document.getElementById('swatches').innerHTML = sw.map(([hex, name, en]) => `
+    <div class="sw">
+      <div class="sw__chip" style="background:${hex}"><span>${hex}</span></div>
+      <div class="sw__meta"><b>${name}</b><small>${en}</small></div>
+    </div>`).join('');
+
+  // 刻度环 SVG
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('gaugeSvg');
+  const cx = 60, cy = 60;
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const r1 = i % 5 === 0 ? 46 : 50;
+    const r2 = 55;
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', cx + Math.cos(a) * r1);
+    line.setAttribute('y1', cy + Math.sin(a) * r1);
+    line.setAttribute('x2', cx + Math.cos(a) * r2);
+    line.setAttribute('y2', cy + Math.sin(a) * r2);
+    const lit = i < 59; // 98.1% ≈ 59/60
+    line.setAttribute('stroke', lit ? '#8CE646' : 'var(--text-3)');
+    line.setAttribute('stroke-width', i % 5 === 0 ? 2.4 : 1.4);
+    line.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(line);
+  }
+
+  // 热力图
+  const levels = ['#E3F0D7','#CCF0B4','#B8ED8E','#8CE646','#5FAE2E'];
+  const heat = document.getElementById('heat');
+  let html = '';
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 12; c++) {
+      const lv = Math.min(4, Math.floor(Math.random() * 5));
+      const delay = (r + c) * 20;
+      html += `<i style="background:${levels[lv]};animation-delay:${delay}ms"></i>`;
+    }
+  }
+  heat.innerHTML = html;
+</script>
+</body>
+</html>
