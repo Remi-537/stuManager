@@ -3,7 +3,7 @@
  * =============================================================================
  * 规则：
  *   1. 组件样式只能引用本文件的变量，禁止硬编码色值 / 时长 / 圆角 / 阴影；
- *   2. src/styles/tokens.ts 与本文件同名一一对应，JS 侧取值必须来自那里；
+ *   2. JS 动效时长与曲线镜像放在 src/styles/tokens.ts；颜色由 CSS 运行时获取；
  *   3. 禁止 `transition: all`，禁止散落的贝塞尔字面量。
  *
  * 来源等级（详见 docs/模块1-设计基线.md §7）：
@@ -94,6 +94,7 @@
   --radius-s: 0.5rem; /* 8px */
   --radius-m: 0.75rem; /* 12px */
   --radius-l: 1rem; /* 16px */
+  --radius-xl: 1.25rem; /* 20px */
   --radius-pill: 999px;
 
   /* ---------------------------------------------------------------------------
@@ -122,6 +123,8 @@
   --font-size-xl: 1.125rem; /* 18px */
   --font-size-2xl: 1.375rem; /* 22px */
   --font-size-3xl: 1.75rem; /* 28px */
+  --font-size-display: clamp(2rem, 3.4vw, 3rem);
+  --font-size-stat: clamp(2.6rem, 4.5vw, 4rem);
 
   --line-height-tight: 1.25;
   --line-height-normal: 1.5;
@@ -141,26 +144,24 @@
   --duration-local: 200ms; /* 局部列表变化 */
   --duration-move: 250ms; /* 短距离运动 */
   --duration-complex: 300ms; /* 复杂旋转 */
-  --duration-full: 350ms; /* 长距离 / 全屏 */
+  --duration-full: 350ms;
+  --duration-spring: 420ms; /* 数据卡错峰入场 */
   /* "关闭动画"惯用值：仅用于 prefers-reduced-motion 兜底，不是设计时长档位 */
   --duration-none: 0.01ms;
 
   --curve-standard: cubic-bezier(0.2, 0, 0, 1); /* 前后都在视线内 */
   --curve-decelerate: cubic-bezier(0, 0, 0, 1); /* 进入视线并稳定 */
-  --curve-accelerate: cubic-bezier(0.3, 0, 1, 1); /* 离开视线 */
+  --curve-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --curve-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* 数据卡弹性落位 */
 
-  /* 弹性曲线（跟手 / 拖拽释放 / 速度继承 / 物理回稳）当前**未实现**：
-     模块 1 无手势驱动动效，按 Skill 要求不引入 motion-v。
-     这里保留语义位，等真正需要时由 motion-v 的 spring 参数组填充，不得假装可用。 */
-  /* --curve-follow: 未实现 */
-  /* --curve-settle: 未实现 */
+  /* 手势型物理弹簧仍须另行实现；此 spring 曲线只用于一次性入场。 */
 
   --distance-s: 0.25rem; /* 4px */
   --distance-m: 0.5rem; /* 8px */
   --distance-l: 1rem; /* 16px */
 
   --scale-press: 0.97; /* H4：参考项目风格，非任何官方值 */
-  --stagger-step: 40ms; /* H4 */
+  --stagger-step: 60ms; /* H4 */
 
   /* ---------------------------------------------------------------------------
    * 7. 层级与结构尺寸
@@ -184,35 +185,44 @@
   --focus-ring-offset: 2px;
 }
 
-/* =============================================================================
- * 深色主题 —— **预留覆盖位，模块 1 不启用**
- * 不监听 prefers-color-scheme，也不提供切换开关；仅在 Token 层留好结构，
- * 避免将来加主题时改动组件样式。验收时不得声明"深色已交付"。
- * ========================================================================== */
-[data-theme='dark'] {
-  --color-bg-canvas: #16181d;
-  --color-bg-surface: #1e2126;
-  --color-bg-sunken: #262a31;
-  --color-bg-hover: rgba(120, 170, 255, 0.1);
-  --color-bg-pressed: rgba(120, 170, 255, 0.18);
-  --color-bg-selected: #1d2c47;
+/* 默认启用近黑画布与荧光绿主题，保留原语义变量供已有业务页面兼容。 */
+:root, :root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg-canvas: #0f1217;
+  --color-grid-dot: rgba(255, 255, 255, .045);
+  --color-danger-inverse: #1c1010;
+  --color-hero-start: #253817;
+  --color-accent-soft: #b9f28e;
+  --color-hero-end: #141d13;
+  --color-hero-ink: #eff9e8;
+  --color-hero-muted: #bfd0b5;
+  --color-accent-weak: #253917;
+  --color-accent-border: #527934;
+  --color-accent: #8ce646;
+  --color-accent-hover: #9bef65;
+  --color-accent-pressed: #76c93a;
+  --color-bg-surface: #1a1e22;
+  --color-bg-sunken: #242a2b;
+  --color-bg-hover: rgba(140, 230, 70, 0.09);
+  --color-bg-pressed: rgba(140, 230, 70, 0.15);
+  --color-bg-selected: #253917;
   --color-bg-overlay: rgba(0, 0, 0, 0.6);
 
-  --color-border-subtle: #33383f;
-  --color-border-control: #6b7280;
-  --color-border-focus: #6aa2ff;
+  --color-border-subtle: #37413b;
+  --color-border-control: #77867b;
+  --color-border-focus: #8ce646;
 
-  --color-text-primary: #e8eaed;
-  --color-text-secondary: #b3b8c0;
-  --color-text-tertiary: #9aa0a8;
-  --color-text-disabled: #6b7280;
-  --color-text-inverse: #10131a;
+  --color-text-primary: #e9ece8;
+  --color-text-secondary: #b7c2b3;
+  --color-text-tertiary: #a1ada1;
+  --color-text-disabled: #889389;
+  --color-text-inverse: #101810;
 
-  --color-brand: #6aa2ff;
-  --color-brand-hover: #8bb7ff;
-  --color-brand-pressed: #4a86e8;
-  --color-brand-weak: #1d2c47;
-  --color-chart-female: #f07eaa;
+  --color-brand: #8ce646;
+  --color-brand-hover: #9bef65;
+  --color-brand-pressed: #76c93a;
+  --color-brand-weak: #253917;
+  --color-chart-female: #92b89a;
 
   --color-danger: #f0655a;
   --color-danger-text: #ff8b81;
@@ -224,8 +234,8 @@
   --color-warning-weak: #3a2c17;
   --color-warning-border: #5c4526;
 
-  --color-success: #56b37c;
-  --color-success-text: #7fce9c;
+  --color-success: #8ce646;
+  --color-success-text: #a6ec73;
   --color-success-weak: #1c2f24;
   --color-success-border: #2f4a39;
 
@@ -251,5 +261,6 @@
     --duration-local: 1ms;
     --duration-move: 1ms;
     --duration-full: 1ms;
+    --duration-spring: 1ms;
   }
 }

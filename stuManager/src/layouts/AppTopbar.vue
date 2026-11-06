@@ -134,6 +134,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
   padding: 0 var(--space-4);
   background: var(--color-bg-surface);
   border-bottom: 1px solid var(--color-border-subtle);
+  box-shadow: var(--elevation-1);
   flex: none;
 }
 

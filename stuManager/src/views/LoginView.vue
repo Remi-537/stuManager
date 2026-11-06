@@ -125,6 +125,7 @@ async function onSubmit(): Promise<void> {
   <div class="login">
     <!-- 品牌区：宽屏为左侧面板，窄屏折叠为顶部标题 -->
     <section class="login__brand" aria-labelledby="brand-title">
+      <div class="login__orbit" aria-hidden="true"><span class="login__orbit-core" /></div>
       <div class="login__brand-inner">
         <span class="login__logo" aria-hidden="true">
           <AppIcon name="student" :size="28" />
@@ -223,17 +224,24 @@ async function onSubmit(): Promise<void> {
    窄屏：压缩为顶部品牌条（**不隐藏**，让页面始终保留唯一的 h1 与品牌识别）
    宽屏：展开为左侧面板 */
 .login__brand {
-  background: var(--color-brand);
-  color: var(--color-text-inverse);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(circle at 75% 45%, var(--color-accent-weak), transparent 50%), var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  border-bottom: 1px solid var(--color-accent-border);
   padding: var(--space-5);
 }
 
 .login__brand-inner {
+  position: relative;
+  z-index: 1;
   max-width: 26em;
   margin: 0 auto;
 }
 
 .login__logo {
+  color: var(--color-brand);
   display: inline-flex;
   padding: var(--space-2);
   margin-bottom: var(--space-3);
@@ -246,14 +254,14 @@ async function onSubmit(): Promise<void> {
   margin: 0;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-text-inverse);
+  color: var(--color-text-primary);
 }
 
 .login__brand-desc {
   margin: var(--space-2) 0 0;
   font-size: var(--font-size-s);
   line-height: var(--line-height-normal);
-  opacity: 0.92;
+  color: var(--color-text-secondary);
 }
 
 .login__brand-points {
@@ -276,7 +284,7 @@ async function onSubmit(): Promise<void> {
   height: 6px;
   flex: none;
   border-radius: var(--radius-pill);
-  background: currentColor;
+  background: var(--color-brand);
   opacity: 0.8;
 }
 
@@ -369,6 +377,8 @@ async function onSubmit(): Promise<void> {
     display: flex;
     align-items: center;
     padding: var(--space-8);
+    border-right: 1px solid var(--color-accent-border);
+    border-bottom: 0;
   }
 
   .login__brand-title {
@@ -396,4 +406,19 @@ async function onSubmit(): Promise<void> {
     padding: var(--space-8);
   }
 }
+/* 仅装饰品牌画布，不改变登录/认证流程；低动态偏好下降级为静态刻度。 */
+.login__orbit { display: none; }
+@media (min-width: 1024px) {
+  .login__brand { border-right: 1px solid var(--color-accent-border); border-bottom: 0; }
+  .login__brand::before { content: ''; position: absolute; inset: 0; opacity: .55; background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px); background-size: 1.5rem 1.5rem; pointer-events: none; }
+  .login__orbit { position: absolute; right: -7rem; top: 50%; display: grid; place-items: center; width: min(32vw, 27rem); aspect-ratio: 1; translate: 0 -50%; border: 1px solid var(--color-accent-border); border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--color-accent-border) 0deg 1deg, transparent 1deg 8deg); opacity: .56; -webkit-mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); pointer-events: none; }
+  .login__orbit-core { width: 55%; aspect-ratio: 1; border: 1px solid var(--color-brand); border-radius: 50%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login__brand-inner { animation: login-arrive var(--duration-spring) var(--curve-spring) both; }
+  .login__form { animation: login-arrive var(--duration-spring) var(--curve-spring) both; animation-delay: var(--stagger-step); }
+  .login__orbit { animation: login-orbit var(--duration-full) var(--curve-decelerate) both; }
+}
+@keyframes login-arrive { from { opacity: 0; transform: translateY(var(--distance-l)) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes login-orbit { from { opacity: 0; } to { opacity: .56; } }
 </style>

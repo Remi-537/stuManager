@@ -112,6 +112,8 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden;
   background: var(--color-bg-canvas);
+  background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem;
 }
 
 .layout__main {

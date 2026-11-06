@@ -245,16 +245,18 @@ function isActive(item: NavItem): boolean {
   padding: var(--space-2) var(--space-3);
   font-size: var(--font-size-m);
   color: var(--color-text-secondary);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   transition:
     background-color var(--duration-instant) var(--curve-standard),
-    color var(--duration-instant) var(--curve-standard);
+    color var(--duration-instant) var(--curve-standard),
+    transform var(--duration-short) var(--curve-decelerate);
 }
 
 @media (hover: hover) {
   .nav-link:hover {
     background: var(--color-bg-hover);
     color: var(--color-text-primary);
+    transform: translateX(var(--distance-s));
   }
 }
 

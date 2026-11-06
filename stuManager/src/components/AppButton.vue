@@ -84,7 +84,7 @@ if (import.meta.env.DEV) {
   gap: var(--space-2);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius-m);
   border: 1px solid transparent;
   /* 按下反馈必须是瞬时的：background/transform 用最短时长 */
   transition:
@@ -151,7 +151,7 @@ if (import.meta.env.DEV) {
 
 .btn--danger {
   background: var(--color-danger);
-  color: var(--color-text-inverse);
+  color: var(--color-danger-inverse);
   border-color: var(--color-danger);
 }
 

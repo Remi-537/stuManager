@@ -40,7 +40,7 @@ withDefaults(
   min-width: 0;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-l);
   box-shadow: var(--elevation-1);
 }
 

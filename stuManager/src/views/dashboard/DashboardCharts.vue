@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
 .chart-card__head p { margin-top: var(--space-1); color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .chart-card__mark { flex: none; padding: var(--space-1) var(--space-3); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); border-radius: var(--radius-pill); }
 .chart-card__mark--student { color: var(--color-brand); background: var(--color-brand-weak); }
-.chart-card__mark--party { color: var(--color-danger-text); background: var(--color-danger-weak); }
+.chart-card__mark--party { color: var(--color-brand); background: var(--color-brand-weak); }
 .chart { width: 100%; height: 22rem; margin-top: var(--space-2); }
 .chart-wrap { position: relative; }
 /* 空态覆盖在图表区域内，不再用 top:55% 压到中心数字上 */
