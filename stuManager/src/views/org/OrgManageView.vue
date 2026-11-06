@@ -18,7 +18,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import CampusHeader from '@/components/campus/CampusHeader.vue'
+import '@/styles/campus.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -1057,16 +1058,17 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="org-page">
-    <AppPageHeader
+  <div class="org-page campus-page">
+    <CampusHeader current="org"
       title="社团与学生会"
       :description="pageDescription"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="treeLoading" @click="loadTree(true)">刷新</AppButton>
+        <AppButton variant="ghost" icon-only aria-label="刷新组织架构" icon="refresh" :loading="treeLoading" @click="loadTree(true)" />
         <AppButton v-if="canCreateUnit" variant="primary" icon="plus" @click="openUnitDialog(null)">新建组织</AppButton>
       </template>
-    </AppPageHeader>
+    </CampusHeader>
+    <aside class="campus-guidance"><strong>组织范围</strong><span>组织成员、负责人及审批操作按当前身份开放；变更后重新读取服务端结果，不在前端绕过组织范围校验。</span></aside>
 
     <nav class="org-tabs" aria-label="社团与学生会分区">
       <button

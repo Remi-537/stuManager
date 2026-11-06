@@ -12,7 +12,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import CampusHeader from '@/components/campus/CampusHeader.vue'
+import '@/styles/campus.css'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
   createPuRole,
@@ -165,15 +166,16 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader
+  <div class="crud-page campus-page">
+    <CampusHeader current="pu"
       title="活动PU档位"
       description="维护全局参与身份模板（观众/参赛者等）及默认分值；活动发布时可选择开放档位并覆盖分值。"
     >
       <template #actions>
         <AppButton variant="primary" @click="openCreate">新增档位</AppButton>
       </template>
-    </AppPageHeader>
+    </CampusHeader>
+    <aside class="campus-guidance"><strong>模板与活动</strong><span>这里维护可复用的全局参与身份模板；单个活动的开放身份及覆盖分值，仍在活动发布或编辑中配置。</span></aside>
 
     <p class="pu-role-note">
       此处只维护全局模板；活动专属身份在「活动管理 → 发布/编辑」中配置。默认分值 0~20、0.5 步进，0 = 不计分。

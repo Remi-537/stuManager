@@ -16,7 +16,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import CampusHeader from '@/components/campus/CampusHeader.vue'
+import '@/styles/campus.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -343,8 +344,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="crud-page my-activity">
-    <AppPageHeader
+  <div class="crud-page my-activity campus-page">
+    <CampusHeader current="mine"
       title="我的活动"
       :description="
         tab === 'pu'
@@ -354,12 +355,16 @@ onMounted(load)
     >
       <template #actions>
         <AppButton
+          variant="ghost"
+          icon-only
+          aria-label="刷新我的活动与积分"
           icon="refresh"
           :loading="tab === 'pu' ? puLoading : loading"
           @click="refresh"
-        >刷新</AppButton>
+        />
       </template>
-    </AppPageHeader>
+    </CampusHeader>
+    <aside class="campus-guidance"><strong>参与与积分</strong><span>报名与签到状态以服务端为准；待发放 PU 需主办方确认后才到账，不将待发放分数计为已到账。</span></aside>
 
     <AppCard divided>
       <template #title>

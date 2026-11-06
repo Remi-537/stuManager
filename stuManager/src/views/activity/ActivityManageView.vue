@@ -15,7 +15,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import CampusHeader from '@/components/campus/CampusHeader.vue'
+import '@/styles/campus.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -290,16 +291,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="crud-page activity-page">
-    <AppPageHeader
+  <div class="crud-page activity-page campus-page">
+    <CampusHeader current="activity" :count="total" :loading="loading"
       title="活动管理"
       description="创建、发布活动并管理报名、签到与 PU 发放。非管理员只能查看本院已发布的活动。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="loading" @click="load">刷新</AppButton>
+        <AppButton variant="ghost" icon-only aria-label="刷新活动列表" icon="refresh" :loading="loading" @click="load" />
         <AppButton v-if="canManage" variant="primary" icon="plus" @click="openCreate">新增活动</AppButton>
       </template>
-    </AppPageHeader>
+    </CampusHeader>
+    <aside class="campus-guidance"><strong>参与与积分</strong><span>发布活动后按当前规则处理报名、签到与 PU 发放；已到账、待发放与已撤销流水分别展示，不混算。</span></aside>
 
     <AppCard divided>
       <template #title>活动列表</template>
