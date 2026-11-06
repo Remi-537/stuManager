@@ -6,7 +6,8 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import PeopleHeader from '@/components/people/PeopleHeader.vue'
+import '@/styles/people.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { archiveStudent, batchArchiveStudents, createStudent, deleteStudent, downloadStudentTemplate, exportStudents, fetchArchiveCandidates, fetchArchiveLogs, fetchArchiveStudents, fetchClassOptions, fetchMyProfileChange, fetchPendingProfileChanges, fetchProfileEditConfig, fetchStudent, fetchStudents, importStudents, precheckImport, reviewProfileChange, setProfileEditConfig, submitProfileChange, updateStudent, type ArchiveLogVO, type ClassOption, type InitialCredentialVO, type ProfileChange, type StudentImportResult, type StudentVO } from '@/api/endpoints/student'
@@ -301,7 +302,9 @@ async function onFileSelected(event: Event): Promise<void> {
 
 async function doImport(file: File, mappings: Record<string, number>): Promise<void> {
   importReport.value = await importStudents(file, mappings)
-  toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+  const message = `导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`
+  if (importReport.value.fail) toast.warning(message)
+  else toast.success(message)
   await load()
 }
 
@@ -358,8 +361,8 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
 </script>
 
 <template>
-  <div class="student-page">
-    <AppPageHeader :title="isStudent ? '我的信息' : '学生管理'"
+  <div class="student-page people-page">
+    <PeopleHeader current="student" :count="!isStudent && viewMode === 'list' ? total : undefined" :count-label="dataMode === 'archived' ? '条归档记录' : '条学生记录'" :loading="loading" :title="isStudent ? '我的信息' : '学生管理'"
       :description="isStudent ? '查看并维护个人档案；提交修改后由辅导员审核。' : '查看、维护学生完整档案，并处理个人信息变更申请。'"><template #actions>
         <template v-if="!isStudent">
           <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">新增学生</AppButton>
@@ -379,7 +382,11 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
         <AppButton v-if="isAdmin" :variant="profileEditEnabled ? 'danger' : 'primary'" @click="toggleProfileEdit">
           {{ profileEditEnabled ? '关闭学生自助编辑' : '开放学生自助编辑' }}</AppButton>
       </template>
-    </AppPageHeader>
+    </PeopleHeader>
+
+    <aside v-if="isStudent" class="people-guidance"><strong>个人档案</strong><span>可查看学籍资料；提交个人信息修改后，待辅导员审核通过才会生效。</span></aside>
+    <aside v-else-if="viewMode === 'review'" class="people-guidance"><strong>信息审核</strong><span>核对原始档案与变更申请后，再决定通过或驳回；当前待处理 {{ pendingChanges.length }} 项。</span></aside>
+    <aside v-else class="people-guidance"><strong>档案管理</strong><span>{{ dataMode === 'archived' ? '当前为归档数据，恢复与查看操作按权限开放。' : '按班级与学籍状态筛选；导入前先预检班级映射，部分成功会单独提示。' }}</span></aside>
 
     <section v-if="createdCredential" class="import-report" aria-live="polite">
       <div><strong>新建学生成功</strong><span>{{ createdCredential.realName }} · 登录账号
@@ -392,7 +399,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
     </section>
 
     <section v-if="importReport" class="import-report" aria-live="polite">
-      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
+      <div><strong>{{ importReport.mode === 'PRECHECK' ? '导入预检结果（尚未写入）' : importReport.fail ? '导入部分完成' : '最近一次导入' }}</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
       <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}`">第 {{ item.rowNum }} 行 · {{ item.studentNo || '无学号' }}：{{ item.reason }}</li></ul>
       <div v-if="importReport.initialCredentials?.length" class="import-credentials">

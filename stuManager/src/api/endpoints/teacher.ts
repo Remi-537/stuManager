@@ -63,6 +63,10 @@ export interface TeacherForm {
 }
 
 export interface TeacherImportResult {
+  /** 正式导入逐行提交；少数历史响应可能缺少这些状态字段。 */
+  mode?: 'IMPORT' | 'CHECK' | 'PRECHECK'
+  committed?: boolean
+  partialSuccess?: boolean
   total: number
   success: number
   fail: number

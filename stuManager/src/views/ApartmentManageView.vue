@@ -8,7 +8,8 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import PeopleHeader from '@/components/people/PeopleHeader.vue'
+import '@/styles/people.css'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
   assignApartmentBed,
@@ -144,7 +145,9 @@ async function onImportSelected(event: Event): Promise<void> {
   importing.value = true
   try {
     importReport.value = await importApartmentAssignments(file)
-    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    const message = `导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`
+    if (importReport.value.fail) toast.warning(message)
+    else toast.success(message)
     await load()
   } catch (caught) {
     toast.error(caught instanceof Error ? caught.message : '导入失败')
@@ -470,8 +473,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="apartment-page">
-    <AppPageHeader title="公寓管理" description="按楼栋、楼层和房间统一管理床位与学生入住信息。">
+  <div class="apartment-page people-page">
+    <PeopleHeader current="apartment" :count="overview?.totalBuildingCount" count-label="栋楼宇" :loading="loading" title="公寓管理" description="按楼栋、楼层和房间统一管理床位与学生入住信息。">
       <template #actions>
         <div class="view-switch" aria-label="公寓管理视图">
           <button type="button" :class="{ 'is-active': viewMode === 'rooms' }" @click="viewMode = 'rooms'">床位管理</button>
@@ -483,10 +486,18 @@ onMounted(load)
         <AppButton v-if="canManage && viewMode === 'rooms'" icon="plus" variant="primary" @click="openBuildingDialog()">新增楼栋</AppButton>
         <input ref="importInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onImportSelected">
       </template>
-    </AppPageHeader>
+    </PeopleHeader>
+
+    <aside class="people-guidance"><strong>入住与调宿</strong><span>按楼栋定位房间与床位；空床可安排入住，换宿前请核对是否需要与原住学生互换。导入逐行处理，失败行不影响已成功的行。</span></aside>
+    <div v-if="viewMode === 'rooms' && overview" class="people-metrics" aria-label="公寓实时数据概览">
+      <article><small>楼栋总数</small><strong>{{ overview.totalBuildingCount }} 栋</strong></article>
+      <article><small>房间总数</small><strong>{{ overview.totalRoomCount }} 间</strong></article>
+      <article><small>空余床位</small><strong>{{ availableBeds }} 个</strong></article>
+      <article><small>总体入住率</small><strong>{{ occupancyRate }}%</strong><div class="people-meter" role="img" :aria-label="'总体入住率 ' + occupancyRate + '%'"><span :style="{ width: occupancyRate + '%' }" /></div></article>
+    </div>
 
     <section v-if="importReport" class="import-report" aria-live="polite">
-      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span><small>有效数据行遇到不存在的楼栋、房间或床位时会自动创建</small></div>
+      <div><strong>{{ importReport.fail ? '导入部分完成' : '最近一次导入' }}</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span><small>导入逐行处理；合法行遇到不存在的楼栋、房间或床位时会自动创建。失败 {{ importReport.fail }} 条不会撤销已成功的行。</small></div>
       <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.studentNo}`">第 {{ item.rowNum }} 行 · {{ item.studentNo || '无学工号' }}：{{ item.reason }}</li></ul>
     </section>

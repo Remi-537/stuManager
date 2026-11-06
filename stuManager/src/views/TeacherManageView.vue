@@ -8,7 +8,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import PeopleHeader from '@/components/people/PeopleHeader.vue'
+import '@/styles/people.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -332,7 +333,9 @@ async function onFileSelected(event: Event): Promise<void> {
   }
   try {
     importReport.value = await importTeachers(file)
-    toast.success(`导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`)
+    const message = `导入完成：成功 ${importReport.value.success} 条，失败 ${importReport.value.fail} 条`
+    if (importReport.value.fail) toast.warning(message)
+    else toast.success(message)
     await load()
   } catch (caught) { toast.error(caught instanceof Error ? caught.message : '导入失败') }
 }
@@ -344,8 +347,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="teacher-page">
-    <AppPageHeader
+  <div class="teacher-page people-page">
+    <PeopleHeader current="teacher" :count="isManager ? total : undefined" count-label="位教师" :loading="loading"
       :title="isManager ? '教师管理' : '我的教师档案'"
       :description="isManager ? '维护权限范围内的教师账号、人事归属与联系方式。' : '你只能查看本人档案，并可维护手机号和邮箱。'"
     >
@@ -356,7 +359,10 @@ onMounted(async () => {
         <AppButton v-if="userStore.hasPerm('system:teacher:add')" variant="primary" icon="plus" @click="openCreate">新增教师</AppButton>
         <input ref="fileInput" class="visually-hidden" type="file" accept=".xlsx,.xls" @change="onFileSelected">
       </template>
-    </AppPageHeader>
+    </PeopleHeader>
+
+    <aside v-if="isManager" class="people-guidance"><strong>教师账号</strong><span>新建与导入后请妥善转交初始凭据；只可管理权限范围内的教师信息。</span></aside>
+    <aside v-else class="people-guidance"><strong>本人档案</strong><span>可查看个人与任教信息；联系方式以实际授权可修改字段为准。</span></aside>
 
     <AppCard v-if="isManager" class="filters" compact>
       <form class="filters__grid" @submit.prevent="search">
@@ -369,7 +375,7 @@ onMounted(async () => {
     </AppCard>
 
     <section v-if="importReport" class="import-report" aria-live="polite">
-      <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
+      <div><strong>{{ importReport.fail ? '导入部分完成' : '最近一次导入' }}</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败 {{ importReport.fail }} 条</span></div>
       <button type="button" aria-label="关闭导入结果" @click="importReport = null">×</button>
       <ul v-if="importReport.errors.length"><li v-for="item in importReport.errors.slice(0, 8)" :key="`${item.rowNum}-${item.userNo}`">第 {{ item.rowNum }} 行 · {{ item.userNo || '无工号' }}：{{ item.reason }}</li></ul>
       <div v-if="importReport.initialCredentials?.length" class="import-credentials">

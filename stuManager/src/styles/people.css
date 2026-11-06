@@ -1,0 +1,29 @@
+/* 人员与住宿模块的共享视觉层；不改变其他业务页。 */
+.people-page.student-page, .people-page.teacher-page, .people-page.apartment-page { width:100%; max-width:none; min-width:0; }
+.people-page .filters { border-radius:var(--radius-l); border:1px solid var(--color-border-subtle); background:var(--color-bg-surface); box-shadow:var(--elevation-1); }
+.people-page .filters :where(input,select) { background:var(--color-bg-sunken); }
+.people-page .import-report { position:relative; border-radius:var(--radius-l); box-shadow:var(--elevation-1); }
+.people-page .import-report > button { position:absolute; right:var(--space-3); top:var(--space-2); float:none; margin:0; min-width:2rem; min-height:2rem; border-radius:var(--radius-s); }
+.people-page .import-report > button:hover { background:var(--color-bg-hover); }
+.people-page .import-credentials { overflow-x:auto; }
+.people-page .import-credentials__list { max-height:13rem; overflow:auto; }
+.people-page .people-guidance { display:flex; align-items:flex-start; gap:var(--space-3); padding:var(--space-4); margin-bottom:var(--space-5); background:var(--color-brand-weak); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); color:var(--color-text-secondary); font-size:var(--font-size-s); }
+.people-page .people-guidance strong { flex:none; color:var(--color-brand); }
+.people-page .people-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); margin-bottom:var(--space-5); }
+.people-page .people-metrics > article { min-width:0; padding:var(--space-4); background:var(--color-bg-surface); border:1px solid var(--color-border-subtle); border-radius:var(--radius-l); box-shadow:var(--elevation-1); }
+.people-page .people-metrics small { display:block; color:var(--color-text-tertiary); font-size:var(--font-size-s); }
+.people-page .people-metrics strong { display:block; margin-top:var(--space-2); color:var(--color-text-primary); font-size:var(--font-size-2xl); font-variant-numeric:tabular-nums; }
+.people-page .people-metrics > article:last-child strong { color:var(--color-brand); }
+.people-page .people-metrics .people-meter { overflow:hidden; height:.35rem; margin-top:var(--space-3); background:var(--color-bg-sunken); border-radius:var(--radius-pill); }
+.people-page .people-meter > span { display:block; height:100%; background:var(--color-brand); border-radius:inherit; transition:width var(--duration-move) var(--curve-decelerate); }
+.people-page .people-metrics-note { margin:-.75rem 0 var(--space-4); color:var(--color-text-tertiary); font-size:var(--font-size-xs); }
+.people-page .table-wrap { border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.people-page .table-wrap th { white-space:nowrap; }
+.people-page .table-wrap tr { transition:background-color var(--duration-short) var(--curve-standard); }
+.people-page .table-wrap tbody tr:hover { background:var(--color-bg-hover); }
+.people-page :is(.teacher-dialog,.manage-dialog,.dialog) { border-radius:var(--radius-xl); box-shadow:var(--elevation-3); }
+.people-page .people-section-label { color:var(--color-text-tertiary); font-size:var(--font-size-s); }
+@media(prefers-reduced-motion:no-preference) { .people-page > :is(.people-header,.people-guidance,.people-metrics,.filters,.teacher-list,.apartment-workspace,.review-page) { animation:people-arrive var(--duration-spring) var(--curve-decelerate) both; } .people-page > .people-metrics { animation-delay:var(--stagger-step); } }
+@keyframes people-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
+@media(max-width:1050px) { .people-page .people-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:610px) { .people-page .people-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .people-page .people-guidance { flex-direction:column; } .people-page .people-metrics > article { padding:var(--space-3); } .people-page .people-metrics strong { font-size:var(--font-size-xl); } }

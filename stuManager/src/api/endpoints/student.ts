@@ -199,6 +199,10 @@ export function exportStudents(query: StudentQuery): Promise<Blob> {
 }
 
 export interface StudentImportResult {
+  /** 后端导入阶段：预检不落库；旧响应兼容缺省。 */
+  mode?: 'IMPORT' | 'CHECK' | 'PRECHECK'
+  committed?: boolean
+  partialSuccess?: boolean
   total: number
   success: number
   fail: number
