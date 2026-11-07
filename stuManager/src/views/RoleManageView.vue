@@ -16,7 +16,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { createRole, fetchRoles, removeRole, removeRoleHard, updateRole, type RoleVO } from '@/api/endpoints/role'
 import { useConfirm } from '@/composables/useConfirm'
@@ -170,11 +170,11 @@ onMounted(load)
 
 <template>
   <div class="crud-page">
-    <AppPageHeader title="角色管理" description="维护角色编码、名称与状态；菜单权限在「菜单权限」页按角色勾选。">
+    <AdminWorkspaceHeader title="角色管理" description="维护角色编码、名称与状态；菜单权限在「菜单权限」页按角色勾选。">
       <template #actions>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增角色</AppButton>
       </template>
-    </AppPageHeader>
+    </AdminWorkspaceHeader>
 
     <AppCard divided>
       <template #title>角色列表</template>

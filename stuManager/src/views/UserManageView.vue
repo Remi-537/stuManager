@@ -18,7 +18,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
@@ -420,12 +420,12 @@ onMounted(() => {
 
 <template>
   <div class="crud-page">
-    <AppPageHeader title="用户管理"
+    <AdminWorkspaceHeader title="用户管理"
       description="维护登录账号、身份与归属学院，并为用户分配角色；身份（师生）与角色（权限）是两件事。">
       <template #actions>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增用户</AppButton>
       </template>
-    </AppPageHeader>
+    </AdminWorkspaceHeader>
 
     <AppCard divided>
       <template #title>用户列表</template>

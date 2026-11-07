@@ -15,7 +15,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchMenuTree, fetchRoleMenuIds, saveRoleMenuIds, type MenuNode } from '@/api/endpoints/menu'
 import { fetchRoles, type RoleVO } from '@/api/endpoints/role'
@@ -203,13 +203,13 @@ onMounted(load)
 
 <template>
   <div class="crud-page">
-    <AppPageHeader title="菜单权限" description="选择角色后勾选该角色可见的菜单与按钮权限；保存为覆盖式写入。">
+    <AdminWorkspaceHeader title="菜单权限" description="选择角色后勾选该角色可见的菜单与按钮权限；保存为覆盖式写入。">
       <template #actions>
         <AppButton :loading="saving" :disabled="activeRoleId === null" variant="primary" @click="save">
           保存授权
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AdminWorkspaceHeader>
 
     <AppSkeleton v-if="loading" :lines="6" height="3rem" />
     <AppErrorState v-else-if="error" :error="error" title="菜单权限加载失败" @retry="load" />

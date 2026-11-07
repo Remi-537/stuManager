@@ -13,7 +13,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppIcon from '@/components/AppIcon.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -30,7 +30,7 @@ const roleText = computed(() => (userStore.roles.length ? userStore.roles.join('
 
 <template>
   <div class="forbidden">
-    <AppPageHeader title="无访问权限" description="你的账号已登录，但没有访问该功能的权限。" />
+    <AdminWorkspaceHeader title="无访问权限" description="你的账号已登录，但没有访问该功能的权限。" />
 
     <AppCard>
       <div class="forbidden__body">

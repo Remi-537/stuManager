@@ -26,7 +26,7 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchFlowLevels, saveFlowLevels } from '@/api/endpoints/leave'
 import { fetchRoles, type RoleVO } from '@/api/endpoints/role'
@@ -180,7 +180,7 @@ onMounted(load)
 
 <template>
   <div class="flow-config">
-    <AppPageHeader
+    <AdminWorkspaceHeader
       title="请假流程配置"
       description="按级别配置请假审批：每一级由哪些身份审批、负责到多少天，超过则自动进入下一级。"
     >
@@ -191,7 +191,7 @@ onMounted(load)
           保存配置
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AdminWorkspaceHeader>
 
     <AppSkeleton v-if="loading && !form.levels.length" :lines="6" height="2.5rem" />
     <AppErrorState v-else-if="error" :error="error" title="流程配置加载失败" @retry="load" />

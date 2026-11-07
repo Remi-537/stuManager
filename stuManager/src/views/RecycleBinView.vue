@@ -6,7 +6,7 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppInput from '@/components/AppInput.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchRecycle, hardDeleteRecycle, RECYCLE_TABS, restoreRecycle, type RecycleRow, type RecycleTab } from '@/api/endpoints/recycle'
@@ -152,7 +152,7 @@ function searchAccounts() { void router.replace({ query: { ...route.query, tab: 
 
 <template>
   <div class="recycle-page">
-    <AppPageHeader title="回收站" description="管理员可按业务切换查看逻辑删除记录并恢复。" />
+    <AdminWorkspaceHeader title="回收站" description="管理员可按业务切换查看逻辑删除记录并恢复。" />
     <AppCard class="recycle-tabs" compact><div role="tablist" aria-label="回收站业务"><button v-for="item in RECYCLE_TABS" :key="item.key" type="button" :class="{ 'is-active': item.key === tab.key }" @click="tab = item">{{ item.label }}</button></div></AppCard>
     <form v-if="tab.key === 'user'" class="recycle-search" @submit.prevent="searchAccounts"><AppInput v-model="keyword" label="搜索已删除账号" placeholder="账号、姓名或学号/工号" /><AppButton type="submit" variant="secondary">搜索</AppButton></form>
     <AppCard divided>

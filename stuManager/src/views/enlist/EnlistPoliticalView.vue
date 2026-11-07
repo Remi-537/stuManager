@@ -13,7 +13,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -102,7 +102,7 @@ onMounted(() => {
 
 <template>
   <div class="crud-page enlist-page">
-    <AppPageHeader
+    <AdminWorkspaceHeader
       title="政审统计"
       description="政审表寄送记录（来自征兵工作资料导入），按批次/学院/班级登记；数据范围与征兵管理一致。"
     >
@@ -112,7 +112,7 @@ onMounted(() => {
           导出政审统计
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AdminWorkspaceHeader>
 
     <AppCard>
       <div class="crud-toolbar">
