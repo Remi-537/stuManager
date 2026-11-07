@@ -14,7 +14,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -482,7 +482,7 @@ onMounted(() => {
 
 <template>
   <div class="crud-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="disc"
       :title="isStudent ? '我的违纪' : '违纪管理'"
       :description="
         isStudent
@@ -493,7 +493,7 @@ onMounted(() => {
       <template #actions>
         <AppButton v-if="canAddCase" variant="primary" @click="openCreate">登记违纪</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <nav v-if="tabs.length > 1" class="disc-tabs" aria-label="违纪管理视图">
       <button

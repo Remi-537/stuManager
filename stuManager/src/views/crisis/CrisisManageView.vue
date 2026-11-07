@@ -12,7 +12,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -632,14 +632,14 @@ onMounted(() => {
 
 <template>
   <div class="crud-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="crisis"
       title="危机处理"
       description="突发事件上报 → 处置时间线 → 标记已处置 → 总结复盘；学生不可见，数据范围按本院/本班自动收口。"
     >
       <template #actions>
         <AppButton v-if="canAdd" variant="primary" @click="openReport">上报事件</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <nav v-if="tabs.length > 1" class="crisis-tabs" aria-label="危机处理视图">
       <button

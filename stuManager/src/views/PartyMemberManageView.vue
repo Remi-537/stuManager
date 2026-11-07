@@ -24,7 +24,7 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
@@ -581,7 +581,7 @@ onMounted(async () => {
 
 <template>
   <div class="party-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="party"
       title="组织管理"
       description="先选择党支部，再查看该支部人员档案、审核材料、推进阶段。"
     >
@@ -589,7 +589,7 @@ onMounted(async () => {
         <AppButton icon="refresh" :loading="refreshing" @click="reload">刷新</AppButton>
         <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">建档案</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <AppCard class="branches" compact>
       <template #title>选择党支部</template>

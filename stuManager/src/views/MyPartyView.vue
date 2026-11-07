@@ -23,7 +23,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { uploadFile } from '@/api/endpoints/file'
 import {
@@ -366,14 +366,14 @@ onMounted(reload)
 
 <template>
   <div class="my-party">
-    <AppPageHeader
+    <StudentAffairsHeader current="my-party"
       title="我的入党"
       description="按阶段上传材料，老师审核通过后由学院推进到下一阶段；进度与打回意见都在这里。"
     >
       <template #actions>
         <AppButton icon="refresh" :loading="loading" @click="reload">刷新</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <AppSkeleton v-if="loading && !detail" :lines="6" height="3rem" />
     <AppErrorState v-else-if="error" :error="error" title="入党流程加载失败" @retry="reload" />
