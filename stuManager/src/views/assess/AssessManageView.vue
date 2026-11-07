@@ -12,7 +12,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
+import '@/styles/achievement.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
@@ -183,8 +184,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="assess-page">
-    <AppPageHeader
+  <div class="assess-page achievement-page">
+    <AchievementHeader current="assess"
       title="综合素质测评"
       description="按所选学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级、学年与姓名/学号查询。"
     >
@@ -193,7 +194,7 @@ onMounted(() => {
           刷新
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AchievementHeader>
 
     <AppCard class="section" compact>
       <div class="filters">

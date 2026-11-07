@@ -13,7 +13,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
+import '@/styles/achievement.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -399,8 +400,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader
+  <div class="crud-page achievement-page">
+    <AchievementHeader current="award"
       title="评奖评优"
       description="院级奖项：发布配置 → 学生报名 → 辅导员一审 → 二级审核；入口在侧边栏「评奖评优」。"
     >
@@ -409,7 +410,7 @@ onMounted(() => {
           新建奖项
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AchievementHeader>
 
     <nav v-if="tabs.length > 1" class="award-tabs" aria-label="评奖评优视图">
       <button

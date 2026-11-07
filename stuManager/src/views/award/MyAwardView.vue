@@ -10,7 +10,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
+import '@/styles/achievement.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -147,8 +148,8 @@ onMounted(loadEligible)
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader
+  <div class="crud-page achievement-page">
+    <AchievementHeader current="my-award"
       title="我的评奖"
       description="查看可申报奖项、资格自检与申请进度。"
     />

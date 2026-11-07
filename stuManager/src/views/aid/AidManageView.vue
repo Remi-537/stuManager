@@ -15,7 +15,8 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
+import '@/styles/achievement.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -737,8 +738,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="crud-page">
-    <AppPageHeader
+  <div class="crud-page achievement-page">
+    <AchievementHeader current="aid"
       :title="pageTitle"
       :description="pageDesc"
     >
@@ -758,7 +759,7 @@ onMounted(() => {
           申请困难认定
         </AppButton>
       </template>
-    </AppPageHeader>
+    </AchievementHeader>
 
     <nav v-if="tabs.length > 1" class="aid-tabs" aria-label="奖助学金视图">
       <button

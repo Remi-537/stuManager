@@ -11,7 +11,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
+import '@/styles/achievement.css'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { currentAcademicYear } from '@/utils/academicYear'
 import {
@@ -91,8 +92,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="my-assess">
-    <AppPageHeader
+  <div class="my-assess achievement-page">
+    <AchievementHeader current="my-assess"
       title="我的综测"
       description="综合素质测评按已到账 PU 与官方五维口径实时计算，无需自评打分。"
     >
@@ -106,7 +107,7 @@ onMounted(() => {
         </label>
         <AppButton variant="ghost" icon="refresh" :loading="loading" @click="load">刷新</AppButton>
       </template>
-    </AppPageHeader>
+    </AchievementHeader>
 
     <AppCard v-if="loading" class="section" compact>
       <div class="skeleton-list" aria-busy="true" aria-label="正在加载综测成绩">
@@ -250,7 +251,9 @@ onMounted(() => {
 
 <style scoped>
 .my-assess {
-  max-width: 1200px;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
 }
 
 .section {
