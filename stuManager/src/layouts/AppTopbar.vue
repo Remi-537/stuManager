@@ -21,6 +21,7 @@ import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
 import { useUserStore } from '@/stores/user'
+import { canOpenStudentLeave, canOpenLeaveApproval } from '@/router/visibility'
 import AppThemeToggle from '@/components/AppThemeToggle.vue'
 
 defineProps<{
@@ -40,9 +41,11 @@ const userStore = useUserStore()
 
 // 审批层级可配 ⇒ "待办"不再等于某个固定级别，统一进审批页的「待办」页签
 // （该页签 = 当前级别配置了我的角色的申请；后端按角色算，前端不猜级别）
-const leaveTodoRoute = computed(() =>
-  userStore.hasPerm('leave:approve') ? '/approve?todo=pending' : '/leave',
-)
+const canViewLeaveApply = computed(() => canOpenStudentLeave(userStore))
+const canViewLeaveApprove = computed(() => canOpenLeaveApproval(userStore))
+const canViewLeaveTodo = computed(() => canViewLeaveApply.value || canViewLeaveApprove.value)
+const canViewOrgTodo = computed(() => userStore.hasPerm('org:approve') || userStore.hasPerm('org:member:manage'))
+const leaveTodoRoute = computed(() => canViewLeaveApprove.value ? '/approve?todo=pending' : '/leave')
 
 const title = computed(() => route.meta.title ?? '')
 const breadcrumb = computed(() => route.meta.breadcrumb ?? [])
@@ -83,7 +86,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
         <AppBadge class="topbar__badge" :count="unread.count.value" />
       </RouterLink>
 
-      <details class="topbar__todo">
+      <details v-if="canViewLeaveTodo || canViewOrgTodo" class="topbar__todo">
         <summary class="topbar__todo-trigger">
           <AppIcon name="check" :size="18" />
           <span>我的待办</span>
@@ -92,7 +95,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
         <div class="topbar__todo-panel">
           <p class="topbar__todo-title">我的待办</p>
           <RouterLink
-            v-if="userStore.hasPerm('leave:approve') || userStore.hasPerm('leave:apply')"
+            v-if="canViewLeaveTodo"
             class="topbar__todo-row"
             :to="leaveTodoRoute"
           >
@@ -100,7 +103,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
             <strong>{{ todo.counts.value.leaveTodo }}</strong>
           </RouterLink>
           <RouterLink
-            v-if="userStore.hasPerm('org:approve') || userStore.hasPerm('org:member:manage')"
+            v-if="canViewOrgTodo"
             class="topbar__todo-row"
             to="/org?status=0"
           >
@@ -108,7 +111,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
             <strong>{{ todo.counts.value.orgTodo }}</strong>
           </RouterLink>
           <p
-            v-if="!userStore.hasPerm('leave:approve') && !userStore.hasPerm('leave:apply') && !userStore.hasPerm('org:approve') && !userStore.hasPerm('org:member:manage')"
+            v-if="!canViewLeaveTodo && !canViewOrgTodo"
             class="topbar__todo-empty"
           >
             当前没有待办事项

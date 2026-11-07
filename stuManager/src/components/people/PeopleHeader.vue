@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useUserStore } from '@/stores/user'
+import { canOpenPeoplePage } from '@/router/visibility'
 
 withDefaults(defineProps<{
   title: string
@@ -14,10 +15,10 @@ withDefaults(defineProps<{
 }>(), { count: undefined, countLabel: '条记录', loading: false })
 const user = useUserStore()
 const links = computed(() => [
-  { key: 'student', label: user.isStudent ? '我的信息' : '学生档案', to: '/student', icon: 'student' as const, perm: 'system:student:list' },
-  { key: 'teacher', label: '教师档案', to: '/teacher', icon: 'teacher' as const, perm: 'system:teacher:list' },
-  { key: 'apartment', label: '公寓床位', to: '/apartment', icon: 'apartment' as const, perm: 'apartment:list' },
-].filter(item => user.hasPerm(item.perm)))
+  { key: 'student', label: user.isStudent ? '我的信息' : '学生档案', to: '/student', icon: 'student' as const, visible: canOpenPeoplePage(user, 'student') },
+  { key: 'teacher', label: '教师档案', to: '/teacher', icon: 'teacher' as const, visible: canOpenPeoplePage(user, 'teacher') },
+  { key: 'apartment', label: '公寓床位', to: '/apartment', icon: 'apartment' as const, visible: canOpenPeoplePage(user, 'apartment') },
+].filter(item => item.visible))
 </script>
 
 <template>

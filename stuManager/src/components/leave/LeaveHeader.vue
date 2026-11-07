@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import { useUserStore } from '@/stores/user'
+import { canOpenStudentLeave, canOpenLeaveApproval } from '@/router/visibility'
 
 withDefaults(defineProps<{
   title: string
@@ -14,9 +15,9 @@ withDefaults(defineProps<{
 }>(), { count: undefined, countLabel: '条记录', loading: false })
 const user = useUserStore()
 const links = computed(() => [
-  { key: 'apply', label: '我的请假', to: '/leave', perm: 'leave:apply', icon: 'leave' as const },
-  { key: 'approve', label: '请假审批', to: '/approve?todo=pending', perm: 'leave:approve', icon: 'approve' as const },
-].filter(item => user.hasPerm(item.perm)))
+  { key: 'apply', label: '我的请假', to: '/leave', icon: 'leave' as const, visible: canOpenStudentLeave(user) },
+  { key: 'approve', label: '请假审批', to: '/approve?todo=pending', icon: 'approve' as const, visible: canOpenLeaveApproval(user) },
+].filter(item => item.visible))
 </script>
 
 <template>

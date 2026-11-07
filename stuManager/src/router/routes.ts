@@ -301,7 +301,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/LeaveManageView.vue'),
         meta: {
           title: '我的请假',
-          perm: 'leave:apply',          navKey: 'leave-mine',
+          perm: 'leave:apply',
+          roles: ['student', 'student_admin'],          navKey: 'leave-mine',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的请假' }],
         },
       },
