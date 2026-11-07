@@ -12,7 +12,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -584,14 +584,14 @@ onMounted(() => {
 
 <template>
   <div class="crud-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="keyed"
       title="重点建档"
       description="为本院/本班学生建立长期关注档案，持续记录跟踪帮扶并办结解除；学生不可见。"
     >
       <template #actions>
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新建档案</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <AppCard divided>
       <template #title>重点档案</template>

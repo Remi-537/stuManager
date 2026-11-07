@@ -15,7 +15,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -482,7 +482,7 @@ onMounted(() => {
 
 <template>
   <div class="crud-page media-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="media"
       title="媒体宣传"
       description="登记学院对外发布的文章/视频，维护平台字典，按平台与级别统计；数据范围为管理员全量、教师本院。"
     >
@@ -494,7 +494,7 @@ onMounted(() => {
           新增平台
         </AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <nav class="media-tabs" aria-label="媒体宣传页签">
       <button

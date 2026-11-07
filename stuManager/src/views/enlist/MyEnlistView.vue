@@ -12,7 +12,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -276,7 +276,7 @@ onMounted(loadList)
 
 <template>
   <div class="crud-page enlist-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="my-enlist"
       title="我的应征"
       description="登记应征并查看本人的花名册、学费资助与助学金/补偿信息；入伍通知书等材料可自行上传。"
     >
@@ -286,7 +286,7 @@ onMounted(loadList)
         </AppButton>
         <AppButton v-else variant="secondary" @click="loadList">刷新</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <AppCard divided>
       <template #title>我的应征记录</template>

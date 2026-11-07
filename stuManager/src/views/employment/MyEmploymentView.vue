@@ -13,7 +13,7 @@ import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
@@ -242,14 +242,14 @@ onMounted(load)
 
 <template>
   <div class="crud-page employment-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="my-employment"
       title="我的就业升学"
       description="填报毕业去向与就业协议进度：已就业先申请纸质协议，下载打印盖章上传后即完成网签；一人一年可登记多份协议。"
     >
       <template #actions>
         <AppButton variant="primary" icon="plus" @click="openFill">填报协议</AppButton>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <AppCard divided>
       <template #title>我的协议记录</template>

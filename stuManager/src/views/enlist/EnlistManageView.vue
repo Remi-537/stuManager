@@ -10,12 +10,13 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
-import AppPageHeader from '@/components/AppPageHeader.vue'
+import StudentAffairsHeader from '@/components/affairs/StudentAffairsHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
@@ -909,22 +910,20 @@ onMounted(() => {
 
 <template>
   <div class="crud-page enlist-page">
-    <AppPageHeader
+    <StudentAffairsHeader current="enlist"
       title="征兵管理"
       description="维护入伍花名册与学费资助汇总，支持 Excel 导入导出；学生仅能查看本人记录并上传材料。"
     >
       <template #actions>
-        <AppButton v-if="canImport" icon="plus" @click="openImport">导入</AppButton>
-        <AppButton v-if="canImport" @click="downloadCurrentTemplate">下载模板</AppButton>
-        <AppButton v-if="canExport" :loading="exportingFamily" @click="exportFamily">
-          导出信息采集表
-        </AppButton>
-        <AppButton v-if="canExport" variant="primary" :loading="exporting" @click="exportCurrent">
-          导出当前页签
-        </AppButton>
-        <AppButton @click="router.push('/enlist-admin/political')">政审统计</AppButton>
+        <AppButton v-if="canImport" variant="primary" icon="plus" @click="openImport">导入</AppButton>
+        <AppActionMenu label="更多操作">
+          <AppButton v-if="canImport" @click="downloadCurrentTemplate">下载模板</AppButton>
+          <AppButton v-if="canExport" :loading="exportingFamily" @click="exportFamily">导出信息采集表</AppButton>
+          <AppButton v-if="canExport" :loading="exporting" @click="exportCurrent">导出当前页签</AppButton>
+          <AppButton @click="router.push('/enlist-admin/political')">政审统计</AppButton>
+        </AppActionMenu>
       </template>
-    </AppPageHeader>
+    </StudentAffairsHeader>
 
     <section v-if="lastImport" class="enlist-import-banner" aria-live="polite">
       <div>
