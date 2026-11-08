@@ -321,7 +321,6 @@ onMounted(async () => {
         <AppButton variant="ghost" icon-only aria-label="刷新审批列表" icon="refresh" :loading="refreshing" @click="reloadAll" />
       </template>
     </LeaveHeader>
-    <aside class="leave-workflow__note"><strong>审批权限</strong><span>待办只展示当前轮到你的申请；审批级别由流程配置决定，能否审批以服务端返回的按钮权限为准。</span></aside>
 
     <AppCard class="filters" compact>
       <form class="filters__grid" @submit.prevent="search">

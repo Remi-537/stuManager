@@ -27,11 +27,6 @@ const noticeFallback = useAsync((signal) =>
   fetchNotices({ pageNum: 1, pageSize: 5, status: 1 }, { signal }),
 )
 const summaryData = computed(() => summary.data.value)
-const scopeDesc = computed(() =>
-  userStore.hasRole('admin')
-    ? '数据为全校口径'
-    : '数据为所在学院口径，本院所有成员均可查看',
-)
 
 const notices = computed<NoticeVO[]>(() => {
   if (summaryData.value) return summaryData.value.latestNotices ?? []
@@ -101,7 +96,6 @@ onMounted(async () => {
         <p class="dashboard__eyebrow"><span class="dashboard__signal" aria-hidden="true" /> 学工数据 · 当前概览</p>
         <p class="dashboard__date">{{ currentDate }}</p>
         <h1>{{ greeting }}，{{ userStore.displayName }}</h1>
-        <p class="dashboard__intro">把学生发展与日常工作放在同一个视野中。{{ scopeDesc }}。</p>
       </div>
       <AppButton icon="refresh" :loading="summary.loading.value" @click="loadSummary">刷新数据</AppButton>
     </header>
@@ -109,7 +103,6 @@ onMounted(async () => {
     <section class="dashboard__section" aria-labelledby="overview-heading">
       <div class="dashboard__section-head">
         <div><p class="dashboard__section-no">01 / STUDENT AFFAIRS</p><h2 id="overview-heading">人员结构总览</h2></div>
-        <span class="dashboard__scope">{{ scopeDesc }}</span>
       </div>
       <AppSkeleton v-if="summary.loading.value && !summary.settled.value" :lines="5" height="5rem" />
       <AppErrorState v-else-if="summary.error.value && !summaryData" :error="summary.error.value" title="统计概览加载失败" @retry="loadSummary" />
