@@ -38,8 +38,8 @@ const links = computed(() => [
 
 <style scoped>
 .people-header { margin-bottom:var(--space-5); min-width:0; }
-.people-header__main { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
-.people-header__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
+.people-header__main { display:flex; justify-content:flex-start; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
+.people-header__actions { display:flex; justify-content:flex-start; flex-wrap:wrap; gap:var(--space-2); }
 .people-header__main + .people-header__bottom { margin-top:var(--space-3); }
 .people-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }

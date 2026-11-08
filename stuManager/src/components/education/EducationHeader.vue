@@ -36,7 +36,7 @@ const tabs = computed(() => [
 
 <style scoped>
 .edu-header { margin-bottom: var(--space-5); }
-.edu-header__top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-4); }
+.edu-header__top { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:var(--space-4); }
 .edu-header__actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .edu-header__top + .edu-header__bottom { margin-top:var(--space-3); }
 .edu-header__bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }

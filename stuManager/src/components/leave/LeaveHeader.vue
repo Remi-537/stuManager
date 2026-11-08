@@ -35,7 +35,7 @@ const links = computed(() => [
 
 <style scoped>
 .leave-header { margin-bottom:var(--space-5); }
-.leave-header__top { display:flex; justify-content:space-between; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
+.leave-header__top { display:flex; justify-content:flex-start; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
 .leave-header__actions { display:flex; align-items:center; gap:var(--space-2); }
 .leave-header__top + .leave-header__bottom { margin-top:var(--space-3); }
 .leave-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
@@ -44,5 +44,5 @@ const links = computed(() => [
 .leave-header nav a:hover { background:var(--color-bg-hover); }
 .leave-header nav a.is-current { color:var(--color-brand); background:var(--color-brand-weak); border-color:var(--color-accent-border); font-weight:var(--font-weight-semibold); }
 .leave-header__count { margin-left:auto; font-size:var(--font-size-s); color:var(--color-text-tertiary); }
-@media(max-width:600px) { .leave-header__actions { width:100%; justify-content:space-between; } }
+@media(max-width:600px) { .leave-header__actions { width:100%; justify-content:flex-start; } }
 </style>

@@ -35,7 +35,7 @@ const links = computed(() => [
 
 <style scoped>
 .information-header { margin-bottom:var(--space-5); }
-.information-header__top { display:flex; justify-content:space-between; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
+.information-header__top { display:flex; justify-content:flex-start; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
 .information-header__actions { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
 .information-header__top + .information-header__bottom { margin-top:var(--space-3); }
 .information-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }

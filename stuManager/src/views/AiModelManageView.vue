@@ -429,7 +429,7 @@ onMounted(reload)
 .page-head {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
