@@ -12,6 +12,7 @@ import { ref } from 'vue'
 
 import AppBadge from '@/components/AppBadge.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -210,7 +211,7 @@ async function askConfirm(): Promise<void> {
             <AppButton variant="primary" loading>加载中</AppButton>
             <AppButton disabled>禁用</AppButton>
             <AppButton icon="plus" variant="primary">带图标</AppButton>
-            <AppButton icon-only icon="refresh" aria-label="刷新" />
+            <AppRefreshButton label="刷新图标按钮示例" />
           </div>
         </section>
 

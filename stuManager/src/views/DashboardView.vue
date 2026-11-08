@@ -6,7 +6,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -97,7 +97,7 @@ onMounted(async () => {
         <p class="dashboard__date">{{ currentDate }}</p>
         <h1>{{ greeting }}，{{ userStore.displayName }}</h1>
       </div>
-      <AppButton icon="refresh" :loading="summary.loading.value" @click="loadSummary">刷新数据</AppButton>
+      <AppRefreshButton label="刷新工作台数据" :loading="summary.loading.value" @click="loadSummary" />
     </header>
 
     <section class="dashboard__section" aria-labelledby="overview-heading">
@@ -147,7 +147,7 @@ onMounted(async () => {
 
 <style scoped>
 .dashboard { max-width: 94rem; padding-bottom: var(--space-7); }
-.dashboard__welcome { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; margin-bottom: var(--space-7); }
+.dashboard__welcome { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-7); }
 .dashboard__eyebrow, .dashboard__section-no { margin: 0 0 var(--space-2); font-size: var(--font-size-xs); font-family: var(--font-family-mono); font-weight: var(--font-weight-semibold); letter-spacing: .15em; color: var(--color-brand); }
 .dashboard__signal { display: inline-block; width: .5rem; height: .5rem; margin-right: var(--space-2); background: var(--color-brand); border-radius: var(--radius-pill); box-shadow: 0 0 1rem var(--color-brand); }
 .dashboard__date { margin: 0 0 var(--space-2); font-size: var(--font-size-s); color: var(--color-text-tertiary); }

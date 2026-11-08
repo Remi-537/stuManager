@@ -11,6 +11,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -722,7 +723,7 @@ onMounted(() => {
       </AppCard>
 
       <div class="media-toolbar-actions">
-        <AppButton :loading="statsLoading" @click="loadStats">刷新统计</AppButton>
+        <AppRefreshButton label="刷新媒体统计" :loading="statsLoading" @click="loadStats" />
       </div>
     </div>
 

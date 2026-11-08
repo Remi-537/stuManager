@@ -14,6 +14,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppActionMenu from '@/components/AppActionMenu.vue'
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -585,11 +586,11 @@ onMounted(async () => {
       description="班级网签完成情况、协议明细维护与去向统计；导入真实工作簿即可生成台账，导出与工作文件同结构。"
     >
       <template #actions>
+        <AppRefreshButton label="刷新就业升学数据" @click="refreshAll" />
         <AppButton v-if="canImport" variant="primary" @click="openImport">导入</AppButton>
         <AppActionMenu label="更多操作">
           <AppButton v-if="canImport" @click="downloadTemplate">下载模板</AppButton>
           <AppButton v-if="canExport" @click="exportList">导出</AppButton>
-          <AppButton variant="ghost" @click="refreshAll">刷新</AppButton>
         </AppActionMenu>
       </template>
     </StudentAffairsHeader>

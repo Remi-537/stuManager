@@ -14,6 +14,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -1064,7 +1065,7 @@ onMounted(async () => {
       :description="pageDescription"
     >
       <template #actions>
-        <AppButton variant="ghost" icon-only aria-label="刷新组织架构" icon="refresh" :loading="treeLoading" @click="loadTree(true)" />
+        <AppRefreshButton label="刷新组织架构" :loading="treeLoading" @click="loadTree(true)" />
         <AppButton v-if="canCreateUnit" variant="primary" icon="plus" @click="openUnitDialog(null)">新建组织</AppButton>
       </template>
     </CampusHeader>
@@ -1440,7 +1441,7 @@ onMounted(async () => {
               <option :value="2">已驳回</option>
             </select>
           </label>
-          <AppButton icon="refresh" :loading="auditOrgLoading || auditMemberLoading" @click="loadAudit">刷新</AppButton>
+          <AppRefreshButton label="刷新组织审批" :loading="auditOrgLoading || auditMemberLoading" @click="loadAudit" />
         </div>
       </AppCard>
 

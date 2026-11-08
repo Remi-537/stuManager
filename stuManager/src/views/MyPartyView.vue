@@ -19,6 +19,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppIcon from '@/components/AppIcon.vue'
@@ -371,7 +372,7 @@ onMounted(reload)
       description="按阶段上传材料，老师审核通过后由学院推进到下一阶段；进度与打回意见都在这里。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="loading" @click="reload">刷新</AppButton>
+        <AppRefreshButton label="刷新入党进度" :loading="loading" @click="reload" />
       </template>
     </StudentAffairsHeader>
 

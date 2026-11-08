@@ -8,6 +8,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
@@ -877,7 +878,7 @@ async function saveRoles(): Promise<void> {
           <AppButton size="s" variant="primary" :disabled="!eligibleRows.length" :loading="puBusy" @click="issueAll">
             一键发放全部
           </AppButton>
-          <AppButton size="s" variant="ghost" icon="refresh" :loading="puLoading" @click="loadPu">刷新</AppButton>
+          <AppRefreshButton size="s" label="刷新活动 PU" :loading="puLoading" @click="loadPu" />
         </div>
 
         <p v-if="detail.needCheckout === 1" class="activity-detail__hint">

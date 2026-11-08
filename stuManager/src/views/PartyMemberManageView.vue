@@ -19,6 +19,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -586,7 +587,7 @@ onMounted(async () => {
       description="先选择党支部，再查看该支部人员档案、审核材料、推进阶段。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="refreshing" @click="reload">刷新</AppButton>
+        <AppRefreshButton label="刷新组织档案" :loading="refreshing" @click="reload" />
         <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">建档案</AppButton>
       </template>
     </StudentAffairsHeader>

@@ -15,6 +15,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -318,7 +319,7 @@ onMounted(async () => {
       description="按级别处理学生的请假申请；每一级由管理员在「请假流程配置」里指定审批身份与天数上限。"
     >
       <template #actions>
-        <AppButton variant="ghost" icon-only aria-label="刷新审批列表" icon="refresh" :loading="refreshing" @click="reloadAll" />
+        <AppRefreshButton label="刷新审批列表" :loading="refreshing" @click="reloadAll" />
       </template>
     </LeaveHeader>
 

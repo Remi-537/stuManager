@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "verify:nav": "node scripts/verify/nav-merged.mjs",
     "verify:theme": "node scripts/verify/theme-layout.mjs",
-    "verify:actions": "node scripts/verify/action-visibility.mjs"
+    "verify:actions": "node scripts/verify/action-visibility.mjs",
+    "verify:headers": "node scripts/verify/header-actions.mjs"
   },
   "dependencies": {
     "docx-preview": "^0.4.1",

@@ -12,6 +12,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -354,14 +355,7 @@ onMounted(load)
       "
     >
       <template #actions>
-        <AppButton
-          variant="ghost"
-          icon-only
-          aria-label="刷新我的活动与积分"
-          icon="refresh"
-          :loading="tab === 'pu' ? puLoading : loading"
-          @click="refresh"
-        />
+        <AppRefreshButton label="刷新我的活动与积分" :loading="tab === 'pu' ? puLoading : loading" @click="refresh" />
       </template>
     </CampusHeader>
     <aside class="campus-guidance"><strong>参与与积分</strong><span>报名与签到状态以服务端为准；待发放 PU 需主办方确认后才到账，不将待发放分数计为已到账。</span></aside>

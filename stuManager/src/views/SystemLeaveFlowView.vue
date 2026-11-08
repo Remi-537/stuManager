@@ -21,6 +21,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -185,7 +186,7 @@ onMounted(load)
       description="按级别配置请假审批：每一级由哪些身份审批、负责到多少天，超过则自动进入下一级。"
     >
       <template #actions>
-        <AppButton icon="refresh" :loading="loading" @click="load">刷新</AppButton>
+        <AppRefreshButton label="刷新流程配置" :loading="loading" @click="load" />
         <AppButton v-if="canUpdate" icon="plus" @click="addLevel">增加一级</AppButton>
         <AppButton variant="primary" :loading="saving" :disabled="!canUpdate" @click="save">
           保存配置

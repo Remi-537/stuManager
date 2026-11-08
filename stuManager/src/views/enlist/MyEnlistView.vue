@@ -8,6 +8,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -281,10 +282,10 @@ onMounted(loadList)
       description="登记应征并查看本人的花名册、学费资助与助学金/补偿信息；入伍通知书等材料可自行上传。"
     >
       <template #actions>
+        <AppRefreshButton label="刷新应征记录" :loading="loading" @click="loadList" />
         <AppButton v-if="!hasActiveCurrentYear" variant="primary" icon="plus" @click="openApply">
           登记 {{ currentYear }} 年应征
         </AppButton>
-        <AppButton v-else variant="secondary" @click="loadList">刷新</AppButton>
       </template>
     </StudentAffairsHeader>
 

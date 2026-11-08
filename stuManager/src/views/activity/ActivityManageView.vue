@@ -11,6 +11,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -297,7 +298,7 @@ onMounted(() => {
       description="创建、发布活动并管理报名、签到与 PU 发放。非管理员只能查看本院已发布的活动。"
     >
       <template #actions>
-        <AppButton variant="ghost" icon-only aria-label="刷新活动列表" icon="refresh" :loading="loading" @click="load" />
+        <AppRefreshButton label="刷新活动列表" :loading="loading" @click="load" />
         <AppButton v-if="canManage" variant="primary" icon="plus" @click="openCreate">新增活动</AppButton>
       </template>
     </CampusHeader>

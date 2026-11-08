@@ -8,6 +8,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -190,9 +191,7 @@ onMounted(() => {
       description="按所选学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级、学年与姓名/学号查询。"
     >
       <template #actions>
-        <AppButton variant="ghost" icon="refresh" :loading="loading" @click="refresh">
-          刷新
-        </AppButton>
+        <AppRefreshButton label="刷新综测成绩" :loading="loading" @click="refresh" />
       </template>
     </AchievementHeader>
 

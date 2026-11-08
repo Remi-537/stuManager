@@ -33,3 +33,4 @@ scripts/verify/*
 !scripts/verify/nav-merged.mjs
 
 !scripts/verify/action-visibility.mjs
+!scripts/verify/header-actions.mjs

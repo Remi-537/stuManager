@@ -19,6 +19,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -254,7 +255,7 @@ onMounted(async () => {
       description="提交请假申请、查看本人全部请假记录，并撤回尚未审批完成的申请。"
     >
       <template #actions>
-        <AppButton variant="ghost" icon-only aria-label="刷新请假记录" icon="refresh" :loading="refreshing" @click="reload" />
+        <AppRefreshButton label="刷新请假记录" :loading="refreshing" @click="reload" />
         <AppButton variant="primary" icon="plus" @click="openForm">新建请假申请</AppButton>
       </template>
     </LeaveHeader>

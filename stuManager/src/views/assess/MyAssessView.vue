@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref } from 'vue'
 
-import AppButton from '@/components/AppButton.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -105,7 +105,7 @@ onMounted(() => {
             <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
           </select>
         </label>
-        <AppButton variant="ghost" icon="refresh" :loading="loading" @click="load">刷新</AppButton>
+        <AppRefreshButton label="刷新我的综测" :loading="loading" @click="load" />
       </template>
     </AchievementHeader>
 
