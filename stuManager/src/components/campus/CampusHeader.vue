@@ -23,7 +23,7 @@ const links = computed(() => [
 <template>
   <header class="campus-header">
     <div class="campus-header__top">
-      <div><p class="campus-header__eyebrow">校园参与 · 组织与成长</p><h1>{{ title }}</h1><p class="campus-header__description">{{ description }}</p></div>
+      <div><p class="campus-header__eyebrow">校园参与 · 组织与成长</p><h1>{{ title }}</h1></div>
       <div v-if="$slots.actions" class="campus-header__actions"><slot name="actions" /></div>
     </div>
     <div class="campus-header__bottom">
@@ -38,7 +38,6 @@ const links = computed(() => [
 .campus-header__top { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
 .campus-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
 h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
-.campus-header__description { max-width:50rem; margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .campus-header__actions { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; }
 .campus-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }

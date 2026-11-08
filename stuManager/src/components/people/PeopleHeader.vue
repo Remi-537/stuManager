@@ -27,7 +27,6 @@ const links = computed(() => [
       <div>
         <p class="people-header__eyebrow">人员与住宿 · 学工档案</p>
         <h1>{{ title }}</h1>
-        <p class="people-header__description">{{ description }}</p>
       </div>
       <div v-if="$slots.actions" class="people-header__actions"><slot name="actions" /></div>
     </div>
@@ -45,7 +44,6 @@ const links = computed(() => [
 .people-header__main { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
 .people-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
 h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
-.people-header__description { max-width:52rem; margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .people-header__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
 .people-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }

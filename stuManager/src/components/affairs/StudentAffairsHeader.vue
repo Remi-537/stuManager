@@ -36,7 +36,6 @@ const eyebrow = computed(() => {
       <div>
         <p class="affairs-header__eyebrow">{{ eyebrow }}</p>
         <h1>{{ props.title }}</h1>
-        <p class="affairs-header__description">{{ props.description }}</p>
       </div>
       <div v-if="$slots.actions" class="affairs-header__actions"><slot name="actions" /></div>
     </div>
@@ -51,7 +50,6 @@ const eyebrow = computed(() => {
 .affairs-header__top { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
 .affairs-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
 .affairs-header h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
-.affairs-header__description { max-width:54rem; margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .affairs-header__actions { display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
 .affairs-header__bottom { display:flex; justify-content:flex-end; align-items:center; margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 .affairs-header__count { margin:0; color:var(--color-text-tertiary); font-size:var(--font-size-s); }

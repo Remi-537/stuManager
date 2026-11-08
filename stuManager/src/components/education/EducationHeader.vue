@@ -24,7 +24,7 @@ const tabs = computed(() => [
 <template>
   <header class="edu-header">
     <div class="edu-header__top">
-      <div><p class="edu-header__label">教学组织 · 基础资料</p><h1>{{ title }}</h1><p class="edu-header__description">{{ description }}</p></div>
+      <div><p class="edu-header__label">教学组织 · 基础资料</p><h1>{{ title }}</h1></div>
       <div class="edu-header__actions"><slot name="actions" /></div>
     </div>
     <div class="edu-header__bottom">
@@ -39,7 +39,6 @@ const tabs = computed(() => [
 .edu-header__top { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-4); margin-bottom:var(--space-5); }
 h1 { font-size:var(--font-size-3xl); letter-spacing:-.03em; margin:0; }
 .edu-header__label { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); }
-.edu-header__description { margin:var(--space-2) 0 0; max-width:48rem; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .edu-header__actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .edu-header__bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }

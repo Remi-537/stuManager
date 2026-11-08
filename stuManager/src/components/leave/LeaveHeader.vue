@@ -23,7 +23,7 @@ const links = computed(() => [
 <template>
   <header class="leave-header">
     <div class="leave-header__top">
-      <div><p class="leave-header__eyebrow">日常事务 · 请假流程</p><h1>{{ title }}</h1><p class="leave-header__description">{{ description }}</p></div>
+      <div><p class="leave-header__eyebrow">日常事务 · 请假流程</p><h1>{{ title }}</h1></div>
       <div class="leave-header__actions"><slot name="actions" /></div>
     </div>
     <div class="leave-header__bottom">
@@ -38,7 +38,6 @@ const links = computed(() => [
 .leave-header__top { display:flex; justify-content:space-between; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
 .leave-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
 .leave-header h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
-.leave-header__description { margin:var(--space-2) 0 0; max-width:50rem; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .leave-header__actions { display:flex; align-items:center; gap:var(--space-2); }
 .leave-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 .leave-header nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }

@@ -27,7 +27,7 @@ const guidance = computed(() => ({
 <template>
   <header class="achievement-header">
     <div class="achievement-header__top">
-      <div><p class="achievement-header__eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1><p class="achievement-header__description">{{ description }}</p></div>
+      <div><p class="achievement-header__eyebrow">{{ eyebrow }}</p><h1>{{ title }}</h1></div>
       <div v-if="$slots.actions" class="achievement-header__actions"><slot name="actions" /></div>
     </div>
     <p class="achievement-header__note"><strong>业务口径</strong><span>{{ guidance }}</span></p>
@@ -39,7 +39,6 @@ const guidance = computed(() => ({
 .achievement-header__top { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:var(--space-4); }
 .achievement-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
 .achievement-header h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
-.achievement-header__description { max-width:52rem; margin:var(--space-2) 0 0; color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .achievement-header__actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
 .achievement-header__note { display:flex; align-items:flex-start; gap:var(--space-3); margin:var(--space-4) 0 0; padding:var(--space-3) var(--space-4); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); background:var(--color-brand-weak); color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .achievement-header__note strong { flex:none; color:var(--color-brand); }
