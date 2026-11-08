@@ -21,12 +21,12 @@ const links = computed(() => [
 </script>
 
 <template>
+  <h1 class="visually-hidden">{{ title }}</h1>
   <header class="leave-header">
-    <div class="leave-header__top">
-      <div><p class="leave-header__eyebrow">日常事务 · 请假流程</p><h1>{{ title }}</h1></div>
+    <div v-if="$slots.actions" class="leave-header__top">
       <div class="leave-header__actions"><slot name="actions" /></div>
     </div>
-    <div class="leave-header__bottom">
+    <div v-if="links.length > 1 || count !== undefined" class="leave-header__bottom">
       <nav v-if="links.length > 1" aria-label="请假业务导航"><RouterLink v-for="item in links" :key="item.key" :to="item.to" :aria-current="current === item.key ? 'page' : undefined" :class="{ 'is-current': current === item.key }"><AppIcon :name="item.icon" :size="18" />{{ item.label }}</RouterLink></nav>
       <p v-if="count !== undefined" class="leave-header__count" aria-live="polite">{{ loading ? '正在更新…' : count.toLocaleString('zh-CN') + ' ' + countLabel }}</p>
     </div>
@@ -36,10 +36,9 @@ const links = computed(() => [
 <style scoped>
 .leave-header { margin-bottom:var(--space-5); }
 .leave-header__top { display:flex; justify-content:space-between; align-items:flex-end; gap:var(--space-4); flex-wrap:wrap; }
-.leave-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
-.leave-header h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
 .leave-header__actions { display:flex; align-items:center; gap:var(--space-2); }
-.leave-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
+.leave-header__top + .leave-header__bottom { margin-top:var(--space-3); }
+.leave-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 .leave-header nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 .leave-header nav a { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); border:1px solid transparent; border-radius:var(--radius-m); color:var(--color-text-secondary); transition:background-color var(--duration-short) var(--curve-standard),color var(--duration-short) var(--curve-standard); }
 .leave-header nav a:hover { background:var(--color-bg-hover); }

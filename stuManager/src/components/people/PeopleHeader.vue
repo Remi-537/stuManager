@@ -22,15 +22,12 @@ const links = computed(() => [
 </script>
 
 <template>
+  <h1 class="visually-hidden">{{ title }}</h1>
   <header class="people-header">
-    <div class="people-header__main">
-      <div>
-        <p class="people-header__eyebrow">人员与住宿 · 学工档案</p>
-        <h1>{{ title }}</h1>
-      </div>
-      <div v-if="$slots.actions" class="people-header__actions"><slot name="actions" /></div>
+    <div v-if="$slots.actions" class="people-header__main">
+      <div class="people-header__actions"><slot name="actions" /></div>
     </div>
-    <div class="people-header__bottom">
+    <div v-if="links.length > 1 || count !== undefined" class="people-header__bottom">
       <nav v-if="links.length > 1" aria-label="人员与住宿管理">
         <RouterLink v-for="link in links" :key="link.key" :to="link.to" :aria-current="current === link.key ? 'page' : undefined" :class="{ 'is-current': current === link.key }"><AppIcon :name="link.icon" :size="18" />{{ link.label }}</RouterLink>
       </nav>
@@ -42,10 +39,9 @@ const links = computed(() => [
 <style scoped>
 .people-header { margin-bottom:var(--space-5); min-width:0; }
 .people-header__main { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
-.people-header__eyebrow { margin:0 0 var(--space-2); color:var(--color-brand); font-size:var(--font-size-xs); letter-spacing:.1em; }
-h1 { margin:0; font-size:var(--font-size-3xl); letter-spacing:-.03em; }
 .people-header__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
-.people-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-5); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
+.people-header__main + .people-header__bottom { margin-top:var(--space-3); }
+.people-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }
 nav a { display:inline-flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); border-radius:var(--radius-m); color:var(--color-text-secondary); border:1px solid transparent; transition:color var(--duration-short) var(--curve-standard),background-color var(--duration-short) var(--curve-standard); }
 nav a:hover { background:var(--color-bg-hover); }
