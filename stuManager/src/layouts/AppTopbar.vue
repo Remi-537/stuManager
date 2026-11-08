@@ -89,7 +89,7 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
       <details v-if="canViewLeaveTodo || canViewOrgTodo" class="topbar__todo">
         <summary class="topbar__todo-trigger">
           <AppIcon name="check" :size="18" />
-          <span>我的待办</span>
+          <span class="topbar__todo-label">我的待办</span>
           <AppBadge :count="todo.counts.value.total" label-template="待办事项 {n} 条" tone="brand" />
         </summary>
         <div class="topbar__todo-panel">
@@ -285,7 +285,24 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
 
 @media (max-width: 767px) {
   .topbar {
+    flex-wrap: wrap;
     padding-inline: var(--space-3);
+    column-gap: var(--space-2);
   }
+
+  /* 独立标题行避免操作项在窄屏把页面名称压缩为零宽。 */
+  .topbar__titles {
+    order: 3;
+    flex: 1 0 100%;
+    padding-bottom: var(--space-2);
+  }
+
+  .topbar__actions { margin-left: auto; }
+}
+
+@media (max-width: 480px) {
+  .topbar__todo-label { display: none; }
+  .topbar__todo-trigger { padding-inline: var(--space-2); }
+  .topbar__actions { gap: var(--space-1); }
 }
 </style>

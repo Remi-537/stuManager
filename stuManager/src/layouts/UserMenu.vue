@@ -158,6 +158,7 @@ async function onAvatarSelected(event: Event): Promise<void> {
       class="user-menu__trigger"
       type="button"
       aria-haspopup="menu"
+      :aria-label="`用户菜单：${userStore.displayName}`"
       :aria-expanded="open ? 'true' : 'false'"
       @click="toggle"
       @keydown="onTriggerKeydown"
@@ -447,5 +448,8 @@ async function onAvatarSelected(event: Event): Promise<void> {
   display: flex;
   justify-content: flex-end;
   margin-top: var(--space-4);
+}
+@media (max-width: 480px) {
+  .user-menu__name { display: none; }
 }
 </style>
