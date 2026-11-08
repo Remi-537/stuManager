@@ -35,8 +35,8 @@ const links = computed(() => [
 
 <style scoped>
 .campus-header { margin-bottom:var(--space-5); }
-.campus-header__top { display:flex; justify-content:flex-start; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
-.campus-header__actions { display:flex; gap:var(--space-2); align-items:center; flex-wrap:wrap; }
+.campus-header__top { display:flex; justify-content:flex-end; align-items:flex-end; flex-wrap:wrap; gap:var(--space-4); }
+.campus-header__actions { display:flex; justify-content:flex-end; gap:var(--space-2); align-items:center; flex-wrap:wrap; }
 .campus-header__top + .campus-header__bottom { margin-top:var(--space-3); }
 .campus-header__bottom { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }
@@ -44,5 +44,5 @@ nav a { display:flex; gap:var(--space-2); align-items:center; padding:var(--spac
 nav a:hover { background:var(--color-bg-hover); }
 nav a.is-current { color:var(--color-brand); background:var(--color-brand-weak); border-color:var(--color-accent-border); font-weight:var(--font-weight-semibold); }
 .campus-header__count { margin-left:auto; color:var(--color-text-tertiary); font-size:var(--font-size-s); }
-@media(max-width:600px) { .campus-header__actions { width:100%; justify-content:space-between; } nav a { padding:var(--space-2); } }
+@media(max-width:600px) { .campus-header__actions { width:100%; justify-content:flex-end; } nav a { padding:var(--space-2); } }
 </style>

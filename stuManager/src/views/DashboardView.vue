@@ -147,7 +147,8 @@ onMounted(async () => {
 
 <style scoped>
 .dashboard { max-width: 94rem; padding-bottom: var(--space-7); }
-.dashboard__welcome { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-7); }
+.dashboard__welcome { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-7); }
+.dashboard__welcome > :last-child { margin-inline-start:auto; }
 .dashboard__eyebrow, .dashboard__section-no { margin: 0 0 var(--space-2); font-size: var(--font-size-xs); font-family: var(--font-family-mono); font-weight: var(--font-weight-semibold); letter-spacing: .15em; color: var(--color-brand); }
 .dashboard__signal { display: inline-block; width: .5rem; height: .5rem; margin-right: var(--space-2); background: var(--color-brand); border-radius: var(--radius-pill); box-shadow: 0 0 1rem var(--color-brand); }
 .dashboard__date { margin: 0 0 var(--space-2); font-size: var(--font-size-s); color: var(--color-text-tertiary); }

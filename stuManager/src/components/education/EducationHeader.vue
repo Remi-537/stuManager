@@ -36,8 +36,8 @@ const tabs = computed(() => [
 
 <style scoped>
 .edu-header { margin-bottom: var(--space-5); }
-.edu-header__top { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:var(--space-4); }
-.edu-header__actions { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.edu-header__top { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-4); }
+.edu-header__actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
 .edu-header__top + .edu-header__bottom { margin-top:var(--space-3); }
 .edu-header__bottom { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-3); padding-bottom:var(--space-3); border-bottom:1px solid var(--color-border-subtle); }
 nav { display:flex; flex-wrap:wrap; gap:var(--space-2); }
@@ -46,5 +46,5 @@ nav a:hover { background:var(--color-bg-hover); }
 nav a.is-current { color:var(--color-brand); background:var(--color-brand-weak); border-color:var(--color-accent-border); font-weight:var(--font-weight-semibold); }
 .edu-header__count { color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .edu-header__count strong { font-size:var(--font-size-xl); color:var(--color-text-primary); font-variant-numeric:tabular-nums; }
-@media(max-width:600px) { .edu-header__actions { width:100%; } .edu-header__actions :deep(.btn) { flex:1 1 auto; } nav { width:100%; } nav a { padding:var(--space-2); } }
+@media(max-width:600px) { .edu-header__actions { width:100%; justify-content:flex-end; } nav { width:100%; } nav a { padding:var(--space-2); } }
 </style>

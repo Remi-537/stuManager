@@ -27,7 +27,7 @@ withDefaults(
 .page-header {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: var(--space-4);
   flex-wrap: wrap;
   margin-bottom: var(--space-5);
@@ -46,6 +46,7 @@ withDefaults(
   }
 
   .page-header__actions {
+    justify-content: flex-end;
     width: 100%;
   }
 }

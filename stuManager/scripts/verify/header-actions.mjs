@@ -15,8 +15,17 @@ for (const file of headerFiles) {
       : file.startsWith('education/') ? 'edu-header__top {'
         : file.split('/')[0] + '-header' + (file.startsWith('admin/') ? ' {' : '__top {')
   const rule = css.slice(css.indexOf('.' + row)).split('}')[0]
-  assert.match(rule, /justify-content:\s*flex-start;/, `${file} 顶部操作区应靠左`)
+  assert.match(rule, /justify-content:\s*flex-end;/, `${file} 顶部操作区应靠右`)
+  const actionName = file === 'AppPageHeader.vue' ? 'page-header__actions'
+    : file.startsWith('education/') ? 'edu-header__actions'
+      : file.split('/')[0] + '-header__actions'
+  const responsive = css.slice(css.lastIndexOf('@media'))
+  const actionRule = responsive.slice(responsive.indexOf('.' + actionName + ' {')).split('}')[0]
+  assert.match(actionRule, /justify-content:\s*flex-end;/, `${file} 窄屏操作区应靠右`)
 }
+assert.match(source('src/views/AiModelManageView.vue'), /\.page-head \{[^}]*justify-content: flex-end;/)
+assert.match(source('src/views/DashboardView.vue'), /\.dashboard__welcome \{[^}]*justify-content: space-between;/)
+assert.match(source('src/views/DashboardView.vue'), /\.dashboard__welcome > :last-child \{ margin-inline-start:auto; \}/)
 const refresh = source('src/components/AppRefreshButton.vue')
 assert.match(refresh, /variant="ghost"[^>]*icon="refresh"[^>]*icon-only/)
 assert.match(refresh, /:aria-label="label"/)

@@ -17,7 +17,7 @@ defineProps<{
 
 <style scoped>
 .achievement-header { min-width:0; margin-bottom:var(--space-5); }
-.achievement-header__top { display:flex; align-items:flex-end; justify-content:flex-start; flex-wrap:wrap; gap:var(--space-4); }
-.achievement-header__actions { display:flex; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:var(--space-2); }
-@media(max-width:600px) { .achievement-header__actions { justify-content:flex-start; width:100%; } }
+.achievement-header__top { display:flex; align-items:flex-end; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-4); }
+.achievement-header__actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:var(--space-2); }
+@media(max-width:600px) { .achievement-header__actions { justify-content:flex-end; width:100%; } }
 </style>
