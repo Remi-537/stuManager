@@ -594,7 +594,6 @@ onMounted(async () => {
 
     <AppCard class="branches" compact>
       <template #title>选择党支部</template>
-      <template #description>点击支部进入对应人员管理；不选支部则查看全部人员。</template>
       <div class="branch-grid" role="group" aria-label="党支部选择">
         <button
           type="button"
@@ -676,13 +675,7 @@ onMounted(async () => {
           <AppButton @click="resetFilters">重置</AppButton>
         </div>
       </form>
-      <p class="scope-note">
-        <AppIcon name="info" :size="16" />
-        <span>
-          本页只列**入党流程档案**；「身份」由流程阶段推导（单一事实源），「材料进度」是当前阶段的
-          已传/应传与待审张数。
-        </span>
-      </p>
+
     </AppCard>
 
     <AppCard class="party-list" divided>
@@ -780,9 +773,6 @@ onMounted(async () => {
         <header>
           <div>
             <h2>{{ editingId ? '编辑党团档案' : '建档案' }}</h2>
-            <p>
-              身份由流程阶段推导，档案里不手填"党员/预备党员"；补录历史档案可直接选择当前阶段。
-            </p>
           </div>
           <button type="button" aria-label="关闭" @click="closeForm">×</button>
         </header>

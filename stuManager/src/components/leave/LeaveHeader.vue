@@ -7,7 +7,6 @@ import { canOpenStudentLeave, canOpenLeaveApproval } from '@/router/visibility'
 
 withDefaults(defineProps<{
   title: string
-  description: string
   current: 'apply' | 'approve'
   count?: number
   countLabel?: string

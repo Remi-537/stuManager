@@ -316,7 +316,6 @@ onMounted(async () => {
   <div class="approve-page leave-workflow">
     <LeaveHeader current="approve" :count="total" :loading="list.loading.value" :count-label="activeTab === 'todo' ? '条待我处理' : '条当前筛选记录'"
       title="请假审批"
-      description="按级别处理学生的请假申请；每一级由管理员在「请假流程配置」里指定审批身份与天数上限。"
     >
       <template #actions>
         <AppRefreshButton label="刷新审批列表" :loading="refreshing" @click="reloadAll" />
@@ -357,10 +356,7 @@ onMounted(async () => {
           <AppButton @click="resetFilters">重置</AppButton>
         </div>
       </form>
-      <p class="scope-note">
-        <AppIcon name="info" :size="16" />
-        <span>{{ scopeHint }}；上方学院/班级下拉是在权限范围内的进一步筛选。</span>
-      </p>
+      
     </AppCard>
 
     <nav class="tabs" aria-label="请假审批视图">
