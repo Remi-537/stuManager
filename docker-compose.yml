@@ -21,6 +21,8 @@ services:
     volumes:
       - ./data/uploads:/app/uploads
       - ./data/logs:/app/logs
+    networks:
+      - shared-network
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
@@ -34,3 +36,7 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+
+networks:
+  shared-network:
+    external: true
