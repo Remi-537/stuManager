@@ -706,7 +706,7 @@ onMounted(() => {
               </select>
             </label>
             <AppInput v-model="form.requireActivityCount" label="活动次数下限" inputmode="numeric"
-              hint="签到/签退口径；留空 = 不限" />
+              hint="活动经历统计口径；留空 = 不限" />
             <label class="crud-field">
               <span>组织职务要求</span>
               <select v-model="form.requireOrgRole">

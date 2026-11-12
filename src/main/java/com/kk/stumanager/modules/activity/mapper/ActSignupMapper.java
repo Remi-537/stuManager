@@ -52,22 +52,12 @@ public interface ActSignupMapper {
     long findCountByActivity(SignupQuery query);
 
     /**
-     * 某活动"有效报名（已报名/已签到）"学生的登录账号 ID 列表（H-18：活动取消通知收件人）。
+     * 某活动"有效报名"学生的登录账号 ID 列表（H-18：活动取消通知收件人）。
      * 只取有登录账号且未软删的档案——无账号的学生发不了站内信，直接不收进来。
      */
     List<Long> findActiveStudentUserIdsByActivity(@Param("activityId") Long activityId);
 
-    // ===== 签到 / 签退 / PU 快照 =====
-
-    /** 签到：status→3，写签到时间与方式（CAS：仅在已报名态生效，防重复签到） */
-    int updateCheckin(@Param("id") Long id,
-                      @Param("checkinTime") java.time.LocalDateTime checkinTime,
-                      @Param("checkinType") Integer checkinType);
-
-    /** 签退：status→4，写签退时间与方式（CAS：仅在已签到态生效） */
-    int updateCheckout(@Param("id") Long id,
-                       @Param("checkoutTime") java.time.LocalDateTime checkoutTime,
-                       @Param("checkoutType") Integer checkoutType);
+    // ===== PU 快照 =====
 
     /** PU 计分快照（按报名所选档位定格） */
     int updatePuSnapshot(@Param("id") Long id, @Param("puScore") java.math.BigDecimal puScore);
@@ -125,14 +115,14 @@ public interface ActSignupMapper {
                                               @Param("puRoleId") Long puRoleId);
 
     /**
-     * 指定学生指定学年已完成签到/签退的活动次数（跨模块资格校验入口：评奖活动经历）。
+     * 指定学生指定学年已报名的活动次数（跨模块资格校验入口：评奖活动经历）。
      *
      * @param studentId    学生档案 ID
      * @param academicYear 活动所属学年
      * @param category     活动类别（可空 = 不限）
      * @return 次数
      */
-    int countCheckinByYearAndCategory(@Param("studentId") Long studentId,
+    int countSignedUpByYearAndCategory(@Param("studentId") Long studentId,
                                       @Param("academicYear") String academicYear,
                                       @Param("category") Integer category);
 }

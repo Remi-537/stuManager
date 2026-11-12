@@ -404,7 +404,7 @@ public class AwardServiceImpl implements AwardService {
     private Eligibility evaluate(AwardItem item, StuStudent student) {
         Eligibility result = new Eligibility();
         BigDecimal pu = activityPuService.issuedPu(student.getId(), item.getAcademicYear());
-        int activityCount = activityService.countCheckin(
+        int activityCount = activityService.countParticipated(
                 student.getId(), item.getAcademicYear(), item.getRequireActivityCategory());
         Integer orgRole = orgService.highestRole(student.getId());
         AssessScoreVO assess = assessService.scoreOf(student.getId(), item.getAcademicYear());

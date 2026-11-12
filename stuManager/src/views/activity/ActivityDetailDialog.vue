@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
- * 活动详情弹窗：概览 / 报名名单 / 签到 / PU 发放 / 档位配置。
+ * 活动详情弹窗：概览 / 报名名单 / PU 发放 / 档位配置。
  *
  * 这是活动模块的"操作中枢"：列表行只保留最常用的编辑与状态动作，
- * 签到码、补签、PU 发放这些现场操作都收进详情，避免表格里堆一排按钮。
+ * PU 发放这些现场操作都收进详情，避免表格里堆一排按钮。
  */
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppRefreshButton from '@/components/AppRefreshButton.vue'
@@ -21,16 +21,12 @@ import {
   fetchActivityPuRoles,
   fetchPuPending,
   fetchSignupPage,
-  generateCheckinCode,
   getActivity,
   issueAllPu,
   issuePu,
-  manualCheckin,
-  manualCheckout,
   publishActivity,
   revokePu,
   type ActivityVO,
-  type CheckinCodeVO,
   type PuPendingVO,
   type SignupVO,
 } from '@/api/endpoints/activity'
@@ -38,11 +34,6 @@ import { BizError } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { formatDateTime, toCount } from '@/utils/format'
-import {
-  clearCachedCheckinCode,
-  readCachedCheckinCode,
-  writeCachedCheckinCode,
-} from './checkinCodeCache'
 import {
   canCancel,
   canDelete,
@@ -67,7 +58,7 @@ const emit = defineEmits<{
   changed: []
 }>()
 
-type TabKey = 'overview' | 'signups' | 'checkin' | 'pu' | 'roles'
+type TabKey = 'overview' | 'signups' | 'pu' | 'roles'
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -83,7 +74,6 @@ const tabs = computed(() => {
   const list: Array<{ key: TabKey; label: string }> = [{ key: 'overview', label: '概览' }]
   if (props.canViewSignups) list.push({ key: 'signups', label: '报名名单' })
   if (props.canManage) {
-    list.push({ key: 'checkin', label: '签到' })
     list.push({ key: 'pu', label: 'PU 发放' })
     list.push({ key: 'roles', label: 'PU 档位' })
   }
@@ -110,11 +100,6 @@ watch(
       resetSignupState()
       resetPuState()
       resetRoleState()
-      const cached = readCachedCheckinCode(props.activity.id)
-      purpose.value = cached?.purpose ?? 1
-      code.value = cached?.code ?? null
-      codeError.value = ''
-      stopTimer()
       if (!dialogRef.value.open) dialogRef.value.showModal()
       await nextTick()
       dialogRef.value.querySelector<HTMLElement>('button, input')?.focus()
@@ -126,16 +111,12 @@ watch(
   { flush: 'post' },
 )
 
-onBeforeUnmount(stopTimer)
-
 function close(): void {
-  stopTimer()
   dialogRef.value?.close()
   emit('close')
 }
 
 function onDialogClose(): void {
-  stopTimer()
   if (props.open) emit('close')
 }
 
@@ -246,8 +227,6 @@ const loaded = reactive({ signups: false, pu: false, roles: false })
 
 function selectTab(next: TabKey): void {
   tab.value = next
-  if (next === 'checkin') resumeAutoRefresh()
-  else stopTimer()
   if (next === 'signups' && !loaded.signups) void loadSignups()
   if (next === 'pu' && !loaded.pu) void loadPu()
   if (next === 'roles' && !loaded.roles) void loadRoles()
@@ -266,7 +245,6 @@ const signupAppliedKeyword = ref('')
 const signupStatus = ref<number | null>(null)
 const signupLoading = ref(false)
 const signupError = ref<Error | null>(null)
-const signupBusyId = ref<number | null>(null)
 
 function resetSignupState(): void {
   signupRows.value = []
@@ -325,126 +303,6 @@ function onSignupPageSize(next: number): void {
   signupPageSize.value = next
   signupPageNum.value = 1
   void loadSignups()
-}
-
-async function doManualCheckin(row: SignupVO): Promise<void> {
-  if (!detail.value || signupBusyId.value !== null) return
-  const ok = await confirm.ask({
-    title: '教师补签',
-    message: `确认为「${row.studentName ?? row.studentNo ?? '该学生'}」补签吗？补签不校验签到时间窗，方式会记为教师补签。`,
-    confirmText: '补签',
-  })
-  if (!ok) return
-  signupBusyId.value = row.id
-  try {
-    await manualCheckin(detail.value.id, row.id, '管理端补签')
-    toast.success('已补签')
-    await loadSignups()
-    loaded.pu = false
-  } catch (caught) {
-    describeWriteError(caught)
-  } finally {
-    signupBusyId.value = null
-  }
-}
-
-async function doManualCheckout(row: SignupVO): Promise<void> {
-  if (!detail.value || signupBusyId.value !== null) return
-  const ok = await confirm.ask({
-    title: '教师补签退',
-    message: `确认为「${row.studentName ?? row.studentNo ?? '该学生'}」补签退吗？补签退成功后才产生 PU 待发放。`,
-    confirmText: '补签退',
-  })
-  if (!ok) return
-  signupBusyId.value = row.id
-  try {
-    await manualCheckout(detail.value.id, row.id, '管理端补签退')
-    toast.success('已补签退')
-    await loadSignups()
-    loaded.pu = false
-  } catch (caught) {
-    describeWriteError(caught)
-  } finally {
-    signupBusyId.value = null
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 签到码
-// ---------------------------------------------------------------------------
-
-const purpose = ref<1 | 2>(1)
-const code = ref<CheckinCodeVO | null>(null)
-const codeLoading = ref(false)
-const codeError = ref('')
-let refreshTimer: ReturnType<typeof setTimeout> | null = null
-
-function stopTimer(): void {
-  if (refreshTimer !== null) {
-    clearTimeout(refreshTimer)
-    refreshTimer = null
-  }
-}
-
-function canAutoRefresh(): boolean {
-  return props.open && tab.value === 'checkin' && code.value !== null
-}
-
-function scheduleRefresh(expireTime: string): void {
-  stopTimer()
-  if (!canAutoRefresh()) return
-  const end = new Date(expireTime).getTime()
-  const remainingMs = end - Date.now()
-  // 时钟偏差导致算出已过期时，按一个完整 TTL 退避，避免连续请求
-  const delay = Number.isFinite(remainingMs) && remainingMs > 0 ? remainingMs + 200 : 10_000
-  refreshTimer = setTimeout(() => {
-    refreshTimer = null
-    if (canAutoRefresh() && !codeLoading.value) void generateCode()
-  }, delay)
-}
-
-function resumeAutoRefresh(): void {
-  if (!code.value) return
-  const end = new Date(code.value.expireTime).getTime()
-  if (!Number.isFinite(end) || end <= Date.now()) {
-    void generateCode()
-    return
-  }
-  scheduleRefresh(code.value.expireTime)
-}
-
-async function generateCode(): Promise<void> {
-  if (!detail.value || codeLoading.value) return
-  const id = detail.value.id
-  const requestedPurpose = purpose.value
-  stopTimer()
-  codeLoading.value = true
-  codeError.value = ''
-  try {
-    const fresh = await generateCheckinCode(id, requestedPurpose)
-    // 请求期间切了活动或用途：丢弃过期响应，避免二维码与当前页签错位
-    if (id !== detail.value?.id || requestedPurpose !== purpose.value) return
-    code.value = fresh
-    writeCachedCheckinCode(id, requestedPurpose, fresh)
-    scheduleRefresh(fresh.expireTime)
-  } catch (caught) {
-    if (id !== detail.value?.id || requestedPurpose !== purpose.value) return
-    code.value = null
-    stopTimer()
-    clearCachedCheckinCode(id)
-    codeError.value = caught instanceof Error ? caught.message : '签到码生成失败'
-  } finally {
-    codeLoading.value = false
-  }
-}
-
-function switchPurpose(next: 1 | 2): void {
-  if (purpose.value === next) return
-  purpose.value = next
-  code.value = null
-  codeError.value = ''
-  stopTimer()
-  if (detail.value) clearCachedCheckinCode(detail.value.id)
 }
 
 // ---------------------------------------------------------------------------
@@ -737,9 +595,6 @@ async function saveRoles(): Promise<void> {
           <div><dt>报名截止</dt><dd>{{ formatDateTime(detail.signupDeadline) }}</dd></div>
           <div><dt>报名人数</dt><dd>{{ capacityText(detail) }}</dd></div>
           <div><dt>PU 兜底分值</dt><dd>{{ formatPu(detail.puScore) }} 分</dd></div>
-          <div><dt>签退要求</dt><dd>{{ detail.needCheckout === 1 ? '需要签退（签退成功才计分）' : '不需要签退' }}</dd></div>
-          <div><dt>签到时间窗</dt><dd>开始前 {{ detail.checkinAdvanceMinutes ?? 30 }} 分钟 ~ 开始后 {{ detail.checkinDelayMinutes ?? 30 }} 分钟</dd></div>
-          <div><dt>签退时间窗</dt><dd>结束前 {{ detail.checkoutAdvanceMinutes ?? 0 }} 分钟 ~ 结束后 {{ detail.checkoutDelayMinutes ?? 30 }} 分钟</dd></div>
         </dl>
 
         <div class="activity-detail__content">
@@ -788,7 +643,6 @@ async function saveRoles(): Promise<void> {
                 <th scope="col">班级</th>
                 <th scope="col">报名状态</th>
                 <th scope="col">报名时间</th>
-                <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -798,27 +652,6 @@ async function saveRoles(): Promise<void> {
                 <td>{{ row.className || '—' }}</td>
                 <td>{{ row.statusText }}</td>
                 <td>{{ formatDateTime(row.signupTime) }}</td>
-                <td>
-                  <div class="crud-row-actions">
-                    <AppButton
-                      v-if="row.status === 1"
-                      size="s"
-                      :loading="signupBusyId === row.id"
-                      @click="doManualCheckin(row)"
-                    >
-                      补签
-                    </AppButton>
-                    <AppButton
-                      v-if="detail.needCheckout === 1 && row.status === 3"
-                      size="s"
-                      :loading="signupBusyId === row.id"
-                      @click="doManualCheckout(row)"
-                    >
-                      补签退
-                    </AppButton>
-                    <span v-if="row.status !== 1 && !(detail.needCheckout === 1 && row.status === 3)" class="activity-detail__muted">—</span>
-                  </div>
-                </td>
               </tr>
             </tbody>
           </table>
@@ -835,37 +668,10 @@ async function saveRoles(): Promise<void> {
         />
       </section>
 
-      <!-- 签到码 -->
-      <section v-else-if="tab === 'checkin'" class="activity-detail__panel" aria-label="签到与签退">
-        <p class="activity-detail__hint">
-          二维码每 10 秒自动刷新，生成新码会立即作废旧码。学生扫码后仍需登录，身份由登录态认定。
-        </p>
-
-        <div class="activity-detail__purpose" role="group" aria-label="二维码用途">
-          <button type="button" :class="{ 'is-active': purpose === 1 }" :aria-pressed="purpose === 1" @click="switchPurpose(1)">签到码</button>
-          <button type="button" :class="{ 'is-active': purpose === 2 }" :aria-pressed="purpose === 2" @click="switchPurpose(2)">签退码</button>
-        </div>
-
-        <div class="activity-detail__checkin">
-          <AppButton variant="primary" icon="refresh" :loading="codeLoading" @click="generateCode">
-            {{ code ? '重新生成' : '生成二维码' }}
-          </AppButton>
-          <p v-if="codeError" class="crud-form-error" role="alert">{{ codeError }}</p>
-
-          <div v-if="code" class="activity-detail__qr">
-            <img v-if="code.qrImageUrl" :src="code.qrImageUrl" :alt="purpose === 1 ? '签到二维码' : '签退二维码'" width="220" height="220">
-            <div v-else class="activity-detail__qr-fallback">
-              <p>二维码图片生成失败，可复制下面的内容生成二维码：</p>
-              <code>{{ code.qrContent }}</code>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- PU 发放 -->
       <section v-else-if="tab === 'pu'" class="activity-detail__panel" aria-label="PU 发放">
         <div class="activity-detail__pu-summary">
-          <span>签到/签退 <strong>{{ puRows.length }}</strong> 人</span>
+          <span>有效报名 <strong>{{ puRows.length }}</strong> 人</span>
           <span>可发放 <strong>{{ eligibleRows.length }}</strong> 人</span>
           <span>待发放合计 <strong>{{ formatPu(pendingScore) }}</strong> 分</span>
           <span>已到账 <strong>{{ issuedRows.length }}</strong> 人</span>
@@ -881,14 +687,10 @@ async function saveRoles(): Promise<void> {
           <AppRefreshButton size="s" label="刷新活动 PU" :loading="puLoading" @click="loadPu" />
         </div>
 
-        <p v-if="detail.needCheckout === 1" class="activity-detail__hint">
-          本活动需要签退：只签到不签退不会产生可发放 PU。
-        </p>
-
         <AppSkeleton v-if="puLoading && !puRows.length" :lines="4" height="2rem" />
         <AppErrorState v-else-if="puError" :error="puError" compact @retry="loadPu" />
-        <AppEmptyState v-else-if="!puRows.length" compact icon="inbox" title="暂无签到记录"
-          description="学生扫码签到后，这里会出现待发放名单。" />
+        <AppEmptyState v-else-if="!puRows.length" compact icon="inbox" title="暂无报名记录"
+          description="学生报名后，这里会出现待发放名单。" />
         <div v-else class="crud-table-wrap">
           <table class="crud-table">
             <thead>
@@ -905,7 +707,7 @@ async function saveRoles(): Promise<void> {
                 <th scope="col">学生</th>
                 <th scope="col">班级</th>
                 <th scope="col">身份 / 分值</th>
-                <th scope="col">签到状态</th>
+                <th scope="col">报名状态</th>
                 <th scope="col">PU 状态</th>
                 <th scope="col">操作</th>
               </tr>
@@ -929,8 +731,6 @@ async function saveRoles(): Promise<void> {
                 <td>{{ row.roleName || '未选档位' }}<small>{{ formatPu(row.puScore) }} 分</small></td>
                 <td>
                   {{ row.signupStatusText }}
-                  <small v-if="row.checkinTime">签到：{{ formatDateTime(row.checkinTime) }}</small>
-                  <small v-if="row.checkoutTime">签退：{{ formatDateTime(row.checkoutTime) }}</small>
                 </td>
                 <td>
                   {{ row.puStatusText || '未产生' }}
@@ -1204,71 +1004,6 @@ async function saveRoles(): Promise<void> {
   color: var(--color-text-secondary);
   font-size: var(--font-size-s);
   line-height: var(--line-height-normal);
-}
-
-.activity-detail__purpose {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-self: flex-start;
-  padding: 2px;
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-s);
-}
-
-.activity-detail__purpose button {
-  min-height: 2.25rem;
-  padding: 0 var(--space-4);
-  color: var(--color-text-secondary);
-  border-radius: var(--radius-xs);
-}
-
-.activity-detail__purpose button.is-active {
-  color: var(--color-brand);
-  font-weight: var(--font-weight-semibold);
-  background: var(--color-bg-surface);
-}
-
-.activity-detail__checkin {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.activity-detail__qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-self: center;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--color-bg-canvas);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-m);
-}
-
-.activity-detail__qr img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  background: var(--color-bg-surface);
-  border-radius: var(--radius-s);
-}
-
-.activity-detail__qr-fallback {
-  max-width: 28rem;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
-  text-align: center;
-}
-
-.activity-detail__qr-fallback code {
-  display: block;
-  margin-top: var(--space-2);
-  padding: var(--space-2);
-  overflow-wrap: anywhere;
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-xs);
 }
 
 .activity-detail__pu-summary {

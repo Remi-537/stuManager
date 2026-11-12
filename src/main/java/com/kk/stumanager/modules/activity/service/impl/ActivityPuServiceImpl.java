@@ -45,10 +45,6 @@ public class ActivityPuServiceImpl implements ActivityPuService {
     /** 来源类型：活动 */
     private static final int SOURCE_ACTIVITY = 1;
 
-    /** 签到/签退方式：1扫码 2教师补签 */
-    private static final int TYPE_SCAN = 1;
-    private static final int TYPE_MANUAL = 2;
-
     private final ActSignupMapper signupMapper;
     private final ActPuLedgerMapper puLedgerMapper;
     private final ActivityAccessGuard accessGuard;
@@ -67,9 +63,8 @@ public class ActivityPuServiceImpl implements ActivityPuService {
     @Override
     public List<PuPendingVO> pendingList(Long activityId) {
         ActActivity activity = requireManageableActivity(activityId);
-        boolean needCheckout = Integer.valueOf(1).equals(activity.getNeedCheckout());
         List<PuPendingVO> rows = signupMapper.findPuPendingByActivity(activity.getId());
-        rows.forEach(row -> fillPending(row, needCheckout));
+        rows.forEach(this::fillPending);
         return rows;
     }
 
@@ -89,7 +84,7 @@ public class ActivityPuServiceImpl implements ActivityPuService {
                 AssessMappingVersion.CURRENT);
         if (issued == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "所选成员当前没有可发放的 PU（可能已发放过，或活动的签退尚未完成）");
+                    "所选成员当前没有可发放的 PU（可能已发放过，或未选档位/该档位为 0 分）");
         }
         log.info("活动[{}] 批量发放 PU：选中 {} 人，实际发放 {} 笔，操作人[{}]",
                 activity.getId(), signupIds.size(), issued, StpUtil.getLoginIdAsString());
@@ -284,19 +279,14 @@ public class ActivityPuServiceImpl implements ActivityPuService {
     /**
      * 补全名单行的文案与可发放判定。
      *
-     * @param row          名单行
-     * @param needCheckout 本活动是否需签退（决定"只签到"的行能不能发）
+     * @param row 名单行
      */
-    private void fillPending(PuPendingVO row, boolean needCheckout) {
+    private void fillPending(PuPendingVO row) {
         row.setSignupStatusText(ActSignupStatus.textOf(row.getSignupStatus()));
-        row.setCheckinTypeText(typeText(row.getCheckinType()));
-        row.setCheckoutTypeText(typeText(row.getCheckoutType()));
         row.setPuStatusText(row.getPuStatus() == null ? "—" : PuLedgerStatus.textOf(row.getPuStatus()));
         if (row.getLedgerId() == null) {
             row.setEligible(false);
-            row.setReason(needCheckout && ActSignupStatus.CHECKED_IN.getCode() == row.getSignupStatus()
-                    ? "该活动需签退：待其签退后才计分"
-                    : "无可发放的 PU（未选身份档位或该档位在本活动为 0 分）");
+            row.setReason("无可发放的 PU（未选身份档位或该档位在本活动为 0 分）");
             return;
         }
         if (row.getPuStatus() != null && row.getPuStatus() == PuLedgerStatus.PENDING.getCode()) {
@@ -306,16 +296,6 @@ public class ActivityPuServiceImpl implements ActivityPuService {
         row.setEligible(false);
         row.setReason(row.getPuStatus() != null && row.getPuStatus() == PuLedgerStatus.ISSUED.getCode()
                 ? "已到账" : "已撤销");
-    }
-
-    private String typeText(Integer type) {
-        if (type == null) {
-            return null;
-        }
-        if (type == TYPE_SCAN) {
-            return "扫码";
-        }
-        return type == TYPE_MANUAL ? "教师补签" : "未知";
     }
 
     /** null → 0（前端拿到 null 会显示空白，不如直接给 0.0） */

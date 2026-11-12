@@ -96,11 +96,6 @@ app:
   # Redis 总开关：生产/多实例必须为 true；单元测试与无 Redis 的本地调试可设 false（退回单机内存实现）
   redis:
     enabled: ${APP_REDIS_ENABLED:true}
-  # 签到二维码里编的内容 = {checkin-base-url}/#/checkin?t={token}
-  # 本地默认 Vite dev 地址；生产用环境变量 APP_CHECKIN_BASE_URL 覆盖成真实前端域名。
-  # 之所以编成链接而不是裸 token：手机自带相机/微信扫一扫也能直接跳到 H5 签到页，
-  # 小程序侧 extractToken() 同时支持"裸 token"与"带 t= 参数的链接"两种内容。
-  checkin-base-url: ${APP_CHECKIN_BASE_URL:http://localhost:5173}
 
   # AI 向量存储（Redis 8 Vector Set）：未部署 Redis 8 时自动降级为 MySQL 本地余弦/关键词检索
   ai:

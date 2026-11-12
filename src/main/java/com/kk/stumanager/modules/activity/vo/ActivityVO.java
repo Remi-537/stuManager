@@ -96,11 +96,11 @@ public class ActivityVO {
     /** 业务字段：signedUp */
     private Boolean signedUp;
 
-    /** 当前登录学生的报名状态：1已报名 2已取消 3已签到（未报名为 null） */
+    /** 当前登录学生的报名状态：1已报名 2已取消（未报名为 null） */
     /** 业务字段：mySignupStatus */
     private Integer mySignupStatus;
 
-    // ===== 主办组织 + PU + 签到/签退窗口 =====
+    // ===== 主办组织 + PU =====
 
     /** 主办组织 ID（NULL=学院/校级活动）；与评奖的"组织经历"口径打通 */
     /** 业务字段：orgUnitId */
@@ -109,22 +109,4 @@ public class ActivityVO {
     /** 兜底 PU 单值（0=不计分；活动开放角色档位时以档位为准） */
     /** 业务字段：puScore */
     private java.math.BigDecimal puScore;
-
-    /** 是否需要签退：0否 1是（开启后签退成功才计分） */
-    /** 业务字段：needCheckout */
-    private Integer needCheckout;
-
-    /** 签到/签退窗口（分钟）：以 start_time / end_time 为锚点 */
-    /** 可提前签到分钟 */
-    /** 业务字段：checkinAdvanceMinutes */
-    private Integer checkinAdvanceMinutes;
-    /** 可延后签到分钟 */
-    /** 业务字段：checkinDelayMinutes */
-    private Integer checkinDelayMinutes;
-    /** 可提前签退分钟 */
-    /** 业务字段：checkoutAdvanceMinutes */
-    private Integer checkoutAdvanceMinutes;
-    /** 可延后签退分钟（相对 end_time） */
-    /** 业务字段：checkoutDelayMinutes */
-    private Integer checkoutDelayMinutes;
 }

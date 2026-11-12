@@ -11,16 +11,17 @@ import com.kk.stumanager.modules.activity.dto.SignupQuery;
 import com.kk.stumanager.modules.activity.entity.ActActivity;
 import com.kk.stumanager.modules.activity.entity.ActActivityStatus;
 import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.activity.entity.ActPuLedger;
 import com.kk.stumanager.modules.activity.entity.ActSignup;
 import com.kk.stumanager.modules.activity.entity.ActSignupStatus;
 import com.kk.stumanager.modules.activity.entity.PuScoreRule;
 import com.kk.stumanager.modules.activity.mapper.ActActivityMapper;
-import com.kk.stumanager.modules.activity.mapper.ActCheckinTokenMapper;
 import com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper;
 import com.kk.stumanager.modules.activity.mapper.ActPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActActivityPuRoleMapper;
 import com.kk.stumanager.modules.activity.mapper.ActSignupMapper;
 import com.kk.stumanager.modules.activity.service.ActivityService;
+import com.kk.stumanager.modules.activity.service.PuLedgerWriter;
 import com.kk.stumanager.modules.activity.vo.ActivityVO;
 import com.kk.stumanager.modules.activity.vo.SignupVO;
 import com.kk.stumanager.modules.org.service.OrgService;
@@ -74,12 +75,6 @@ public class ActivityServiceImpl implements ActivityService {
     /** 能看到别人草稿的角色（草稿是"管理者的工作台"；club_leader 只看自己的草稿，靠发布人过滤） */
     private static final List<String> DRAFT_VISIBLE_ROLES = List.of("student_admin");
 
-    /** 签到/签退窗口默认值（分钟）：与 lesson60 建表默认值保持一致 */
-    private static final int DEFAULT_CHECKIN_ADVANCE = 30;
-    private static final int DEFAULT_CHECKIN_DELAY = 30;
-    private static final int DEFAULT_CHECKOUT_ADVANCE = 0;
-    private static final int DEFAULT_CHECKOUT_DELAY = 30;
-
     /** 空数据范围哨兵值（同 OrgServiceImpl 口径）：拿不到学院时落这里，任何真实 college_id 都不等于它（"本院"退化为"零行"，绝不退化成"全院"） */
     private static final long EMPTY_SCOPE = -1L;
 
@@ -87,36 +82,36 @@ public class ActivityServiceImpl implements ActivityService {
     private final ActSignupMapper actSignupMapper;
     private final ActActivityPuRoleMapper actActivityPuRoleMapper;
     private final ActPuRoleMapper actPuRoleMapper;
-    private final ActCheckinTokenMapper actCheckinTokenMapper;
     private final ActPuLedgerMapper actPuLedgerMapper;
     private final SysUserService sysUserService;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
     private final SysMessageService sysMessageService;
     private final OrgService orgService;
+    private final PuLedgerWriter puLedgerWriter;
 
     public ActivityServiceImpl(ActActivityMapper actActivityMapper,
                                ActSignupMapper actSignupMapper,
                                ActActivityPuRoleMapper actActivityPuRoleMapper,
                                ActPuRoleMapper actPuRoleMapper,
-                               ActCheckinTokenMapper actCheckinTokenMapper,
                                ActPuLedgerMapper actPuLedgerMapper,
                                SysUserService sysUserService,
                                StuStudentService stuStudentService,
                                EduClassService eduClassService,
                                SysMessageService sysMessageService,
-                               OrgService orgService) {
+                               OrgService orgService,
+                               PuLedgerWriter puLedgerWriter) {
         this.actActivityMapper = actActivityMapper;
         this.actSignupMapper = actSignupMapper;
         this.actActivityPuRoleMapper = actActivityPuRoleMapper;
         this.actPuRoleMapper = actPuRoleMapper;
-        this.actCheckinTokenMapper = actCheckinTokenMapper;
         this.actPuLedgerMapper = actPuLedgerMapper;
         this.sysUserService = sysUserService;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysMessageService = sysMessageService;
         this.orgService = orgService;
+        this.puLedgerWriter = puLedgerWriter;
     }
 
     // =======================================================================
@@ -149,9 +144,9 @@ public class ActivityServiceImpl implements ActivityService {
         a.setCollegeId(resolvePublishCollege(uid, roles, dto.getCollegeId()));
         // 学年：发布时选择，默认当前学年；决定本活动 PU 流水的学年归属
         a.setAcademicYear(AcademicYearUtils.normalizeOrDefault(dto.getAcademicYear()));
-        // 主办组织 + PU + 签到/签退窗口（发布时可配，决定后面签退开关与计分口径）
+        // 主办组织 + PU（发布时可配）
         Long orgUnitId = resolveOrgUnit(uid, roles, dto.getOrgUnitId());
-        // club_leader 必须绑定自己的组织：后面"生成签到码 / 确认发放 PU"都按它做限本组织复核，
+        // club_leader 必须绑定自己的组织：后面"确认发放 PU"都按它做限本组织复核，
         // 不绑定的话这道闸就没有锚点，"社团负责人"与"普通学生张贴者"就没区别了
         if (orgUnitId == null && roles.contains("club_leader") && !roles.contains("student_admin")) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择你负责的社团/学生会组织");
@@ -161,15 +156,6 @@ public class ActivityServiceImpl implements ActivityService {
         // 所以这里把"没填"落成 0（= 不计分），而不是留给数据库兜底。
         a.setPuScore(dto.getPuScore() == null
                 ? BigDecimal.ZERO : PuScoreRule.normalize(dto.getPuScore(), "兜底 PU 分值"));
-        a.setNeedCheckout(dto.getNeedCheckout() == null ? 0 : normalizeFlag(dto.getNeedCheckout()));
-        a.setCheckinAdvanceMinutes(dto.getCheckinAdvanceMinutes() == null
-                ? DEFAULT_CHECKIN_ADVANCE : dto.getCheckinAdvanceMinutes());
-        a.setCheckinDelayMinutes(dto.getCheckinDelayMinutes() == null
-                ? DEFAULT_CHECKIN_DELAY : dto.getCheckinDelayMinutes());
-        a.setCheckoutAdvanceMinutes(dto.getCheckoutAdvanceMinutes() == null
-                ? DEFAULT_CHECKOUT_ADVANCE : dto.getCheckoutAdvanceMinutes());
-        a.setCheckoutDelayMinutes(dto.getCheckoutDelayMinutes() == null
-                ? DEFAULT_CHECKOUT_DELAY : dto.getCheckoutDelayMinutes());
         a.setRemark(dto.getRemark());
         a.setCreateTime(LocalDateTime.now());
         actActivityMapper.insert(a);
@@ -344,35 +330,25 @@ public class ActivityServiceImpl implements ActivityService {
                     ? AcademicYearUtils.current() : old.getAcademicYear());
         }
         upd.setRemark(dto.getRemark());
-        // 主办组织 + PU + 签到/签退窗口可随编辑调整（改分值只影响**之后**的签到，
-        // 已产生的待发放流水按签到时的快照走，不回改）
+        // 主办组织 + PU 可随编辑调整（改分值只影响**之后**的报名，
+        // 已产生的待发放流水按报名时的快照走，不回改）
         upd.setOrgUnitId(resolveOrgUnit(uid, sysUserService.findRoleCodes(uid),
                 dto.getOrgUnitId() == null ? old.getOrgUnitId() : dto.getOrgUnitId()));
         BigDecimal newPuScore = dto.getPuScore() == null ? old.getPuScore() : dto.getPuScore();
         upd.setPuScore(newPuScore == null
                 ? BigDecimal.ZERO : PuScoreRule.normalize(newPuScore, "兜底 PU 分值"));
-        upd.setNeedCheckout(dto.getNeedCheckout() == null
-                ? old.getNeedCheckout() : normalizeFlag(dto.getNeedCheckout()));
-        upd.setCheckinAdvanceMinutes(dto.getCheckinAdvanceMinutes() == null
-                ? old.getCheckinAdvanceMinutes() : dto.getCheckinAdvanceMinutes());
-        upd.setCheckinDelayMinutes(dto.getCheckinDelayMinutes() == null
-                ? old.getCheckinDelayMinutes() : dto.getCheckinDelayMinutes());
-        upd.setCheckoutAdvanceMinutes(dto.getCheckoutAdvanceMinutes() == null
-                ? old.getCheckoutAdvanceMinutes() : dto.getCheckoutAdvanceMinutes());
-        upd.setCheckoutDelayMinutes(dto.getCheckoutDelayMinutes() == null
-                ? old.getCheckoutDelayMinutes() : dto.getCheckoutDelayMinutes());
         // 主办学院不随编辑变更（upd 没带 collegeId，XML 也不更新该列）：活动归属以创建时为准；
         // capacity 已由上面的原子 UPDATE 写完，这里不再重复写（H-19）
         actActivityMapper.update(upd);
     }
 
-    /** 跨模块：某学生某学年已签到/签退的活动次数（评奖活动经历资格线）。 */
+    /** 跨模块：某学生某学年报名的活动次数（评奖活动经历资格线）。 */
     @Override
-    public int countCheckin(Long studentId, String academicYear, Integer category) {
+    public int countParticipated(Long studentId, String academicYear, Integer category) {
         if (studentId == null) {
             return 0;
         }
-        return actSignupMapper.countCheckinByYearAndCategory(
+        return actSignupMapper.countSignedUpByYearAndCategory(
                 studentId, AcademicYearUtils.normalizeOrDefault(academicYear), category);
     }
 
@@ -538,6 +514,11 @@ public class ActivityServiceImpl implements ActivityService {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "你已报名该活动");
             }
         }
+        // 报名即产生 PU 待发放流水（不再依赖签到；0 分/未选档位不落库）
+        ActSignup signupForPu = actSignupMapper.findByActivityAndStudent(activityId, stu.getId());
+        if (signupForPu != null) {
+            puLedgerWriter.createPending(a, signupForPu);
+        }
         // 【自测】（写完把 ActivityServiceTest 里对应用例的 @Disabled 去掉）
         //  · 正常报名：signup_count +1，报名表新增一条 status=1；
         //  · 报名满（capacity=1 已有 1 人）：返回 400 且计数仍是 1；
@@ -595,16 +576,21 @@ public class ActivityServiceImpl implements ActivityService {
         }
         // 第 4 步｜改报名状态（不删行！保留行为痕迹）：
         //
-        // ⚠️ 这里必须是 ActSignupStatus（报名状态，取消=2），
-        //    不能写成 ActActivityStatus.CANCELED（活动状态，取消=5）——
-        //    那会把报名行写成 status=5 这种"不存在的报名状态"，之后 ActSignupStatus.of(5) 直接抛异常。
-        // 取消也走 CAS（只有"已报名/已签到"能取消），拿到 1 行才释放名额——
+        // 已发放的 PU 不能随着取消报名被清掉；未发放的待发放流水在取消成功后删除。
+        ActPuLedger ledger = actPuLedgerMapper.findBySource(1, activityId, stu.getId());
+        if (ledger != null && Integer.valueOf(1).equals(ledger.getStatus())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该活动 PU 已发放，无法取消报名");
+        }
+        // 取消也走 CAS（只有"已报名"能取消），拿到 1 行才释放名额——
         // 否则两个并发取消会各减一次计数，计数低于实际在册人数，
         // 之后 increaseSignupCountIfAvailable 就会多放人进来（护栏只防负数，不防重复递减）。
         if (actSignupMapper.updateStatusCas(old.getId(),
-                List.of(ActSignupStatus.SIGNED.getCode(), ActSignupStatus.CHECKED_IN.getCode()),
+                List.of(ActSignupStatus.SIGNED.getCode()),
                 ActSignupStatus.CANCELED.getCode(), LocalDateTime.now()) == 0) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该报名已被取消，请勿重复操作");
+        }
+        if (ledger != null && Integer.valueOf(0).equals(ledger.getStatus())) {
+            actPuLedgerMapper.deletePendingBySource(1, activityId, stu.getId());
         }
         // 第 5 步｜ 释放名额（与 signup 的占名额对称）：
         //          它内部带 signup_count > 0 的护栏，返回 0 说明计数本来就是 0（数据异常），
@@ -715,10 +701,6 @@ public class ActivityServiceImpl implements ActivityService {
         return orgUnitId;
     }
 
-    /** 0/1 开关兜底：其它值一律按 0 处理（防前端传 2 这种脏值写进库） */
-    private int normalizeFlag(Integer value) {
-        return Integer.valueOf(1).equals(value) ? 1 : 0;
-    }
 
     /**
      * 校验并规范化报名时选择的 PU 身份档位。
@@ -947,7 +929,6 @@ public class ActivityServiceImpl implements ActivityService {
         actActivityPuRoleMapper.deleteByActivity(id);
         // 活动专属身份随活动一起清理：全局模板不受影响
         actPuRoleMapper.deleteScopedByActivity(id);
-        actCheckinTokenMapper.hardDeleteByActivity(id);
         actActivityMapper.hardDeleteById(id);
     }
 

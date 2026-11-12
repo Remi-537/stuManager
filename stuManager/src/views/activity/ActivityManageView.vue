@@ -2,7 +2,7 @@
 /**
  * 活动管理（M11）。
  *
- * 管理端负责"建活动 → 发布 → 看名单 → 现场签到 → 确认发放 PU"；
+ * 管理端负责"建活动 → 发布 → 看名单 → 确认发放 PU"；
  * 学生端「我的活动」是另一个页面，不在本页伪造。
  *
  * 数据范围由后端按学院/组织推导：非 admin 只看本院，club_leader 只能改自己负责组织的活动。
@@ -295,14 +295,14 @@ onMounted(() => {
   <div class="crud-page activity-page campus-page">
     <CampusHeader current="activity" :count="total" :loading="loading"
       title="活动管理"
-      description="创建、发布活动并管理报名、签到与 PU 发放。非管理员只能查看本院已发布的活动。"
+      description="创建、发布活动并管理报名与 PU 发放。非管理员只能查看本院已发布的活动。"
     >
       <template #actions>
         <AppRefreshButton label="刷新活动列表" :loading="loading" @click="load" />
         <AppButton v-if="canManage" variant="primary" icon="plus" @click="openCreate">新增活动</AppButton>
       </template>
     </CampusHeader>
-    <aside class="campus-guidance"><strong>参与与积分</strong><span>发布活动后按当前规则处理报名、签到与 PU 发放；已到账、待发放与已撤销流水分别展示，不混算。</span></aside>
+    <aside class="campus-guidance"><strong>参与与积分</strong><span>发布活动后按当前规则处理报名与 PU 发放；已到账、待发放与已撤销流水分别展示，不混算。</span></aside>
 
     <AppCard divided>
       <template #title>活动列表</template>

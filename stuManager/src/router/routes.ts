@@ -33,13 +33,6 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: '修改密码', breadcrumb: [] },
   },
   {
-    // 手机扫码落地的 H5 页：不挂管理外壳；未登录时守卫会先送登录并带回 ?t=
-    path: '/checkin',
-    name: 'checkin',
-    component: () => import('@/views/activity/CheckinView.vue'),
-    meta: { title: '活动签到', breadcrumb: [] },
-  },
-  {
     path: '/',
     component: () => import('@/layouts/AppLayout.vue'),
     children: [
@@ -194,7 +187,7 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 活动管理：列表 / 发布 / 报名名单 / 签到码 / PU 发放
+        // 活动管理：列表 / 发布 / 报名名单 / PU 发放
         path: 'activity',
         name: 'activity',
         component: () => import('@/views/activity/ActivityManageView.vue'),

@@ -12,9 +12,7 @@
         a.publisher_id, u.real_name AS publisher_name,
         a.college_id, col.college_name,
         a.remark, a.create_time,
-        a.org_unit_id, a.pu_score, a.need_checkout,
-        a.checkin_advance_minutes, a.checkin_delay_minutes,
-        a.checkout_advance_minutes, a.checkout_delay_minutes
+        a.org_unit_id, a.pu_score
     </sql>
 
     <!-- 联表：发布人 + 主办学院。列表/详情/"我的报名"共用这份 JOIN，
@@ -55,16 +53,12 @@
                                   start_time, end_time, signup_deadline,
                                   college_id, academic_year,
                                   capacity, signup_count, status, publisher_id, remark, deleted, create_time,
-                                  org_unit_id, pu_score, need_checkout,
-                                  checkin_advance_minutes, checkin_delay_minutes,
-                                  checkout_advance_minutes, checkout_delay_minutes)
+                                  org_unit_id, pu_score)
         VALUES (#{title}, #{category}, #{content}, #{location},
                 #{startTime}, #{endTime}, #{signupDeadline},
                 #{collegeId}, #{academicYear},
                 #{capacity}, 0, #{status}, #{publisherId}, #{remark}, 0, #{createTime},
-                #{orgUnitId}, #{puScore}, #{needCheckout},
-                #{checkinAdvanceMinutes}, #{checkinDelayMinutes},
-                #{checkoutAdvanceMinutes}, #{checkoutDelayMinutes})
+                #{orgUnitId}, #{puScore})
     </insert>
 
     <select id="findByQuery" resultType="com.kk.stumanager.modules.activity.vo.ActivityVO">
@@ -98,9 +92,7 @@
                start_time, end_time, signup_deadline,
                capacity, signup_count, status, college_id, publisher_id, academic_year, remark,
                create_time, update_time, deleted,
-               org_unit_id, pu_score, need_checkout,
-               checkin_advance_minutes, checkin_delay_minutes,
-               checkout_advance_minutes, checkout_delay_minutes
+               org_unit_id, pu_score
         FROM act_activity WHERE id = #{id}
     </select>
 
@@ -115,9 +107,7 @@
             start_time = #{startTime}, end_time = #{endTime}, signup_deadline = #{signupDeadline},
             academic_year = #{academicYear},
             remark = #{remark},
-            org_unit_id = #{orgUnitId}, pu_score = #{puScore}, need_checkout = #{needCheckout},
-            checkin_advance_minutes = #{checkinAdvanceMinutes}, checkin_delay_minutes = #{checkinDelayMinutes},
-            checkout_advance_minutes = #{checkoutAdvanceMinutes}, checkout_delay_minutes = #{checkoutDelayMinutes}
+            org_unit_id = #{orgUnitId}, pu_score = #{puScore}
         WHERE id = #{id} AND deleted = 0
     </update>
 

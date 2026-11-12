@@ -136,7 +136,7 @@ onMounted(() => {
         v-if="!history.length"
         icon="assess"
         title="暂无历年综测成绩"
-        description="当前学年及历史学年尚无已到账 PU，参加活动并完成签到后再查看。"
+        description="当前学年及历史学年尚无已到账 PU，参加活动并完成报名后再查看。"
       />
       <template v-else>
         <AppCard v-for="item in history" :key="item.academicYear" class="section" compact>

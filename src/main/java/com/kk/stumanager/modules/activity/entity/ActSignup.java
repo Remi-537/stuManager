@@ -21,7 +21,7 @@ public class ActSignup {
     /** 学生档案 ID（stu_student.id，不是登录账号 sys_user.id） */
     private Long studentId;
 
-    /** 状态：1已报名 2已取消 3已签到 */
+    /** 状态：1已报名 2已取消 */
     private Integer status;
 
     /** 备注（如取消原因） */
@@ -35,14 +35,6 @@ public class ActSignup {
 
     /** 报名时选择的 PU 角色档位（→act_pu_role.id；起报名必选） */
     private Long puRoleId;
-
-    /** 签到时间 / 方式（1扫码 2教师补签） */
-    private LocalDateTime checkinTime;
-    private Integer checkinType;
-
-    /** 签退时间 / 方式（需签退的活动：签退成功才产生 PU 待发放） */
-    private LocalDateTime checkoutTime;
-    private Integer checkoutType;
 
     /** 计分快照（按所选档位定格；NULL=未计分） */
     private java.math.BigDecimal puScore;

@@ -149,7 +149,7 @@ public class ActivityController {
      *
      * @param id    活动 ID（路径参数，必填，取值 ≥1；名单只按路径上的活动查，不接受在 query 里换活动）
      * @param query 查询条件（查询参数）：keyword 学生姓名/学号模糊匹配（可空）；
-     *              status 报名状态筛选（可空，1已报名 2已取消 3已签到）；pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
+     *              status 报名状态筛选（可空，1已报名 2已取消）；pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `SignupVO`；非管理者 code=403；活动不存在或属他院 code=404
      */
     @SaCheckPermission("activity:signup:list")
@@ -255,7 +255,7 @@ public class ActivityController {
      * @param query 查询条件（查询参数，均可空）：keyword 活动标题模糊匹配；category 类别；status 活动状态；
      *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，上限 100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 `ActivityVO`
-     *         （每行带 mySignupStatus：1已报名 2已取消 3已签到）；非学生 code=403
+     *         （每行带 mySignupStatus：1已报名 2已取消）；非学生 code=403
      */
     @SaCheckPermission("activity:signup")
     @GetMapping("/my-signups")

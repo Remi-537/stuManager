@@ -31,8 +31,6 @@ export const STATUS_OPTIONS = [
 export const SIGNUP_STATUS_OPTIONS = [
   { value: 1, label: '已报名' },
   { value: 2, label: '已取消' },
-  { value: 3, label: '已签到' },
-  { value: 4, label: '已签退' },
 ] as const
 
 /** 可编辑：只有草稿 / 报名中。 */

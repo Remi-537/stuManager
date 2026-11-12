@@ -61,11 +61,6 @@ const form = reactive({
   collegeId: null as number | null,
   orgUnitId: null as number | null,
   puScore: '0',
-  needCheckout: false,
-  checkinAdvance: '30',
-  checkinDelay: '30',
-  checkoutAdvance: '0',
-  checkoutDelay: '30',
   content: '',
   remark: '',
 })
@@ -164,11 +159,6 @@ function fillFrom(activity: ActivityVO | null): void {
     form.collegeId = null
     form.orgUnitId = props.orgOptions.length === 1 ? props.orgOptions[0].unitId : null
     form.puScore = '0'
-    form.needCheckout = false
-    form.checkinAdvance = '30'
-    form.checkinDelay = '30'
-    form.checkoutAdvance = '0'
-    form.checkoutDelay = '30'
     form.content = ''
     form.remark = ''
   } else {
@@ -183,11 +173,6 @@ function fillFrom(activity: ActivityVO | null): void {
     form.collegeId = activity.collegeId
     form.orgUnitId = activity.orgUnitId
     form.puScore = activity.puScore === null || activity.puScore === undefined ? '0' : String(activity.puScore)
-    form.needCheckout = activity.needCheckout === 1
-    form.checkinAdvance = String(activity.checkinAdvanceMinutes ?? 30)
-    form.checkinDelay = String(activity.checkinDelayMinutes ?? 30)
-    form.checkoutAdvance = String(activity.checkoutAdvanceMinutes ?? 0)
-    form.checkoutDelay = String(activity.checkoutDelayMinutes ?? 30)
     form.content = activity.content ?? ''
     form.remark = activity.remark ?? ''
   }
@@ -257,16 +242,6 @@ function validate(): string {
     }
   }
 
-  for (const [label, raw] of [
-    ['可提前签到分钟', form.checkinAdvance],
-    ['可延后签到分钟', form.checkinDelay],
-    ['可提前签退分钟', form.checkoutAdvance],
-    ['可延后签退分钟', form.checkoutDelay],
-  ] as const) {
-    const value = toNumberOrNull(raw)
-    if (value === null || Number.isNaN(value) || value < 0) return `${label}必须是不小于 0 的数字`
-  }
-
   if (props.requiresOrg && form.orgUnitId === null) return '请选择你负责的社团/学生会组织'
   return ''
 }
@@ -291,11 +266,6 @@ async function submit(): Promise<void> {
       capacity: toNumberOrNull(form.capacity) ?? 0,
       orgUnitId: form.orgUnitId,
       puScore: toNumberOrNull(form.puScore) ?? 0,
-      needCheckout: form.needCheckout ? 1 : 0,
-      checkinAdvanceMinutes: toNumberOrNull(form.checkinAdvance),
-      checkinDelayMinutes: toNumberOrNull(form.checkinDelay),
-      checkoutAdvanceMinutes: toNumberOrNull(form.checkoutAdvance),
-      checkoutDelayMinutes: toNumberOrNull(form.checkoutDelay),
       content: form.content.trim() || null,
       remark: form.remark.trim() || null,
     }
@@ -411,13 +381,9 @@ async function submit(): Promise<void> {
         </div>
 
         <fieldset class="crud-field activity-form__pu">
-          <legend>PU 与签到设置</legend>
+          <legend>PU 设置</legend>
           <div class="activity-form__grid">
             <AppInput v-model="form.puScore" label="兜底 PU 分值" inputmode="decimal" hint="0~20，0.5 步进；开放档位时以档位为准" />
-            <label class="crud-check activity-form__checkout">
-              <input v-model="form.needCheckout" type="checkbox">
-              <span>需要签退（签退成功才计分）</span>
-            </label>
           </div>
 
           <div class="activity-form__roles">
@@ -462,16 +428,6 @@ async function submit(): Promise<void> {
               </small>
             </div>
           </div>
-
-          <details class="activity-form__advanced">
-            <summary>签到 / 签退时间窗（分钟，默认即可）</summary>
-            <div class="activity-form__grid">
-              <AppInput v-model="form.checkinAdvance" label="可提前签到" inputmode="numeric" />
-              <AppInput v-model="form.checkinDelay" label="可延后签到" inputmode="numeric" />
-              <AppInput v-model="form.checkoutAdvance" label="可提前签退" inputmode="numeric" />
-              <AppInput v-model="form.checkoutDelay" label="可延后签退" inputmode="numeric" />
-            </div>
-          </details>
         </fieldset>
 
         <label class="crud-field">
@@ -540,10 +496,6 @@ async function submit(): Promise<void> {
   background: var(--color-bg-canvas);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-s);
-}
-
-.activity-form__checkout {
-  align-self: end;
 }
 
 .activity-form__roles {
@@ -634,21 +586,6 @@ async function submit(): Promise<void> {
 
 .activity-form__roles-actions .crud-hint {
   flex: 1 1 14rem;
-}
-
-.activity-form__advanced {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
-}
-
-.activity-form__advanced summary {
-  cursor: pointer;
-  min-height: 2rem;
-  line-height: 2rem;
-}
-
-.activity-form__advanced[open] summary {
-  margin-bottom: var(--space-2);
 }
 
 .activity-form__textarea {

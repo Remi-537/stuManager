@@ -16,7 +16,8 @@
     </insert>
 
     <select id="findByActivityAndStudent" resultType="ActSignup">
-        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted
+        SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted,
+               pu_role_id, pu_score
         FROM act_signup
         WHERE activity_id = #{activityId} AND student_id = #{studentId} AND deleted = 0
     </select>
@@ -27,8 +28,7 @@
     </select>
     <update id="revive">
         UPDATE act_signup SET deleted = 0, status = 1, cancel_time = NULL, remark = NULL,
-            signup_time = CURRENT_TIMESTAMP, pu_role_id = #{puRoleId}, checkin_time = NULL,
-            checkin_type = NULL, checkout_time = NULL, checkout_type = NULL, pu_score = NULL
+            signup_time = CURRENT_TIMESTAMP, pu_role_id = #{puRoleId}, pu_score = NULL
         WHERE id = #{id} AND (deleted = 1 OR (deleted = 0 AND status = 2))
     </update>
     <delete id="hardDeleteByActivity">DELETE FROM act_signup WHERE activity_id = #{activityId}</delete>
@@ -72,7 +72,7 @@
         SELECT s.user_id FROM act_signup sg
         JOIN stu_student s ON s.id = sg.student_id
         WHERE sg.activity_id = #{activityId} AND sg.deleted = 0
-          AND sg.status IN (1, 3, 4) AND s.deleted = 0 AND s.user_id IS NOT NULL
+          AND sg.status = 1 AND s.deleted = 0 AND s.user_id IS NOT NULL
     </select>
 
     <select id="findCountByActivity" resultType="long">
@@ -90,21 +90,8 @@
         </where>
     </select>
 
-    <!-- ===== 签到 / 签退 / PU 快照 =====
-         CAS 口径：签到仅从"已报名(1)"转"已签到(3)"，签退仅从"已签到(3)"转"已签退(4)"；
-         影响行数 0 = 状态已变（重复扫码/并发）→ Service 据此给"已签到/已签退"的幂等文案。 -->
-    <update id="updateCheckin">
-        UPDATE act_signup
-        SET status = 3, checkin_time = #{checkinTime}, checkin_type = #{checkinType}
-        WHERE id = #{id} AND status = 1 AND deleted = 0
-    </update>
-
-    <update id="updateCheckout">
-        UPDATE act_signup
-        SET status = 4, checkout_time = #{checkoutTime}, checkout_type = #{checkoutType}
-        WHERE id = #{id} AND status = 3 AND deleted = 0
-    </update>
-
+    <!-- ===== PU 快照 =====
+         报名即产生待发放流水；取消报名时删除未发放流水。 -->
     <update id="updatePuSnapshot">
         UPDATE act_signup SET pu_score = #{puScore} WHERE id = #{id} AND deleted = 0
     </update>
@@ -119,12 +106,8 @@
         UPDATE act_signup SET remark = #{remark} WHERE id = #{id} AND deleted = 0
     </update>
 
-    <!-- ===== ：PU 发放名单 =====
-         驱动表是 act_signup（不是流水表）：签到了但没签退的行必须出现且标明"不可发放"。
-         流水按 uk_source(source_type=1, source_id=活动ID, student_id) 一对一挂上
-         （冲正行的 source_id 为 NULL，因此不会被误挂到别人身上）。
-         分值：有流水取流水快照（已定格），没流水就按"当前生效分值"预估值展示，
-         好让组织者提前看到"他签退后能拿多少分"，而不是空着一列。 -->
+    <!-- ===== PU 发放名单 =====
+         驱动表是 act_signup：所有有效报名都会出现；流水在报名时即产生待发放。 -->
     <select id="findPuPendingByActivity" resultType="com.kk.stumanager.modules.activity.vo.PuPendingVO">
         SELECT sg.id                AS signup_id,
                sg.student_id        AS student_id,
@@ -135,10 +118,6 @@
                r.role_name          AS role_name,
                COALESCE(l.pu_score, apr.pu_score, r.default_pu, a.pu_score) AS pu_score,
                sg.status            AS signup_status,
-               sg.checkin_time      AS checkin_time,
-               sg.checkin_type      AS checkin_type,
-               sg.checkout_time     AS checkout_time,
-               sg.checkout_type     AS checkout_type,
                l.id                 AS ledger_id,
                l.status             AS pu_status,
                l.issue_time         AS issue_time,
@@ -155,21 +134,21 @@
                ON l.source_type = 1 AND l.source_id = sg.activity_id AND l.student_id = sg.student_id
         LEFT JOIN sys_user iu ON iu.id = l.issue_by
         WHERE sg.deleted = 0 AND sg.activity_id = #{activityId}
-          AND sg.status IN (3, 4)
-        ORDER BY sg.checkin_time ASC, sg.id ASC
+          AND sg.status = 1
+        ORDER BY sg.signup_time ASC, sg.id ASC
     </select>
 
     <select id="findActiveByActivityAndStudent" resultType="ActSignup">
         SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted,
-               pu_role_id, checkin_time, checkin_type, checkout_time, checkout_type, pu_score
+               pu_role_id, pu_score
         FROM act_signup
         WHERE activity_id = #{activityId} AND student_id = #{studentId}
-          AND deleted = 0 AND status IN (1, 3, 4)
+          AND deleted = 0 AND status = 1
     </select>
 
     <select id="findByIdAny" resultType="ActSignup">
         SELECT id, activity_id, student_id, status, remark, signup_time, cancel_time, deleted,
-               pu_role_id, checkin_time, checkin_type, checkout_time, checkout_type, pu_score
+               pu_role_id, pu_score
         FROM act_signup WHERE id = #{id}
     </select>
 
@@ -182,13 +161,13 @@
         WHERE a.id = #{activityId}
     </select>
 
-    <select id="countCheckinByYearAndCategory" resultType="int">
+    <select id="countSignedUpByYearAndCategory" resultType="int">
         SELECT COUNT(*)
         FROM act_signup sg
         JOIN act_activity a ON a.id = sg.activity_id AND a.deleted = 0
         WHERE sg.student_id = #{studentId}
           AND sg.deleted = 0
-          AND sg.status IN (3, 4)
+          AND sg.status = 1
           AND a.academic_year = #{academicYear}
         <if test="category != null"> AND a.category = #{category}</if>
     </select>

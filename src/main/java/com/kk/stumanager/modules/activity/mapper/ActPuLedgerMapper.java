@@ -39,6 +39,11 @@ public interface ActPuLedgerMapper {
     /** 审计流水数；活动存在流水时禁止从回收站彻底删除活动。 */
     long countActivitySource(@Param("activityId") Long activityId);
 
+    /** 取消报名时删除尚未发放的待发放流水（已到账/已撤销流水保留审计）。 */
+    int deletePendingBySource(@Param("sourceType") Integer sourceType,
+                              @Param("sourceId") Long sourceId,
+                              @Param("studentId") Long studentId);
+
     /** 已到账学年合计（评奖口径：只累加 status=1）；academicYear 为 null 时跨学年累计 */
     BigDecimal sumIssued(@Param("studentId") Long studentId, @Param("academicYear") String academicYear);
 

@@ -26,6 +26,12 @@
         SELECT COUNT(*) FROM act_pu_ledger WHERE source_type = 1 AND source_id = #{activityId}
     </select>
 
+    <delete id="deletePendingBySource">
+        DELETE FROM act_pu_ledger
+        WHERE source_type = #{sourceType} AND source_id = #{sourceId}
+          AND student_id = #{studentId} AND status = 0
+    </delete>
+
     <!-- 评奖口径：只算已到账（1）；待发放不计入。学年为空 = 全部学年累计 -->
     <select id="sumIssued" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(pu_score), 0) FROM act_pu_ledger

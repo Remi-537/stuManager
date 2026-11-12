@@ -36,7 +36,7 @@ public class SignupVO {
     /** 班级名称 */
     private String className;
 
-    /** 状态：1已报名 2已取消 3已签到 */
+    /** 状态：1已报名 2已取消 */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 

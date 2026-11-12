@@ -181,8 +181,6 @@ function onPageSize(next: number): void {
 function myStatusText(status: number | null | undefined): string {
   if (status === 1) return '已报名'
   if (status === 2) return '已取消'
-  if (status === 3) return '已签到'
-  if (status === 4) return '已签退'
   return '未报名'
 }
 
@@ -204,9 +202,9 @@ function canSignup(row: ActivityVO): boolean {
   return row.status === 1 && (row.mySignupStatus === null || row.mySignupStatus === undefined || row.mySignupStatus === 2)
 }
 
-/** 可取消：已报名/已签到，且活动还没开始（后端最终会再校验）。 */
+/** 可取消：已报名，且活动还没开始（后端最终会再校验）。 */
 function canCancelSignup(row: ActivityVO): boolean {
-  return (row.mySignupStatus === 1 || row.mySignupStatus === 3) && (row.status === 1 || row.status === 2)
+  return row.mySignupStatus === 1 && (row.status === 1 || row.status === 2)
 }
 
 function describeWriteError(caught: unknown): void {
@@ -358,7 +356,7 @@ onMounted(load)
         <AppRefreshButton label="刷新我的活动与积分" :loading="tab === 'pu' ? puLoading : loading" @click="refresh" />
       </template>
     </CampusHeader>
-    <aside class="campus-guidance"><strong>参与与积分</strong><span>报名与签到状态以服务端为准；待发放 PU 需主办方确认后才到账，不将待发放分数计为已到账。</span></aside>
+    <aside class="campus-guidance"><strong>参与与积分</strong><span>报名状态以服务端为准；待发放 PU 需主办方确认后才到账，不将待发放分数计为已到账。</span></aside>
 
     <AppCard divided>
       <template #title>
@@ -524,7 +522,7 @@ onMounted(load)
             compact
             icon="activity"
             title="暂无 PU 记录"
-            :description="`${pu.scopeLabel}暂无 PU 记录；参加活动并完成签到后，PU 由主办方发放。`"
+            :description="`${pu.scopeLabel}暂无 PU 记录；参加活动并完成报名后，PU 由主办方发放。`"
           />
 
           <div v-else class="pu-table-wrap">
@@ -597,7 +595,6 @@ onMounted(load)
             <div><dt>报名截止</dt><dd>{{ formatDateTime(detail.signupDeadline) }}</dd></div>
             <div><dt>报名人数</dt><dd>{{ capacityText(detail) }}</dd></div>
             <div><dt>我的状态</dt><dd>{{ myStatusText(detail.mySignupStatus) }}</dd></div>
-            <div><dt>签到要求</dt><dd>{{ detail.needCheckout === 1 ? '需要签退（签退成功才计分）' : '不需要签退' }}</dd></div>
             <div><dt>PU 分值</dt><dd>{{ formatPu(detail.puScore) }} 分（未开放档位时）</dd></div>
           </dl>
 

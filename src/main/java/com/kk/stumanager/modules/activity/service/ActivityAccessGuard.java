@@ -63,7 +63,7 @@ public class ActivityAccessGuard {
      * 取活动实体并做"存在性 + 未取消"校验。
      *
      * @param activityId 活动 ID
-     * @return 活动实体（含 org_unit_id / pu_score / need_checkout 等字段）
+     * @return 活动实体（含 org_unit_id / pu_score 等字段）
      */
     public ActActivity requireActivity(Long activityId) {
         ActActivity activity = activityId == null ? null : activityMapper.findByIdAny(activityId);

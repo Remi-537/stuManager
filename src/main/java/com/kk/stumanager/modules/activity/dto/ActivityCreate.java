@@ -76,7 +76,7 @@ public class ActivityCreate {
     @Pattern(regexp = "^\\d{4}-\\d{4}$", message = "学年格式应为 2026-2027")
     private String academicYear;
 
-    // ===== 主办组织 + PU + 签到/签退窗口 =====
+    // ===== 主办组织 + PU =====
 
     /** 主办组织（→org_unit.id；可空 = 学院/校级活动；club_leader 必填，且必须是本人负责的组织） */
     /** 业务字段：orgUnitId */
@@ -85,28 +85,4 @@ public class ActivityCreate {
     /** 兜底 PU 单值（0~20，0.5 步进；活动开放了角色档位时以档位为准，此值仅作兜底） */
     /** 业务字段：puScore */
     private BigDecimal puScore;
-
-    /** 是否需要签退：0否 1是（可空，默认 0；开启后签退成功才计分） */
-    /** 业务字段：needCheckout */
-    private Integer needCheckout;
-
-    /** 可提前签到分钟（可空，默认 30） */
-    /** 业务字段：checkinAdvanceMinutes */
-    @Min(value = 0, message = "可提前签到分钟不能为负")
-    private Integer checkinAdvanceMinutes;
-
-    /** 可延后签到分钟（可空，默认 30） */
-    /** 业务字段：checkinDelayMinutes */
-    @Min(value = 0, message = "可延后签到分钟不能为负")
-    private Integer checkinDelayMinutes;
-
-    /** 可提前签退分钟（可空，默认 0） */
-    /** 业务字段：checkoutAdvanceMinutes */
-    @Min(value = 0, message = "可提前签退分钟不能为负")
-    private Integer checkoutAdvanceMinutes;
-
-    /** 可延后签退分钟（可空，默认 30） */
-    /** 业务字段：checkoutDelayMinutes */
-    @Min(value = 0, message = "可延后签退分钟不能为负")
-    private Integer checkoutDelayMinutes;
 }

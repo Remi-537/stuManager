@@ -112,13 +112,13 @@ public interface ActivityService {
     void hardDeleteRecycledActivity(Long id);
 
     /**
-     * 指定学生指定学年已完成签到/签退的活动次数（跨模块资格校验入口：评奖活动经历）。
+     * 指定学生指定学年已报名的活动次数（跨模块资格校验入口：评奖活动经历）。
      *
      * @param studentId    学生档案 ID
      * @param academicYear 活动所属学年
      * @param category     活动类别（可空 = 不限）
      * @return 次数
      */
-    int countCheckin(Long studentId, String academicYear, Integer category);
+    int countParticipated(Long studentId, String academicYear, Integer category);
 
 }

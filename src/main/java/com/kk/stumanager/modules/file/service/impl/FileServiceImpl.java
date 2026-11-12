@@ -158,27 +158,6 @@ public class FileServiceImpl implements FileService {
         }
     }
 
-    @Override
-    public String storeGenerated(byte[] content, String extension, String originalName) {
-        if (content == null || content.length == 0) {
-            throw new BusinessException(ErrorCode.ERROR, "生成的文件内容为空");
-        }
-        DataSize limit = maxSize();
-        if (content.length > limit.toBytes()) {
-            throw new BusinessException(ErrorCode.ERROR, "生成文件超过大小限制: " + limit.toMegabytes() + "MB");
-        }
-        // 扩展名同样走白名单：业务侧写错扩展名（如 exe）要在这里就被拦住，而不是落盘之后再补救
-        String ext = extension == null ? "" : extension.replace(".", "").trim().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_EXTENSIONS.contains(ext)) {
-            throw new BusinessException(ErrorCode.ERROR, "不支持的文件类型: " + ext);
-        }
-        String stored = DATE_DIR.format(LocalDate.now()) + "/"
-                + UUID.randomUUID().toString().replace("-", "") + "." + ext;
-        String url = MODE_OSS.equals(mode()) ? storeToOss(stored, content) : storeToLocal(stored, content);
-        log.info("服务端生成文件已保存: mode={} stored={} size={} name={}", mode(), stored, content.length, originalName);
-        return url;
-    }
-
     // ==================== local 模式 ====================
 
     /**

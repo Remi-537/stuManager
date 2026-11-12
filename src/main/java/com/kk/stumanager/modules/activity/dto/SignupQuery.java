@@ -18,7 +18,7 @@ public class SignupQuery {
     /** 业务字段：keyword */
     private String keyword;
 
-    /** 报名状态筛选（可空，1已报名 2已取消 3已签到） */
+    /** 报名状态筛选（可空，1已报名 2已取消） */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 

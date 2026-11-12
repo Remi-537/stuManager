@@ -8,8 +8,8 @@ import java.time.LocalDateTime;
 /**
  * 活动 PU 发放名单行。
  *
- * 一行 = 一个"已签到/已签退"的报名记录，附带角色档位、分值、发放状态与**可发放判定**。
- * 判定放在后端的原因：前端算不出"未签退不算数""已到账不能重复发"这类规则，
+ * 一行 = 一个有效报名记录，附带角色档位、分值、发放状态与**可发放判定**。
+ * 判定放在后端的原因：前端算不出"未选档位/0 分没有流水""已到账不能重复发"这类规则，
  * 而发放是不可逆动作，宁可让后端多回一个 `eligible` + `reason`，也不让前端凭状态猜。
  */
 @Data
@@ -47,33 +47,13 @@ public class PuPendingVO {
     /** 业务字段：puScore */
     private BigDecimal puScore;
 
-    /** 报名状态：3已签到 4已签退 */
+    /** 报名状态：1已报名 */
     /** 业务字段：signupStatus */
     private Integer signupStatus;
 
     /** 报名状态文案 */
     /** 业务字段：signupStatusText */
     private String signupStatusText;
-
-    /** 签到时间 */
-    /** 业务字段：checkinTime */
-    private LocalDateTime checkinTime;
-    /** 签到方式：1扫码 2教师补签（未签到为 null） */
-    /** 业务字段：checkinType */
-    private Integer checkinType;
-    /** 签到方式文案（扫码/教师补签） */
-    /** 业务字段：checkinTypeText */
-    private String checkinTypeText;
-
-    /** 签退时间 */
-    /** 业务字段：checkoutTime */
-    private LocalDateTime checkoutTime;
-    /** 签退方式：1扫码 2教师补签（未签退为 null） */
-    /** 业务字段：checkoutType */
-    private Integer checkoutType;
-    /** 签退方式文案（扫码/教师补签） */
-    /** 业务字段：checkoutTypeText */
-    private String checkoutTypeText;
 
     /** PU 流水 ID（尚未产生流水时为 null） */
     /** 业务字段：ledgerId */

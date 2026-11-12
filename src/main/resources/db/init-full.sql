@@ -45,11 +45,6 @@ CREATE TABLE IF NOT EXISTS `act_activity` (
   `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（活动院级化，取发布者学院；学生只见本院）',
   `org_unit_id` bigint DEFAULT NULL COMMENT '主办组织（→org_unit.id；NULL=学院/校级活动）',
   `pu_score` decimal(4,1) NOT NULL DEFAULT '0.0' COMMENT '兜底 PU 单值（未启用角色档位时使用；0=不计分）',
-  `need_checkout` tinyint NOT NULL DEFAULT '0' COMMENT '是否需要签退：0否 1是（开签退的活动签退成功才计分）',
-  `checkin_advance_minutes` int NOT NULL DEFAULT '30' COMMENT '可提前签到分钟（相对 start_time）',
-  `checkin_delay_minutes` int NOT NULL DEFAULT '30' COMMENT '可延后签到分钟（相对 end_time）',
-  `checkout_advance_minutes` int NOT NULL DEFAULT '0' COMMENT '可提前签退分钟（相对 end_time）',
-  `checkout_delay_minutes` int NOT NULL DEFAULT '30' COMMENT '可延后签退分钟（相对 end_time）',
   CONSTRAINT `fk_act_activity_org_unit_id` FOREIGN KEY (`org_unit_id`) REFERENCES `org_unit` (`id`) ON DELETE SET NULL,
   CONSTRAINT `fk_act_activity_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
   PRIMARY KEY (`id`),
@@ -72,22 +67,6 @@ CREATE TABLE IF NOT EXISTS `act_activity_pu_role` (
   UNIQUE KEY `uk_activity_role` (`activity_id`,`pu_role_id`),
   KEY `idx_activity` (`activity_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动开放的 PU 角色档位';
-
-
-CREATE TABLE IF NOT EXISTS `act_checkin_token` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `activity_id` bigint NOT NULL COMMENT '活动 ID',
-  `token` varchar(64) NOT NULL COMMENT '随机 token（二维码内容，非鉴权凭证）',
-  `purpose` tinyint NOT NULL DEFAULT '1' COMMENT '用途：1签到 2签退',
-  `expire_time` datetime NOT NULL COMMENT '过期时间',
-  `status` tinyint NOT NULL DEFAULT '1' COMMENT '1有效 2已失效（刷新/手动作废）',
-  `created_by` bigint NOT NULL COMMENT '生成人（sys_user.id）',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  CONSTRAINT `fk_act_checkin_token_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_token` (`token`),
-  KEY `idx_activity_status` (`activity_id`,`purpose`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动签到/签退二维码 token';
 
 
 CREATE TABLE IF NOT EXISTS `act_pu_ledger` (
@@ -142,16 +121,12 @@ CREATE TABLE IF NOT EXISTS `act_signup` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `activity_id` bigint NOT NULL COMMENT '活动 ID',
   `student_id` bigint NOT NULL COMMENT '学生档案 ID（stu_student.id）',
-  `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：1已报名 2已取消 3已签到（ActSignupStatus 枚举）',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：1已报名 2已取消（ActSignupStatus 枚举）',
   `remark` varchar(255) DEFAULT NULL COMMENT '备注',
   `signup_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
   `cancel_time` datetime DEFAULT NULL COMMENT '取消时间',
   `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
   `pu_role_id` bigint DEFAULT NULL COMMENT '报名时选择的 PU 角色档位（→act_pu_role.id）',
-  `checkin_time` datetime DEFAULT NULL COMMENT '签到时间',
-  `checkin_type` tinyint DEFAULT NULL COMMENT '签到方式：1扫码 2教师补签',
-  `checkout_time` datetime DEFAULT NULL COMMENT '签退时间',
-  `checkout_type` tinyint DEFAULT NULL COMMENT '签退方式：1扫码 2教师补签',
   `pu_score` decimal(4,1) DEFAULT NULL COMMENT '计分快照（按所选档位定格；NULL=未计分）',
   `uk_activity_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`activity_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃报名唯一键（软删不占位）',
   UNIQUE KEY `uk_activity_student_active` (`uk_activity_student_active`),
