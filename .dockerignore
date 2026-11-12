@@ -29,6 +29,8 @@ local_backup.sql
 .env
 .env.*
 docker-compose.yml
+docker-compose.nginx.yml
 deploy.sh
+deploy-nginx.sh
 Dockerfile
 .dockerignore

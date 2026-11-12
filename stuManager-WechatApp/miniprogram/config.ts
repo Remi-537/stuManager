@@ -2,9 +2,11 @@
  * 小程序接口地址配置。
  *
  * 开发：微信开发者工具 → 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」。
- * 真机/体验版：必须改为已备案的 HTTPS 域名（如 https://your-domain.com/api），不能使用 localhost 或局域网 IP。
+ * 当前指向服务器 HTTP 8089（Docker prod profile，context-path=/api），仅用于开发调试。
+ * 真机/体验版/正式版：必须改为已备案的 HTTPS 域名（如 https://your-domain.com/api），并配置
+ * request 与 uploadFile 合法域名；不能使用 IP、localhost，也不能请求未登记端口的地址。
  */
-export const API_BASE_URL = 'https://xinsheng139:8089/api-dev'
+export const API_BASE_URL = 'https://xinsheng139.com:8089/api'
 
 /** 普通请求超时（毫秒） */
 export const REQUEST_TIMEOUT = 15000
