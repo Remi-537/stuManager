@@ -31,3 +31,10 @@ uploads/
 /temp
 /vite-err.log
 /vite-out.log
+
+# 微信小程序：依赖、构建产物与个人开发配置
+stuManager-WechatApp/node_modules/
+stuManager-WechatApp/miniprogram_npm/
+stuManager-WechatApp/project.private.config.json
+stuManager-WechatApp/*.log
+stuManager-WechatApp/.eslintcache
