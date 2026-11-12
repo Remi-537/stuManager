@@ -40,11 +40,9 @@ import {
 import { useAsync } from '@/composables/useAsync'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { useToast } from '@/composables/useToast'
-import { useUserStore } from '@/stores/user'
 import { formatDateTime } from '@/utils/format'
 import LeaveFlowChart from './leave/LeaveFlowChart.vue'
 
-const userStore = useUserStore()
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -188,15 +186,8 @@ function changePageSize(next: number): void {
 }
 
 // ---------------------------------------------------------------------------
-// 数据范围提示与按钮可用性（后者由后端算好：row.canApprove）
+// 按钮可用性（由后端算好：row.canApprove）
 // ---------------------------------------------------------------------------
-const scopeHint = computed(() => {
-  if (userStore.hasRole('admin')) return '数据范围：全校（管理员）'
-  if (userStore.hasRole('dean') || userStore.hasRole('secretary')) return '数据范围：本院'
-  if (userStore.hasRole('counselor')) return '数据范围：本人所带班级'
-  return '当前账号没有可审批的数据范围，列表可能为空'
-})
-
 const canApprove = (row: LeaveApplyVO): boolean => row.canApprove === true
 
 /** 非本级时的提示：直接说这单现在停在哪一级 */
