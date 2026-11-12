@@ -6,7 +6,7 @@
  * 真机/体验版/正式版：必须改为已备案的 HTTPS 域名（如 https://your-domain.com/api），并配置
  * request 与 uploadFile 合法域名；不能使用 IP、localhost，也不能请求未登记端口的地址。
  */
-export const API_BASE_URL = 'https://stu.xinsheng139.com'
+export const API_BASE_URL = 'https://stu.xinsheng139.site/api'
 
 /** 普通请求超时（毫秒） */
 export const REQUEST_TIMEOUT = 15000

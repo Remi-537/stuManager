@@ -10,7 +10,6 @@ import com.kk.stumanager.modules.apartment.entity.AptLateReturn;
 import com.kk.stumanager.modules.apartment.mapper.AptLateReturnMapper;
 import com.kk.stumanager.modules.apartment.service.LateReturnService;
 import com.kk.stumanager.modules.apartment.vo.LateReturnAttachmentVO;
-import com.kk.stumanager.modules.apartment.vo.LateReturnClassVO;
 import com.kk.stumanager.modules.apartment.vo.LateReturnRecordVO;
 import com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO;
 import lombok.RequiredArgsConstructor;
@@ -43,31 +42,6 @@ public class LateReturnServiceImpl implements LateReturnService {
     private final ObjectMapper objectMapper;
 
     @Override
-    public List<LateReturnClassVO> classOptions() {
-        return lateReturnMapper.findClassOptions();
-    }
-
-    @Override
-    public LateReturnStudentVO findStudentByClassAndNameAndNo(Long classId, String name, String studentNo) {
-        if (classId == null || classId < 1) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择班级");
-        }
-        String normalizedName = name == null ? "" : name.trim();
-        if (normalizedName.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请输入姓名");
-        }
-        String normalizedNo = studentNo == null ? "" : studentNo.trim();
-        if (normalizedNo.isEmpty()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "请输入学号");
-        }
-        LateReturnStudentVO student = lateReturnMapper.findStudentByClassAndNameAndNo(classId, normalizedName, normalizedNo);
-        if (student == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "未找到匹配的在读学生，请核对班级、姓名和学号");
-        }
-        return student;
-    }
-
-    @Override
     public LateReturnStudentVO findStudentByNo(String studentNo) {
         String normalized = studentNo == null ? "" : studentNo.trim();
         if (normalized.isEmpty()) {
@@ -83,6 +57,11 @@ public class LateReturnServiceImpl implements LateReturnService {
     @Override
     public Long submit(LateReturnSubmit dto, String clientIp) {
         LateReturnStudentVO student = findStudentByNo(dto.getStudentNo());
+        String inputName = dto.getName() == null ? "" : dto.getName().trim();
+        String realName = student.getName() == null ? "" : student.getName().trim();
+        if (!inputName.equalsIgnoreCase(realName)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "姓名与学号不匹配，请核对后重试");
+        }
         AptLateReturn record = new AptLateReturn();
         record.setStudentId(student.getStudentId());
         record.setStudentNo(student.getStudentNo());

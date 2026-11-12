@@ -7,7 +7,6 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.apartment.dto.LateReturnQuery;
 import com.kk.stumanager.modules.apartment.dto.LateReturnSubmit;
 import com.kk.stumanager.modules.apartment.service.LateReturnService;
-import com.kk.stumanager.modules.apartment.vo.LateReturnClassVO;
 import com.kk.stumanager.modules.apartment.vo.LateReturnRecordVO;
 import com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO;
 import com.kk.stumanager.modules.file.service.FileService;
@@ -24,13 +23,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-
 /**
  * 晚归登记：小程序匿名登记 + Web 管理端查询。
  *
- * 【匿名边界】学生端无需登录（不校验身份），先选班级并填写姓名、学号匹配学生，
- * 姓名/班级/宿舍一律以服务端快照为准，不信任客户端回填。
+ * 【匿名边界】学生端无需登录（不校验身份），按学号匹配学生，姓名由学生填写并与
+ * 学号对应的真实姓名校验；姓名/班级/宿舍一律以服务端快照为准，不信任客户端回填。
  * 管理端列表仍走 apartment:late:list 权限。
  */
 @Slf4j
@@ -42,18 +39,10 @@ public class LateReturnController {
     private final LateReturnService lateReturnService;
     private final FileService fileService;
 
-    /** 小程序班级下拉（公开）：只返回有在读学生的班级。 */
-    @GetMapping("/classes")
-    public Result<List<LateReturnClassVO>> classes() {
-        return Result.success(lateReturnService.classOptions());
-    }
-
-    /** 小程序按班级 + 姓名 + 学号查询学生信息（公开）：三者需同时命中，用于区分重名。 */
+    /** 小程序按学号查询学生信息（公开）：带出姓名、学院、班级和宿舍，供学生核对。 */
     @GetMapping("/student")
-    public Result<LateReturnStudentVO> student(@RequestParam Long classId,
-                                               @RequestParam String name,
-                                               @RequestParam String studentNo) {
-        return Result.success(lateReturnService.findStudentByClassAndNameAndNo(classId, name, studentNo));
+    public Result<LateReturnStudentVO> student(@RequestParam String studentNo) {
+        return Result.success(lateReturnService.findStudentByNo(studentNo));
     }
 
     /** 小程序上传图片/文件（公开）：仅白名单类型与大小上限由文件服务统一校验。 */

@@ -16,6 +16,11 @@ public class LateReturnSubmit {
     @Size(max = 30, message = "学号不能超过 30 个字符")
     private String studentNo;
 
+    /** 学生填写的姓名，服务端与学号对应真实姓名校验 */
+    @NotBlank(message = "姓名不能为空")
+    @Size(max = 50, message = "姓名不能超过 50 个字符")
+    private String name;
+
     /** 晚归时间；不传则取服务器当前时间 */
     private LocalDateTime lateTime;
 

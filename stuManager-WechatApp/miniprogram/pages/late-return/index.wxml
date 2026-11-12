@@ -4,28 +4,6 @@
   <view class="group">
     <view class="group__title">学生信息</view>
     <view class="group__body">
-      <picker mode="selector" range="{{classNames}}" value="{{classIndex < 0 ? 0 : classIndex}}" bindchange="onClassChange" disabled="{{!classNames.length}}">
-        <view class="cell">
-          <text class="cell__label"><text class="required">*</text>班级</text>
-          <view class="cell__value {{classIndex < 0 ? 'cell__value--placeholder' : ''}}">{{classIndex >= 0 ? classNames[classIndex] : (classError ? '班级加载失败' : (classNames.length ? '请选择班级' : '班级加载中'))}}</view>
-          <view class="cell__arrow"></view>
-        </view>
-      </picker>
-
-      <view class="cell">
-        <text class="cell__label"><text class="required">*</text>姓名</text>
-        <input
-          class="cell__input"
-          type="text"
-          value="{{name}}"
-          placeholder="请输入姓名"
-          placeholder-class="placeholder"
-          confirm-type="done"
-          bindinput="onNameInput"
-          bindblur="onNameBlur"
-        />
-      </view>
-
       <view class="cell">
         <text class="cell__label"><text class="required">*</text>学号</text>
         <input
@@ -41,13 +19,33 @@
         />
       </view>
 
+      <view class="cell">
+        <text class="cell__label"><text class="required">*</text>姓名</text>
+        <input
+          class="cell__input"
+          type="text"
+          maxlength="50"
+          value="{{name}}"
+          placeholder="请输入姓名"
+          placeholder-class="placeholder"
+          confirm-type="done"
+          bindinput="onNameInput"
+          bindblur="onNameBlur"
+        />
+      </view>
+
+      <view class="cell">
+        <text class="cell__label">班级</text>
+        <view class="cell__value {{className ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (className || '输入学号后自动带出')}}</view>
+      </view>
+
       <view class="cell cell--last">
         <text class="cell__label">宿舍</text>
-        <view class="cell__value {{dormText ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (dormText || '填写姓名、学号后自动带出')}}</view>
+        <view class="cell__value {{dormText ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (dormText || '输入学号后自动带出')}}</view>
       </view>
     </view>
+    <view class="group__error" wx:if="{{nameError}}">{{nameError}}</view>
     <view class="group__error" wx:if="{{lookupError}}">{{lookupError}}</view>
-    <view class="group__error" wx:if="{{classError}}" bindtap="loadClasses">{{classError}}，点击重试</view>
   </view>
 
   <view class="group">

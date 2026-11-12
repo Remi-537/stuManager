@@ -2,44 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.kk.stumanager.modules.apartment.mapper.AptLateReturnMapper">
 
-    <!-- 班级下拉：只列有在读学生的正常班级，避免下拉里出现空班级 -->
-    <select id="findClassOptions" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnClassVO">
-        SELECT cl.id, cl.class_name, c.college_name
-        FROM edu_class cl
-        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
-        WHERE cl.deleted = 0 AND cl.status = 0
-          AND EXISTS (SELECT 1 FROM stu_student s
-                      WHERE s.class_id = cl.id AND s.deleted = 0 AND s.status = 0)
-        ORDER BY cl.grade DESC, cl.class_code ASC
-    </select>
-
-    <!-- 按班级 + 姓名查学生：同名多条由 Service 判重后提示联系辅导员 -->
-    <select id="findStudentByClassAndNameAndNo" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
-        SELECT s.id AS student_id,
-               COALESCE(u.user_no, u.username) AS student_no,
-               s.name,
-               c.college_name,
-               cl.class_name,
-               COALESCE(b.building_name, s.dorm_building) AS building_name,
-               COALESCE(r.room_no, s.dorm_room) AS room_no,
-               bed.bed_no,
-               CONCAT_WS('-',
-                         COALESCE(b.building_name, s.dorm_building),
-                         COALESCE(r.room_no, s.dorm_room),
-                         bed.bed_no) AS dorm_text
-        FROM stu_student s
-        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
-        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
-        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
-        LEFT JOIN apt_bed bed ON bed.student_id = s.id
-        LEFT JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
-        LEFT JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
-        WHERE s.class_id = #{classId} AND s.name = #{name}
-          AND (u.user_no = #{studentNo} OR u.username = #{studentNo})
-          AND s.deleted = 0 AND s.status = 0
-        LIMIT 1
-    </select>
-
     <!-- 按学号取在读学生：账号编号/用户名双通道命中；宿舍优先取床位，未分配床位时回退档案冗余字段 -->
     <select id="findStudentByNo" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
         SELECT s.id AS student_id,

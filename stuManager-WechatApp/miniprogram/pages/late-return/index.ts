@@ -7,12 +7,6 @@ import { request } from '../../utils/request'
 import { uploadLateReturnFile } from '../../utils/upload'
 import type { UploadedFile } from '../../utils/upload'
 
-interface ClassOption {
-  id: number
-  className: string
-  collegeName: string | null
-}
-
 interface StudentInfo {
   studentId: number
   studentNo: string
@@ -70,23 +64,25 @@ function attachmentKey(): string {
   return `${Date.now()}-${Math.floor(Math.random() * 100000)}`
 }
 
+function namesMatch(filled: string, actual: string): boolean {
+  return filled.trim().toLowerCase() === actual.trim().toLowerCase()
+}
+
 function showMessage(message: string): void {
   wx.showModal({ title: '提示', content: message, showCancel: false })
 }
 
 Page({
   data: {
-    classes: [] as ClassOption[],
-    classNames: [] as string[],
-    classIndex: -1,
-    classError: '',
-    name: '',
     studentNo: '',
+    name: '',
     student: null as StudentInfo | null,
+    className: '',
     dormText: '',
     lookupLoading: false,
     lookupError: '',
-    matchedKey: '',
+    nameError: '',
+    matchedNo: '',
     today: '',
     lateDate: '',
     lateTime: '',
@@ -105,60 +101,6 @@ Page({
       lateDate: dateOf(now),
       lateTime: timeOf(now),
     })
-    void this.loadClasses()
-  },
-
-  async loadClasses(): Promise<void> {
-    this.setData({ classError: '' })
-    try {
-      const classes = await request<ClassOption[]>({ url: '/apartment/late-return/classes' })
-      this.setData({
-        classes,
-        classNames: classes.map((item) => item.className),
-        classIndex: -1,
-      })
-    } catch (cause) {
-      this.setData({
-        classes: [],
-        classNames: [],
-        classError: cause instanceof Error ? cause.message : '班级加载失败',
-      })
-    }
-  },
-
-  onClassChange(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    const index = Number(e.detail.value)
-    const selected = this.data.classes[index]
-    if (!selected) {
-      this.setData({ classIndex: -1 })
-      return
-    }
-    lookupSeq += 1
-    this.setData({
-      classIndex: index,
-      student: null,
-      dormText: '',
-      lookupError: '',
-      matchedKey: '',
-      lookupLoading: false,
-    })
-    void this.tryLookup(index, this.data.name, this.data.studentNo)
-  },
-
-  onNameInput(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    lookupSeq += 1
-    this.setData({
-      name: e.detail.value,
-      student: null,
-      dormText: '',
-      lookupError: '',
-      matchedKey: '',
-      lookupLoading: false,
-    })
-  },
-
-  onNameBlur() {
-    void this.tryLookup(this.data.classIndex, this.data.name, this.data.studentNo)
   },
 
   onStudentNoInput(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -166,47 +108,76 @@ Page({
     this.setData({
       studentNo: e.detail.value,
       student: null,
+      className: '',
       dormText: '',
-      lookupError: '',
-      matchedKey: '',
       lookupLoading: false,
+      lookupError: '',
+      nameError: '',
+      matchedNo: '',
     })
   },
 
   onStudentNoBlur() {
-    void this.tryLookup(this.data.classIndex, this.data.name, this.data.studentNo)
+    void this.lookupByStudentNo(this.data.studentNo)
   },
 
-  async tryLookup(classIndex: number, rawName: string, rawStudentNo: string): Promise<void> {
-    const selected = this.data.classes[classIndex]
-    const name = rawName.trim()
+  async lookupByStudentNo(rawStudentNo: string): Promise<void> {
     const studentNo = rawStudentNo.trim()
-    if (!selected || !name || !studentNo) return
-    const key = `${selected.id}:${name}:${studentNo}`
-    if (this.data.matchedKey === key) return
+    if (!studentNo) return
+    if (this.data.matchedNo === studentNo && this.data.student) {
+      this.validateName(this.data.name)
+      return
+    }
     const seq = ++lookupSeq
-    this.setData({ lookupLoading: true, lookupError: '' })
+    this.setData({ lookupLoading: true, lookupError: '', nameError: '' })
     try {
       const student = await request<StudentInfo>({
-        url: `/apartment/late-return/student?classId=${selected.id}&name=${encodeURIComponent(name)}&studentNo=${encodeURIComponent(studentNo)}`,
+        url: `/apartment/late-return/student?studentNo=${encodeURIComponent(studentNo)}`,
       })
       if (seq !== lookupSeq) return
       this.setData({
         student,
+        className: student.className || '未匹配到班级',
         dormText: student.dormText || '未分配宿舍',
-        matchedKey: key,
+        matchedNo: studentNo,
       })
+      this.validateName(this.data.name)
     } catch (cause) {
       if (seq !== lookupSeq) return
       this.setData({
         student: null,
+        className: '',
         dormText: '',
-        matchedKey: '',
+        matchedNo: '',
+        nameError: '',
         lookupError: cause instanceof Error ? cause.message : '学生信息查询失败，请重试',
       })
     } finally {
       if (seq === lookupSeq) this.setData({ lookupLoading: false })
     }
+  },
+
+  onNameInput(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
+    this.setData({ name: e.detail.value, nameError: '' })
+  },
+
+  onNameBlur() {
+    this.validateName(this.data.name)
+  },
+
+  validateName(rawName: string): boolean {
+    const name = rawName.trim()
+    const student = this.data.student
+    if (!name || !student) {
+      this.setData({ nameError: '' })
+      return false
+    }
+    if (namesMatch(name, student.name)) {
+      this.setData({ nameError: '' })
+      return true
+    }
+    this.setData({ nameError: '姓名与学号不匹配，请核对后重试' })
+    return false
   },
 
   onDateChange(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -318,21 +289,23 @@ Page({
 
   async submit(): Promise<void> {
     if (this.data.submitting) return
-    if (this.data.classIndex < 0) {
-      showMessage('请选择班级')
-      return
-    }
-    if (!this.data.name.trim()) {
-      showMessage('请输入姓名')
-      return
-    }
-    if (!this.data.studentNo.trim()) {
+    const studentNo = this.data.studentNo.trim()
+    if (!studentNo) {
       showMessage('请输入学号')
       return
     }
+    const name = this.data.name.trim()
+    if (!name) {
+      showMessage('请输入姓名')
+      return
+    }
     const student = this.data.student
-    if (!student) {
-      showMessage('未匹配到学生信息，请核对班级、姓名和学号')
+    if (!student || this.data.matchedNo !== studentNo) {
+      showMessage('请先输入学号查询学生信息')
+      return
+    }
+    if (!this.validateName(name)) {
+      showMessage('姓名与学号不匹配，请核对后重试')
       return
     }
     const reason = this.data.reason.trim()
@@ -364,7 +337,8 @@ Page({
         url: '/apartment/late-return',
         method: 'POST',
         data: {
-          studentNo: student.studentNo,
+          studentNo,
+          name,
           lateTime: `${this.data.lateDate} ${this.data.lateTime}:00`,
           reason,
           attachments: uploaded,
@@ -389,14 +363,15 @@ Page({
     lookupSeq += 1
     const now = new Date()
     this.setData({
-      classIndex: -1,
-      name: '',
       studentNo: '',
+      name: '',
       student: null,
+      className: '',
       dormText: '',
       lookupLoading: false,
       lookupError: '',
-      matchedKey: '',
+      nameError: '',
+      matchedNo: '',
       today: dateOf(now),
       lateDate: dateOf(now),
       lateTime: timeOf(now),

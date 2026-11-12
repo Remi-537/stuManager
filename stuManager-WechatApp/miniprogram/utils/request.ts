@@ -18,9 +18,9 @@ export function request<T>(options: RequestOptions): Promise<T> {
   return new Promise((resolve, reject) => {
     wx.request({
       url: `${API_BASE_URL}${options.url}`,
-      method: options.method ?? 'GET',
+      method: options.method || 'GET',
       data: options.data,
-      timeout: options.timeout ?? REQUEST_TIMEOUT,
+      timeout: options.timeout || REQUEST_TIMEOUT,
       header: { 'Content-Type': 'application/json' },
       success: (res) => {
         const body = res.data as ApiEnvelope<T> | undefined
