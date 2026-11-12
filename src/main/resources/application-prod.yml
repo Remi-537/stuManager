@@ -5,7 +5,8 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/stuwork_manager?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
+    # 容器部署时用 DB_HOST 指向宿主机（host.docker.internal）或远程数据库
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:stuwork_manager}?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
     username: ${DB_USERNAME:root}
     # 生产必须从环境变量注入，无默认值 → 启动失败即报错
     password: ${DB_PASSWORD}

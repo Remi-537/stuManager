@@ -1,0 +1,123 @@
+<view class="page">
+  <view class="page__tip">请如实填写，提交后由辅导员在公寓管理中查看。</view>
+
+  <view class="group">
+    <view class="group__title">学生信息</view>
+    <view class="group__body">
+      <picker mode="selector" range="{{classNames}}" value="{{classIndex < 0 ? 0 : classIndex}}" bindchange="onClassChange" disabled="{{!classNames.length}}">
+        <view class="cell">
+          <text class="cell__label"><text class="required">*</text>班级</text>
+          <view class="cell__value {{classIndex < 0 ? 'cell__value--placeholder' : ''}}">{{classIndex >= 0 ? classNames[classIndex] : (classError ? '班级加载失败' : (classNames.length ? '请选择班级' : '班级加载中'))}}</view>
+          <view class="cell__arrow"></view>
+        </view>
+      </picker>
+
+      <view class="cell">
+        <text class="cell__label"><text class="required">*</text>姓名</text>
+        <input
+          class="cell__input"
+          type="text"
+          value="{{name}}"
+          placeholder="请输入姓名"
+          placeholder-class="placeholder"
+          confirm-type="done"
+          bindinput="onNameInput"
+          bindblur="onNameBlur"
+        />
+      </view>
+
+      <view class="cell cell--last">
+        <text class="cell__label">宿舍</text>
+        <view class="cell__value {{dormText ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (dormText || '填写姓名后自动带出')}}</view>
+      </view>
+    </view>
+    <view class="group__error" wx:if="{{lookupError}}">{{lookupError}}</view>
+    <view class="group__error" wx:if="{{classError}}" bindtap="loadClasses">{{classError}}，点击重试</view>
+  </view>
+
+  <view class="group">
+    <view class="group__title">晚归信息</view>
+    <view class="group__body">
+      <picker mode="date" value="{{lateDate}}" end="{{today}}" bindchange="onDateChange">
+        <view class="cell">
+          <text class="cell__label"><text class="required">*</text>晚归日期</text>
+          <view class="cell__value">{{lateDate}}</view>
+          <view class="cell__arrow"></view>
+        </view>
+      </picker>
+
+      <picker mode="time" value="{{lateTime}}" bindchange="onTimeChange">
+        <view class="cell">
+          <text class="cell__label"><text class="required">*</text>晚归时间</text>
+          <view class="cell__value">{{lateTime}}</view>
+          <view class="cell__arrow"></view>
+        </view>
+      </picker>
+
+      <view class="reason">
+        <view class="reason__label"><text class="required">*</text>晚归原因</view>
+        <textarea
+          class="reason__input"
+          maxlength="500"
+          value="{{reason}}"
+          placeholder="请说明晚归原因，如实习加班、车次延误、就医等"
+          placeholder-class="placeholder"
+          bindinput="onReasonInput"
+        />
+        <view class="reason__counter">{{reason.length}}/500</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="group">
+    <view class="group__title">佐证材料（选填）</view>
+    <view class="group__body">
+      <view class="attach">
+        <view class="attach__hint">可上传晚归照片或相关文件，最多 {{maxAttachments}} 个</view>
+
+        <view class="image-grid" wx:if="{{images.length}}">
+          <view class="image-item" wx:for="{{images}}" wx:key="key">
+            <image class="image-item__thumb" src="{{item.path}}" mode="aspectFill" bindtap="previewImage" data-index="{{index}}" />
+            <view class="image-item__remove" catchtap="removeImage" data-index="{{index}}">×</view>
+          </view>
+        </view>
+
+        <view class="file-list" wx:if="{{files.length}}">
+          <view class="file-item" wx:for="{{files}}" wx:key="key">
+            <view class="file-item__icon">文件</view>
+            <view class="file-item__info">
+              <view class="file-item__name">{{item.name}}</view>
+              <view class="file-item__size">{{item.sizeText}}</view>
+            </view>
+            <view class="file-item__remove" catchtap="removeFile" data-index="{{index}}">删除</view>
+          </view>
+        </view>
+
+        <view class="attach__actions" wx:if="{{images.length + files.length < maxAttachments}}">
+          <view class="attach__tile" bindtap="chooseImages">
+            <view class="attach__plus">+</view>
+            <view class="attach__tile-label">添加照片</view>
+          </view>
+          <view class="attach__tile" bindtap="chooseFiles">
+            <view class="attach__plus">+</view>
+            <view class="attach__tile-label">添加文件</view>
+          </view>
+        </view>
+
+        <view class="attach__formats">支持 jpg / png / gif / pdf / doc / docx / xls / xlsx / zip，单个不超过 10MB</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="submit-wrap">
+    <button
+      class="submit"
+      hover-class="submit--pressed"
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+      bindtap="submit"
+    >{{submitting ? (submitProgress || '提交中…') : '提交登记'}}</button>
+  </view>
+
+  <view class="page__footer">登记记录仅用于公寓管理与学生工作跟进。</view>
+</view>

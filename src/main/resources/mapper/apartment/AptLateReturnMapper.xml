@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.apartment.mapper.AptLateReturnMapper">
+
+    <!-- 班级下拉：只列有在读学生的正常班级，避免下拉里出现空班级 -->
+    <select id="findClassOptions" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnClassVO">
+        SELECT cl.id, cl.class_name, c.college_name
+        FROM edu_class cl
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        WHERE cl.deleted = 0 AND cl.status = 0
+          AND EXISTS (SELECT 1 FROM stu_student s
+                      WHERE s.class_id = cl.id AND s.deleted = 0 AND s.status = 0)
+        ORDER BY cl.grade DESC, cl.class_code ASC
+    </select>
+
+    <!-- 按班级 + 姓名查学生：同名多条由 Service 判重后提示联系辅导员 -->
+    <select id="findStudentsByClassAndName" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
+        SELECT s.id AS student_id,
+               COALESCE(u.user_no, u.username) AS student_no,
+               s.name,
+               c.college_name,
+               cl.class_name,
+               COALESCE(b.building_name, s.dorm_building) AS building_name,
+               COALESCE(r.room_no, s.dorm_room) AS room_no,
+               bed.bed_no,
+               CONCAT_WS('-',
+                         COALESCE(b.building_name, s.dorm_building),
+                         COALESCE(r.room_no, s.dorm_room),
+                         bed.bed_no) AS dorm_text
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        LEFT JOIN apt_bed bed ON bed.student_id = s.id
+        LEFT JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        LEFT JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE s.class_id = #{classId} AND s.name = #{name}
+          AND s.deleted = 0 AND s.status = 0
+        ORDER BY s.id ASC
+        LIMIT 2
+    </select>
+
+    <!-- 按学号取在读学生：账号编号/用户名双通道命中；宿舍优先取床位，未分配床位时回退档案冗余字段 -->
+    <select id="findStudentByNo" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
+        SELECT s.id AS student_id,
+               COALESCE(u.user_no, u.username) AS student_no,
+               s.name,
+               c.college_name,
+               cl.class_name,
+               COALESCE(b.building_name, s.dorm_building) AS building_name,
+               COALESCE(r.room_no, s.dorm_room) AS room_no,
+               bed.bed_no,
+               CONCAT_WS('-',
+                         COALESCE(b.building_name, s.dorm_building),
+                         COALESCE(r.room_no, s.dorm_room),
+                         bed.bed_no) AS dorm_text
+        FROM stu_student s
+        JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        LEFT JOIN edu_class cl ON cl.id = s.class_id AND cl.deleted = 0
+        LEFT JOIN edu_college c ON c.id = cl.college_id AND c.deleted = 0
+        LEFT JOIN apt_bed bed ON bed.student_id = s.id
+        LEFT JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
+        LEFT JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
+        WHERE (u.user_no = #{studentNo} OR u.username = #{studentNo})
+          AND s.deleted = 0 AND s.status = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insertLateReturn" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO apt_late_return (student_id, student_no, student_name, college_name, class_name,
+                                     building_name, room_no, bed_no, dorm_text,
+                                     late_time, reason, attachment_json, submit_ip)
+        VALUES (#{studentId}, #{studentNo}, #{studentName}, #{collegeName}, #{className},
+                #{buildingName}, #{roomNo}, #{bedNo}, #{dormText},
+                #{lateTime}, #{reason}, #{attachmentJson}, #{submitIp})
+    </insert>
+
+    <select id="findPage" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnRecordVO">
+        SELECT l.id, l.student_no, l.student_name, l.college_name, l.class_name,
+               l.building_name, l.room_no, l.bed_no, l.dorm_text,
+               l.late_time, l.reason, l.submit_ip, l.create_time
+        FROM apt_late_return l
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (l.student_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.student_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.class_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.dorm_text LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="dateFrom != null">AND l.late_time &gt;= #{dateFrom}</if>
+            <if test="dateToExclusive != null">AND l.late_time &lt; #{dateToExclusive}</if>
+        </where>
+        ORDER BY l.late_time DESC, l.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM apt_late_return l
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (l.student_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.student_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.class_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR l.dorm_text LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="dateFrom != null">AND l.late_time &gt;= #{dateFrom}</if>
+            <if test="dateToExclusive != null">AND l.late_time &lt; #{dateToExclusive}</if>
+        </where>
+    </select>
+
+    <select id="findAttachmentsByIds" resultType="com.kk.stumanager.modules.apartment.entity.AptLateReturn">
+        SELECT id, attachment_json FROM apt_late_return WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+</mapper>

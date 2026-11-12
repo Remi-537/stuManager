@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 公寓管理：楼栋、楼层、房间、床位与入住学生的一体化视图。 */
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppActionMenu from '@/components/AppActionMenu.vue'
@@ -44,10 +45,12 @@ import { useUserStore } from '@/stores/user'
 import { formatDate } from '@/utils/format'
 
 const userStore = useUserStore()
+const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 const canManage = computed(() => userStore.hasPerm('apartment:manage'))
 const canAssign = computed(() => userStore.hasPerm('apartment:assign'))
+const canViewLateReturn = computed(() => userStore.hasPerm('apartment:late:list'))
 const viewMode = ref<'rooms' | 'statistics'>('rooms')
 const importInput = ref<HTMLInputElement | null>(null)
 const importing = ref(false)
@@ -481,6 +484,7 @@ onMounted(load)
           <button type="button" :class="{ 'is-active': viewMode === 'rooms' }" @click="viewMode = 'rooms'">床位管理</button>
           <button type="button" :class="{ 'is-active': viewMode === 'statistics' }" @click="viewMode = 'statistics'">统计信息</button>
         </div>
+        <AppButton v-if="canViewLateReturn" icon="clock" variant="ghost" @click="router.push('/apartment/late-return')">晚归登记</AppButton>
         <AppActionMenu label="文件操作">
           <AppButton variant="ghost" @click="downloadTemplate">下载入住模板</AppButton>
           <AppButton v-if="canManage" variant="ghost" :loading="importing" @click="importInput?.click()">导入床位安排</AppButton>

@@ -21,6 +21,10 @@ stuManager/test-results
 # 本地文件上传目录（file.storage=local 模式）
 uploads/
 
+# Docker 部署：环境变量与运行数据（含数据库密码，禁止入库）
+.env
+data/
+
 # 临时备份/导入文件（不入库）
 /temp/
 

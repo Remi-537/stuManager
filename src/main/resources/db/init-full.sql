@@ -7,7 +7,7 @@
 --   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
 -- 不含：学生档案、活动、报名、资助、违纪、评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 结构基线：76 张表；93 个外键；20 组「活跃行生成列唯一键」
+-- 结构基线：77 张表；94 个外键；20 组「活跃行生成列唯一键」
 --   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
 -- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
 --   存量库升级依次执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐）、
@@ -270,6 +270,30 @@ CREATE TABLE IF NOT EXISTS `apt_room` (
   PRIMARY KEY (`id`),
   KEY `idx_apt_room_floor` (`building_id`,`floor_no`,`deleted`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生公寓房间';
+
+
+CREATE TABLE IF NOT EXISTS `apt_late_return` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `student_id` bigint DEFAULT NULL COMMENT '学生档案 ID（→stu_student.id，学生被硬删时置空）',
+  `student_no` varchar(30) NOT NULL COMMENT '学号快照',
+  `student_name` varchar(50) NOT NULL COMMENT '姓名快照',
+  `college_name` varchar(100) DEFAULT NULL COMMENT '学院名称快照',
+  `class_name` varchar(100) DEFAULT NULL COMMENT '班级名称快照',
+  `building_name` varchar(50) DEFAULT NULL COMMENT '宿舍楼快照',
+  `room_no` varchar(20) DEFAULT NULL COMMENT '房间号快照',
+  `bed_no` varchar(10) DEFAULT NULL COMMENT '床号快照',
+  `dorm_text` varchar(120) DEFAULT NULL COMMENT '宿舍展示文本',
+  `late_time` datetime NOT NULL COMMENT '晚归时间',
+  `reason` varchar(500) NOT NULL COMMENT '晚归原因',
+  `attachment_json` text COMMENT '附件 JSON：[{name,url,size}]',
+  `submit_ip` varchar(64) DEFAULT NULL COMMENT '提交 IP',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '登记时间',
+  CONSTRAINT `fk_apt_late_return_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE SET NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_apt_late_return_time` (`late_time`),
+  KEY `idx_apt_late_return_student` (`student_no`),
+  KEY `idx_apt_late_return_name` (`student_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生晚归登记';
 
 
 CREATE TABLE IF NOT EXISTS `assess_dimension` (
@@ -2333,6 +2357,12 @@ VALUES (206, 33, '执行归档', 'F', NULL, 'system:student:archive:manage', 5, 
 INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
 SELECT r.id, m.id FROM `sys_role` r, `sys_menu` m
 WHERE r.deleted = 0 AND r.role_code = 'admin' AND m.id IN (205, 206);
+
+-- 晚归登记：功能权限跟随「公寓管理」的可见角色（默认 admin / 书记 / 辅导员 / 院长）
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`)
+VALUES (207, 133, '晚归登记', 'F', NULL, 'apartment:late:list', 3, 0, '2026-11-12 10:00:00');
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`)
+SELECT rm.role_id, 207 FROM `sys_role_menu` rm WHERE rm.menu_id = 133;
 
 SET FOREIGN_KEY_CHECKS = 1;
 

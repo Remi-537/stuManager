@@ -369,6 +369,23 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // 晚归登记台账：从小程序匿名提交，教师按权限查看
+        path: 'apartment/late-return',
+        name: 'apartment-late-return',
+        component: () => import('@/views/apartment/LateReturnView.vue'),
+        meta: {
+          title: '晚归登记',
+          perm: 'apartment:late:list',
+          navKey: 'apartment',
+          breadcrumb: [
+            { label: '仪表盘', to: '/dashboard' },
+            { label: '人员管理' },
+            { label: '公寓管理', to: '/apartment' },
+            { label: '晚归登记' },
+          ],
+        },
+      },
+      {
         path: 'teacher',
         name: 'teacher',
         component: () => import('@/views/TeacherManageView.vue'),
