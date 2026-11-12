@@ -48,22 +48,23 @@ public class LateReturnServiceImpl implements LateReturnService {
     }
 
     @Override
-    public LateReturnStudentVO findStudentByClassAndName(Long classId, String name) {
+    public LateReturnStudentVO findStudentByClassAndNameAndNo(Long classId, String name, String studentNo) {
         if (classId == null || classId < 1) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请选择班级");
         }
-        String normalized = name == null ? "" : name.trim();
-        if (normalized.isEmpty()) {
+        String normalizedName = name == null ? "" : name.trim();
+        if (normalizedName.isEmpty()) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请输入姓名");
         }
-        List<LateReturnStudentVO> students = lateReturnMapper.findStudentsByClassAndName(classId, normalized);
-        if (students.isEmpty()) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "未找到该班级下的在读学生，请核对姓名");
+        String normalizedNo = studentNo == null ? "" : studentNo.trim();
+        if (normalizedNo.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请输入学号");
         }
-        if (students.size() > 1) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "该班级存在同名同学生，请联系辅导员登记");
+        LateReturnStudentVO student = lateReturnMapper.findStudentByClassAndNameAndNo(classId, normalizedName, normalizedNo);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "未找到匹配的在读学生，请核对班级、姓名和学号");
         }
-        return students.get(0);
+        return student;
     }
 
     @Override

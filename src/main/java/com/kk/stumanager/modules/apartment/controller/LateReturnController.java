@@ -29,7 +29,7 @@ import java.util.List;
 /**
  * 晚归登记：小程序匿名登记 + Web 管理端查询。
  *
- * 【匿名边界】学生端无需登录（不校验身份），先选班级再填姓名匹配学生，
+ * 【匿名边界】学生端无需登录（不校验身份），先选班级并填写姓名、学号匹配学生，
  * 姓名/班级/宿舍一律以服务端快照为准，不信任客户端回填。
  * 管理端列表仍走 apartment:late:list 权限。
  */
@@ -48,10 +48,12 @@ public class LateReturnController {
         return Result.success(lateReturnService.classOptions());
     }
 
-    /** 小程序按班级 + 姓名查询学生信息（公开）：两个字段填写完整后调用。 */
+    /** 小程序按班级 + 姓名 + 学号查询学生信息（公开）：三者需同时命中，用于区分重名。 */
     @GetMapping("/student")
-    public Result<LateReturnStudentVO> student(@RequestParam Long classId, @RequestParam String name) {
-        return Result.success(lateReturnService.findStudentByClassAndName(classId, name));
+    public Result<LateReturnStudentVO> student(@RequestParam Long classId,
+                                               @RequestParam String name,
+                                               @RequestParam String studentNo) {
+        return Result.success(lateReturnService.findStudentByClassAndNameAndNo(classId, name, studentNo));
     }
 
     /** 小程序上传图片/文件（公开）：仅白名单类型与大小上限由文件服务统一校验。 */

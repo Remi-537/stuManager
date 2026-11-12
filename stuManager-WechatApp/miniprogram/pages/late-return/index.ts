@@ -4,7 +4,8 @@ import {
   MAX_FILE_SIZE,
 } from '../../config'
 import { request } from '../../utils/request'
-import { uploadLateReturnFile, type UploadedFile } from '../../utils/upload'
+import { uploadLateReturnFile } from '../../utils/upload'
+import type { UploadedFile } from '../../utils/upload'
 
 interface ClassOption {
   id: number
@@ -80,6 +81,7 @@ Page({
     classIndex: -1,
     classError: '',
     name: '',
+    studentNo: '',
     student: null as StudentInfo | null,
     dormText: '',
     lookupLoading: false,
@@ -131,41 +133,62 @@ Page({
       this.setData({ classIndex: -1 })
       return
     }
+    lookupSeq += 1
     this.setData({
       classIndex: index,
       student: null,
       dormText: '',
       lookupError: '',
       matchedKey: '',
+      lookupLoading: false,
     })
-    void this.tryLookup(index, this.data.name)
+    void this.tryLookup(index, this.data.name, this.data.studentNo)
   },
 
   onNameInput(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
+    lookupSeq += 1
     this.setData({
       name: e.detail.value,
       student: null,
       dormText: '',
       lookupError: '',
       matchedKey: '',
+      lookupLoading: false,
     })
   },
 
   onNameBlur() {
-    void this.tryLookup(this.data.classIndex, this.data.name)
+    void this.tryLookup(this.data.classIndex, this.data.name, this.data.studentNo)
   },
 
-  async tryLookup(classIndex: number, rawName: string): Promise<void> {
+  onStudentNoInput(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
+    lookupSeq += 1
+    this.setData({
+      studentNo: e.detail.value,
+      student: null,
+      dormText: '',
+      lookupError: '',
+      matchedKey: '',
+      lookupLoading: false,
+    })
+  },
+
+  onStudentNoBlur() {
+    void this.tryLookup(this.data.classIndex, this.data.name, this.data.studentNo)
+  },
+
+  async tryLookup(classIndex: number, rawName: string, rawStudentNo: string): Promise<void> {
     const selected = this.data.classes[classIndex]
     const name = rawName.trim()
-    if (!selected || !name) return
-    const key = `${selected.id}:${name}`
+    const studentNo = rawStudentNo.trim()
+    if (!selected || !name || !studentNo) return
+    const key = `${selected.id}:${name}:${studentNo}`
     if (this.data.matchedKey === key) return
     const seq = ++lookupSeq
     this.setData({ lookupLoading: true, lookupError: '' })
     try {
       const student = await request<StudentInfo>({
-        url: `/apartment/late-return/student?classId=${selected.id}&name=${encodeURIComponent(name)}`,
+        url: `/apartment/late-return/student?classId=${selected.id}&name=${encodeURIComponent(name)}&studentNo=${encodeURIComponent(studentNo)}`,
       })
       if (seq !== lookupSeq) return
       this.setData({
@@ -303,9 +326,13 @@ Page({
       showMessage('请输入姓名')
       return
     }
+    if (!this.data.studentNo.trim()) {
+      showMessage('请输入学号')
+      return
+    }
     const student = this.data.student
     if (!student) {
-      showMessage('未匹配到学生信息，请核对班级和姓名')
+      showMessage('未匹配到学生信息，请核对班级、姓名和学号')
       return
     }
     const reason = this.data.reason.trim()
@@ -346,7 +373,7 @@ Page({
       wx.hideLoading()
       wx.showModal({
         title: '提交成功',
-        content: '晚归登记已提交，辅导员可在公寓管理中查看。',
+        content: '请求已提交',
         showCancel: false,
       })
       this.resetForm()
@@ -364,6 +391,7 @@ Page({
     this.setData({
       classIndex: -1,
       name: '',
+      studentNo: '',
       student: null,
       dormText: '',
       lookupLoading: false,

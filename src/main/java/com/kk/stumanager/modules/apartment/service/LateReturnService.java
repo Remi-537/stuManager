@@ -15,8 +15,8 @@ public interface LateReturnService {
     /** 小程序班级下拉：仅返回有在读学生的班级。 */
     List<LateReturnClassVO> classOptions();
 
-    /** 小程序按班级 + 姓名查询在读学生及宿舍信息（公开接口）。 */
-    LateReturnStudentVO findStudentByClassAndName(Long classId, String name);
+    /** 小程序按班级 + 姓名 + 学号查询在读学生及宿舍信息（公开接口），三者需同时命中。 */
+    LateReturnStudentVO findStudentByClassAndNameAndNo(Long classId, String name, String studentNo);
 
     /** 提交时按学号回查学生快照。 */
     LateReturnStudentVO findStudentByNo(String studentNo);

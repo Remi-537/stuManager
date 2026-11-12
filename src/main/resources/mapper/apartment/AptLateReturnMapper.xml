@@ -14,7 +14,7 @@
     </select>
 
     <!-- 按班级 + 姓名查学生：同名多条由 Service 判重后提示联系辅导员 -->
-    <select id="findStudentsByClassAndName" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
+    <select id="findStudentByClassAndNameAndNo" resultType="com.kk.stumanager.modules.apartment.vo.LateReturnStudentVO">
         SELECT s.id AS student_id,
                COALESCE(u.user_no, u.username) AS student_no,
                s.name,
@@ -35,9 +35,9 @@
         LEFT JOIN apt_room r ON r.id = bed.room_id AND r.deleted = 0
         LEFT JOIN apt_building b ON b.id = r.building_id AND b.deleted = 0
         WHERE s.class_id = #{classId} AND s.name = #{name}
+          AND (u.user_no = #{studentNo} OR u.username = #{studentNo})
           AND s.deleted = 0 AND s.status = 0
-        ORDER BY s.id ASC
-        LIMIT 2
+        LIMIT 1
     </select>
 
     <!-- 按学号取在读学生：账号编号/用户名双通道命中；宿舍优先取床位，未分配床位时回退档案冗余字段 -->

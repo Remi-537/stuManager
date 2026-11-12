@@ -26,9 +26,24 @@
         />
       </view>
 
+      <view class="cell">
+        <text class="cell__label"><text class="required">*</text>学号</text>
+        <input
+          class="cell__input"
+          type="text"
+          maxlength="32"
+          value="{{studentNo}}"
+          placeholder="请输入学号"
+          placeholder-class="placeholder"
+          confirm-type="done"
+          bindinput="onStudentNoInput"
+          bindblur="onStudentNoBlur"
+        />
+      </view>
+
       <view class="cell cell--last">
         <text class="cell__label">宿舍</text>
-        <view class="cell__value {{dormText ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (dormText || '填写姓名后自动带出')}}</view>
+        <view class="cell__value {{dormText ? '' : 'cell__value--placeholder'}}">{{lookupLoading ? '正在查询…' : (dormText || '填写姓名、学号后自动带出')}}</view>
       </view>
     </view>
     <view class="group__error" wx:if="{{lookupError}}">{{lookupError}}</view>
@@ -118,6 +133,4 @@
       bindtap="submit"
     >{{submitting ? (submitProgress || '提交中…') : '提交登记'}}</button>
   </view>
-
-  <view class="page__footer">登记记录仅用于公寓管理与学生工作跟进。</view>
 </view>

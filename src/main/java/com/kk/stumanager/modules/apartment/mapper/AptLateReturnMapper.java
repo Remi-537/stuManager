@@ -16,9 +16,10 @@ public interface AptLateReturnMapper {
     /** 有在读学生的班级下拉项（按年级、班级编码排序）。 */
     List<LateReturnClassVO> findClassOptions();
 
-    /** 按班级 + 姓名查在读学生及当前宿舍（床位优先，宿舍字段兜底）。 */
-    List<LateReturnStudentVO> findStudentsByClassAndName(@Param("classId") Long classId,
-                                                         @Param("name") String name);
+    /** 按班级 + 姓名 + 学号精确匹配在读学生及当前宿舍（床位优先，宿舍字段兜底）。 */
+    LateReturnStudentVO findStudentByClassAndNameAndNo(@Param("classId") Long classId,
+                                                       @Param("name") String name,
+                                                       @Param("studentNo") String studentNo);
 
     /** 提交时按学号回查学生快照，不信任客户端回填。 */
     LateReturnStudentVO findStudentByNo(@Param("studentNo") String studentNo);
