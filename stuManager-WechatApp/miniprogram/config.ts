@@ -4,7 +4,7 @@
  * 开发：微信开发者工具 → 详情 → 本地设置 → 勾选「不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书」。
  * 真机/体验版：必须改为已备案的 HTTPS 域名（如 https://your-domain.com/api），不能使用 localhost 或局域网 IP。
  */
-export const API_BASE_URL = 'http://localhost:8080/api-dev'
+export const API_BASE_URL = 'https://xinsheng139:8089/api-dev'
 
 /** 普通请求超时（毫秒） */
 export const REQUEST_TIMEOUT = 15000

@@ -2,6 +2,9 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 
+# 国内 Maven 镜像（阿里云），加速依赖下载；只作用于镜像构建
+COPY docker/maven-settings.xml /root/.m2/settings.xml
+
 # 先只拷贝 pom，利用 Docker 层缓存避免每次改代码都重新下载依赖
 # go-offline 仅用于预热依赖缓存，个别插件解析失败不应中断构建
 COPY pom.xml .
