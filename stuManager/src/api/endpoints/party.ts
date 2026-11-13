@@ -12,7 +12,7 @@
  *   - 推进（party:process:advance，书记/院长）要求：阶段已提交待审 + 该阶段**计入必答**的每张已传材料全部过审；
  *   - 文案字段（*Text）一律由后端翻译，前端不建数字→中文映射。
  */
-import { http } from '../http'
+import { downloadFile, http } from '../http'
 import type { PageResult } from '../types'
 
 /** 党团档案（PartyProfileVO）。 */
@@ -185,6 +185,85 @@ export function deletePartyProfile(id: number): Promise<null> {
 /** 阶段字典：GET /party/stage/list（登录即可读；文案来自后端枚举）。 */
 export function fetchPartyStages(options?: { signal?: AbortSignal }): Promise<PartyStageVO[]> {
   return http.get<PartyStageVO[]>('/party/stage/list', { signal: options?.signal, silent: true })
+}
+
+// ===========================================================================
+// 党员档案批量导入（/party/import）
+// ===========================================================================
+
+/** 导入模式：默认跳过已存在的入党档案。 */
+export type PartyImportMode = 'CREATE_ONLY' | 'SKIP_EXISTING'
+
+export interface PartyImportIssue {
+  /** Excel 行号（表头为第 1 行） */
+  rowNum: number
+  userNo: string | null
+  name: string | null
+  level: 'ERROR' | 'WARNING'
+  reason: string
+}
+
+/** 预览行（已解析的人员与阶段）。 */
+export interface PartyImportPreviewRow {
+  rowNum: number
+  personTypeText: string | null
+  userNo: string | null
+  name: string | null
+  /** 学生班级 / 教师学院 */
+  unitName: string | null
+  stage: number | null
+  stageText: string | null
+  identityText: string | null
+  branchName: string | null
+  action: 'CREATE' | 'SKIP' | null
+  reason: string | null
+}
+
+export interface PartyImportPreview {
+  canCommit: boolean
+  mode: PartyImportMode
+  totalRows: number
+  createCount: number
+  skipCount: number
+  errorCount: number
+  warningCount: number
+  rows: PartyImportPreviewRow[]
+  issues: PartyImportIssue[]
+}
+
+export interface PartyImportResult {
+  committed: boolean
+  created: number
+  skipped: number
+  durationMs: number
+  issues: PartyImportIssue[]
+}
+
+/** 下载党员档案导入模板（党员档案 / 填写说明 / 支部参照 / 阶段参照）。 */
+export function downloadPartyImportTemplate(): Promise<Blob> {
+  return downloadFile('/party/import/template')
+}
+
+/** 预览：只校验不写库。 */
+export function previewPartyImport(file: File, mode: PartyImportMode): Promise<PartyImportPreview> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<PartyImportPreview>('/party/import/preview', {
+    formData,
+    params: { mode },
+    timeoutMs: 120_000,
+  })
+}
+
+/** 提交：整批事务，任一行失败全部回滚。 */
+export function commitPartyImport(file: File, mode: PartyImportMode): Promise<PartyImportResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post<PartyImportResult>('/party/import/commit', {
+    formData,
+    params: { mode },
+    timeoutMs: 120_000,
+  })
 }
 
 // ===========================================================================

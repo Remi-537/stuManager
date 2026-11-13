@@ -42,6 +42,12 @@ public interface PartyProfileMapper {
      */
     PartyProfile findByStudentAndTypeAny(@Param("studentId") Long studentId, @Param("profileType") Integer profileType);
 
+    /** 某教师账号某类型的未删档案（批量导入判重用；教师档案无 student_id）。 */
+    PartyProfile findByUserAndType(@Param("userId") Long userId, @Param("profileType") Integer profileType);
+
+    /** 某教师账号某类型档案，不限删除状态（导入预检识别软删档案用）。 */
+    PartyProfile findByUserAndTypeAny(@Param("userId") Long userId, @Param("profileType") Integer profileType);
+
     /**
      * 软删档案复活（F2/M-09）：deleted=0 并覆盖身份/支部/备注，id/student_id/profile_type 不变。
      * 与回收站 restoreById 的区别：这是业务侧"软删后重新申请"的复用重建，不是管理员恢复操作。

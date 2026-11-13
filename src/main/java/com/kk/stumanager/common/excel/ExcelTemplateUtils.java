@@ -35,6 +35,23 @@ public final class ExcelTemplateUtils {
                                      String fileName,
                                      List<TemplateSheet> sheets,
                                      List<ImportReferenceRow> references) throws IOException {
+        write(response, fileName, sheets, references, true);
+    }
+
+    /**
+     * 写一个多 Sheet 模板，不附加“基础编码参照”页（模板自带专属参照 Sheet 时使用）。
+     */
+    public static void writeWorkbook(HttpServletResponse response,
+                                     String fileName,
+                                     List<TemplateSheet> sheets) throws IOException {
+        write(response, fileName, sheets, List.of(), false);
+    }
+
+    private static void write(HttpServletResponse response,
+                              String fileName,
+                              List<TemplateSheet> sheets,
+                              List<ImportReferenceRow> references,
+                              boolean appendReference) throws IOException {
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("utf-8");
         String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replaceAll("\\+", "%20");
@@ -47,6 +64,9 @@ public final class ExcelTemplateUtils {
                         .head(sheet.head())
                         .build();
                 writer.write(sheet.rows(), writeSheet);
+            }
+            if (!appendReference) {
+                return;
             }
             WriteSheet referenceSheet = EasyExcel.writerSheet(index, REFERENCE_SHEET_NAME)
                     .head(ImportReferenceRow.class)

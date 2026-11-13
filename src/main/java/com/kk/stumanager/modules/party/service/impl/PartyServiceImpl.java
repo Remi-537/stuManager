@@ -250,6 +250,21 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         return profile.getId();
     }
 
+    @Override
+    public void requireCreateRole() {
+        requireAnyRole(StpUtil.getLoginIdAsLong(), List.of("counselor", "secretary"), "仅辅导员/书记/院长可建档");
+    }
+
+    @Override
+    public void assertCreateScope(int personType, Long classId, Long personUserId) {
+        Long userId = StpUtil.getLoginIdAsLong();
+        if (personType == 1) {
+            assertCollegeInScope(userId, personUserId);
+        } else {
+            assertStudentInScope(userId, classId);
+        }
+    }
+
     // ============================================================
     // 方法 1.5：updateProfile / deleteProfile / deleteProfileHard（整改 17，类型闸）
     // ============================================================

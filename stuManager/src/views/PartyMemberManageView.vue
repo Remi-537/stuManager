@@ -34,15 +34,21 @@ import {
   advancePartyProcess,
   auditMaterial,
   branchOptions,
+  commitPartyImport,
   createPartyProfile,
   deletePartyProfile,
+  downloadPartyImportTemplate,
   fetchPartyStages,
   getDevelopDetail,
   pagePartyProfiles,
+  previewPartyImport,
   updatePartyProfile,
   type PartyDevelopDetailVO,
   type PartyDevelopStageVO,
   type PartyDevelopStepVO,
+  type PartyImportMode,
+  type PartyImportPreview,
+  type PartyImportResult,
   type PartyMaterialVO,
   type PartyProfileForm,
   type PartyProfileVO,
@@ -307,6 +313,129 @@ async function loadBranches(): Promise<void> {
   } finally {
     branchesLoading.value = false
   }
+}
+
+// ---------------------------------------------------------------------------
+// 批量导入党员档案（下载模板 → 预览校验 → 整批写入）
+// ---------------------------------------------------------------------------
+const importDialog = ref<HTMLDialogElement | null>(null)
+const importFileInput = ref<HTMLInputElement | null>(null)
+const importStep = ref<1 | 2 | 3>(1)
+const importMode = ref<PartyImportMode>('SKIP_EXISTING')
+const importFile = ref<File | null>(null)
+const importPreview = ref<PartyImportPreview | null>(null)
+const importResult = ref<PartyImportResult | null>(null)
+const importError = ref('')
+const importPreviewing = ref(false)
+const importDownloading = ref(false)
+const { pending: importCommitting, guard: guardImportCommit } = useSubmitGuard()
+
+const importFileSizeText = computed(() => {
+  if (!importFile.value) return ''
+  const size = importFile.value.size
+  return size >= 1024 * 1024 ? `${(size / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(size / 1024)} KB`
+})
+
+const importIssues = computed(() => importResult.value?.issues ?? importPreview.value?.issues ?? [])
+
+function openImport(): void {
+  importStep.value = 1
+  importMode.value = 'SKIP_EXISTING'
+  importFile.value = null
+  importPreview.value = null
+  importResult.value = null
+  importError.value = ''
+  if (importFileInput.value) importFileInput.value.value = ''
+  importDialog.value?.showModal()
+}
+
+function closeImport(): void {
+  importDialog.value?.close()
+}
+
+function pickImportFile(): void {
+  if (importPreviewing.value || importCommitting.value) return
+  importFileInput.value?.click()
+}
+
+async function onImportFileSelected(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const selected = input.files?.[0]
+  input.value = ''
+  if (!selected || importPreviewing.value || importCommitting.value) return
+  if (!/\.(xlsx|xls)$/i.test(selected.name)) {
+    importError.value = '请选择 .xlsx 或 .xls 文件'
+    return
+  }
+  if (selected.size > 10 * 1024 * 1024) {
+    importError.value = '文件不能超过 10MB'
+    return
+  }
+  importFile.value = selected
+  importPreview.value = null
+  importResult.value = null
+  importError.value = ''
+  await runImportPreview()
+}
+
+async function runImportPreview(): Promise<void> {
+  const file = importFile.value
+  if (!file || importPreviewing.value) return
+  importPreviewing.value = true
+  importError.value = ''
+  importResult.value = null
+  try {
+    importPreview.value = await previewPartyImport(file, importMode.value)
+    importStep.value = 2
+  } catch (caught) {
+    importError.value = caught instanceof Error ? caught.message : '预览失败，请稍后重试'
+  } finally {
+    importPreviewing.value = false
+  }
+}
+
+function changeImportMode(mode: PartyImportMode): void {
+  if (importMode.value === mode) return
+  importMode.value = mode
+  if (importFile.value) void runImportPreview()
+}
+
+async function downloadImportTemplate(): Promise<void> {
+  importDownloading.value = true
+  try {
+    const blob = await downloadPartyImportTemplate()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = '党员档案导入模板.xlsx'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '模板下载失败')
+  } finally {
+    importDownloading.value = false
+  }
+}
+
+async function commitImport(): Promise<void> {
+  const file = importFile.value
+  if (!file || !importPreview.value?.canCommit) return
+  await guardImportCommit(async () => {
+    importError.value = ''
+    try {
+      const result = await commitPartyImport(file, importMode.value)
+      importResult.value = result
+      importStep.value = 3
+      if (result.committed) {
+        toast.success(`已导入 ${result.created} 人${result.skipped ? `，跳过 ${result.skipped} 人` : ''}`)
+      } else {
+        toast.warning('本次未写入任何数据，请查看问题明细')
+      }
+      await Promise.all([reload(), loadBranches()])
+    } catch (caught) {
+      importError.value = caught instanceof Error ? caught.message : '导入失败，请稍后重试'
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -588,6 +717,7 @@ onMounted(async () => {
     >
       <template #actions>
         <AppRefreshButton label="刷新组织档案" :loading="refreshing" @click="reload" />
+        <AppButton v-if="canCreate" @click="openImport">批量导入</AppButton>
         <AppButton v-if="canCreate" variant="primary" icon="plus" @click="openCreate">建档案</AppButton>
       </template>
     </StudentAffairsHeader>
@@ -906,6 +1036,247 @@ onMounted(async () => {
           </AppButton>
         </footer>
       </form>
+    </dialog>
+
+    <!-- 批量导入党员档案 -->
+    <dialog ref="importDialog" class="party-dialog party-dialog--import" @close="importError = ''">
+      <div class="party-dialog__shell">
+        <header>
+          <div>
+            <h2>批量导入党员档案</h2>
+            <p>先下载模板填写，预览校验通过后再整批写入。</p>
+          </div>
+          <button type="button" aria-label="关闭" @click="closeImport">×</button>
+        </header>
+
+        <div class="party-dialog__body">
+          <ol class="import-steps" aria-label="导入进度">
+            <li :class="{ 'is-active': importStep === 1, 'is-done': importStep > 1 }">
+              <span>1</span><strong>选择文件</strong>
+            </li>
+            <li :class="{ 'is-active': importStep === 2, 'is-done': importStep > 2 }">
+              <span>2</span><strong>预览校验</strong>
+            </li>
+            <li :class="{ 'is-active': importStep === 3 }">
+              <span>3</span><strong>导入结果</strong>
+            </li>
+          </ol>
+
+          <p v-if="importError" class="form-error" role="alert">{{ importError }}</p>
+
+          <template v-if="importStep === 1">
+            <section class="import-block">
+              <div class="import-block__head">
+                <strong>1. 下载模板</strong>
+                <AppButton size="s" :loading="importDownloading" @click="downloadImportTemplate">
+                  下载模板
+                </AppButton>
+              </div>
+              <p class="form-hint">
+                模板包含“党员档案 / 填写说明 / 支部参照 / 阶段参照”。名单中的“预备党员”填 5，“正式党员”填 6。
+              </p>
+            </section>
+
+            <section class="import-block">
+              <strong>2. 选择导入模式</strong>
+              <div class="radio-row import-modes">
+                <label class="radio-option">
+                  <input
+                    :checked="importMode === 'SKIP_EXISTING'"
+                    type="radio"
+                    name="party-import-mode"
+                    @change="changeImportMode('SKIP_EXISTING')"
+                  >
+                  <span>跳过已存在（推荐）</span>
+                </label>
+                <label class="radio-option">
+                  <input
+                    :checked="importMode === 'CREATE_ONLY'"
+                    type="radio"
+                    name="party-import-mode"
+                    @change="changeImportMode('CREATE_ONLY')"
+                  >
+                  <span>仅新增</span>
+                </label>
+              </div>
+              <p class="form-hint">
+                {{ importMode === 'SKIP_EXISTING'
+                  ? '已有入党档案的人员跳过，其余正常新增。'
+                  : '已有入党档案的人员会报错，并阻止整批提交。' }}
+              </p>
+            </section>
+
+            <section class="import-block">
+              <strong>3. 选择 Excel 文件</strong>
+              <input
+                ref="importFileInput"
+                class="visually-hidden"
+                type="file"
+                accept=".xlsx,.xls"
+                @change="onImportFileSelected"
+              >
+              <div
+                v-if="!importFile"
+                class="import-drop"
+                role="button"
+                tabindex="0"
+                @click="pickImportFile"
+                @keydown.enter.prevent="pickImportFile"
+                @keydown.space.prevent="pickImportFile"
+              >
+                <strong>点击选择 .xlsx 或 .xls 文件</strong>
+                <small>单文件不超过 10MB，单次最多 2000 行</small>
+              </div>
+              <div v-else class="import-file">
+                <div>
+                  <strong>{{ importFile.name }}</strong>
+                  <small>{{ importFileSizeText }}</small>
+                </div>
+                <AppButton size="s" :disabled="importPreviewing" @click="pickImportFile">重新选择</AppButton>
+              </div>
+            </section>
+
+            <div v-if="importPreviewing" class="import-loading" role="status" aria-live="polite">
+              <span class="import-spinner" aria-hidden="true"></span>
+              <span>正在解析并校验文件…</span>
+            </div>
+          </template>
+
+          <template v-else-if="importStep === 2 && importPreview">
+            <ul class="import-summary">
+              <li><strong>总计</strong><span>{{ importPreview.totalRows }} 行</span></li>
+              <li class="is-create"><strong>新增</strong><span>{{ importPreview.createCount }}</span></li>
+              <li class="is-skip"><strong>跳过</strong><span>{{ importPreview.skipCount }}</span></li>
+              <li v-if="importPreview.errorCount" class="is-error">
+                <strong>错误</strong><span>{{ importPreview.errorCount }}</span>
+              </li>
+              <li v-if="importPreview.warningCount" class="is-warning">
+                <strong>提示</strong><span>{{ importPreview.warningCount }}</span>
+              </li>
+            </ul>
+            <p class="import-tip" :class="{ 'is-error': !importPreview.canCommit }">
+              {{ importPreview.canCommit
+                ? '校验通过。确认后整批写入，任一行失败将全部回滚。'
+                : `发现 ${importPreview.errorCount} 个错误，请修改文件后重新选择。` }}
+            </p>
+
+            <div class="import-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>行号</th>
+                    <th>姓名</th>
+                    <th>学号/工号</th>
+                    <th>人员</th>
+                    <th>班级/学院</th>
+                    <th>当前阶段</th>
+                    <th>身份</th>
+                    <th>处理</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="row in importPreview.rows.slice(0, 200)"
+                    :key="row.rowNum"
+                    :class="{ 'is-error-row': !row.action }"
+                  >
+                    <td>{{ row.rowNum }}</td>
+                    <td>{{ row.name || '—' }}</td>
+                    <td>{{ row.userNo || '—' }}</td>
+                    <td>{{ row.personTypeText || '—' }}</td>
+                    <td>{{ row.unitName || '—' }}</td>
+                    <td>{{ row.stageText || '—' }}</td>
+                    <td>{{ row.identityText || '—' }}</td>
+                    <td>
+                      <span v-if="row.action === 'CREATE'" class="import-badge is-create">新增</span>
+                      <span v-else-if="row.action === 'SKIP'" class="import-badge is-skip">跳过</span>
+                      <span v-else class="import-badge is-error">错误</span>
+                      <small v-if="row.reason" class="import-reason">{{ row.reason }}</small>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p v-if="importPreview.rows.length > 200" class="form-hint">
+              仅展示前 200 行，共 {{ importPreview.rows.length }} 行。
+            </p>
+
+            <div v-if="importIssues.length" class="import-issues">
+              <strong>问题明细</strong>
+              <ul>
+                <li v-for="(issue, index) in importIssues.slice(0, 200)" :key="`${issue.rowNum}-${index}`">
+                  <span class="import-badge" :class="issue.level === 'ERROR' ? 'is-error' : 'is-warning'">
+                    {{ issue.level === 'ERROR' ? '错误' : '提示' }}
+                  </span>
+                  第 {{ issue.rowNum }} 行{{ issue.name || issue.userNo ? `（${issue.name || issue.userNo}）` : '' }}：{{ issue.reason }}
+                </li>
+              </ul>
+              <p v-if="importIssues.length > 200" class="form-hint">
+                仅展示前 200 条，共 {{ importIssues.length }} 条。
+              </p>
+            </div>
+          </template>
+
+          <template v-else-if="importStep === 3 && importResult">
+            <section v-if="importResult.committed" class="import-result">
+              <strong>导入完成</strong>
+              <ul class="import-summary">
+                <li class="is-create"><strong>新增</strong><span>{{ importResult.created }}</span></li>
+                <li v-if="importResult.skipped" class="is-skip"><strong>跳过</strong><span>{{ importResult.skipped }}</span></li>
+                <li><strong>耗时</strong><span>{{ importResult.durationMs }} ms</span></li>
+              </ul>
+              <p class="form-hint">
+                当前阶段之前的阶段已按“已通过”补录；支部列表与档案列表已刷新。
+              </p>
+            </section>
+            <section v-else class="import-result">
+              <strong>本次未写入任何数据</strong>
+              <p class="form-hint">提交前校验未通过，整批已回滚。请按问题明细修改后重新导入。</p>
+            </section>
+
+            <div v-if="importIssues.length" class="import-issues">
+              <strong>问题明细</strong>
+              <ul>
+                <li v-for="(issue, index) in importIssues.slice(0, 200)" :key="`${issue.rowNum}-${index}`">
+                  <span class="import-badge" :class="issue.level === 'ERROR' ? 'is-error' : 'is-warning'">
+                    {{ issue.level === 'ERROR' ? '错误' : '提示' }}
+                  </span>
+                  第 {{ issue.rowNum }} 行{{ issue.name || issue.userNo ? `（${issue.name || issue.userNo}）` : '' }}：{{ issue.reason }}
+                </li>
+              </ul>
+            </div>
+          </template>
+        </div>
+
+        <footer>
+          <template v-if="importStep === 1">
+            <AppButton @click="closeImport">取消</AppButton>
+            <AppButton
+              variant="primary"
+              :loading="importPreviewing"
+              :disabled="!importFile"
+              @click="runImportPreview"
+            >
+              预览校验
+            </AppButton>
+          </template>
+          <template v-else-if="importStep === 2">
+            <AppButton variant="ghost" :disabled="importCommitting" @click="importStep = 1">上一步</AppButton>
+            <AppButton
+              variant="primary"
+              :loading="importCommitting"
+              :disabled="!importPreview?.canCommit"
+              @click="commitImport"
+            >
+              确认导入
+            </AppButton>
+          </template>
+          <template v-else>
+            <AppButton v-if="importResult?.committed" variant="ghost" @click="openImport">继续导入</AppButton>
+            <AppButton variant="primary" @click="closeImport">完成</AppButton>
+          </template>
+        </footer>
+      </div>
     </dialog>
 
     <!-- 详情：五阶段 × 步骤 × 材料审核 -->
@@ -1857,6 +2228,272 @@ fieldset.form-field legend {
   max-height: calc(100dvh - var(--space-8));
   object-fit: contain;
   background: var(--color-bg-sunken);
+}
+
+/* ---------------------------------------------------------------------------
+   批量导入党员档案
+--------------------------------------------------------------------------- */
+.party-dialog--import {
+  width: min(60rem, calc(100vw - var(--space-6)));
+}
+
+.import-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.import-steps li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 8rem;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-s);
+}
+
+.import-steps li span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  font-size: var(--font-size-xs);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 50%;
+}
+
+.import-steps li.is-active {
+  color: var(--color-text-primary);
+  background: var(--color-bg-sunken);
+}
+
+.import-steps li.is-active span {
+  color: var(--color-text-inverse);
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+}
+
+.import-steps li.is-done {
+  color: var(--color-text-secondary);
+}
+
+.import-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.import-block__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.import-modes {
+  flex-wrap: wrap;
+}
+
+.import-drop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-secondary);
+  text-align: center;
+  background: var(--color-bg-canvas);
+  border: 1px dashed var(--color-border-control);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.import-drop:hover,
+.import-drop:focus-visible {
+  border-color: var(--color-brand);
+  outline: none;
+}
+
+.import-drop small {
+  color: var(--color-text-tertiary);
+}
+
+.import-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-bg-canvas);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-s);
+}
+
+.import-file small {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+}
+
+.import-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+}
+
+.import-spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--color-border-control);
+  border-top-color: var(--color-brand);
+  border-radius: 50%;
+  animation: import-spin 0.8s linear infinite;
+}
+
+@keyframes import-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.import-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.import-summary li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-s);
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-s);
+}
+
+.import-summary li strong {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.import-summary li.is-create span {
+  color: var(--color-success-text);
+}
+
+.import-summary li.is-skip span,
+.import-summary li.is-warning span {
+  color: var(--color-warning-text);
+}
+
+.import-summary li.is-error span {
+  color: var(--color-danger-text);
+}
+
+.import-tip {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+}
+
+.import-tip.is-error {
+  color: var(--color-danger-text);
+}
+
+.import-table-wrap {
+  max-height: 20rem;
+  overflow: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-s);
+}
+
+.import-table-wrap table {
+  min-width: 46rem;
+  font-size: var(--font-size-s);
+}
+
+.import-table-wrap th {
+  position: sticky;
+  top: 0;
+  background: var(--color-bg-sunken);
+}
+
+.import-table-wrap tr.is-error-row td {
+  background: var(--color-danger-weak);
+}
+
+.import-badge {
+  display: inline-flex;
+  padding: 1px var(--space-2);
+  font-size: var(--font-size-xs);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-sunken);
+}
+
+.import-badge.is-create {
+  color: var(--color-success-text);
+  background: var(--color-success-weak);
+}
+
+.import-badge.is-skip,
+.import-badge.is-warning {
+  color: var(--color-warning-text);
+  background: var(--color-warning-weak);
+}
+
+.import-badge.is-error {
+  color: var(--color-danger-text);
+  background: var(--color-danger-weak);
+}
+
+.import-reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.import-issues {
+  margin-top: var(--space-4);
+}
+
+.import-issues ul {
+  max-height: 12rem;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.import-issues li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  border-bottom: 1px dashed var(--color-border-subtle);
+}
+
+.import-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 @media (max-width: 1200px) {

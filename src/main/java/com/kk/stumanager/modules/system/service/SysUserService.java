@@ -73,6 +73,9 @@ public interface SysUserService {
 
     SysUser findByUsername(String username);
 
+    /** 按学号/工号查未删除账号（跨模块导入匹配用；不存在返回 null）。 */
+    SysUser findByUserNo(String userNo);
+
     /** 核验账号和学工号的活跃占用（软删账号不占位，可复用）；用于创建/导入预检。 */
     void assertIdentifiersAvailable(String username, String userNo);
 

@@ -229,6 +229,11 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    public SysUser findByUserNo(String userNo) {
+        return blankToNull(userNo) == null ? null : sysUserMapper.findByUserNoActive(userNo.trim());
+    }
+
+    @Override
     @Transactional
     public Long create(SysUserCreate dto) {
         // ① 账号查重（数据库唯一键是最后防线，这里先给友好提示）

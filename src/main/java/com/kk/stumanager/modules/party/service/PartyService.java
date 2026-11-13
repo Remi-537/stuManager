@@ -27,6 +27,12 @@ public interface PartyService {
     /** 建档（profileType=1 学生档案同事务初始化阶段1流程行；=2 禁止），返回档案 ID */
     Long createProfile(PartyProfileCreate dto);
 
+    /** 批量导入预检/提交共用：校验当前登录人具备建档角色（辅导员/书记/院长/admin）。 */
+    void requireCreateRole();
+
+    /** 批量导入预检：按人员类型校验写路径数据范围（学生按班级、教师按学院）。 */
+    void assertCreateScope(int personType, Long classId, Long personUserId);
+
     /** 推进入党流程：必答材料全审过才放行，当前阶段 CAS 1→2 并开下一阶段行（阶段5完成即毕业，不再开行）；无请求体 */
     void advance(Long profileId);
 

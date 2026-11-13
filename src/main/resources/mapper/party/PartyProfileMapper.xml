@@ -112,6 +112,21 @@
         LIMIT 1
     </select>
 
+    <!-- 教师档案判重：学生按 (student_id, profile_type)，教师按 (user_id, profile_type) -->
+    <select id="findByUserAndType" resultType="PartyProfile">
+        SELECT id, student_id, person_type, user_id, profile_type, current_stage, branch_name, join_date, remark, deleted, create_time
+        FROM party_profile
+        WHERE user_id = #{userId} AND profile_type = #{profileType} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="findByUserAndTypeAny" resultType="PartyProfile">
+        SELECT id, student_id, person_type, user_id, profile_type, current_stage, branch_name, join_date, remark, deleted, create_time
+        FROM party_profile
+        WHERE user_id = #{userId} AND profile_type = #{profileType}
+        LIMIT 1
+    </select>
+
     <!-- 一批学生某类型未删档案（分页"是否团员"批量判定，防 N+1） -->
     <!-- 单档案回显（与分页 SELECT 同构；WHERE 限定未删；参数是裸 id，不能复用带筛选条件的 curFlowJoin 片段） -->
     <select id="findVOById" resultType="com.kk.stumanager.modules.party.vo.PartyProfileVO">
