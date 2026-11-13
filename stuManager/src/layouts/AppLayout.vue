@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
 
       <main id="main-content" class="layout__content" tabindex="-1">
         <RouterView v-slot="{ Component }">
-          <Transition name="page" mode="out-in">
+          <Transition name="page" mode="out-in" appear>
             <component :is="Component" />
           </Transition>
         </RouterView>

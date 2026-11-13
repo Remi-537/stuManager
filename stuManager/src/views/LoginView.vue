@@ -15,7 +15,7 @@
  *
  * "记住账号"：只把账号写入 localStorage，**绝不存任何 token / 会话标识**。
  */
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { BizError, NetError } from '@/api/http'
@@ -23,6 +23,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppThemeToggle from '@/components/AppThemeToggle.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
+import NeuralNet from '@/components/NeuralNet.vue'
+import { EASE, afterTwoFrames, gsap, motionSkipped, prefersReducedMotion, trackGlow } from '@/composables/motion'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { sanitizeRedirect } from '@/router/guard'
 import { useUserStore } from '@/stores/user'
@@ -34,6 +36,9 @@ const userStore = useUserStore()
 
 const { pending, guard } = useSubmitGuard()
 
+const root = ref<HTMLElement | null>(null)
+const formCard = ref<HTMLElement | null>(null)
+const successOrb = ref<HTMLElement | null>(null)
 const accountInput = ref<InstanceType<typeof AppInput> | null>(null)
 const formErrorRef = ref<HTMLElement | null>(null)
 
@@ -67,13 +72,119 @@ function focusFirstFieldIfPointerFine(): void {
   accountInput.value?.focus()
 }
 
+/** 只在用户还没把焦点放到任何控件时才自动聚焦，避免开场结束抢走焦点。 */
+function focusAccountIfIdle(): void {
+  const active = document.activeElement
+  if (active && active !== document.body && active !== document.documentElement) return
+  focusFirstFieldIfPointerFine()
+}
+
+/* ── 入场编排：品牌先落定，表单元素按阅读序显现；本次会话只完整播一次 ── */
+const INTRO_KEY = 'stumanager.login-intro'
+let intro: gsap.core.Timeline | null = null
+
+function fastForward(): void {
+  intro?.timeScale(6)
+}
+
+function playIntro(): void {
+  const el = root.value
+  if (!el) return
+  if (prefersReducedMotion() || document.hidden) {
+    el.classList.add('login--ready')
+    focusFirstFieldIfPointerFine()
+    return
+  }
+  let seen = false
+  try { seen = sessionStorage.getItem(INTRO_KEY) === '1' } catch { /* 忽略 */ }
+  const q = (selector: string) => [...el.querySelectorAll(selector)]
+  const units = [...q('.login__brand-inner'), ...q('.login__orbit'), ...q('.login__form')]
+  const rows = q('.login__form > *:not(.login__glow)')
+  intro = gsap.timeline({ paused: true, onComplete: () => { intro = null; focusAccountIfIdle() } })
+  intro.set(units, { opacity: 0, y: 16 })
+  intro.set(rows, { opacity: 0, y: 10 })
+  intro.add(() => el.classList.add('login--ready'))
+  intro.to(q('.login__brand-inner'), { opacity: 1, y: 0, duration: 0.8, ease: EASE.reveal }, 0)
+  intro.to(q('.login__orbit'), { opacity: 0.34, y: 0, duration: 0.9, ease: EASE.reveal }, 0.12)
+  intro.to(q('.login__form'), { opacity: 1, y: 0, duration: 0.9, ease: EASE.glide }, 0.2)
+  intro.to(rows, { opacity: 1, y: 0, duration: 0.6, ease: EASE.reveal, stagger: 0.05 }, 0.32)
+  intro.add(() => gsap.set([...units, ...rows], { clearProps: 'transform,opacity' }))
+  if (seen) intro.timeScale(2.4)
+  try { sessionStorage.setItem(INTRO_KEY, '1') } catch { /* 忽略 */ }
+  afterTwoFrames(() => intro?.play(0))
+}
+
+/* 页面切到后台时直接走完编排，避免停在隐藏帧 */
+function onVisibility(): void {
+  if (document.hidden && intro) intro.progress(1, false)
+}
+
+/* ── 登录成功：按钮收拢成圆（放）→ 圆环与对勾描出（结）→ 进入主界面 ── */
+const succeeded = ref(false)
+const netBurst = ref(0)
+
+function resetSuccess(): void {
+  if (!succeeded.value) return
+  succeeded.value = false
+  netBurst.value = 0
+}
+
+async function playSuccess(): Promise<void> {
+  succeeded.value = true
+  netBurst.value += 1
+  await nextTick()
+  const orb = successOrb.value
+  if (!orb || motionSkipped()) return
+  const ring = orb.querySelector<SVGCircleElement>('circle')
+  const check = orb.querySelector<SVGPathElement>('path')
+  await new Promise<void>((resolve) => {
+    const tl = gsap.timeline({ onComplete: resolve })
+    tl.fromTo(orb, { width: orb.parentElement!.clientWidth }, { width: 44, duration: 0.42, ease: EASE.swap })
+    if (ring) tl.fromTo(ring, { strokeDashoffset: 126 }, { strokeDashoffset: 0, duration: 0.5, ease: EASE.reveal }, '-=0.08')
+    if (check) tl.fromTo(check, { strokeDashoffset: 24 }, { strokeDashoffset: 0, duration: 0.32, ease: EASE.settle }, '-=0.22')
+    tl.to(orb, { scale: 1.06, duration: 0.16, ease: 'power1.out' }).to(orb, { scale: 1, duration: 0.3, ease: EASE.settle })
+  })
+}
+
+/* ── 桌面卡片：随指针 ±4°/-3° 轻倾，并让光斑跟随指针 ── */
+let tiltX: ((value: number) => void) | null = null
+let tiltY: ((value: number) => void) | null = null
+
+function onTilt(event: PointerEvent): void {
+  if (!formCard.value || !tiltX || !tiltY || motionSkipped()) return
+  const rect = formCard.value.getBoundingClientRect()
+  const px = (event.clientX - rect.left) / rect.width - 0.5
+  const py = (event.clientY - rect.top) / rect.height - 0.5
+  tiltY(Math.max(-1, Math.min(1, px * 2)) * 4)
+  tiltX(Math.max(-1, Math.min(1, py * 2)) * -3)
+}
+
+function resetTilt(): void {
+  tiltX?.(0)
+  tiltY?.(0)
+}
+
 onMounted(() => {
   const remembered = readRemembered()
   if (remembered) {
     username.value = remembered
     remember.value = true
   }
-  focusFirstFieldIfPointerFine()
+  if (formCard.value && window.matchMedia('(hover: hover) and (pointer: fine)').matches && !prefersReducedMotion()) {
+    tiltX = gsap.quickTo(formCard.value, 'rotationX', { duration: 0.6, ease: 'power3.out' })
+    tiltY = gsap.quickTo(formCard.value, 'rotationY', { duration: 0.6, ease: 'power3.out' })
+  }
+  playIntro()
+  window.addEventListener('pointerdown', fastForward, { once: true })
+  window.addEventListener('keydown', fastForward, { once: true })
+  document.addEventListener('visibilitychange', onVisibility)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointerdown', fastForward)
+  window.removeEventListener('keydown', fastForward)
+  document.removeEventListener('visibilitychange', onVisibility)
+  intro?.kill()
 })
 
 function clearErrors(): void {
@@ -109,9 +220,13 @@ async function onSubmit(): Promise<void> {
     try {
       await userStore.login({ username: username.value.trim(), password: password.value, rememberMe: remember.value })
       persistRemembered(remember.value ? username.value.trim() : '')
+      await playSuccess()
       const target = sanitizeRedirect(route.query.redirect) ?? '/dashboard'
-      await router.replace(target)
+      const failure = await router.replace(target)
+      // 导航被取消（如进入外壳时又落回登录页）时恢复表单，否则页面停在成功球上
+      if (failure || router.currentRoute.value.name === 'login') resetSuccess()
     } catch (error) {
+      resetSuccess()
       password.value = ''
       formError.value = describeError(error)
       // 让读屏播报并把焦点送到错误处，键盘用户无需重新 Tab 一遍
@@ -123,10 +238,11 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <div class="login">
+  <div ref="root" class="login">
     <div class="login__appearance"><AppThemeToggle /></div>
     <!-- 品牌区：宽屏为左侧面板，窄屏折叠为顶部标题 -->
     <section class="login__brand" aria-labelledby="brand-title">
+      <div class="login__net"><NeuralNet :burst-key="netBurst" /></div>
       <div class="login__orbit" aria-hidden="true"><span class="login__orbit-core" /></div>
       <div class="login__brand-inner">
         <span class="login__logo" aria-hidden="true">
@@ -145,8 +261,9 @@ async function onSubmit(): Promise<void> {
     </section>
 
     <!-- 表单区 -->
-    <section class="login__panel" aria-labelledby="login-title">
-      <form class="login__form" novalidate @submit.prevent="onSubmit">
+    <section class="login__panel" aria-labelledby="login-title" @pointermove="onTilt" @pointerleave="resetTilt">
+      <form ref="formCard" class="login__form" novalidate @submit.prevent="onSubmit" @pointermove="trackGlow">
+        <span class="login__glow" aria-hidden="true" />
         <h2 id="login-title" class="login__title">登录</h2>
         <p class="login__subtitle">请使用学校统一账号登录</p>
 
@@ -196,6 +313,7 @@ async function onSubmit(): Promise<void> {
         </label>
 
         <AppButton
+          v-if="!succeeded"
           type="submit"
           variant="primary"
           size="l"
@@ -205,6 +323,14 @@ async function onSubmit(): Promise<void> {
         >
           {{ pending ? '正在登录…' : '登录' }}
         </AppButton>
+        <div v-else class="login__success" role="status" aria-label="登录成功，正在进入">
+          <span ref="successOrb" class="login__success-orb">
+            <svg width="30" height="30" viewBox="0 0 46 46" aria-hidden="true">
+              <circle cx="23" cy="23" r="20" stroke-dasharray="126" />
+              <path d="m15 23.5 5.5 5.5L31.5 18" stroke-dasharray="24" />
+            </svg>
+          </span>
+        </div>
 
         <p class="login__footer">
           忘记密码请联系学院管理员重置；账号停用请与学工办核实。
@@ -223,6 +349,11 @@ async function onSubmit(): Promise<void> {
   min-height: 100dvh;
   background: var(--color-bg-canvas);
 }
+
+/* JS 接管前先藏住编排目标，避免首帧闪一下完整布局 */
+.login:not(.login--ready) .login__brand-inner,
+.login:not(.login--ready) .login__orbit,
+.login:not(.login--ready) .login__form { opacity: 0; }
 
 /* ---- 品牌区 ----
    窄屏：压缩为顶部品牌条（**不隐藏**，让页面始终保留唯一的 h1 与品牌识别）
@@ -301,9 +432,11 @@ async function onSubmit(): Promise<void> {
   justify-content: center;
   padding: var(--space-5) var(--space-4) var(--space-8);
   overflow-y: auto;
+  perspective: 1200px;
 }
 
 .login__form {
+  position: relative;
   width: 100%;
   max-width: 380px;
   display: flex;
@@ -315,6 +448,23 @@ async function onSubmit(): Promise<void> {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-l);
   box-shadow: var(--elevation-1);
+  transform-style: preserve-3d;
+}
+
+/* 光斑：坐标由 pointermove 写进 --px/--py，只做低对比的余光 */
+.login__glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.55;
+  background: radial-gradient(240px circle at var(--px, 72%) var(--py, 0%), var(--color-brand-weak), transparent 72%);
+}
+
+.login__form > :not(.login__glow) {
+  position: relative;
+  z-index: 1;
 }
 
 .login__title {
@@ -370,6 +520,40 @@ async function onSubmit(): Promise<void> {
   line-height: var(--line-height-normal);
 }
 
+/* ---- 成功态：按钮收拢成圆形，圆环与对勾随后描出 ---- */
+.login__success {
+  display: flex;
+  justify-content: center;
+}
+
+.login__success-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-inverse);
+  background: var(--color-brand);
+}
+
+.login__success-orb circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  opacity: 0.55;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.login__success-orb path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ≥1024px：左右分栏，品牌区展开为左面板 */
 @media (min-width: 1024px) {
   .login {
@@ -410,19 +594,28 @@ async function onSubmit(): Promise<void> {
     padding: var(--space-8);
   }
 }
-/* 仅装饰品牌画布，不改变登录/认证流程；低动态偏好下降级为静态刻度。 */
+/* 仅装饰品牌画布，不改变登录/认证流程；低动态偏好下只保留静态刻度 */
+.login__net { display: none; }
 .login__orbit { display: none; }
 @media (min-width: 1024px) {
   .login__brand { border-right: 1px solid var(--color-accent-border); border-bottom: 0; }
   .login__brand::before { content: ''; position: absolute; inset: 0; opacity: .55; background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px); background-size: 1.5rem 1.5rem; pointer-events: none; }
-  .login__orbit { position: absolute; right: -7rem; top: 50%; display: grid; place-items: center; width: min(32vw, 27rem); aspect-ratio: 1; translate: 0 -50%; border: 1px solid var(--color-accent-border); border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--color-accent-border) 0deg 1deg, transparent 1deg 8deg); opacity: .56; -webkit-mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); pointer-events: none; }
+  .login__net { position: absolute; inset: 0; display: block; }
+  .login__orbit { position: absolute; right: -9rem; top: 50%; display: grid; place-items: center; width: min(30vw, 24rem); aspect-ratio: 1; translate: 0 -50%; border: 1px solid var(--color-accent-border); border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--color-accent-border) 0deg 1deg, transparent 1deg 8deg); opacity: .34; -webkit-mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); pointer-events: none; }
   .login__orbit-core { width: 55%; aspect-ratio: 1; border: 1px solid var(--color-brand); border-radius: 50%; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .login__brand-inner { animation: login-arrive var(--duration-spring) var(--curve-spring) both; }
-  .login__form { animation: login-arrive var(--duration-spring) var(--curve-spring) both; animation-delay: var(--stagger-step); }
-  .login__orbit { animation: login-orbit var(--duration-full) var(--curve-decelerate) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* 低动态不播收拢，直接用终态圆形 */
+  .login__success-orb { width: 44px; }
 }
-@keyframes login-arrive { from { opacity: 0; transform: translateY(var(--distance-l)) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes login-orbit { from { opacity: 0; } to { opacity: .56; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login__orbit { animation: login-orbit-spin 96s linear infinite; }
+}
+
+@keyframes login-orbit-spin {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
 </style>
