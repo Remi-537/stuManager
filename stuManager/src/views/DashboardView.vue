@@ -66,17 +66,6 @@ const greeting = computed(() => {
   const hour = new Date().getHours()
   return hour < 6 ? '夜深了' : hour < 12 ? '上午好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
 })
-const genderTotal = computed(() =>
-  (summaryData.value?.studentGenderStats ?? []).reduce((sum, item) => sum + (item.value || 0), 0),
-)
-const femaleCount = computed(() =>
-  (summaryData.value?.studentGenderStats ?? []).filter((item) => item.name.includes('女'))
-    .reduce((sum, item) => sum + (item.value || 0), 0),
-)
-const femalePercent = computed(() => genderTotal.value > 0
-  ? Math.round((femaleCount.value / genderTotal.value) * 100)
-  : 0,
-)
 const shortcuts = computed(() => [
   { to: '/student', label: '学生档案', note: '查看学生资料与学籍信息', perm: 'system:student:list', icon: 'student' as const },
   { to: '/apartment', label: '公寓管理', note: '查看楼栋与床位入住情况', perm: 'apartment:list', icon: 'apartment' as const },
@@ -114,9 +103,6 @@ onMounted(async () => {
               <p class="dashboard__hero-value"><strong>{{ (summaryData?.studentCount ?? 0).toLocaleString('zh-CN') }}</strong><span>人</span></p>
               <p class="dashboard__hero-detail">当前统计范围内，学籍状态为在读的学生人数。</p>
               <RouterLink v-if="userStore.hasPerm('system:student:list')" class="dashboard__hero-link" to="/student">查看学生档案 <span aria-hidden="true">↗</span></RouterLink>
-            </div>
-            <div class="dashboard__dial" :style="{ '--dial-progress': femalePercent + '%' }" :aria-label="genderTotal ? '在读学生中女生占比 ' + femalePercent + '%' : '暂无学生性别分布数据'" role="img">
-              <div class="dashboard__dial-inner"><span>女生占比</span><strong>{{ genderTotal ? femalePercent + '%' : '—' }}</strong><small>基于 {{ genderTotal }} 名有性别统计的在读学生</small></div>
             </div>
           </article>
           <div class="dashboard__side">
@@ -161,7 +147,7 @@ onMounted(async () => {
 .dashboard__grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(16rem, .8fr); gap: var(--space-4); margin-bottom: var(--space-4); }
 .dashboard__hero { position: relative; display: flex; align-items: center; justify-content: space-between; overflow: hidden; min-height: 17rem; gap: var(--space-5); padding: clamp(1.25rem, 3vw, 2.25rem); border: 1px solid var(--color-accent-border); border-radius: var(--radius-xl); background: radial-gradient(circle at 75% 35%, var(--color-accent-weak), transparent 57%), linear-gradient(135deg, var(--color-hero-start), var(--color-hero-end)); color: var(--color-hero-ink); box-shadow: var(--elevation-2); }
 .dashboard__hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px); background-size: 1.25rem 1.25rem; }
-.dashboard__hero-copy, .dashboard__dial { position: relative; z-index: 1; }
+.dashboard__hero-copy { position: relative; z-index: 1; }
 .dashboard__metric-label { margin: 0; color: var(--color-hero-muted); font-size: var(--font-size-s); letter-spacing: .09em; }
 .dashboard__hero-value { display: flex; align-items: baseline; gap: var(--space-2); margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
 .dashboard__hero-value strong { font-size: var(--font-size-stat); line-height: 1; letter-spacing: -.04em; }
@@ -169,12 +155,6 @@ onMounted(async () => {
 .dashboard__hero-detail { max-width: 24rem; color: var(--color-hero-muted); font-size: var(--font-size-s); }
 .dashboard__hero-link { display: inline-flex; gap: var(--space-2); align-items: center; margin-top: var(--space-4); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-text-inverse); text-decoration: none; font-weight: var(--font-weight-semibold); }
 .dashboard__hero-link:hover { background: var(--color-brand-hover); }
-.dashboard__dial { width: clamp(10rem, 15vw, 14rem); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--color-brand) 0 var(--dial-progress), var(--color-accent-border) var(--dial-progress) 100%); box-shadow: var(--elevation-2); }
-.dashboard__dial::before { content: ''; position: absolute; inset: .6rem; border-radius: inherit; background: repeating-conic-gradient(var(--color-hero-ink) 0deg 1.3deg, transparent 1.3deg 6deg); opacity: .28; -webkit-mask: radial-gradient(transparent 63%, var(--color-hero-ink) 64%); mask: radial-gradient(transparent 63%, var(--color-hero-ink) 64%); }
-.dashboard__dial-inner { width: 77%; height: 77%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); border-radius: 50%; background: var(--color-hero-end); text-align: center; }
-.dashboard__dial-inner span, .dashboard__dial-inner small { color: var(--color-hero-muted); font-size: var(--font-size-xs); }
-.dashboard__dial-inner strong { font-size: var(--font-size-3xl); font-variant-numeric: tabular-nums; }
-.dashboard__dial-inner small { max-width: 8rem; }
 .dashboard__side { display: grid; gap: var(--space-4); }
 .dashboard__metric { position: relative; display: flex; flex-direction: column; justify-content: center; padding: var(--space-5); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xl); box-shadow: var(--elevation-1); }
 .dashboard__metric-symbol { position: absolute; top: var(--space-4); right: var(--space-5); color: var(--color-brand); font-size: var(--font-size-2xl); }
@@ -189,9 +169,9 @@ onMounted(async () => {
 .dashboard__shortcut-arrow { position: absolute; top: var(--space-4); right: var(--space-4); color: var(--color-brand); }
 .dashboard__shortcut:hover { border-color: var(--color-accent-border); transform: translateY(calc(-1 * var(--distance-s))); }
 .dashboard__more { color: var(--color-brand); font-size: var(--font-size-s); }
-@media (prefers-reduced-motion: no-preference) { .dashboard__welcome, .dashboard__hero, .dashboard__metric, .dashboard__shortcut, .dashboard__section > .card { animation: dashboard-arrive var(--duration-spring) var(--curve-spring) both; } .dashboard__metric:nth-child(2) { animation-delay: var(--stagger-step); } .dashboard__shortcuts .dashboard__shortcut:nth-child(2n) { animation-delay: var(--stagger-step); } }
+@media (prefers-reduced-motion: no-preference) { .dashboard__welcome, .dashboard__hero, .dashboard__metric, .dashboard__shortcut, .dashboard__section > .card { animation: dashboard-arrive var(--duration-spring) var(--curve-spring) backwards; } .dashboard__metric:nth-child(2) { animation-delay: var(--stagger-step); } .dashboard__shortcuts .dashboard__shortcut:nth-child(2n) { animation-delay: var(--stagger-step); } }
 @keyframes dashboard-arrive { from { opacity: 0; transform: translateY(var(--distance-l)) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (max-width: 1100px) { .dashboard__grid { grid-template-columns: 1fr; } .dashboard__side { grid-template-columns: repeat(2, minmax(0,1fr)); } }
-@media (max-width: 760px) { .dashboard__hero { flex-wrap: wrap; } .dashboard__dial { margin-inline: auto; } .dashboard__shortcuts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 760px) { .dashboard__hero { flex-wrap: wrap; } .dashboard__shortcuts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 480px) { .dashboard__side, .dashboard__shortcuts { grid-template-columns: 1fr; } .dashboard__hero { padding: var(--space-4); } }
 </style>

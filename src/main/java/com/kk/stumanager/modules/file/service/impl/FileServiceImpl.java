@@ -24,10 +24,15 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -77,8 +82,17 @@ public class FileServiceImpl implements FileService {
      */
     private static final Pattern SAFE_STORED_PATH = Pattern.compile("^[A-Za-z0-9._/-]+$");
 
+    /** 远程读取单文件硬上限：与上传上限对齐，防止异常地址拖垮识别线程 */
+    private static final int MAX_REMOTE_BYTES = 10 * 1024 * 1024;
+
     private final FileStorageProperties props;
     private final ObjectProvider<OSS> ossProvider;
+
+    /** 远程读取用（oss 模式）；只在后台任务里同步调用，不额外引 WebClient */
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
 
     public FileServiceImpl(FileStorageProperties props, ObjectProvider<OSS> ossProvider) {
         this.props = props;
@@ -155,6 +169,73 @@ public class FileServiceImpl implements FileService {
         } catch (IOException e) {
             log.error("读取本地文件失败: {}", target, e);
             throw new BusinessException(ErrorCode.ERROR, "读取文件失败");
+        }
+    }
+
+    @Override
+    public StoredFile readByUrl(String url) {
+        if (!StringUtils.hasText(url)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "文件地址为空");
+        }
+        String value = url.trim();
+        if (MODE_LOCAL.equals(mode())) {
+            // local 模式上传返回的是相对地址（/api-dev/file/view/...）；
+            // 即使被拼成完整域名，也截取 /file/view/ 之后的部分走本地读取——
+            // 不走 HTTP：回显接口要求登录，后台线程没有登录态。
+            int index = value.indexOf(VIEW_PATH);
+            if (index < 0) {
+                throw new BusinessException(ErrorCode.ERROR, "无法解析本地文件地址: " + value);
+            }
+            return load(value.substring(index + VIEW_PATH.length()));
+        }
+        return readRemote(value);
+    }
+
+    /**
+     * OSS 模式：按公网地址下载文件（后台识别任务用）。
+     *
+     * @param url 完整 http(s) 地址
+     * @return 文件内容（MIME 优先取响应头，缺省按扩展名推断）
+     */
+    private StoredFile readRemote(String url) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            throw new BusinessException(ErrorCode.ERROR, "无法解析 OSS 文件地址: " + url);
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(30))
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> response = httpClient.send(request,
+                    HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() != 200) {
+                throw new BusinessException(ErrorCode.ERROR,
+                        "读取文件失败（HTTP " + response.statusCode() + "）");
+            }
+            byte[] content = response.body();
+            if (content == null || content.length == 0) {
+                throw new BusinessException(ErrorCode.ERROR, "读取文件失败: 内容为空");
+            }
+            if (content.length > MAX_REMOTE_BYTES) {
+                throw new BusinessException(ErrorCode.ERROR, "文件超过大小限制");
+            }
+            String fileName = url.substring(url.lastIndexOf('/') + 1);
+            if (fileName.contains("?")) {
+                fileName = fileName.substring(0, fileName.indexOf('?'));
+            }
+            String contentType = response.headers().firstValue("Content-Type").orElse(null);
+            if (!StringUtils.hasText(contentType)) {
+                contentType = contentTypeOf(fileName);
+            }
+            return new StoredFile(fileName, contentType, content);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(ErrorCode.ERROR, "读取文件被中断");
+        } catch (Exception e) {
+            log.warn("远程读取文件失败: url={}", url, e);
+            throw new BusinessException(ErrorCode.ERROR, "读取文件失败，请检查存储网络");
         }
     }
 

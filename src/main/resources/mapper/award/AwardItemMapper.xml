@@ -4,26 +4,18 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO award_item (item_name, item_type, academic_year, quota, amount,
-                                apply_start, apply_end, min_pu,
-                                require_activity_category, require_activity_count, require_org_role,
-                                require_assess_rank_type, require_assess_rank, require_difficulty_level,
-                                require_no_discipline, college_id, publisher_id, status, remark, deleted)
+                                apply_start, apply_end,
+                                college_id, publisher_id, status, remark, deleted)
         VALUES (#{itemName}, #{itemType}, #{academicYear}, #{quota}, #{amount},
-                #{applyStart}, #{applyEnd}, #{minPu},
-                #{requireActivityCategory}, #{requireActivityCount}, #{requireOrgRole},
-                #{requireAssessRankType}, #{requireAssessRank}, #{requireDifficultyLevel},
-                #{requireNoDiscipline}, #{collegeId}, #{publisherId}, #{status}, #{remark}, 0)
+                #{applyStart}, #{applyEnd},
+                #{collegeId}, #{publisherId}, #{status}, #{remark}, 0)
     </insert>
 
     <update id="update">
         UPDATE award_item
         SET item_name = #{itemName}, item_type = #{itemType}, academic_year = #{academicYear},
             quota = #{quota}, amount = #{amount}, apply_start = #{applyStart}, apply_end = #{applyEnd},
-            min_pu = #{minPu}, require_activity_category = #{requireActivityCategory},
-            require_activity_count = #{requireActivityCount}, require_org_role = #{requireOrgRole},
-            require_assess_rank_type = #{requireAssessRankType}, require_assess_rank = #{requireAssessRank},
-            require_difficulty_level = #{requireDifficultyLevel},
-            require_no_discipline = #{requireNoDiscipline}, remark = #{remark}
+            remark = #{remark}
         WHERE id = #{id} AND deleted = 0
     </update>
 
@@ -38,18 +30,14 @@
 
     <select id="findByIdAny" resultType="com.kk.stumanager.modules.award.entity.AwardItem">
         SELECT id, item_name, item_type, academic_year, quota, amount, apply_start, apply_end,
-               min_pu, require_activity_category, require_activity_count, require_org_role,
-               require_assess_rank_type, require_assess_rank, require_difficulty_level,
-               require_no_discipline, college_id, publisher_id, status, remark,
+               college_id, publisher_id, status, remark,
                create_time, update_time, deleted
         FROM award_item WHERE id = #{id}
     </select>
 
     <sql id="voColumns">
         i.id, i.item_name, i.item_type, i.academic_year, i.quota, i.amount,
-        i.apply_start, i.apply_end, i.min_pu, i.require_activity_category,
-        i.require_activity_count, i.require_org_role, i.require_assess_rank_type,
-        i.require_assess_rank, i.require_difficulty_level, i.require_no_discipline,
+        i.apply_start, i.apply_end,
         i.college_id, c.college_name, i.publisher_id, u.real_name AS publisher_name,
         i.status, i.remark, i.create_time
     </sql>

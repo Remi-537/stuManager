@@ -12,16 +12,6 @@ export interface AwardItemVO {
   amount: number | string | null
   applyStart: string
   applyEnd: string
-  minPu: number | string | null
-  requireActivityCategory: number | null
-  requireActivityCategoryText: string | null
-  requireActivityCount: number | null
-  requireOrgRole: number | null
-  requireOrgRoleText: string | null
-  requireAssessRankType: number | null
-  requireAssessRank: number | null
-  requireDifficultyLevel: string | null
-  requireNoDiscipline: number
   collegeId: number | null
   collegeName: string | null
   publisherId: number | null
@@ -31,8 +21,6 @@ export interface AwardItemVO {
   remark: string | null
   createTime: string | null
   applied: boolean | null
-  eligible: boolean | null
-  eligibilityHint: string | null
   myApplicationStatus: number | null
   myApplicationStatusText: string | null
 }
@@ -51,38 +39,10 @@ export interface AwardApplicationVO {
   collegeId: number | null
   collegeName: string | null
   applyReason: string | null
-  puSnapshot: number | string | null
-  activityCountSnapshot: number
-  orgRoleSnapshot: number | null
-  orgRoleText: string | null
-  assessClassRankSnapshot: number | null
-  assessCollegeRankSnapshot: number | null
-  difficultySnapshot: string | null
-  disciplineSnapshot: number
   status: number
   statusText: string | null
   reviewRemark: string | null
   applyTime: string | null
-}
-
-export interface AwardEligibilityLine {
-  code: string
-  name: string
-  pass: boolean
-  actual: string
-  required: string
-  text: string
-}
-
-export interface AwardEligibility {
-  itemId: number
-  itemName: string
-  academicYear: string
-  eligible: boolean
-  lines: AwardEligibilityLine[]
-  hasActiveDiscipline: boolean
-  disciplineWarning: string | null
-  pendingPuNote: string | null
 }
 
 export interface AwardItemForm {
@@ -93,14 +53,6 @@ export interface AwardItemForm {
   amount?: number | null
   applyStart: string
   applyEnd: string
-  minPu?: number | null
-  requireActivityCategory?: number | null
-  requireActivityCount?: number | null
-  requireOrgRole?: number | null
-  requireAssessRankType?: number | null
-  requireAssessRank?: number | null
-  requireDifficultyLevel?: string | null
-  requireNoDiscipline?: number | null
   remark?: string | null
   collegeId?: number | null
 }
@@ -162,10 +114,6 @@ export function deleteAwardItem(id: number): Promise<null> {
 
 export function fetchEligibleItems(): Promise<AwardItemVO[]> {
   return http.get<AwardItemVO[]>('/award/eligible/list', { silent: true })
-}
-
-export function fetchEligibility(itemId: number): Promise<AwardEligibility> {
-  return http.get<AwardEligibility>('/award/eligibility', { params: { itemId }, silent: true })
 }
 
 export function applyAward(itemId: number, applyReason?: string): Promise<number> {

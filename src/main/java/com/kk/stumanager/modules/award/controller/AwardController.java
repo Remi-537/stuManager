@@ -13,7 +13,6 @@ import com.kk.stumanager.modules.award.dto.AwardItemQuery;
 import com.kk.stumanager.modules.award.dto.AwardReviewCreate;
 import com.kk.stumanager.modules.award.service.AwardService;
 import com.kk.stumanager.modules.award.vo.AwardApplicationVO;
-import com.kk.stumanager.modules.award.vo.AwardEligibilityVO;
 import com.kk.stumanager.modules.award.vo.AwardItemVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -65,7 +64,7 @@ public class AwardController {
     /**
      * 新建奖项（草稿）
      *
-     * @param dto 奖项配置（含 6 条资格线）
+     * @param dto 奖项配置
      * @return 新奖项 ID
      */
     @SaCheckPermission("award:item:manage")
@@ -154,7 +153,7 @@ public class AwardController {
     /**
      * 学生可申报奖项
      *
-     * @return 本院申报中的奖项 + 资格摘要 + 本人报名状态
+     * @return 本院申报中的奖项 + 本人报名状态
      */
     @SaCheckPermission("award:apply:add")
     @GetMapping("/eligible/list")
@@ -162,21 +161,6 @@ public class AwardController {
         log.info("用户[{}] 请求[可申报奖项], IP地址为 {}", StpUtil.getLoginIdAsString(),
                 IPUtils.getClientIp(request));
         return Result.success(awardService.eligibleList());
-    }
-
-    /**
-     * 单奖项资格自检
-     *
-     * @param itemId 奖项 ID
-     * @return 逐条资格线（✔/✘ + 实际值/要求）
-     */
-    @SaCheckPermission("award:apply:add")
-    @GetMapping("/eligibility")
-    public Result<AwardEligibilityVO> eligibility(@RequestParam @Min(1) Long itemId,
-                                                  HttpServletRequest request) {
-        log.info("用户[{}] 请求[资格自检 itemId={}], IP地址为 {}", StpUtil.getLoginIdAsString(),
-                itemId, IPUtils.getClientIp(request));
-        return Result.success(awardService.eligibility(itemId));
     }
 
     /**
@@ -230,7 +214,7 @@ public class AwardController {
      * 报名详情
      *
      * @param id 报名记录 ID
-     * @return 报名详情（含快照）
+     * @return 报名详情
      */
     @SaCheckPermission("award:item:list")
     @GetMapping("/application/{id}")

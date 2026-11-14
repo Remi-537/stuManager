@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.pu.mapper.PuImportCategoryMapper">
+
+    <delete id="deleteByImportId">
+        DELETE FROM pu_import_category WHERE import_id = #{importId}
+    </delete>
+
+    <insert id="insertBatch">
+        INSERT INTO pu_import_category (import_id, pu_category, category_name, pu_score,
+                                        dimension_code, mapping_version, create_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.importId}, #{item.puCategory}, #{item.categoryName}, #{item.puScore},
+             #{item.dimensionCode}, #{item.mappingVersion}, NOW())
+        </foreach>
+    </insert>
+
+    <select id="findByImportIds" resultType="com.kk.stumanager.modules.pu.entity.PuImportCategory">
+        SELECT id, import_id, pu_category, category_name, pu_score, dimension_code,
+               mapping_version, create_time
+        FROM pu_import_category
+        WHERE import_id IN
+        <foreach collection="importIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY import_id, pu_category
+    </select>
+
+</mapper>

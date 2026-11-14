@@ -1,7 +1,6 @@
 <script setup lang="ts">
 defineProps<{
   title: string
-  description: string
   current: 'assess' | 'my-assess' | 'award' | 'my-award' | 'aid'
 }>()
 </script>

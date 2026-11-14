@@ -3,7 +3,7 @@
 <mapper namespace="com.kk.stumanager.modules.ai.mapper.AiProviderMapper">
 
     <sql id="columns">
-        id, provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model,
+        id, provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model, vision_model,
         embedding_base_url, embedding_api_key, embedding_model, embedding_dim,
         default_thinking, enabled, is_default, sort, remark, deleted, create_time, update_time
     </sql>
@@ -33,10 +33,10 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO ai_provider (provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model,
+        INSERT INTO ai_provider (provider_code, provider_kind, provider_name, api_type, base_url, api_key, chat_model, vision_model,
             embedding_base_url, embedding_api_key, embedding_model, embedding_dim, default_thinking,
             enabled, is_default, sort, remark, deleted, create_time)
-        VALUES (#{providerCode}, #{providerKind}, #{providerName}, #{apiType}, #{baseUrl}, #{apiKey}, #{chatModel},
+        VALUES (#{providerCode}, #{providerKind}, #{providerName}, #{apiType}, #{baseUrl}, #{apiKey}, #{chatModel}, #{visionModel},
             #{embeddingBaseUrl}, #{embeddingApiKey}, #{embeddingModel}, #{embeddingDim}, #{defaultThinking},
             #{enabled}, #{isDefault}, #{sort}, #{remark}, 0, #{createTime})
     </insert>
@@ -50,6 +50,7 @@
             base_url = #{baseUrl},
             api_key = #{apiKey},
             chat_model = #{chatModel},
+            vision_model = #{visionModel},
             embedding_base_url = #{embeddingBaseUrl},
             embedding_api_key = #{embeddingApiKey},
             embedding_model = #{embeddingModel},
@@ -83,6 +84,7 @@
             base_url = #{baseUrl},
             api_key = #{apiKey},
             chat_model = #{chatModel},
+            vision_model = #{visionModel},
             embedding_base_url = #{embeddingBaseUrl},
             embedding_api_key = #{embeddingApiKey},
             embedding_model = #{embeddingModel},

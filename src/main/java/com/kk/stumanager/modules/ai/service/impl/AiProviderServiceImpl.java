@@ -136,6 +136,31 @@ public class AiProviderServiceImpl implements AiProviderService {
         return null;
     }
 
+    /**
+     * 视觉模型：从 CHAT 类配置里找，要求启用 + API Key + visionModel 齐全。
+     * 优先默认项，其次排序最靠前的可用项；找不到返回 null。
+     */
+    @Override
+    public AiProvider findVisionProvider() {
+        List<AiProvider> providers = providerMapper.findAll(KIND_CHAT);
+        AiProvider fallback = null;
+        for (AiProvider provider : providers) {
+            if (provider.getEnabled() == null || provider.getEnabled() != 1) {
+                continue;
+            }
+            if (isBlank(provider.getApiKey()) || isBlank(provider.getVisionModel()) || isBlank(provider.getBaseUrl())) {
+                continue;
+            }
+            if (provider.getIsDefault() != null && provider.getIsDefault() == 1) {
+                return provider;
+            }
+            if (fallback == null) {
+                fallback = provider;
+            }
+        }
+        return fallback;
+    }
+
     @Override
     @Transactional
     public Long create(AiProviderSaveDTO dto) {
@@ -255,6 +280,7 @@ public class AiProviderServiceImpl implements AiProviderService {
         target.setBaseUrl(dto.getBaseUrl().trim());
         target.setApiKey(secretCodec.encode(dto.getApiKey()));
         target.setChatModel(dto.getChatModel().trim());
+        target.setVisionModel(isBlank(dto.getVisionModel()) ? null : dto.getVisionModel().trim());
         target.setDefaultThinking(AiThinkingLevel.of(dto.getDefaultThinking()).getCode());
         // 聊天配置不再承载向量参数：清空历史混用数据，引导管理员在"向量模型"页单独配置
         target.setEmbeddingBaseUrl(null);
@@ -279,6 +305,7 @@ public class AiProviderServiceImpl implements AiProviderService {
                 : AiApiType.of(provider.getApiType()).getLabel());
         vo.setBaseUrl(provider.getBaseUrl());
         vo.setChatModel(provider.getChatModel());
+        vo.setVisionModel(provider.getVisionModel());
 
         String chatMask = secretCodec.mask(provider.getApiKey());
         vo.setApiKeyMask(chatMask);

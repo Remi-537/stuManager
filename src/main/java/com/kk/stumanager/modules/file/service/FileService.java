@@ -17,4 +17,12 @@ public interface FileService {
 
     /** 读回已上传文件（仅 local 模式；防路径穿越，只允许 uploads 目录内的相对路径） */
     StoredFile load(String stored);
+
+    /**
+     * 按上传接口返回的地址读回文件内容（后台任务用：local 走本地磁盘，oss 走 HTTP GET）。
+     *
+     * @param url upload() 返回的 url（local 形如 /api-dev/file/view/2026/11/x.jpg，oss 为完整地址）
+     * @return 文件内容与 MIME 类型
+     */
+    StoredFile readByUrl(String url);
 }

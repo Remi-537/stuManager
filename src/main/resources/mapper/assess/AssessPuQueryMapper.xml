@@ -29,25 +29,25 @@
         ORDER BY c.college_id, s.class_id, s.id
     </select>
 
-    <!-- 已到账活动 PU：按学生×维度×类别聚合；未归类/非活动/待发放/撤销都不进来。 -->
+    <!-- 已生效的截图 PU：按学生×维度×类别聚合；待识别/待审核/驳回/替换都不进来。
+         类别 9（其它）通过 dimension_code IS NOT NULL 排除：计入 PU 总分，但不进五维。 -->
     <select id="findIssuedAggregatesByScope" resultType="com.kk.stumanager.modules.assess.dto.AssessPuAggregateRow">
-        SELECT l.student_id,
+        SELECT i.student_id,
                m.dimension_code        AS dimension_code,
-               l.pu_category,
-               SUM(l.pu_score)         AS pu_score,
+               ic.pu_category,
+               SUM(ic.pu_score)        AS pu_score,
                COUNT(*)                AS item_count
-        FROM act_pu_ledger l
-        JOIN stu_student s ON s.id = l.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        FROM pu_import i
+        JOIN pu_import_category ic ON ic.import_id = i.id
+        JOIN stu_student s ON s.id = i.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
         JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
         JOIN assess_pu_category_mapping m
           ON m.mapping_version = #{mappingVersion}
-         AND m.pu_category = l.pu_category
+         AND m.pu_category = ic.pu_category
          AND m.status = 0
          AND m.dimension_code IS NOT NULL
-        WHERE l.status = 1
-          AND l.source_type = 1
-          AND l.pu_category IS NOT NULL
-          AND l.academic_year = #{academicYear}
+        WHERE i.status = 3
+          AND i.academic_year = #{academicYear}
         <if test="collegeId != null">
             AND c.college_id = #{collegeId}
         </if>
@@ -58,19 +58,18 @@
         <if test="userId != null">
             AND s.user_id = #{userId}
         </if>
-        GROUP BY l.student_id, m.dimension_code, l.pu_category
+        GROUP BY i.student_id, m.dimension_code, ic.pu_category
     </select>
 
-    <!-- 数据范围内有已到账 PU 的学年：供“全部学年”与分学年筛选 -->
+    <!-- 数据范围内有已生效截图 PU 的学年：供“全部学年”与分学年筛选 -->
     <select id="findAcademicYearsByScope" resultType="java.lang.String">
-        SELECT DISTINCT l.academic_year
-        FROM act_pu_ledger l
-        JOIN stu_student s ON s.id = l.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        SELECT DISTINCT i.academic_year
+        FROM pu_import i
+        JOIN stu_student s ON s.id = i.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
         JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
-        WHERE l.status = 1
-          AND l.source_type = 1
-          AND l.academic_year IS NOT NULL
-          AND l.academic_year != ''
+        WHERE i.status = 3
+          AND i.academic_year IS NOT NULL
+          AND i.academic_year != ''
         <if test="collegeId != null">
             AND c.college_id = #{collegeId}
         </if>
@@ -81,7 +80,7 @@
         <if test="userId != null">
             AND s.user_id = #{userId}
         </if>
-        ORDER BY l.academic_year DESC
+        ORDER BY i.academic_year DESC
     </select>
 
 </mapper>

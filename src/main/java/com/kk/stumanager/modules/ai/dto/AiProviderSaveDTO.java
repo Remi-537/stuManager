@@ -40,6 +40,10 @@ public class AiProviderSaveDTO {
     @Size(max = 100, message = "对话模型名不超过 100 个字符")
     private String chatModel;
 
+    /** 视觉识别模型名（如 deepseek-flash；留空表示不启用截图识别） */
+    @Size(max = 100, message = "视觉模型名不超过 100 个字符")
+    private String visionModel;
+
     @Size(max = 200, message = "向量接口基址不超过 200 个字符")
     private String embeddingBaseUrl;
 

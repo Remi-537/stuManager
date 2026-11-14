@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.pu.mapper.PuImportMapper">
+
+    <!-- 生成列 pending_key / active_key 只做唯一约束，不读进实体 -->
+    <sql id="columns">
+        id, student_id, user_id, academic_year, file_url, file_name, file_size, status, total_pu,
+        detected_year, detected_name, detected_no, identity_status, identity_message,
+        raw_result, error_message, review_remark, reviewer_id, review_time, attempt_count,
+        create_time, update_time
+    </sql>
+
+    <sql id="voColumns">
+        i.id, i.student_id,
+        COALESCE(u.user_no, u.username) AS student_no,
+        s.name AS student_name,
+        c.class_name,
+        co.college_name,
+        i.academic_year, i.file_url, i.file_name, i.file_size, i.status, i.total_pu,
+        i.detected_year, i.detected_name, i.detected_no, i.identity_status, i.identity_message,
+        i.error_message, i.review_remark, i.review_time, i.create_time
+    </sql>
+
+    <sql id="voJoins">
+        FROM pu_import i
+        JOIN stu_student s ON s.id = i.student_id
+        JOIN sys_user u ON u.id = s.user_id
+        LEFT JOIN edu_class c ON c.id = s.class_id
+        LEFT JOIN edu_college co ON co.id = c.college_id
+    </sql>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="status != null"> AND i.status = #{status}</if>
+            <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
+            <if test="keyword != null and keyword != ''">
+                AND ( s.name LIKE CONCAT('%', #{keyword}, '%')
+                   OR u.user_no LIKE CONCAT('%', #{keyword}, '%')
+                   OR u.username LIKE CONCAT('%', #{keyword}, '%') )
+            </if>
+            <if test="collegeId != null"> AND c.college_id = #{collegeId}</if>
+            <if test="classIds != null and classIds.size() > 0">
+                AND s.class_id IN
+                <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+        </where>
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pu_import (student_id, user_id, academic_year, file_url, file_name, file_size,
+                               status, total_pu, identity_status, attempt_count, create_time)
+        VALUES (#{studentId}, #{userId}, #{academicYear}, #{fileUrl}, #{fileName}, #{fileSize},
+                #{status}, 0.0, 0, 0, NOW())
+    </insert>
+
+    <select id="findById" resultType="com.kk.stumanager.modules.pu.entity.PuImport">
+        SELECT <include refid="columns"/> FROM pu_import WHERE id = #{id}
+    </select>
+
+    <select id="findVOById" resultType="com.kk.stumanager.modules.pu.vo.PuImportVO">
+        SELECT <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        WHERE i.id = #{id}
+    </select>
+
+    <select id="findMy" resultType="com.kk.stumanager.modules.pu.vo.PuImportVO">
+        SELECT <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        WHERE i.student_id = #{studentId}
+        <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
+        ORDER BY i.create_time DESC, i.id DESC
+        LIMIT 50
+    </select>
+
+    <select id="findPage" resultType="com.kk.stumanager.modules.pu.vo.PuImportVO">
+        SELECT <include refid="voColumns"/>
+        <include refid="voJoins"/>
+        <include refid="pageWhere"/>
+        ORDER BY (i.status = 2) DESC, i.create_time DESC, i.id DESC
+        <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        <include refid="voJoins"/>
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="findByPendingKey" resultType="com.kk.stumanager.modules.pu.entity.PuImport">
+        SELECT <include refid="columns"/> FROM pu_import
+        WHERE student_id = #{studentId} AND academic_year = #{academicYear}
+          AND status IN (0, 1, 2)
+        LIMIT 1
+    </select>
+
+    <select id="findByActiveKey" resultType="com.kk.stumanager.modules.pu.entity.PuImport">
+        SELECT <include refid="columns"/> FROM pu_import
+        WHERE student_id = #{studentId} AND academic_year = #{academicYear}
+          AND status = 3
+        LIMIT 1
+    </select>
+
+    <select id="countTodayByUser" resultType="int">
+        SELECT COUNT(*) FROM pu_import
+        WHERE user_id = #{userId} AND create_time &gt;= CURDATE()
+    </select>
+
+    <!-- CAS 领取：多线程/多节点同时抢同一条也只有一行被更新 -->
+    <update id="claimForRecognition">
+        UPDATE pu_import
+        SET status = 1, attempt_count = attempt_count + 1, update_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <update id="finishRecognition">
+        UPDATE pu_import
+        SET status = 2,
+            total_pu = COALESCE(#{totalPu}, 0.0),
+            detected_year = #{detectedYear},
+            detected_name = #{detectedName},
+            detected_no = #{detectedNo},
+            identity_status = COALESCE(#{identityStatus}, 0),
+            identity_message = #{identityMessage},
+            raw_result = #{rawResult},
+            error_message = NULL,
+            update_time = NOW()
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="failRecognition">
+        UPDATE pu_import
+        SET status = 5,
+            total_pu = COALESCE(#{totalPu}, 0.0),
+            detected_year = #{detectedYear},
+            detected_name = #{detectedName},
+            detected_no = #{detectedNo},
+            identity_status = COALESCE(#{identityStatus}, 0),
+            identity_message = #{identityMessage},
+            raw_result = #{rawResult},
+            error_message = #{errorMessage},
+            update_time = NOW()
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <update id="failPending">
+        UPDATE pu_import
+        SET status = 5, error_message = #{errorMessage}, update_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <update id="approve">
+        UPDATE pu_import
+        SET status = 3, reviewer_id = #{reviewerId}, review_time = NOW(),
+            review_remark = #{remark}, update_time = NOW()
+        WHERE id = #{id} AND status = 2
+    </update>
+
+    <update id="reject">
+        UPDATE pu_import
+        SET status = 4, reviewer_id = #{reviewerId}, review_time = NOW(),
+            review_remark = #{remark}, update_time = NOW()
+        WHERE id = #{id} AND status = 2
+    </update>
+
+    <update id="replaceActive">
+        UPDATE pu_import
+        SET status = 6, update_time = NOW()
+        WHERE student_id = #{studentId} AND academic_year = #{academicYear} AND status = 3
+    </update>
+
+    <update id="releaseStuckTasks">
+        UPDATE pu_import
+        SET status = 0, error_message = NULL, update_time = NOW()
+        WHERE status = 1
+    </update>
+
+    <select id="findIdsByStatus" resultType="java.lang.Long">
+        SELECT id FROM pu_import
+        WHERE status = #{status}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findMappings" resultType="com.kk.stumanager.modules.pu.dto.PuCategoryMappingRow">
+        SELECT pu_category, dimension_code
+        FROM assess_pu_category_mapping
+        WHERE mapping_version = #{mappingVersion} AND status = 0
+    </select>
+
+</mapper>

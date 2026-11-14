@@ -11,6 +11,6 @@
 .leave-workflow .filters { border:1px solid var(--color-border-subtle); border-radius:var(--radius-l); }
 .leave-workflow .tabs__item.is-active { box-shadow:var(--elevation-1); }
 .leave-workflow :is(.leave-dialog,.approve-dialog) { box-shadow:var(--elevation-3); border-radius:var(--radius-xl); }
-@media(prefers-reduced-motion:no-preference) { .leave-workflow > :is(.leave-header,.filters,.tabs,.leave-list,.approve-list,.leave-workflow__note) { animation:leave-arrive var(--duration-spring) var(--curve-decelerate) both; } }
+@media(prefers-reduced-motion:no-preference) { .leave-workflow > :is(.leave-header,.filters,.tabs,.leave-list,.approve-list,.leave-workflow__note) { animation:leave-arrive var(--duration-spring) var(--curve-decelerate) backwards; } }
 @keyframes leave-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:600px) { .leave-workflow .leave-workflow__note { flex-direction:column; } }

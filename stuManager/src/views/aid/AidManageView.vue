@@ -77,11 +77,6 @@ const isCounselor = computed(() => userStore.hasRole('counselor'))
 const isSecretary = computed(() => userStore.hasRole('secretary'))
 
 const pageTitle = computed(() => (isStudent.value ? '我的奖助学金' : '奖助学金管理'))
-const pageDesc = computed(() =>
-  isStudent.value
-    ? '在报名窗口内申请奖助学金；可提交困难认定并查看审核进度与结果。'
-    : '有权限的老师发布奖助学金项目，学生在报名窗口内申请，再由有审核权限的老师单级审核；困难认定沿用班级评议与学院审核。',
-)
 
 const tabs = computed<Array<{ key: TabKey; label: string }>>(() => {
   const list: Array<{ key: TabKey; label: string }> = []
@@ -739,10 +734,7 @@ onMounted(() => {
 
 <template>
   <div class="crud-page achievement-page">
-    <AchievementHeader current="aid"
-      :title="pageTitle"
-      :description="pageDesc"
-    >
+    <AchievementHeader current="aid" :title="pageTitle">
       <template #actions>
         <AppButton
           v-if="tab === 'funds' && !isStudent && canCreateFund"

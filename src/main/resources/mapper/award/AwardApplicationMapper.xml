@@ -4,19 +4,13 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO award_application (item_id, student_id, apply_reason,
-                                       pu_snapshot, activity_count_snapshot, org_role_snapshot,
-                                       assess_class_rank_snapshot, assess_college_rank_snapshot,
-                                       difficulty_snapshot, discipline_snapshot, status, deleted, apply_time)
+                                       status, deleted, apply_time)
         VALUES (#{itemId}, #{studentId}, #{applyReason},
-                #{puSnapshot}, #{activityCountSnapshot}, #{orgRoleSnapshot},
-                #{assessClassRankSnapshot}, #{assessCollegeRankSnapshot},
-                #{difficultySnapshot}, #{disciplineSnapshot}, #{status}, 0, NOW())
+                #{status}, 0, NOW())
     </insert>
 
     <select id="findByItemAndStudent" resultType="com.kk.stumanager.modules.award.entity.AwardApplication">
-        SELECT id, item_id, student_id, apply_reason, pu_snapshot, activity_count_snapshot,
-               org_role_snapshot, assess_class_rank_snapshot, assess_college_rank_snapshot,
-               difficulty_snapshot, discipline_snapshot, status, review_remark,
+        SELECT id, item_id, student_id, apply_reason, status, review_remark,
                apply_time, update_time, deleted
         FROM award_application
         WHERE item_id = #{itemId} AND student_id = #{studentId} AND deleted = 0
@@ -24,9 +18,7 @@
     </select>
 
     <select id="findByIdAny" resultType="com.kk.stumanager.modules.award.entity.AwardApplication">
-        SELECT a.id, a.item_id, a.student_id, a.apply_reason, a.pu_snapshot, a.activity_count_snapshot,
-               a.org_role_snapshot, a.assess_class_rank_snapshot, a.assess_college_rank_snapshot,
-               a.difficulty_snapshot, a.discipline_snapshot, a.status, a.review_remark,
+        SELECT a.id, a.item_id, a.student_id, a.apply_reason, a.status, a.review_remark,
                a.apply_time, a.update_time, a.deleted,
                s.class_id, c.college_id
         FROM award_application a
@@ -40,9 +32,7 @@
         COALESCE(u.user_no, u.username) AS student_no, s.name AS student_name,
         s.user_id AS student_user_id, s.class_id,
         c.class_name, c.college_id, co.college_name,
-        a.apply_reason, a.pu_snapshot, a.activity_count_snapshot, a.org_role_snapshot,
-        a.assess_class_rank_snapshot, a.assess_college_rank_snapshot,
-        a.difficulty_snapshot, a.discipline_snapshot, a.status, a.review_remark, a.apply_time
+        a.apply_reason, a.status, a.review_remark, a.apply_time
     </sql>
 
     <sql id="voJoins">
@@ -106,13 +96,6 @@
     <update id="resubmit">
         UPDATE award_application
         SET apply_reason = #{applyReason},
-            pu_snapshot = #{puSnapshot},
-            activity_count_snapshot = #{activityCountSnapshot},
-            org_role_snapshot = #{orgRoleSnapshot},
-            assess_class_rank_snapshot = #{assessClassRankSnapshot},
-            assess_college_rank_snapshot = #{assessCollegeRankSnapshot},
-            difficulty_snapshot = #{difficultySnapshot},
-            discipline_snapshot = #{disciplineSnapshot},
             status = 0, review_remark = NULL, apply_time = NOW()
         WHERE id = #{id} AND deleted = 0 AND status IN (3, 4)
     </update>

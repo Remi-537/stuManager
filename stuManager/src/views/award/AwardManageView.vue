@@ -37,9 +37,10 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
 import { fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
+import { fetchScorePage, type AssessScore } from '@/api/endpoints/assess'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
 import { formatDateTime, toCount, toNullableNumber } from '@/utils/format'
-import { CATEGORY_OPTIONS, fromLocalInput, toLocalInput } from '@/views/activity/utils'
+import { fromLocalInput, toLocalInput } from '@/views/activity/utils'
 
 type TabKey = 'config' | 'review'
 
@@ -182,14 +183,6 @@ const form = reactive({
   amount: '',
   applyStart: '',
   applyEnd: '',
-  minPu: '',
-  requireActivityCategory: '',
-  requireActivityCount: '',
-  requireOrgRole: '',
-  requireAssessRankType: '',
-  requireAssessRank: '',
-  requireDifficultyLevel: '',
-  requireNoDiscipline: false,
   remark: '',
   collegeId: null as number | null,
 })
@@ -212,14 +205,6 @@ function openCreate(): void {
   form.amount = ''
   form.applyStart = window.start
   form.applyEnd = window.end
-  form.minPu = ''
-  form.requireActivityCategory = ''
-  form.requireActivityCount = ''
-  form.requireOrgRole = ''
-  form.requireAssessRankType = ''
-  form.requireAssessRank = ''
-  form.requireDifficultyLevel = ''
-  form.requireNoDiscipline = false
   form.remark = ''
   form.collegeId = null
   formError.value = ''
@@ -235,14 +220,6 @@ function openEdit(item: AwardItemVO): void {
   form.amount = item.amount === null || item.amount === undefined ? '' : String(item.amount)
   form.applyStart = toLocalInput(item.applyStart)
   form.applyEnd = toLocalInput(item.applyEnd)
-  form.minPu = item.minPu === null || item.minPu === undefined ? '' : String(item.minPu)
-  form.requireActivityCategory = item.requireActivityCategory === null ? '' : String(item.requireActivityCategory)
-  form.requireActivityCount = item.requireActivityCount === null ? '' : String(item.requireActivityCount)
-  form.requireOrgRole = item.requireOrgRole === null ? '' : String(item.requireOrgRole)
-  form.requireAssessRankType = item.requireAssessRankType === null ? '' : String(item.requireAssessRankType)
-  form.requireAssessRank = item.requireAssessRank === null ? '' : String(item.requireAssessRank)
-  form.requireDifficultyLevel = item.requireDifficultyLevel ?? ''
-  form.requireNoDiscipline = item.requireNoDiscipline === 1
   form.remark = item.remark ?? ''
   form.collegeId = item.collegeId
   formError.value = ''
@@ -276,22 +253,10 @@ async function submitItem(): Promise<void> {
     amount: toNullableNumber(form.amount),
     applyStart: fromLocalInput(form.applyStart),
     applyEnd: fromLocalInput(form.applyEnd),
-    minPu: toNullableNumber(form.minPu),
-    requireActivityCategory: toNullableNumber(form.requireActivityCategory),
-    requireActivityCount: toNullableNumber(form.requireActivityCount),
-    requireOrgRole: toNullableNumber(form.requireOrgRole),
-    requireAssessRankType: toNullableNumber(form.requireAssessRankType),
-    requireAssessRank: toNullableNumber(form.requireAssessRank),
-    requireDifficultyLevel: form.requireDifficultyLevel.trim() || null,
-    requireNoDiscipline: form.requireNoDiscipline ? 1 : 0,
     remark: form.remark.trim() || null,
   }
   if (isAdmin.value && !editing.value) {
     payload.collegeId = form.collegeId
-  }
-  if (payload.requireAssessRankType && !payload.requireAssessRank) {
-    formError.value = '填写综测排名口径时必须填写名次上限'
-    return
   }
   saving.value = true
   try {
@@ -387,6 +352,39 @@ function statusTone(status: number): string {
   return 'is-pending'
 }
 
+// ---------------------------------------------------------------------------
+// 查看综测（评奖不绑定综测，仅供老师人工评定时参考）
+// ---------------------------------------------------------------------------
+const scoreDialog = ref<HTMLDialogElement | null>(null)
+const scoreTarget = ref<AwardApplicationVO | null>(null)
+const scoreData = ref<AssessScore | null>(null)
+const scoreLoading = ref(false)
+const scoreError = ref('')
+
+async function openScore(row: AwardApplicationVO): Promise<void> {
+  scoreTarget.value = row
+  scoreData.value = null
+  scoreError.value = ''
+  scoreLoading.value = true
+  scoreDialog.value?.showModal()
+  try {
+    const result = await fetchScorePage({
+      keyword: row.studentNo ?? row.studentName ?? undefined,
+      academicYear: row.academicYear,
+      pageSize: 20,
+    })
+    scoreData.value = result.records.find((record) =>
+      (row.studentNo && record.studentNo === row.studentNo)
+      || (!row.studentNo && record.studentName === row.studentName),
+    ) ?? null
+    if (!scoreData.value) scoreError.value = '未查询到该生本学年综测成绩'
+  } catch (caught) {
+    scoreError.value = caught instanceof Error ? caught.message : '综测成绩加载失败'
+  } finally {
+    scoreLoading.value = false
+  }
+}
+
 onMounted(() => {
   if (isAdmin.value) {
     void fetchCollegeOptions().then((list) => {
@@ -401,10 +399,7 @@ onMounted(() => {
 
 <template>
   <div class="crud-page achievement-page">
-    <AchievementHeader current="award"
-      title="评奖评优"
-      description="院级奖项：发布配置 → 学生报名 → 辅导员一审 → 二级审核；入口在侧边栏「评奖评优」。"
-    >
+    <AchievementHeader current="award" title="评奖评优">
       <template #actions>
         <AppButton v-if="canManage && tab === 'config'" variant="primary" @click="openCreate">
           新建奖项
@@ -463,7 +458,7 @@ onMounted(() => {
           compact
           icon="assess"
           title="暂无奖项"
-          description="点击右上角「新建奖项」创建草稿，配置资格线后发布。"
+          description="点击右上角「新建奖项」创建草稿并发布。"
         />
         <div v-else class="crud-table-wrap">
           <table class="crud-table">
@@ -472,8 +467,8 @@ onMounted(() => {
                 <th>奖项</th>
                 <th>学年</th>
                 <th>名额</th>
+                <th>金额</th>
                 <th>申报窗口</th>
-                <th>资格线</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
@@ -486,22 +481,10 @@ onMounted(() => {
                 </td>
                 <td>{{ item.academicYear }}</td>
                 <td>{{ item.quota === 0 ? '不限' : item.quota }}</td>
+                <td>{{ item.amount ?? '—' }}</td>
                 <td>
                   {{ formatDateTime(item.applyStart) }}
                   <small>截止 {{ formatDateTime(item.applyEnd) }}</small>
-                </td>
-                <td class="award-criteria">
-                  <span v-if="item.minPu !== null">PU≥{{ item.minPu }}</span>
-                  <span v-if="item.requireActivityCount !== null">
-                    活动≥{{ item.requireActivityCount }}次
-                    <template v-if="item.requireActivityCategoryText">（{{ item.requireActivityCategoryText }}）</template>
-                  </span>
-                  <span v-if="item.requireOrgRole !== null">职务≥{{ item.requireOrgRoleText }}</span>
-                  <span v-if="item.requireAssessRank !== null">
-                    {{ item.requireAssessRankType === 1 ? '班排' : '院排' }}≤{{ item.requireAssessRank }}</span>
-                  <span v-if="item.requireDifficultyLevel">困难{{ item.requireDifficultyLevel }}</span>
-                  <span v-if="item.requireNoDiscipline === 1">无未解除处分</span>
-                  <span v-if="!item.minPu && !item.requireActivityCount && !item.requireOrgRole && !item.requireAssessRank && !item.requireDifficultyLevel && !item.requireNoDiscipline">不限</span>
                 </td>
                 <td>
                   <span class="award-status" :class="`is-${item.status}`">{{ item.statusText }}</span>
@@ -588,11 +571,7 @@ onMounted(() => {
               <tr>
                 <th>学生</th>
                 <th>奖项</th>
-                <th>PU</th>
-                <th>活动</th>
-                <th>任职</th>
-                <th>综测</th>
-                <th>处分</th>
+                <th>申请理由</th>
                 <th>状态</th>
                 <th>操作</th>
               </tr>
@@ -604,21 +583,13 @@ onMounted(() => {
                   <small>{{ row.studentNo || '—' }} · {{ row.className || '—' }}</small>
                 </td>
                 <td>{{ row.itemName }}</td>
-                <td>{{ Number(row.puSnapshot ?? 0).toFixed(1) }}</td>
-                <td>{{ row.activityCountSnapshot }} 次</td>
-                <td>{{ row.orgRoleText || '—' }}</td>
-                <td>
-                  班 {{ row.assessClassRankSnapshot ?? '—' }} / 院 {{ row.assessCollegeRankSnapshot ?? '—' }}
-                </td>
-                <td>
-                  <span v-if="row.disciplineSnapshot === 1" class="award-warn" title="存在未解除处分">⚠</span>
-                  <span v-else>—</span>
-                </td>
+                <td class="award-reason">{{ row.applyReason || '—' }}</td>
                 <td>
                   <span class="award-status" :class="statusTone(row.status)">{{ row.statusText }}</span>
                 </td>
                 <td>
                   <div class="crud-row-actions">
+                    <AppButton size="s" variant="ghost" @click="openScore(row)">查看综测</AppButton>
                     <AppButton v-if="canReviewRow(row)" size="s" variant="primary"
                       @click="openReview(row, 1)">通过</AppButton>
                     <AppButton v-if="canReviewRow(row)" size="s" variant="danger"
@@ -648,7 +619,7 @@ onMounted(() => {
         <header class="crud-dialog__header">
           <div>
             <h2 id="award-form-title" class="crud-dialog__title">{{ editing ? '编辑奖项' : '新建奖项' }}</h2>
-            <p class="crud-dialog__desc">资格线留空表示不限；处分提醒恒定显示，勾选硬门槛才会阻断报名。</p>
+            <p class="crud-dialog__desc">填写奖项信息与申报窗口；报名资格由审核老师人工判定。</p>
           </div>
           <button type="button" class="crud-dialog__close" aria-label="关闭" @click="closeItemDialog">×</button>
         </header>
@@ -693,47 +664,6 @@ onMounted(() => {
             </label>
           </div>
 
-          <h3 class="award-form-title">资格线</h3>
-          <div class="award-form-grid">
-            <AppInput v-model="form.minPu" label="最低 PU" inputmode="decimal" hint="留空 = 不限" />
-            <label class="crud-field">
-              <span>活动类别</span>
-              <select v-model="form.requireActivityCategory">
-                <option value="">不限</option>
-                <option v-for="item in CATEGORY_OPTIONS" :key="item.value" :value="String(item.value)">
-                  {{ item.label }}
-                </option>
-              </select>
-            </label>
-            <AppInput v-model="form.requireActivityCount" label="活动次数下限" inputmode="numeric"
-              hint="活动经历统计口径；留空 = 不限" />
-            <label class="crud-field">
-              <span>组织职务要求</span>
-              <select v-model="form.requireOrgRole">
-                <option value="">不限</option>
-                <option value="1">负责人</option>
-                <option value="2">副职</option>
-                <option value="3">团委副书记</option>
-                <option value="4">干事</option>
-                <option value="5">成员</option>
-              </select>
-            </label>
-            <label class="crud-field">
-              <span>综测排名口径</span>
-              <select v-model="form.requireAssessRankType">
-                <option value="">不限</option>
-                <option value="1">班排</option>
-                <option value="2">院排</option>
-              </select>
-            </label>
-            <AppInput v-model="form.requireAssessRank" label="名次上限" inputmode="numeric" hint="如 10" />
-            <AppInput v-model="form.requireDifficultyLevel" label="困难认定等级" :maxlength="10"
-              hint="如 A/B/C；留空 = 不限" />
-            <label class="crud-check">
-              <input v-model="form.requireNoDiscipline" type="checkbox">
-              <span>将“无未解除处分”设为硬门槛</span>
-            </label>
-          </div>
           <AppInput v-model="form.remark" label="备注" :maxlength="255" />
           <p v-if="formError" class="crud-form-error" role="alert">{{ formError }}</p>
         </div>
@@ -775,6 +705,47 @@ onMounted(() => {
         </footer>
       </form>
     </dialog>
+
+    <!-- 查看综测 -->
+    <dialog ref="scoreDialog" class="crud-dialog" aria-labelledby="award-score-title">
+      <div class="crud-dialog__body">
+        <header class="crud-dialog__header">
+          <div>
+            <h2 id="award-score-title" class="crud-dialog__title">综测参考</h2>
+            <p class="crud-dialog__desc">
+              {{ scoreTarget?.studentName }} · {{ scoreTarget?.studentNo }}
+              · {{ scoreTarget?.academicYear }}
+            </p>
+          </div>
+          <button type="button" class="crud-dialog__close" aria-label="关闭"
+            @click="scoreDialog?.close()">×</button>
+        </header>
+
+        <AppSkeleton v-if="scoreLoading" :lines="5" height="2rem" />
+        <p v-else-if="scoreError" class="award-score-error" role="alert">{{ scoreError }}</p>
+        <template v-else-if="scoreData">
+          <div class="award-score-summary">
+            <span>总分 <strong>{{ scoreData.totalScore.toFixed(2) }}</strong></span>
+            <span>PU 合计 {{ scoreData.puTotal.toFixed(1) }}</span>
+            <span>班排 {{ scoreData.classRank ?? '—' }}</span>
+            <span>院排 {{ scoreData.collegeRank ?? '—' }}</span>
+          </div>
+          <ul class="award-score-dims">
+            <li v-for="dim in scoreData.dimensions" :key="dim.dimensionCode">
+              <strong>{{ dim.letter }} {{ dim.dimensionName }}</strong>
+              <span>得分 {{ dim.score }} × {{ dim.weight }}% = {{ dim.weightedScore }}</span>
+            </li>
+          </ul>
+          <p class="award-score-note">
+            综测仅作人工评定参考，不参与报名资格校验，也不会自动影响审核结果。
+          </p>
+        </template>
+
+        <footer class="crud-dialog__footer">
+          <AppButton variant="ghost" @click="scoreDialog?.close()">关闭</AppButton>
+        </footer>
+      </div>
+    </dialog>
   </div>
 </template>
 
@@ -805,18 +776,10 @@ onMounted(() => {
   border-color: var(--color-brand);
 }
 
-.award-criteria {
-  max-width: 20rem;
-}
-
-.award-criteria span {
-  display: inline-block;
-  margin: 0 var(--space-2) var(--space-1) 0;
-  padding: 1px var(--space-2);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-size-xs);
+.award-reason {
+  max-width: 18rem;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .award-status {
@@ -852,15 +815,58 @@ onMounted(() => {
   font-size: var(--font-size-s);
 }
 
+.award-score-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+}
+
+.award-score-summary strong {
+  color: var(--color-brand);
+  font-size: var(--font-size-l);
+}
+
+.award-score-dims {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award-score-dims li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-s);
+  font-size: var(--font-size-s);
+}
+
+.award-score-note,
+.award-score-error {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-s);
+}
+
+.award-score-error {
+  color: var(--color-danger-text);
+}
+
 .award-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: var(--space-3);
-}
-
-.award-form-title {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-m);
 }
 
 textarea {

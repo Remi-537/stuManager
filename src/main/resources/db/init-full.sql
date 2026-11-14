@@ -342,6 +342,59 @@ CREATE TABLE IF NOT EXISTS `assess_pu_category_mapping` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='PU类别→综测维度映射（版本化）';
 
 
+-- =============================================================================
+-- PU 截图导入（学生上传 → AI 识别 → 教师审核 → 综测取数）
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS `pu_import` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `student_id` bigint NOT NULL COMMENT '学生档案 ID（stu_student.id）',
+  `user_id` bigint NOT NULL COMMENT '上传人（sys_user.id，学生本人）',
+  `academic_year` varchar(20) NOT NULL COMMENT '归属学年（学生选择，识别结果必须与之一致）',
+  `file_url` varchar(500) NOT NULL COMMENT '截图访问地址',
+  `file_name` varchar(255) DEFAULT NULL COMMENT '原始文件名',
+  `file_size` int NOT NULL DEFAULT 0 COMMENT '文件字节数',
+  `status` tinyint NOT NULL DEFAULT '0' COMMENT '0待识别 1识别中 2待审核 3已生效 4已驳回 5识别失败 6已被替换',
+  `total_pu` decimal(7,1) NOT NULL DEFAULT '0.0' COMMENT '识别出的 PU 总分',
+  `detected_year` varchar(20) DEFAULT NULL COMMENT '识别出的截图学年（ALL=全部）',
+  `detected_name` varchar(50) DEFAULT NULL COMMENT '识别出的学生姓名',
+  `detected_no` varchar(50) DEFAULT NULL COMMENT '识别出的学号',
+  `identity_status` tinyint NOT NULL DEFAULT '0' COMMENT '身份核对：0未校验 1通过 2不通过',
+  `identity_message` varchar(255) DEFAULT NULL COMMENT '身份核对说明',
+  `raw_result` text COMMENT 'AI 原始 JSON（便于排查）',
+  `error_message` varchar(500) DEFAULT NULL COMMENT '识别失败原因',
+  `review_remark` varchar(500) DEFAULT NULL COMMENT '审核意见',
+  `reviewer_id` bigint DEFAULT NULL COMMENT '审核人（sys_user.id）',
+  `review_time` datetime DEFAULT NULL COMMENT '审核时间',
+  `attempt_count` int NOT NULL DEFAULT 0 COMMENT '识别尝试次数',
+  `pending_key` varchar(80) GENERATED ALWAYS AS (IF(`status` IN (0,1,2), CONCAT(`student_id`, '-', `academic_year`), NULL)) VIRTUAL COMMENT '每生每学年仅一个待处理任务',
+  `active_key` varchar(80) GENERATED ALWAYS AS (IF(`status` = 3, CONCAT(`student_id`, '-', `academic_year`), NULL)) VIRTUAL COMMENT '每生每学年仅一个生效记录',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  UNIQUE KEY `uk_pending` (`pending_key`),
+  UNIQUE KEY `uk_active` (`active_key`),
+  PRIMARY KEY (`id`),
+  KEY `idx_student_year` (`student_id`, `academic_year`),
+  KEY `idx_status_time` (`status`, `create_time`),
+  KEY `idx_user_time` (`user_id`, `create_time`),
+  CONSTRAINT `fk_pu_import_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_pu_import_user_id` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='PU 截图导入批次';
+
+CREATE TABLE IF NOT EXISTS `pu_import_category` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `import_id` bigint NOT NULL COMMENT '导入批次 ID（pu_import.id）',
+  `pu_category` tinyint NOT NULL COMMENT 'PU 类别 1~9',
+  `category_name` varchar(50) NOT NULL COMMENT '识别出的类别名称',
+  `pu_score` decimal(7,1) NOT NULL DEFAULT '0.0' COMMENT '该类别 PU 分值',
+  `dimension_code` varchar(20) DEFAULT NULL COMMENT '识别时映射到的综测维度（9 类为 NULL）',
+  `mapping_version` varchar(20) NOT NULL DEFAULT 'V2' COMMENT '映射版本快照',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  UNIQUE KEY `uk_import_category` (`import_id`, `pu_category`),
+  PRIMARY KEY (`id`),
+  CONSTRAINT `fk_pu_import_category_import_id` FOREIGN KEY (`import_id`) REFERENCES `pu_import` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='PU 截图分类明细';
+
+
 CREATE TABLE IF NOT EXISTS `assess_record` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `scheme_id` bigint NOT NULL COMMENT '方案ID',
@@ -475,13 +528,6 @@ CREATE TABLE IF NOT EXISTS `award_application` (
   `item_id` bigint NOT NULL COMMENT '奖项 ID',
   `student_id` bigint NOT NULL COMMENT '学生档案 ID',
   `apply_reason` varchar(1000) DEFAULT NULL COMMENT '申请理由',
-  `pu_snapshot` decimal(6,1) NOT NULL DEFAULT '0.0' COMMENT '报名时已到账 PU 快照',
-  `activity_count_snapshot` int NOT NULL DEFAULT '0' COMMENT '报名时签到活动次数快照',
-  `org_role_snapshot` tinyint DEFAULT NULL COMMENT '报名时最高组织职务快照',
-  `assess_class_rank_snapshot` int DEFAULT NULL COMMENT '报名时班排快照',
-  `assess_college_rank_snapshot` int DEFAULT NULL COMMENT '报名时院排快照',
-  `difficulty_snapshot` varchar(10) DEFAULT NULL COMMENT '报名时困难认定等级快照',
-  `discipline_snapshot` tinyint NOT NULL DEFAULT '0' COMMENT '报名时是否存在未解除处分：0否 1是',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '0待一审 1一审通过待二审 2二审通过 3一审驳回 4二审驳回',
   `review_remark` varchar(500) DEFAULT NULL COMMENT '最近一次审核意见',
   `apply_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
@@ -506,14 +552,6 @@ CREATE TABLE IF NOT EXISTS `award_item` (
   `amount` decimal(10,2) DEFAULT NULL COMMENT '金额（荣誉称号可空）',
   `apply_start` datetime NOT NULL COMMENT '申报开始时间',
   `apply_end` datetime NOT NULL COMMENT '申报截止时间',
-  `min_pu` decimal(6,1) DEFAULT NULL COMMENT '最低已到账 PU（NULL=不限）',
-  `require_activity_category` tinyint DEFAULT NULL COMMENT '要求参与的活动类别（ActCategory；NULL=不限）',
-  `require_activity_count` int DEFAULT NULL COMMENT '要求签到活动次数下限（NULL=不限）',
-  `require_org_role` tinyint DEFAULT NULL COMMENT '要求组织职务上限码（1负责人…5成员；NULL=不限）',
-  `require_assess_rank_type` tinyint DEFAULT NULL COMMENT '综测排名口径：1班排 2院排（NULL=不限）',
-  `require_assess_rank` int DEFAULT NULL COMMENT '综测名次上限（NULL=不限）',
-  `require_difficulty_level` varchar(10) DEFAULT NULL COMMENT '要求困难认定等级（NULL=不限）',
-  `require_no_discipline` tinyint NOT NULL DEFAULT '0' COMMENT '是否把“无未解除处分”设为硬门槛：0否 1是',
   `college_id` bigint NOT NULL COMMENT '主办学院（院级奖项）',
   `publisher_id` bigint NOT NULL COMMENT '发布人（sys_user.id）',
   `status` tinyint NOT NULL DEFAULT '0' COMMENT '0草稿 1申报中 2审核中 3已结束 9已取消',
@@ -1729,6 +1767,7 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (140,137,'二级审核','F',NULL,'award:review:level2',3,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (141,1,'我的评奖','C','/my-award','award:my:list',22,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (142,141,'报名','F',NULL,'award:apply:add',1,0,'2026-10-25 22:54:33');
+INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (197,59,'PU识别审核','F',NULL,'assess:pu:review',7,0,'2026-11-14 10:00:00');
 
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1,1,1);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (3,1,2);
@@ -2160,6 +2199,10 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1447,16
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1449,169,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1450,169,114);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1448,169,136);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1608,1,197);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1609,11,197);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1610,2,197);
+INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1611,3,197);
 
 INSERT  IGNORE INTO `sys_user` (`id`, `username`, `password`, `real_name`, `user_type`, `user_no`, `phone`, `email`, `status`, `deleted`, `college_id`, `create_time`, `avatar_url`, `gender`, `birth_date`, `id_card`, `department`, `job_title`, `hire_date`, `education`, `specialty`, `office_location`, `address`, `emergency_contact`, `emergency_phone`) VALUES (1,'admin','$2a$10$cVVo5U7JIbGf/Sd8kl5bRObbSohlTbyLp88z.w98N1yRyK3rTmHRu','系统管理员',1,'T0001',NULL,NULL,0,0,NULL,'2026-09-06 20:54:10',NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 
@@ -2273,6 +2316,7 @@ CREATE TABLE IF NOT EXISTS `ai_provider` (
   `base_url` varchar(200) NOT NULL COMMENT '对话接口基址',
   `api_key` varchar(500) DEFAULT NULL COMMENT '对话 API Key（接口永不回传明文）',
   `chat_model` varchar(100) DEFAULT NULL COMMENT '对话模型名（如 deepseek-v4-flash）',
+  `vision_model` varchar(100) DEFAULT NULL COMMENT '视觉识别模型名（如 deepseek-flash；留空则不支持截图识别）',
   `embedding_base_url` varchar(200) DEFAULT NULL COMMENT '向量接口基址',
   `embedding_api_key` varchar(500) DEFAULT NULL COMMENT '向量 API Key',
   `embedding_model` varchar(100) DEFAULT NULL COMMENT '向量模型名（如 text-embedding-v4）',

@@ -2,7 +2,7 @@
 /**
  * 综合素质测评（教师端成绩查询）。
  *
- * 不依赖测评方案/结果快照：后端按所选学年已到账 PU 与官方五维口径实时计算，
+ * 不依赖测评方案/结果快照：后端按所选学年审核通过的 PU 截图与官方五维口径实时计算，
  * 支持按姓名/学号、学院、班级、学年（全部/单学年）筛选；点击“查看明细”可下钻五维与 PU 构成。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -17,13 +17,25 @@ import AchievementHeader from '@/components/achievement/AchievementHeader.vue'
 import '@/styles/achievement.css'
 import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import { useConfirm } from '@/composables/useConfirm'
+import { useToast } from '@/composables/useToast'
+import { useUserStore } from '@/stores/user'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
+import { formatDateTime, truncate } from '@/utils/format'
+import { formatFileSize } from '@/utils/noticeFile'
 import {
   fetchScorePage,
   type AssessScore,
   type AssessScoreDimension,
   type AssessScorePage,
 } from '@/api/endpoints/assess'
+import {
+  approvePuImport,
+  fetchPuImportDetail,
+  fetchPuImportPage,
+  rejectPuImport,
+  type PuImportVO,
+} from '@/api/endpoints/pu'
 import {
   fetchClassOptions,
   fetchCollegeOptions,
@@ -178,6 +190,168 @@ function closeDetail(): void {
   detailDialog.value?.close()
 }
 
+// ---------------------------------------------------------------------------
+// PU 识别审核（学生上传截图 → AI 识别 → 教师通过后计入综测）
+// ---------------------------------------------------------------------------
+const user = useUserStore()
+const toast = useToast()
+const confirm = useConfirm()
+const canReviewPu = computed(() => user.hasPerm('assess:pu:review'))
+
+const PU_STATUS_OPTIONS: Array<{ value: number | ''; label: string }> = [
+  { value: '', label: '全部状态' },
+  { value: 2, label: '待审核' },
+  { value: 1, label: '识别中' },
+  { value: 0, label: '待识别' },
+  { value: 5, label: '识别失败' },
+  { value: 4, label: '已驳回' },
+  { value: 3, label: '已生效' },
+  { value: 6, label: '已被替换' },
+]
+
+const puDialog = ref<HTMLDialogElement | null>(null)
+const puKeyword = ref('')
+const puYear = ref('')
+const puStatus = ref<number | ''>('')
+const puPage = reactive({ pageNum: 1, pageSize: 10 })
+const puRows = ref<PuImportVO[]>([])
+const puTotal = ref(0)
+const puLoading = ref(false)
+const puError = ref<Error | null>(null)
+
+const puDetailDialog = ref<HTMLDialogElement | null>(null)
+const puDetail = ref<PuImportVO | null>(null)
+const puDetailLoading = ref(false)
+const puRemark = ref('')
+const puReviewing = ref(false)
+const puReviewError = ref('')
+
+function puStatusTone(status: number): string {
+  if (status === 3) return 'status-pill--ok'
+  if (status === 2) return 'status-pill--warn'
+  if (status === 4 || status === 5) return 'status-pill--error'
+  if (status === 6) return 'status-pill--muted'
+  return 'status-pill--running'
+}
+
+function openPuReview(): void {
+  if (!canReviewPu.value) return
+  puDialog.value?.showModal()
+  if (!puRows.value.length) void loadPuPage()
+}
+
+function closePuReview(): void {
+  puDialog.value?.close()
+}
+
+async function loadPuPage(): Promise<void> {
+  puLoading.value = true
+  puError.value = null
+  try {
+    const data = await fetchPuImportPage({
+      keyword: puKeyword.value.trim() || undefined,
+      academicYear: puYear.value || undefined,
+      status: puStatus.value === '' ? undefined : puStatus.value,
+      pageNum: puPage.pageNum,
+      pageSize: puPage.pageSize,
+    })
+    puRows.value = data.records ?? []
+    puTotal.value = data.total ?? 0
+  } catch (caught) {
+    puError.value = caught instanceof Error ? caught : new Error('PU 识别记录加载失败')
+  } finally {
+    puLoading.value = false
+  }
+}
+
+function searchPu(): void {
+  puPage.pageNum = 1
+  void loadPuPage()
+}
+
+function resetPuFilters(): void {
+  puKeyword.value = ''
+  puYear.value = ''
+  puStatus.value = ''
+  puPage.pageNum = 1
+  void loadPuPage()
+}
+
+function changePuPage(next: number): void {
+  puPage.pageNum = next
+  void loadPuPage()
+}
+
+function changePuPageSize(size: number): void {
+  puPage.pageSize = size
+  puPage.pageNum = 1
+  void loadPuPage()
+}
+
+async function openPuDetail(row: PuImportVO): Promise<void> {
+  puDetail.value = row
+  puRemark.value = ''
+  puReviewError.value = ''
+  puDetailDialog.value?.showModal()
+  puDetailLoading.value = true
+  try {
+    puDetail.value = await fetchPuImportDetail(row.id)
+  } catch {
+    // 全局 http 层已提示；保留列表行中的基础信息
+  } finally {
+    puDetailLoading.value = false
+  }
+}
+
+function closePuDetail(): void {
+  puDetailDialog.value?.close()
+}
+
+async function approveCurrentPu(): Promise<void> {
+  const record = puDetail.value
+  if (!record || puReviewing.value) return
+  const confirmed = await confirm.ask({
+    title: '通过 PU 截图',
+    message: `确认通过「${record.studentName ?? record.studentNo ?? '该学生'}」${record.academicYear} 学年的 PU 截图？通过后该学年综测立即按此截图计算。`,
+    confirmText: '通过',
+  })
+  if (!confirmed) return
+  puReviewing.value = true
+  puReviewError.value = ''
+  try {
+    await approvePuImport(record.id, puRemark.value)
+    toast.success('已审核通过，该截图将计入综测')
+    closePuDetail()
+    void loadPuPage()
+    void loadScores()
+  } catch (caught) {
+    puReviewError.value = caught instanceof Error ? caught.message : '审核失败，请稍后重试'
+  } finally {
+    puReviewing.value = false
+  }
+}
+
+async function rejectCurrentPu(): Promise<void> {
+  const record = puDetail.value
+  if (!record || puReviewing.value) return
+  if (!puRemark.value.trim()) {
+    puReviewError.value = '请填写驳回原因'
+    return
+  }
+  puReviewing.value = true
+  puReviewError.value = ''
+  try {
+    await rejectPuImport(record.id, puRemark.value)
+    toast.success('已驳回，学生可重新截图上传')
+    closePuDetail()
+    void loadPuPage()
+  } catch (caught) {
+    puReviewError.value = caught instanceof Error ? caught.message : '驳回失败，请稍后重试'
+  } finally {
+    puReviewing.value = false
+  }
+}
+
 onMounted(() => {
   void loadFilters()
   void loadScores()
@@ -186,11 +360,9 @@ onMounted(() => {
 
 <template>
   <div class="assess-page achievement-page">
-    <AchievementHeader current="assess"
-      title="综合素质测评"
-      description="按所选学年已到账 PU 与官方五维口径实时计算成绩；支持按学院、班级、学年与姓名/学号查询。"
-    >
+    <AchievementHeader current="assess" title="综合素质测评">
       <template #actions>
+        <AppButton v-if="canReviewPu" variant="ghost" @click="openPuReview">PU 识别审核</AppButton>
         <AppRefreshButton label="刷新综测成绩" :loading="loading" @click="refresh" />
       </template>
     </AchievementHeader>
@@ -239,7 +411,7 @@ onMounted(() => {
     <div class="formula-bar">
       <p class="formula">{{ formulaText }}</p>
       <p class="formula__note">
-        {{ cultureNote }}；只统计已到账且已归类的活动 PU，待发放、已撤销与未归类流水不计入。
+        {{ cultureNote }}；只统计审核通过且已归类的 PU 截图，待识别、待审核与已驳回的截图不计入。
       </p>
     </div>
 
@@ -266,7 +438,7 @@ onMounted(() => {
         :description="
           keyword || collegeId || classId
             ? '当前筛选条件下没有学生，试试调整学院或班级。'
-            : '本学年暂无在读学生或尚无已到账 PU。'
+            : '本学年暂无在读学生或尚无审核通过的 PU 截图。'
         "
       />
       <template v-else>
@@ -318,10 +490,7 @@ onMounted(() => {
     <dialog ref="yearSummaryDialog" class="assess-dialog" @cancel.prevent="closeYearSummary">
       <div class="dialog-shell">
         <header class="dialog-header">
-          <div>
-            <h2>学年汇总</h2>
-            <p class="dialog-meta">{{ academicYear }} · 按当前筛选范围统计</p>
-          </div>
+          <h2>学年汇总</h2>
           <AppButton variant="ghost" size="s" @click="closeYearSummary">关闭</AppButton>
         </header>
 
@@ -364,7 +533,6 @@ onMounted(() => {
         </div>
 
         <footer class="dialog-footer">
-          <p class="dialog-note">“全部学年”按学年分列统计，不跨年求和；切换学年可查看该年明细。</p>
           <AppButton @click="closeYearSummary">关闭</AppButton>
         </footer>
       </div>
@@ -421,7 +589,7 @@ onMounted(() => {
                   <td>
                     <span class="letter">{{ dimension.letter }}</span>
                     <strong>{{ dimension.dimensionName }}</strong>
-                    <small>{{ dimension.pending ? '学业成绩待接入' : 'PU 自动计分' }}</small>
+                    <small v-if="dimension.pending">学业成绩待接入，暂按 0 分计入</small>
                   </td>
                   <td>{{ dimension.weight }}%</td>
                   <td>{{ scoreText(dimension.baseScore) }}</td>
@@ -436,8 +604,212 @@ onMounted(() => {
         </div>
 
         <footer class="dialog-footer">
-          <p class="dialog-note">{{ formulaText }}；{{ cultureNote }}。</p>
           <AppButton @click="closeDetail">关闭</AppButton>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog ref="puDialog" class="assess-dialog pu-list-dialog" @cancel.prevent="closePuReview">
+      <div class="dialog-shell">
+        <header class="dialog-header">
+          <h2>PU 识别审核</h2>
+          <AppButton variant="ghost" size="s" @click="closePuReview">关闭</AppButton>
+        </header>
+
+        <div class="dialog-body">
+          <div class="filters">
+            <AppInput
+              v-model="puKeyword"
+              label="学生"
+              type="search"
+              placeholder="姓名 / 学号"
+              @enter="searchPu"
+            />
+            <label class="select-field">
+              <span>学年</span>
+              <select v-model="puYear" @change="searchPu">
+                <option value="">全部学年</option>
+                <option v-for="year in yearOptions" :key="year" :value="year">{{ year }}</option>
+              </select>
+            </label>
+            <label class="select-field">
+              <span>状态</span>
+              <select v-model="puStatus" @change="searchPu">
+                <option v-for="item in PU_STATUS_OPTIONS" :key="String(item.value)" :value="item.value">
+                  {{ item.label }}
+                </option>
+              </select>
+            </label>
+            <div class="filters__actions">
+              <AppButton size="m" :loading="puLoading" @click="searchPu">查询</AppButton>
+              <AppButton variant="ghost" @click="resetPuFilters">重置</AppButton>
+            </div>
+          </div>
+
+          <div v-if="puLoading" class="skeleton-list">
+            <AppSkeleton v-for="index in 5" :key="index" height="2.25rem" />
+          </div>
+          <AppErrorState
+            v-else-if="puError"
+            :error="puError"
+            title="PU 识别记录加载失败"
+            @retry="loadPuPage"
+          />
+          <AppEmptyState
+            v-else-if="!puRows.length"
+            icon="assess"
+            title="暂无 PU 截图记录"
+            description="学生上传截图并完成识别后会显示在这里。"
+          />
+          <template v-else>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>学生</th>
+                    <th>学年</th>
+                    <th>状态</th>
+                    <th>识别核对</th>
+                    <th>PU 总分</th>
+                    <th>上传时间</th>
+                    <th class="col-action">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in puRows" :key="row.id">
+                    <td>
+                      <strong>{{ row.studentName ?? '—' }}</strong>
+                      <small>{{ row.studentNo ?? '—' }}</small>
+                    </td>
+                    <td>{{ row.academicYear }}</td>
+                    <td>
+                      <span class="status-pill" :class="puStatusTone(row.status)">
+                        {{ row.statusText ?? '—' }}
+                      </span>
+                    </td>
+                    <td>
+                      {{ row.detectedYear ?? '—' }} · {{ row.detectedName ?? '—' }}
+                      <small v-if="row.identityMessage">{{ truncate(row.identityMessage, 48) }}</small>
+                    </td>
+                    <td><strong class="score">{{ scoreText(row.totalPu) }}</strong></td>
+                    <td>{{ formatDateTime(row.createTime) }}</td>
+                    <td class="col-action">
+                      <AppButton size="s" variant="ghost" @click="openPuDetail(row)">查看</AppButton>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <AppPagination
+              :page-num="puPage.pageNum"
+              :page-size="puPage.pageSize"
+              :total="puTotal"
+              :disabled="puLoading"
+              @update:page-num="changePuPage"
+              @update:page-size="changePuPageSize"
+            />
+          </template>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog ref="puDetailDialog" class="assess-dialog pu-detail-dialog" @cancel.prevent="closePuDetail"
+      @close="puDetail = null">
+      <div v-if="puDetail" class="dialog-shell">
+        <header class="dialog-header">
+          <div>
+            <h2>PU 截图详情</h2>
+            <p class="dialog-meta">
+              {{ puDetail.studentName ?? '—' }} · {{ puDetail.studentNo ?? '—' }} ·
+              {{ puDetail.collegeName ?? '—' }} · {{ puDetail.className ?? '—' }} ·
+              {{ puDetail.academicYear }}
+            </p>
+          </div>
+          <span class="status-pill" :class="puStatusTone(puDetail.status)">
+            {{ puDetail.statusText ?? '—' }}
+          </span>
+        </header>
+
+        <div class="dialog-body">
+          <div class="pu-detail-grid">
+            <figure class="pu-preview">
+              <a :href="puDetail.fileUrl" target="_blank" rel="noopener">
+                <img
+                  :src="puDetail.fileUrl"
+                  :alt="`${puDetail.studentName ?? ''} 的 PU 截图`"
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                {{ puDetail.fileName ?? 'PU 截图' }} · {{ formatFileSize(puDetail.fileSize) }}
+              </figcaption>
+            </figure>
+
+            <div class="pu-detail-main">
+              <dl class="pu-facts">
+                <div><dt>识别学年</dt><dd>{{ puDetail.detectedYear ?? '—' }}</dd></div>
+                <div><dt>识别姓名</dt><dd>{{ puDetail.detectedName ?? '—' }}</dd></div>
+                <div><dt>识别学号</dt><dd>{{ puDetail.detectedNo ?? '—' }}</dd></div>
+                <div><dt>PU 总分</dt><dd>{{ scoreText(puDetail.totalPu) }}</dd></div>
+              </dl>
+
+              <p v-if="puDetail.identityMessage" class="pu-alert">
+                身份核对：{{ puDetail.identityMessage }}
+              </p>
+              <p v-if="puDetail.errorMessage" class="pu-alert pu-alert--error">
+                {{ puDetail.errorMessage }}
+              </p>
+              <p v-if="puDetail.status === 4 && puDetail.reviewRemark" class="pu-alert pu-alert--error">
+                驳回原因：{{ puDetail.reviewRemark }}
+              </p>
+
+              <div v-if="puDetail.categories?.length" class="pu-table-wrap">
+                <table class="pu-category-table">
+                  <thead>
+                    <tr>
+                      <th>类别</th>
+                      <th>PU 分数</th>
+                      <th>计入维度</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="item in puDetail.categories" :key="item.puCategory">
+                      <td>{{ item.puCategory }}. {{ item.categoryName }}</td>
+                      <td>{{ scoreText(item.puScore) }}</td>
+                      <td>{{ item.dimensionName }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p v-if="puDetailLoading" class="dialog-note">正在加载完整明细…</p>
+            </div>
+          </div>
+
+          <section v-if="puDetail.status === 2" class="pu-review">
+            <label class="pu-review__field">
+              <span>审核意见</span>
+              <textarea
+                v-model="puRemark"
+                rows="3"
+                maxlength="500"
+                placeholder="通过可不填；驳回必须填写原因，学生可据此重新截图"
+              />
+            </label>
+            <p v-if="puReviewError" class="pu-alert pu-alert--error" role="alert">{{ puReviewError }}</p>
+          </section>
+          <p v-else-if="puDetail.reviewRemark" class="pu-alert">审核意见：{{ puDetail.reviewRemark }}</p>
+        </div>
+
+        <footer class="dialog-footer">
+          <p class="dialog-note">通过后该学年综测立即按此截图 PU 计算；同一学年再次通过会替换旧记录。</p>
+          <div class="dialog-actions">
+            <AppButton @click="closePuDetail">关闭</AppButton>
+            <template v-if="puDetail.status === 2">
+              <AppButton variant="danger" :loading="puReviewing" @click="rejectCurrentPu">驳回</AppButton>
+              <AppButton variant="primary" :loading="puReviewing" @click="approveCurrentPu">通过</AppButton>
+            </template>
+          </div>
         </footer>
       </div>
     </dialog>
@@ -748,10 +1120,194 @@ td small {
   border-radius: var(--radius-s);
 }
 
+/* ---------------------------------------------------------------------------
+ * PU 识别审核
+ * ------------------------------------------------------------------------- */
+.pu-list-dialog {
+  width: min(78rem, calc(100vw - var(--space-6)));
+}
+
+.pu-detail-dialog {
+  width: min(76rem, calc(100vw - var(--space-6)));
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+}
+
+.status-pill--ok {
+  color: var(--color-success-text);
+  background: var(--color-success-weak);
+}
+
+.status-pill--warn {
+  color: var(--color-warning-text);
+  background: var(--color-warning-weak);
+}
+
+.status-pill--error {
+  color: var(--color-danger-text);
+  background: var(--color-danger-weak);
+}
+
+.status-pill--muted {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+}
+
+.status-pill--running {
+  color: var(--color-brand);
+  background: var(--color-brand-weak);
+}
+
+.pu-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(16rem, 1fr) minmax(22rem, 1.15fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.pu-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.pu-preview a {
+  display: block;
+  overflow: hidden;
+  background: var(--color-bg-sunken);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+}
+
+.pu-preview img {
+  display: block;
+  width: 100%;
+  max-height: 30rem;
+  object-fit: contain;
+}
+
+.pu-preview figcaption {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.pu-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pu-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.pu-facts dt {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.pu-facts dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+.pu-alert {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-s);
+}
+
+.pu-alert--error {
+  color: var(--color-danger-text);
+  background: var(--color-danger-weak);
+}
+
+.pu-table-wrap {
+  overflow-x: auto;
+}
+
+.pu-category-table {
+  min-width: 0;
+}
+
+.pu-category-table th,
+.pu-category-table td {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.pu-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.pu-review__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+.pu-review__field textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: var(--font-size-s);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s);
+  resize: vertical;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 @media (max-width: 767px) {
   .filters :deep(.field),
   .select-field {
     flex: 1 1 100%;
+  }
+
+  .pu-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pu-preview img {
+    max-height: 20rem;
+  }
+
+  .dialog-actions {
+    width: 100%;
+  }
+
+  .dialog-actions :deep(.btn) {
+    flex: 1;
   }
 
   .filters__actions {

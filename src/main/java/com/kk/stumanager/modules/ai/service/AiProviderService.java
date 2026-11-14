@@ -31,6 +31,9 @@ public interface AiProviderService {
     /** 具备向量能力的配置：优先默认项，其次任一配了向量模型的启用项；都没有返回 null */
     AiProvider findEmbeddingProvider();
 
+    /** 具备视觉识别能力的配置：优先默认项，其次任一配了视觉模型的启用项；都没有返回 null */
+    AiProvider findVisionProvider();
+
     Long create(AiProviderSaveDTO dto);
 
     void update(Long id, AiProviderSaveDTO dto);

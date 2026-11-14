@@ -7,7 +7,6 @@ import com.kk.stumanager.modules.award.dto.AwardItemCreate;
 import com.kk.stumanager.modules.award.dto.AwardItemQuery;
 import com.kk.stumanager.modules.award.dto.AwardReviewCreate;
 import com.kk.stumanager.modules.award.vo.AwardApplicationVO;
-import com.kk.stumanager.modules.award.vo.AwardEligibilityVO;
 import com.kk.stumanager.modules.award.vo.AwardItemVO;
 
 import java.util.List;
@@ -31,13 +30,10 @@ public interface AwardService {
 
     void deleteItem(Long id);
 
-    /** 学生可申报奖项（本院申报中 + 资格自检摘要 + 本人报名状态）。 */
+    /** 学生可申报奖项（本院申报中 + 本人报名状态）。 */
     List<AwardItemVO> eligibleList();
 
-    /** 单奖项资格自检（逐条 + 实际值/要求）。 */
-    AwardEligibilityVO eligibility(Long itemId);
-
-    /** 学生报名（驳回后可重提，刷新快照）。 */
+    /** 学生报名（驳回后可重提）。 */
     Long apply(AwardApplicationCreate dto);
 
     /** 学生本人申请列表。 */

@@ -14,6 +14,6 @@
 .campus-page :is(.org-tabs,.my-activity__tabs) { flex-wrap:wrap; }
 .campus-page :is(.org-tabs,.my-activity__tabs) button { border-radius:var(--radius-m); }
 .campus-page dialog { box-shadow:var(--elevation-3); }
-@media(prefers-reduced-motion:no-preference) { .campus-page > :is(.campus-header,.campus-guidance,.card,.org-tabs,.org-layout) { animation:campus-arrive var(--duration-spring) var(--curve-decelerate) both; } }
+@media(prefers-reduced-motion:no-preference) { .campus-page > :is(.campus-header,.campus-guidance,.card,.org-tabs,.org-layout) { animation:campus-arrive var(--duration-spring) var(--curve-decelerate) backwards; } }
 @keyframes campus-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:600px) { .campus-page .campus-guidance { flex-direction:column; } .campus-page .crud-toolbar__field { flex-basis:100%; } .campus-page .crud-toolbar__actions { width:100%; } }

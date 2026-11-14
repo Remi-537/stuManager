@@ -81,6 +81,7 @@ function emptyForm(kind: AiProviderKind): AiProviderSavePayload {
         baseUrl: 'https://api.deepseek.com',
         apiKey: '',
         chatModel: 'deepseek-v4-flash',
+        visionModel: '',
         defaultThinking: 'high',
         enabled: 1,
         isDefault: 0,
@@ -123,6 +124,7 @@ function openEdit(row: AiProviderVO): void {
     baseUrl: row.baseUrl,
     apiKey: '',
     chatModel: row.chatModel ?? '',
+    visionModel: row.visionModel ?? '',
     embeddingBaseUrl: row.embeddingBaseUrl ?? '',
     embeddingApiKey: '',
     embeddingModel: row.embeddingModel ?? '',
@@ -169,6 +171,7 @@ async function save(): Promise<void> {
       providerName: form.providerName.trim(),
       baseUrl: form.baseUrl?.trim(),
       chatModel: form.chatModel?.trim(),
+      visionModel: form.visionModel?.trim() ?? '',
       embeddingBaseUrl: form.embeddingBaseUrl?.trim(),
       embeddingModel: form.embeddingModel?.trim(),
       apiKey: form.apiKey?.trim(),
@@ -263,7 +266,11 @@ onMounted(reload)
               </td>
               <td v-if="activeKind === 'CHAT'">
                 {{ row.apiTypeLabel }}
-                <small>{{ row.chatModel }} · {{ row.apiKeySet ? row.apiKeyMask : '未配置密钥' }}</small>
+                <small>{{ row.chatModel }}</small>
+                <small>
+                  视觉：{{ row.visionModel || '未配置' }} ·
+                  {{ row.apiKeySet ? row.apiKeyMask : '未配置密钥' }}
+                </small>
               </td>
               <td v-else>
                 {{ row.embeddingModel }}
@@ -343,6 +350,19 @@ onMounted(reload)
                 </select>
               </label>
             </div>
+
+            <label class="crud-field">
+              <span>视觉模型名</span>
+              <input
+                v-model="form.visionModel"
+                class="field-input"
+                maxlength="100"
+                placeholder="deepseek-flash"
+              />
+              <p class="crud-hint">
+                用于识别学生上传的 PU 截图；留空则关闭截图识别。接口基址与 API Key 与对话模型共用。
+              </p>
+            </label>
 
             <label class="crud-field">
               <span>API Key</span>

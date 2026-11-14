@@ -18,16 +18,6 @@ public class AwardItem {
     private BigDecimal amount;
     private LocalDateTime applyStart;
     private LocalDateTime applyEnd;
-    private BigDecimal minPu;
-    private Integer requireActivityCategory;
-    private Integer requireActivityCount;
-    private Integer requireOrgRole;
-    /** 1班排 2院排 */
-    private Integer requireAssessRankType;
-    private Integer requireAssessRank;
-    private String requireDifficultyLevel;
-    /** 0否 1是 */
-    private Integer requireNoDiscipline;
     private Long collegeId;
     private Long publisherId;
     /** 0草稿 1申报中 2审核中 3已结束 9已取消 */

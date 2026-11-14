@@ -2,7 +2,7 @@
 /**
  * 我的评奖（学生端 /my-award）。
  *
- * 入口在侧边栏「我的评奖」；本页提供可申报奖项（资格自检）、报名与我的申请进度。
+ * 入口在侧边栏「我的评奖」；本页提供可申报奖项、报名与我的申请进度。
  */
 import { onMounted, ref } from 'vue'
 
@@ -16,11 +16,9 @@ import AppPagination from '@/components/AppPagination.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import {
   applyAward,
-  fetchEligibility,
   fetchEligibleItems,
   pageMyAwardApplications,
   type AwardApplicationVO,
-  type AwardEligibility,
   type AwardItemVO,
 } from '@/api/endpoints/award'
 import { useToast } from '@/composables/useToast'
@@ -41,10 +39,6 @@ const pageNum = ref(1)
 const pageSize = ref(10)
 const appLoading = ref(false)
 const appError = ref<Error | null>(null)
-
-const eligibilityDialog = ref<HTMLDialogElement | null>(null)
-const eligibility = ref<AwardEligibility | null>(null)
-const eligibilityLoading = ref(false)
 
 const applyDialog = ref<HTMLDialogElement | null>(null)
 const applyTarget = ref<AwardItemVO | null>(null)
@@ -88,19 +82,6 @@ function changeTab(next: TabKey): void {
   else void loadEligible()
 }
 
-async function openEligibility(item: AwardItemVO): Promise<void> {
-  eligibilityLoading.value = true
-  eligibility.value = null
-  eligibilityDialog.value?.showModal()
-  try {
-    eligibility.value = await fetchEligibility(item.id)
-  } catch {
-    eligibilityDialog.value?.close()
-  } finally {
-    eligibilityLoading.value = false
-  }
-}
-
 function openApply(item: AwardItemVO): void {
   applyTarget.value = item
   applyReason.value = ''
@@ -125,8 +106,7 @@ async function submitApply(): Promise<void> {
 }
 
 function canApply(item: AwardItemVO): boolean {
-  return item.eligible === true
-    && (!item.applied || item.myApplicationStatus === 3 || item.myApplicationStatus === 4)
+  return !item.applied || item.myApplicationStatus === 3 || item.myApplicationStatus === 4
 }
 
 function applyLabel(item: AwardItemVO): string {
@@ -149,10 +129,7 @@ onMounted(loadEligible)
 
 <template>
   <div class="crud-page achievement-page">
-    <AchievementHeader current="my-award"
-      title="我的评奖"
-      description="查看可申报奖项、资格自检与申请进度。"
-    />
+    <AchievementHeader current="my-award" title="我的评奖" />
 
     <nav class="award-tabs" aria-label="我的评奖视图">
       <button
@@ -199,11 +176,10 @@ onMounted(loadEligible)
             <p class="award-card__meta">
               申报：{{ formatDateTime(item.applyStart) }} ~ {{ formatDateTime(item.applyEnd) }}
             </p>
-            <p class="award-card__hint" :class="{ 'is-fail': item.eligible === false }">
-              {{ item.applied ? `已报名（${item.myApplicationStatusText}）` : item.eligibilityHint || '资格待检查' }}
+            <p class="award-card__hint">
+              {{ item.applied ? `已报名（${item.myApplicationStatusText}）` : '可报名' }}
             </p>
             <div class="award-card__actions">
-              <AppButton size="s" @click="openEligibility(item)">资格自检</AppButton>
               <AppButton v-if="canApply(item)" size="s" variant="primary" @click="openApply(item)">
                 {{ applyLabel(item) }}
               </AppButton>
@@ -233,7 +209,6 @@ onMounted(loadEligible)
                 <th>奖项</th>
                 <th>学年</th>
                 <th>报名时间</th>
-                <th>快照（PU/活动/综测）</th>
                 <th>状态</th>
                 <th>审核意见</th>
               </tr>
@@ -243,10 +218,6 @@ onMounted(loadEligible)
                 <td><strong>{{ row.itemName }}</strong></td>
                 <td>{{ row.academicYear }}</td>
                 <td>{{ formatDateTime(row.applyTime) }}</td>
-                <td>
-                  PU {{ Number(row.puSnapshot ?? 0).toFixed(1) }} · 活动 {{ row.activityCountSnapshot }} 次
-                  · 班 {{ row.assessClassRankSnapshot ?? '—' }} / 院 {{ row.assessCollegeRankSnapshot ?? '—' }}
-                </td>
                 <td>
                   <span class="award-status" :class="`is-${row.status}`">{{ row.statusText }}</span>
                 </td>
@@ -266,46 +237,6 @@ onMounted(loadEligible)
         />
       </AppCard>
     </template>
-
-    <!-- 资格自检 -->
-    <dialog ref="eligibilityDialog" class="crud-dialog" aria-labelledby="award-eligibility-title">
-      <div class="crud-dialog__body">
-        <header class="crud-dialog__header">
-          <div>
-            <h2 id="award-eligibility-title" class="crud-dialog__title">资格自检</h2>
-            <p class="crud-dialog__desc">
-              {{ eligibility?.itemName || '正在加载…' }} · {{ eligibility?.academicYear || '' }}
-            </p>
-          </div>
-          <button type="button" class="crud-dialog__close" aria-label="关闭"
-            @click="eligibilityDialog?.close()">×</button>
-        </header>
-
-        <AppSkeleton v-if="eligibilityLoading" :lines="4" height="2rem" />
-        <template v-else-if="eligibility">
-          <p v-if="eligibility.disciplineWarning" class="award-alert" role="alert">
-            ⚠ {{ eligibility.disciplineWarning }}
-          </p>
-          <ul class="eligibility-lines">
-            <li v-for="line in eligibility.lines" :key="line.code" :class="{ 'is-fail': !line.pass }">
-              <span class="eligibility-lines__mark">{{ line.pass ? '✔' : '✘' }}</span>
-              <div>
-                <strong>{{ line.name }}</strong>
-                <p>{{ line.actual }}（要求 {{ line.required }}）</p>
-              </div>
-            </li>
-          </ul>
-          <p v-if="eligibility.pendingPuNote" class="award-note">{{ eligibility.pendingPuNote }}</p>
-          <p class="award-note">
-            处分提醒恒定显示，不替代人工判断；只有奖项勾选“无未解除处分”为硬门槛时才会阻断报名。
-          </p>
-        </template>
-
-        <footer class="crud-dialog__footer">
-          <AppButton variant="ghost" @click="eligibilityDialog?.close()">关闭</AppButton>
-        </footer>
-      </div>
-    </dialog>
 
     <!-- 报名 -->
     <dialog ref="applyDialog" class="crud-dialog" aria-labelledby="award-apply-title">
@@ -402,10 +333,6 @@ onMounted(loadEligible)
   font-size: var(--font-size-s);
 }
 
-.award-card__hint.is-fail {
-  color: var(--color-danger-text);
-}
-
 .award-card__actions {
   display: flex;
   gap: var(--space-2);
@@ -434,57 +361,6 @@ onMounted(loadEligible)
 .award-status.is-4 {
   color: var(--color-danger-text);
   background: var(--color-danger-weak);
-}
-
-.award-alert {
-  margin: 0;
-  padding: var(--space-3);
-  color: var(--color-warning-text);
-  background: var(--color-warning-weak);
-  border-radius: var(--radius-s);
-  font-size: var(--font-size-s);
-}
-
-.award-note {
-  margin: var(--space-2) 0 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-s);
-}
-
-.eligibility-lines {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.eligibility-lines li {
-  display: flex;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-s);
-}
-
-.eligibility-lines li.is-fail {
-  background: var(--color-danger-weak);
-}
-
-.eligibility-lines__mark {
-  color: var(--color-brand);
-  font-weight: var(--font-weight-semibold);
-}
-
-.eligibility-lines li.is-fail .eligibility-lines__mark {
-  color: var(--color-danger-text);
-}
-
-.eligibility-lines p {
-  margin: var(--space-1) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
 }
 
 textarea {

@@ -42,6 +42,9 @@ public class AiProvider {
     /** 对话模型名（如 deepseek-v4-flash） */
     private String chatModel;
 
+    /** 视觉识别模型名（如 deepseek-flash；留空则不支持截图识别） */
+    private String visionModel;
+
     /** 向量接口基址 */
     private String embeddingBaseUrl;
 

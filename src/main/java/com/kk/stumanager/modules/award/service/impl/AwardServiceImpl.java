@@ -4,12 +4,6 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
-import com.kk.stumanager.modules.activity.entity.ActCategory;
-import com.kk.stumanager.modules.activity.service.ActivityPuService;
-import com.kk.stumanager.modules.activity.service.ActivityService;
-import com.kk.stumanager.modules.aid.service.AidService;
-import com.kk.stumanager.modules.assess.service.AssessService;
-import com.kk.stumanager.modules.assess.vo.AssessScoreVO;
 import com.kk.stumanager.modules.award.dto.AwardApplicationCreate;
 import com.kk.stumanager.modules.award.dto.AwardApplicationQuery;
 import com.kk.stumanager.modules.award.dto.AwardItemCreate;
@@ -25,12 +19,7 @@ import com.kk.stumanager.modules.award.mapper.AwardItemMapper;
 import com.kk.stumanager.modules.award.mapper.AwardReviewMapper;
 import com.kk.stumanager.modules.award.service.AwardService;
 import com.kk.stumanager.modules.award.vo.AwardApplicationVO;
-import com.kk.stumanager.modules.award.vo.AwardEligibilityLineVO;
-import com.kk.stumanager.modules.award.vo.AwardEligibilityVO;
 import com.kk.stumanager.modules.award.vo.AwardItemVO;
-import com.kk.stumanager.modules.disc.service.DiscService;
-import com.kk.stumanager.modules.org.entity.OrgMemberRole;
-import com.kk.stumanager.modules.org.service.OrgService;
 import com.kk.stumanager.modules.student.entity.StuStudent;
 import com.kk.stumanager.modules.student.service.EduClassService;
 import com.kk.stumanager.modules.student.service.StuStudentService;
@@ -42,12 +31,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 
-/** 评奖评优实现：院级奖项、6 条资格线、两级审核（二级权限点可配置）。 */
+/** 评奖评优实现：院级奖项、两级审核（二级权限点可配置）。 */
 @Slf4j
 @Service
 public class AwardServiceImpl implements AwardService {
@@ -61,12 +48,6 @@ public class AwardServiceImpl implements AwardService {
     private final EduClassService eduClassService;
     private final SysUserService sysUserService;
     private final SysMessageService sysMessageService;
-    private final ActivityPuService activityPuService;
-    private final ActivityService activityService;
-    private final AssessService assessService;
-    private final AidService aidService;
-    private final DiscService discService;
-    private final OrgService orgService;
 
     public AwardServiceImpl(AwardItemMapper itemMapper,
                             AwardApplicationMapper applicationMapper,
@@ -74,13 +55,7 @@ public class AwardServiceImpl implements AwardService {
                             StuStudentService stuStudentService,
                             EduClassService eduClassService,
                             SysUserService sysUserService,
-                            SysMessageService sysMessageService,
-                            ActivityPuService activityPuService,
-                            ActivityService activityService,
-                            AssessService assessService,
-                            AidService aidService,
-                            DiscService discService,
-                            OrgService orgService) {
+                            SysMessageService sysMessageService) {
         this.itemMapper = itemMapper;
         this.applicationMapper = applicationMapper;
         this.reviewMapper = reviewMapper;
@@ -88,12 +63,6 @@ public class AwardServiceImpl implements AwardService {
         this.eduClassService = eduClassService;
         this.sysUserService = sysUserService;
         this.sysMessageService = sysMessageService;
-        this.activityPuService = activityPuService;
-        this.activityService = activityService;
-        this.assessService = assessService;
-        this.aidService = aidService;
-        this.discService = discService;
-        this.orgService = orgService;
     }
 
     // =======================================================================
@@ -203,33 +172,17 @@ public class AwardServiceImpl implements AwardService {
         StuStudent student = requireStudent();
         Long collegeId = collegeIdOf(student);
         List<AwardItemVO> items = itemMapper.findApplyingByCollege(collegeId);
-        List<AwardItemVO> result = new ArrayList<>(items.size());
         for (AwardItemVO vo : items) {
             fillItemTexts(vo);
-            AwardItem item = requireItem(vo.getId());
-            Eligibility eligibility = evaluate(item, student);
-            vo.setEligible(eligibility.eligible);
-            vo.setEligibilityHint(eligibility.eligible ? "可申报" : eligibility.firstFailText());
             vo.setApplied(false);
-            AwardApplication existing = applicationMapper.findByItemAndStudent(item.getId(), student.getId());
+            AwardApplication existing = applicationMapper.findByItemAndStudent(vo.getId(), student.getId());
             if (existing != null) {
                 vo.setApplied(true);
                 vo.setMyApplicationStatus(existing.getStatus());
                 vo.setMyApplicationStatusText(AwardApplicationStatus.textOf(existing.getStatus()));
             }
-            result.add(vo);
         }
-        return result;
-    }
-
-    @Override
-    public AwardEligibilityVO eligibility(Long itemId) {
-        StuStudent student = requireStudent();
-        AwardItem item = requireItem(itemId);
-        if (!item.getCollegeId().equals(collegeIdOf(student))) {
-            throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + itemId);
-        }
-        return toEligibilityVO(item, evaluate(item, student));
+        return items;
     }
 
     @Override
@@ -264,14 +217,8 @@ public class AwardServiceImpl implements AwardService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前奖项状态不允许重新提交");
         }
 
-        Eligibility eligibility = evaluate(item, student);
-        if (!eligibility.eligible) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST,
-                    "不满足申报资格：" + eligibility.firstFailText());
-        }
-
         if (resubmit) {
-            AwardApplication app = snapshot(item, student, dto.getApplyReason());
+            AwardApplication app = buildApplication(item, student, dto.getApplyReason());
             app.setId(existing.getId());
             if (applicationMapper.resubmit(app) == 0) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该申请状态已变化，请刷新后重试");
@@ -279,7 +226,7 @@ public class AwardServiceImpl implements AwardService {
             return existing.getId();
         }
 
-        AwardApplication app = snapshot(item, student, dto.getApplyReason());
+        AwardApplication app = buildApplication(item, student, dto.getApplyReason());
         app.setStatus(AwardApplicationStatus.PENDING.getCode());
         applicationMapper.insert(app);
         return app.getId();
@@ -395,114 +342,6 @@ public class AwardServiceImpl implements AwardService {
         AwardItem item = requireItem(itemId);
         assertItemScope(item);
         return applicationMapper.countApproved(itemId);
-    }
-
-    // =======================================================================
-    // 资格线
-    // =======================================================================
-
-    private Eligibility evaluate(AwardItem item, StuStudent student) {
-        Eligibility result = new Eligibility();
-        BigDecimal pu = activityPuService.issuedPu(student.getId(), item.getAcademicYear());
-        int activityCount = activityService.countParticipated(
-                student.getId(), item.getAcademicYear(), item.getRequireActivityCategory());
-        Integer orgRole = orgService.highestRole(student.getId());
-        AssessScoreVO assess = assessService.scoreOf(student.getId(), item.getAcademicYear());
-        String difficulty = aidService.findApprovedDifficultyLevel(student.getId());
-        boolean discipline = discService.hasActiveDiscipline(student.getId());
-
-        result.pu = pu;
-        result.activityCount = activityCount;
-        result.orgRole = orgRole;
-        result.assess = assess;
-        result.difficulty = difficulty;
-        result.discipline = discipline;
-        result.lines = new ArrayList<>();
-
-        if (item.getMinPu() != null) {
-            AwardEligibilityLineVO line = line("PU", "已到账 PU",
-                    pu.compareTo(item.getMinPu()) >= 0,
-                    pu.stripTrailingZeros().toPlainString() + " 分",
-                    "≥ " + item.getMinPu().stripTrailingZeros().toPlainString() + " 分");
-            result.lines.add(line);
-        }
-        if (item.getRequireActivityCount() != null) {
-            AwardEligibilityLineVO line = line("ACTIVITY", "活动经历",
-                    activityCount >= item.getRequireActivityCount(),
-                    activityCount + " 次" + (item.getRequireActivityCategory() == null ? ""
-                            : "（" + ActCategory.textOf(item.getRequireActivityCategory()) + "类）"),
-                    "≥ " + item.getRequireActivityCount() + " 次");
-            result.lines.add(line);
-        }
-        if (item.getRequireOrgRole() != null) {
-            boolean pass = orgRole != null && orgRole <= item.getRequireOrgRole();
-            AwardEligibilityLineVO line = line("ORG", "组织任职",
-                    pass,
-                    orgRole == null ? "未任职" : OrgMemberRole.textOf(orgRole),
-                    "至少「" + OrgMemberRole.textOf(item.getRequireOrgRole()) + "」");
-            result.lines.add(line);
-        }
-        if (item.getRequireAssessRank() != null && item.getRequireAssessRankType() != null) {
-            Integer rank = item.getRequireAssessRankType() == 1
-                    ? (assess == null ? null : assess.getClassRank())
-                    : (assess == null ? null : assess.getCollegeRank());
-            boolean pass = rank != null && rank <= item.getRequireAssessRank();
-            AwardEligibilityLineVO line = line("ASSESS", "综测排名",
-                    pass,
-                    rank == null ? "暂无成绩" : (item.getRequireAssessRankType() == 1 ? "班排 " : "院排 ") + rank,
-                    "≤ " + item.getRequireAssessRank());
-            result.lines.add(line);
-        }
-        if (item.getRequireDifficultyLevel() != null && !item.getRequireDifficultyLevel().isBlank()) {
-            boolean pass = item.getRequireDifficultyLevel().equals(difficulty);
-            AwardEligibilityLineVO line = line("DIFFICULTY", "困难认定",
-                    pass,
-                    difficulty == null ? "未通过认定" : difficulty,
-                    item.getRequireDifficultyLevel());
-            result.lines.add(line);
-        }
-
-        // 处分：恒定提醒；仅当奖项把它设为硬门槛时才阻断
-        boolean disciplinePass = !discipline || item.getRequireNoDiscipline() != 1;
-        AwardEligibilityLineVO disciplineLine = line("DISCIPLINE", "处分情况",
-                disciplinePass,
-                discipline ? "存在未解除处分" : "无未解除处分",
-                item.getRequireNoDiscipline() == 1 ? "必须无未解除处分" : "提醒（不阻断）");
-        result.lines.add(disciplineLine);
-
-        result.eligible = result.lines.stream().allMatch(AwardEligibilityLineVO::isPass);
-        result.disciplineWarning = discipline
-                ? "你有未解除处分，可能影响本次评审资格（提醒不代替人工判断）" : null;
-        BigDecimal pending = activityPuService.pendingPu(student.getId(), item.getAcademicYear());
-        result.pendingPuNote = pending.compareTo(BigDecimal.ZERO) > 0
-                ? "另有 " + pending.stripTrailingZeros().toPlainString() + " 分待发放，不计入本次资格判定"
-                : null;
-        return result;
-    }
-
-    private AwardEligibilityLineVO line(String code, String name, boolean pass,
-                                        String actual, String required) {
-        AwardEligibilityLineVO line = new AwardEligibilityLineVO();
-        line.setCode(code);
-        line.setName(name);
-        line.setPass(pass);
-        line.setActual(actual);
-        line.setRequired(required);
-        line.setText((pass ? "✔ " : "✘ ") + name + "：" + actual + "（要求 " + required + "）");
-        return line;
-    }
-
-    private AwardEligibilityVO toEligibilityVO(AwardItem item, Eligibility eligibility) {
-        AwardEligibilityVO vo = new AwardEligibilityVO();
-        vo.setItemId(item.getId());
-        vo.setItemName(item.getItemName());
-        vo.setAcademicYear(item.getAcademicYear());
-        vo.setEligible(eligibility.eligible);
-        vo.setLines(eligibility.lines);
-        vo.setHasActiveDiscipline(eligibility.discipline);
-        vo.setDisciplineWarning(eligibility.disciplineWarning);
-        vo.setPendingPuNote(eligibility.pendingPuNote);
-        return vo;
     }
 
     // =======================================================================
@@ -671,9 +510,6 @@ public class AwardServiceImpl implements AwardService {
         if (!dto.getApplyStart().isBefore(dto.getApplyEnd())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "申报开始时间必须早于截止时间");
         }
-        if ((dto.getRequireAssessRankType() == null) != (dto.getRequireAssessRank() == null)) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "综测排名口径与名次上限必须同时填写或同时留空");
-        }
     }
 
     private void copyItemFields(AwardItem item, AwardItemCreate dto) {
@@ -684,30 +520,14 @@ public class AwardServiceImpl implements AwardService {
         item.setAmount(dto.getAmount());
         item.setApplyStart(dto.getApplyStart());
         item.setApplyEnd(dto.getApplyEnd());
-        item.setMinPu(dto.getMinPu());
-        item.setRequireActivityCategory(dto.getRequireActivityCategory());
-        item.setRequireActivityCount(dto.getRequireActivityCount());
-        item.setRequireOrgRole(dto.getRequireOrgRole());
-        item.setRequireAssessRankType(dto.getRequireAssessRankType());
-        item.setRequireAssessRank(dto.getRequireAssessRank());
-        item.setRequireDifficultyLevel(dto.getRequireDifficultyLevel());
-        item.setRequireNoDiscipline(dto.getRequireNoDiscipline() == null ? 0 : dto.getRequireNoDiscipline());
         item.setRemark(dto.getRemark());
     }
 
-    private AwardApplication snapshot(AwardItem item, StuStudent student, String reason) {
-        Eligibility eligibility = evaluate(item, student);
+    private AwardApplication buildApplication(AwardItem item, StuStudent student, String reason) {
         AwardApplication app = new AwardApplication();
         app.setItemId(item.getId());
         app.setStudentId(student.getId());
         app.setApplyReason(reason == null ? null : reason.trim());
-        app.setPuSnapshot(eligibility.pu);
-        app.setActivityCountSnapshot(eligibility.activityCount);
-        app.setOrgRoleSnapshot(eligibility.orgRole);
-        app.setAssessClassRankSnapshot(eligibility.assess == null ? null : eligibility.assess.getClassRank());
-        app.setAssessCollegeRankSnapshot(eligibility.assess == null ? null : eligibility.assess.getCollegeRank());
-        app.setDifficultySnapshot(eligibility.difficulty);
-        app.setDisciplineSnapshot(eligibility.discipline ? 1 : 0);
         return app;
     }
 
@@ -736,19 +556,10 @@ public class AwardServiceImpl implements AwardService {
             case 3 -> "其他";
             default -> "未知";
         });
-        if (vo.getRequireActivityCategory() != null) {
-            vo.setRequireActivityCategoryText(ActCategory.textOf(vo.getRequireActivityCategory()));
-        }
-        if (vo.getRequireOrgRole() != null) {
-            vo.setRequireOrgRoleText(OrgMemberRole.textOf(vo.getRequireOrgRole()));
-        }
     }
 
     private void fillApplicationTexts(AwardApplicationVO vo) {
         vo.setStatusText(AwardApplicationStatus.textOf(vo.getStatus()));
-        if (vo.getOrgRoleSnapshot() != null) {
-            vo.setOrgRoleText(OrgMemberRole.textOf(vo.getOrgRoleSnapshot()));
-        }
     }
 
     private void normalizePage(AwardItemQuery query) {
@@ -767,26 +578,5 @@ public class AwardServiceImpl implements AwardService {
         query.setPageNum(pageNum);
         query.setPageSize(pageSize);
         query.setOffset((long) (pageNum - 1) * pageSize);
-    }
-
-    /** 资格求值中间结果（快照与页面自检共用）。 */
-    private static class Eligibility {
-        BigDecimal pu = BigDecimal.ZERO;
-        int activityCount;
-        Integer orgRole;
-        AssessScoreVO assess;
-        String difficulty;
-        boolean discipline;
-        boolean eligible;
-        String disciplineWarning;
-        String pendingPuNote;
-        List<AwardEligibilityLineVO> lines = List.of();
-
-        String firstFailText() {
-            return lines.stream().filter(line -> !line.isPass())
-                    .map(AwardEligibilityLineVO::getText)
-                    .findFirst()
-                    .orElse("存在未满足的资格线");
-        }
     }
 }

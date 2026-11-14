@@ -16,6 +16,6 @@
 .information-page .msg-item.is-unread { background:var(--color-brand-weak); border-color:var(--color-accent-border); }
 .information-page .msg-item:hover { border-color:var(--color-border-control); }
 .information-page .crud-dialog { box-shadow:var(--elevation-3); border-radius:var(--radius-xl); }
-@media(prefers-reduced-motion:no-preference) { .information-page > :is(.information-header,.information-note,.card) { animation:information-arrive var(--duration-spring) var(--curve-decelerate) both; } }
+@media(prefers-reduced-motion:no-preference) { .information-page > :is(.information-header,.information-note,.card) { animation:information-arrive var(--duration-spring) var(--curve-decelerate) backwards; } }
 @keyframes information-arrive { from { opacity:0; transform:translateY(var(--distance-m)); } to { opacity:1; transform:translateY(0); } }
 @media(max-width:600px) { .information-page .information-note { flex-direction:column; } .information-page .crud-toolbar__field { flex-basis:100%; } .information-page .crud-toolbar__actions { width:100%; flex-wrap:wrap; } .information-page .msg-item { flex-wrap:wrap; } }

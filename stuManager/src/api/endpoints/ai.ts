@@ -29,6 +29,8 @@ export interface AiProviderVO {
   apiTypeLabel: string
   baseUrl: string
   chatModel: string
+  /** 视觉识别模型名（PU 截图识别用；为空表示未开启截图识别） */
+  visionModel: string | null
   apiKeySet: boolean
   apiKeyMask: string
   embeddingBaseUrl: string | null
@@ -65,6 +67,8 @@ export interface AiProviderSavePayload {
   /** 留空 = 沿用原密钥 */
   apiKey?: string
   chatModel?: string
+  /** 视觉识别模型名；留空 = 关闭 PU 截图识别 */
+  visionModel?: string
   embeddingBaseUrl?: string
   embeddingApiKey?: string
   embeddingModel?: string

@@ -29,6 +29,9 @@ public class AiProviderVO {
 
     private String chatModel;
 
+    /** 视觉识别模型名 */
+    private String visionModel;
+
     /** 对话密钥是否已配置 */
     private Boolean apiKeySet;
 

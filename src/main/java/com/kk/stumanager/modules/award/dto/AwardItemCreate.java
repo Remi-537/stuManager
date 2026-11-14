@@ -43,36 +43,6 @@ public class AwardItemCreate {
     @NotNull(message = "请选择申报截止时间")
     private LocalDateTime applyEnd;
 
-    @DecimalMin(value = "0", message = "最低 PU 不能为负")
-    private BigDecimal minPu;
-
-    @Min(value = 1, message = "活动类别只能为 1~9")
-    @Max(value = 9, message = "活动类别只能为 1~9")
-    private Integer requireActivityCategory;
-
-    @Min(value = 0, message = "活动次数不能为负")
-    private Integer requireActivityCount;
-
-    @Min(value = 1, message = "组织职务码只能为 1~5")
-    @Max(value = 5, message = "组织职务码只能为 1~5")
-    private Integer requireOrgRole;
-
-    /** 1班排 2院排 */
-    @Min(value = 1, message = "排名口径只能为 1~2")
-    @Max(value = 2, message = "排名口径只能为 1~2")
-    private Integer requireAssessRankType;
-
-    @Min(value = 1, message = "名次上限至少为 1")
-    private Integer requireAssessRank;
-
-    @Size(max = 10, message = "困难等级最长 10 字")
-    private String requireDifficultyLevel;
-
-    /** 0否 1是 */
-    @Min(value = 0, message = "处分门槛只能为 0 或 1")
-    @Max(value = 1, message = "处分门槛只能为 0 或 1")
-    private Integer requireNoDiscipline;
-
     @Size(max = 255, message = "备注最长 255 字")
     private String remark;
 
