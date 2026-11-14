@@ -94,7 +94,7 @@ async function perform<T>(options: RequestOptions, allowCrypto: boolean): Promis
     url: options.url,
     method,
     body: sealed
-      ? sealed.body ?? undefined
+      ? sealed.body || undefined
       : options.data === undefined ? undefined : JSON.stringify(options.data),
     header,
     timeout: options.timeout || REQUEST_TIMEOUT,
