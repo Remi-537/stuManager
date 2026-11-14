@@ -70,6 +70,23 @@ security:
       lock-seconds: ${LOGIN_LOCK_SECONDS:900}
       ip-max-failures: ${LOGIN_IP_MAX_FAILURES:30}
 
+  # ===== 报文加密（ECDH P-256 + HKDF-SHA256 + AES-256-GCM）=====
+  # 与 HTTPS 叠加使用：HTTPS 防链路窃听，报文加密再防"TLS 被终止后"的明文暴露。
+  # enforce=false 时只加密主动握手的客户端，旧客户端保持明文（过渡期）；
+  # 新版本客户端全量发布后再把 TRANSPORT_CRYPTO_ENFORCE 设为 true。
+  transport:
+    crypto:
+      enabled: ${TRANSPORT_CRYPTO_ENABLED:true}
+      enforce: ${TRANSPORT_CRYPTO_ENFORCE:false}
+      # Base64(PKCS#8) 的 EC P-256 私钥与 Base64(X.509/SPKI) 公钥，必须成对配置；
+      # 同时留空则启动时临时生成（重启后客户端自动重新握手）。多实例部署必须配置固定密钥。
+      private-key: ${TRANSPORT_EC_PRIVATE_KEY:}
+      public-key: ${TRANSPORT_EC_PUBLIC_KEY:}
+      key-id: ${TRANSPORT_EC_KEY_ID:transport-1}
+      session-ttl-seconds: 7200
+      clock-skew-seconds: 300
+      nonce-ttl-seconds: 300
+
 # ===== 文件存储（全局默认）=====
 file:
   storage: ${FILE_STORAGE:local}

@@ -31,7 +31,19 @@ public enum ErrorCode {
      * 首次登录 / 管理员重置密码后，必须先修改密码才能访问其它接口。
      * 前端收到该码后应跳转「修改密码」页，而不是清登录态。
      */
-    PASSWORD_CHANGE_REQUIRED(1002, "请先修改初始密码");
+    PASSWORD_CHANGE_REQUIRED(1002, "请先修改初始密码"),
+
+    /** 报文加密：请求未携带加密会话（仅在 enforce=true 时出现） */
+    TRANSPORT_CRYPTO_REQUIRED(1003, "请求未加密，已被拒绝"),
+
+    /** 报文加密：会话不存在或已过期，前端应重新握手后重试 */
+    TRANSPORT_CRYPTO_SESSION_EXPIRED(1004, "加密会话已过期，请重新连接"),
+
+    /** 报文加密：时间戳/nonce/密文校验失败，前端不应自动重试 */
+    TRANSPORT_CRYPTO_INVALID(1005, "加密请求校验失败"),
+
+    /** 报文加密：服务端密钥已轮换，前端应重新握手后重试 */
+    TRANSPORT_CRYPTO_KEY_MISMATCH(1006, "加密密钥已更新，请重新连接");
 
     /** 响应码：200 成功，4xx 客户端错误，5xx 服务端错误 */
     private final int code;

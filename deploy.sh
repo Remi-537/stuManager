@@ -196,10 +196,9 @@ if [[ "$healthy" -ne 1 ]]; then
   exit 1
 fi
 
-server_ip="$(hostname -I 2>/dev/null | awk '{print $1}')" || true
 info "部署完成"
-echo "  健康检查: http://${server_ip:-<服务器IP>}:${APP_PORT}/api/actuator/health"
-echo "  接口前缀: http://${server_ip:-<服务器IP>}:${APP_PORT}/api"
+echo "  健康检查: http://127.0.0.1:${APP_PORT}/api/actuator/health（后端端口仅绑定回环）"
+echo "  对外入口: 执行 ./deploy-nginx.sh 后通过 https://<DOMAIN>/api 访问"
 echo "  查看日志: ${COMPOSE[*]} logs -f --tail=200 backend"
 echo "  重启服务: ${COMPOSE[*]} restart backend"
 echo "  停止服务: ${COMPOSE[*]} down"

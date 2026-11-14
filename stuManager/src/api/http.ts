@@ -11,8 +11,20 @@
  * 【依赖倒置】本模块不 import store / router（否则与 stores/user.ts → api/auth.ts 形成循环）。
  * 由 main.ts 通过 setToastHandler / setUnauthorizedHandler 注入副作用。
  */
+import { API_BASE } from './base'
+import {
+  decodeUtf8,
+  ensureCryptoSession,
+  invalidateCryptoSession,
+  openResponse,
+  sealRequest,
+  type CryptoSession,
+  type SealedRequest,
+} from './transportCrypto'
 import type { PageQuery, Result } from './types'
 import { MAX_PAGE_SIZE } from './types'
+
+export { API_BASE } from './base'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 type ToastKind = 'success' | 'error' | 'info' | 'warning'
@@ -109,9 +121,6 @@ export function classifyAuthMessage(msg: string): AuthFailureReason {
 // ---------------------------------------------------------------------------
 // 基础地址与 URL 拼装
 // ---------------------------------------------------------------------------
-/** dev = /api-dev（Vite 代理到 8080），prod = /api。禁止在业务代码里硬编码。 */
-export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api-dev'
-
 const DEFAULT_TIMEOUT_MS = 20_000
 
 /** 序列化查询串：跳过 undefined / null / 空串；数组展开为重复 key。 */
@@ -160,12 +169,32 @@ export interface RequestOptions {
    * 用于登录接口本身：凭证错误的 401 语义是"账号或密码错误"，不是"会话失效"。
    */
   authRedirect?: boolean
+  /**
+   * false = 该请求不参与报文加密（明文端点：登录、登录凭证、上传等）。
+   * 默认 true；multipart（formData）请求始终不加密。
+   */
+  crypto?: boolean
   /** 超时（毫秒），默认 20s */
   timeoutMs?: number
 }
 
+/** 会话失效信号：仅在请求已加密时抛出，由外层重建会话后重试一次。 */
+class CryptoSessionError extends Error {
+  readonly session?: CryptoSession
+
+  constructor(session?: CryptoSession) {
+    super('加密会话已失效')
+    this.name = 'CryptoSessionError'
+    this.session = session
+  }
+}
+
 /**
  * 发起请求并拆包。成功返回 `body.data`（可能为 null，调用方按需容错）。
+ *
+ * 报文加密：默认所有 JSON GET/POST 都走加密通道；服务端重启/换钥导致
+ * 1003/1004/1006 时自动重建会话并重试一次（这三类错误都在业务处理之前返回，
+ * 重试不会重复写数据）。1005 表示校验失败，不重试。
  *
  * @throws {BizError} code !== 200
  * @throws {NetError} 网络失败 / 超时 / 非统一返回体
@@ -176,7 +205,47 @@ export async function request<T>(
   url: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  const allowCrypto = options.crypto !== false && !options.formData
+  try {
+    return await performRequest<T>(method, url, options, allowCrypto)
+  } catch (error) {
+    if (error instanceof CryptoSessionError && allowCrypto) {
+      invalidateCryptoSession(error.session)
+      try {
+        return await performRequest<T>(method, url, options, allowCrypto)
+      } catch (retryError) {
+        if (retryError instanceof CryptoSessionError) {
+          throw new NetError('加密通道校验失败，请刷新页面后重试')
+        }
+        throw retryError
+      }
+    }
+    throw error
+  }
+}
+
+async function performRequest<T>(
+  method: HttpMethod,
+  url: string,
+  options: RequestOptions,
+  allowCrypto: boolean,
+): Promise<T> {
   const { params, data, formData, signal, silent = false, authRedirect = true } = options
+
+  let sealed: SealedRequest | null = null
+  if (allowCrypto) {
+    try {
+      const session = await ensureCryptoSession()
+      if (session) {
+        const plainBody = data === undefined
+          ? null
+          : new TextEncoder().encode(JSON.stringify(data))
+        sealed = await sealRequest(session, method, url + buildQuery(params), plainBody)
+      }
+    } catch (error) {
+      throw new NetError(error instanceof Error ? error.message : '加密通道建立失败，请稍后重试')
+    }
+  }
 
   const controller = new AbortController()
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -192,7 +261,7 @@ export async function request<T>(
     signal.addEventListener('abort', onCallerAbort, { once: true })
   }
 
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...sealed?.headers }
   if (data !== undefined && !formData) headers['Content-Type'] = 'application/json'
 
   bumpPending(1)
@@ -201,7 +270,7 @@ export async function request<T>(
     response = await fetch(`${API_BASE}${url}${buildQuery(params)}`, {
       method,
       headers,
-      body: formData ?? (data === undefined ? undefined : JSON.stringify(data)),
+      body: formData ?? sealed?.body ?? (data === undefined ? undefined : JSON.stringify(data)),
       // Sa-Token Cookie 模式：必须带凭据（HttpOnly Cookie 由浏览器自动携带）
       credentials: 'include',
       signal: controller.signal,
@@ -219,10 +288,14 @@ export async function request<T>(
 
   let text: string
   try {
-    text = await response.text()
+    const decrypted = sealed
+      ? await openResponse(response, sealed.session, sealed.aad)
+      : null
+    text = decrypted ? decodeUtf8(decrypted) : await response.text()
   } catch {
     // 读取响应体阶段被取消/中断
     if (controller.signal.aborted) throw new AbortError()
+    if (sealed) throw new CryptoSessionError(sealed.session)
     throw new NetError('读取响应失败，请稍后重试', response.status)
   }
 
@@ -243,6 +316,10 @@ export async function request<T>(
   const result = body as Result<T>
 
   if (result.code !== 200) {
+    // 加密层错误都在业务处理之前产生，重建会话重试不会造成重复写入
+    if (sealed && (result.code === 1003 || result.code === 1004 || result.code === 1006)) {
+      throw new CryptoSessionError(sealed.session)
+    }
     const bizError = new BizError(result.code, result.msg || '请求失败')
 
     // 1002「请先修改初始密码」：不能当普通 400 弹提示，必须把用户送到改密页

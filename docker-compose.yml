@@ -13,8 +13,8 @@ services:
       TZ: Asia/Shanghai
       FILE_LOCAL_DIR: /app/uploads
     ports:
-      # 宿主机端口:容器端口（容器内 prod 固定 8089）
-      - "${APP_PORT:-8089}:8089"
+      # 只绑回环，外部流量统一经 nginx(443) 进入；nginx 通过容器名 stumanager-backend:8089 直连
+      - "127.0.0.1:${APP_PORT:-8089}:8089"
     extra_hosts:
       # Linux 上让容器能通过 host.docker.internal 访问宿主机 MySQL/Redis
       - "host.docker.internal:host-gateway"

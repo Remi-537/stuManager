@@ -1,5 +1,7 @@
 server:
   port: 8089
+  # nginx 终止 TLS 并通过 X-Forwarded-* 传协议/IP；需要它才能还原 https 与真实客户端地址
+  forward-headers-strategy: native
   servlet:
     context-path: /api
 
@@ -20,6 +22,9 @@ jasypt:
 # 生产：关掉 Sa-Token 操作日志
 sa-token:
   is-log: false
+  # 全站 HTTPS：会话 Cookie 不再允许明文 HTTP 传输（dev profile 不受影响）
+  cookie:
+    secure: true
 
 # 生产：不打印 SQL，避免敏感信息落盘
 # （不写 log-impl 即可，或显式设为 NoLoggingImpl）

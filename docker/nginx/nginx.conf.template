@@ -7,8 +7,10 @@ events {
 http {
     include       /etc/nginx/mime.types;
     default_type  application/octet-stream;
+    server_tokens off;
 
-    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+    # 不记录查询串：登录等接口的 query 可能带敏感参数
+    log_format main '$remote_addr - $remote_user [$time_local] "$request_method $uri $server_protocol" '
                     '$status $body_bytes_sent "$http_referer" '
                     '"$http_user_agent" "$http_x_forwarded_for"';
     access_log /var/log/nginx/access.log main;
@@ -57,9 +59,17 @@ http {
         ssl_certificate     ${SSL_CERT};
         ssl_certificate_key ${SSL_KEY};
         ssl_protocols TLSv1.2 TLSv1.3;
-        ssl_session_timeout 5m;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 1h;
+        ssl_session_tickets off;
         ssl_ciphers HIGH:!aNULL:!MD5;
         ssl_prefer_server_ciphers on;
+
+        # HSTS 只在 HTTPS server 下发；首次部署确认证书无误后再依赖浏览器缓存
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
 
         root ${WEB_ROOT};
         index index.html;
@@ -80,19 +90,22 @@ http {
 
         location /assets/ {
             expires 30d;
+            # 本 location 用了 add_header 后不再继承 server 级响应头，这里补回关键项
             add_header Cache-Control "public, immutable";
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "strict-origin-when-cross-origin" always;
         }
 
         location = /robots.txt {
             try_files /robots.txt =404;
             default_type text/plain;
-            add_header Cache-Control "public, max-age=3600";
+            expires 1h;
         }
 
         location = /sitemap.xml {
             try_files /sitemap.xml =404;
             default_type application/xml;
-            add_header Cache-Control "public, max-age=3600";
+            expires 1h;
         }
 
         location / {
