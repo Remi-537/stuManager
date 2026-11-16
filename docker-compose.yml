@@ -6,27 +6,29 @@ services:
     image: stumanager-backend:latest
     container_name: stumanager-backend
     env_file:
-      - .env
+    - .env
     environment:
-      # 固定生产 profile；不要依赖 .env 里的同名变量
       SPRING_PROFILES_ACTIVE: prod
       TZ: Asia/Shanghai
       FILE_LOCAL_DIR: /app/uploads
     ports:
-      # 只绑回环，外部流量统一经 nginx(443) 进入；nginx 通过容器名 stumanager-backend:8089 直连
-      - "127.0.0.1:${APP_PORT:-8089}:8089"
+    - 127.0.0.1:${APP_PORT:-8089}:8089
     extra_hosts:
-      # Linux 上让容器能通过 host.docker.internal 访问宿主机 MySQL/Redis
-      - "host.docker.internal:host-gateway"
+    - host.docker.internal:host-gateway
     volumes:
-      - ./data/uploads:/app/uploads
-      - ./data/logs:/app/logs
+    - ./data/uploads:/app/uploads
+    - ./data/logs:/app/logs
     networks:
-      - shared-network
+    - default
+    - data-network
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8089/api/actuator/health"]
+      test:
+      - CMD
+      - curl
+      - -fsS
+      - http://127.0.0.1:8089/api/actuator/health
       interval: 10s
       timeout: 5s
       retries: 12
@@ -34,9 +36,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
-
+        max-size: 20m
+        max-file: '5'
   nginx:
     build:
       context: .
@@ -46,33 +47,25 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
     environment:
-      DOMAIN: ${DOMAIN:?请在 .env 中填写 DOMAIN}
-      BACKEND_HOST: backend
-      BACKEND_PORT: "8089"
+      BACKEND_HOST: stumanager-backend
+      BACKEND_PORT: '8089'
       WEB_ROOT: /usr/share/nginx/html
-      SSL_CERT: /etc/nginx/SSL/${SSL_CERT_FILE:?请填写 SSL_CERT_FILE}
-      SSL_KEY: /etc/nginx/SSL/${SSL_KEY_FILE:?请填写 SSL_KEY_FILE}
       CLIENT_MAX_BODY_SIZE: ${CLIENT_MAX_BODY_SIZE:-20m}
-      HTTPS_PORT: ${HTTPS_PORT:-443}
       NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
-      # 只替换本系统变量，保留 $host/$uri 等 Nginx 运行时变量。
-      NGINX_ENVSUBST_FILTER: '^(DOMAIN|BACKEND_HOST|BACKEND_PORT|WEB_ROOT|SSL_CERT|SSL_KEY|CLIENT_MAX_BODY_SIZE|HTTPS_PORT)$'
-    volumes:
-      - type: bind
-        source: ${SSL_DIR_HOST:?请填写 SSL_DIR_HOST}
-        target: /etc/nginx/SSL
-        read_only: true
-        bind:
-          create_host_path: false
+      NGINX_ENVSUBST_FILTER: ^(BACKEND_HOST|BACKEND_PORT|WEB_ROOT|CLIENT_MAX_BODY_SIZE)$
     networks:
-      - shared-network
+    - default
+    - shared-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://127.0.0.1/nginx-health
       interval: 10s
       timeout: 3s
       retries: 6
@@ -80,25 +73,33 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
-
-  # 仅 --init-db 显式使用，不参与正常发布。
+        max-size: 20m
+        max-file: '5'
+    expose:
+    - '80'
   db-init:
     image: mysql:8.0
-    profiles: [maintenance]
-    env_file: [.env]
+    profiles:
+    - maintenance
+    env_file:
+    - .env
     environment:
       DB_HOST: ${DB_HOST:-host.docker.internal}
       DB_PORT: ${DB_PORT:-3306}
       DB_USERNAME: ${DB_USERNAME:-root}
-    entrypoint: ["/bin/sh", "-c"]
+    entrypoint:
+    - /bin/sh
+    - -c
     command:
-      - 'export MYSQL_PWD="$$DB_PASSWORD"; exec mysql --default-character-set=utf8mb4 -h "$$DB_HOST" -P "$$DB_PORT" -u "$$DB_USERNAME"'
+    - export MYSQL_PWD="$$DB_PASSWORD"; exec mysql --default-character-set=utf8mb4
+      -h "$$DB_HOST" -P "$$DB_PORT" -u "$$DB_USERNAME"
     extra_hosts:
-      - "host.docker.internal:host-gateway"
-    networks: [shared-network]
-
+    - host.docker.internal:host-gateway
+    networks:
+    - data-network
 networks:
   shared-network:
     external: true
+  data-network:
+    external: true
+  default: {}

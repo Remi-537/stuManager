@@ -7,6 +7,6 @@ COPY stuManager/ ./
 RUN npm run build
 
 # 1.28 支持开源 upstream resolve，后端重建换 IP 后自动刷新 DNS。
-FROM nginx:1.28-alpine
+FROM nginx:1.31.8-alpine
 COPY --from=web-build /build/dist/ /usr/share/nginx/html/
 COPY docker/nginx/nginx.conf.template /etc/nginx/templates/nginx.conf.template
