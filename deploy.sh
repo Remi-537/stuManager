@@ -20,6 +20,13 @@ for arg in "$@"; do
   esac
 done
 [[ "$FULL" -eq 0 || "$BUILD" -eq 1 ]] || { echo '--full 不能与 --skip-build 同用' >&2; exit 2; }
+# 网页部署容器与宿主机都必须具备相同的发布依赖。
+for tool in git flock python3 curl docker; do
+  command -v "$tool" >/dev/null || { echo "部署环境缺少命令：$tool" >&2; exit 1; }
+done
+if [[ "$BUILD" -eq 1 ]]; then
+  docker buildx version >/dev/null || { echo '部署环境缺少 Docker Buildx，请更新部署执行镜像' >&2; exit 1; }
+fi
 command -v flock >/dev/null
 exec 9>"$(git rev-parse --git-path project-deploy.lock)"
 flock -n 9 || { echo '已有部署正在运行' >&2; exit 1; }
