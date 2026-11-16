@@ -12,6 +12,7 @@
 /target
 stuManager/dist
 stuManager/node_modules
+论文初稿/
 
 # 端到端测试产物（Playwright 报告/截图/录像）
 stuManager/playwright-report

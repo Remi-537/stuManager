@@ -105,7 +105,9 @@ async function perform<T>(options: RequestOptions, allowCrypto: boolean): Promis
     try {
       raw = openResponse(raw, sealed.session, sealed.aad)
     } catch {
-      throw new CryptoSessionError(sealed.session)
+      // 服务端可能已完成写入；只清会话，绝不据响应解密失败重发请求。
+      invalidateCryptoSession(sealed.session)
+      throw new Error('响应校验失败，操作结果未知，请先查询结果，不要重复提交')
     }
   }
 

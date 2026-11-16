@@ -25,6 +25,9 @@ public interface AwardItemMapper {
 
     AwardItem findByIdAny(@Param("id") Long id);
 
+    /** 同一奖项的审核共用父行锁，锁持有到事务结束。 */
+    AwardItem findByIdForUpdate(@Param("id") Long id);
+
     AwardItemVO findById(@Param("id") Long id);
 
     List<AwardItemVO> findPage(AwardItemQuery query);

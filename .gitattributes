@@ -1,0 +1,2 @@
+# Linux 部署脚本在 Windows 检出时也必须保留 LF。
+*.sh text eol=lf

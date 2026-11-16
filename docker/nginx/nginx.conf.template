@@ -31,7 +31,9 @@ http {
     client_max_body_size ${CLIENT_MAX_BODY_SIZE};
 
     upstream app_backend {
-        server ${BACKEND_HOST}:${BACKEND_PORT};
+        zone app_backend 64k;
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        server ${BACKEND_HOST}:${BACKEND_PORT} resolve;
         keepalive 16;
     }
 
@@ -47,7 +49,7 @@ http {
         }
 
         location / {
-            return 301 https://$host$request_uri;
+            return 301 https://$host:${HTTPS_PORT}$request_uri;
         }
     }
 

@@ -1,0 +1,13 @@
+# 前端构建只发送所需源码，排除根目录备份、论文、运行数据和密钥。
+**
+!stuManager/
+!stuManager/**
+stuManager/node_modules/
+stuManager/dist/
+stuManager/.tmp/
+stuManager/.env*
+!stuManager/.env.production
+!docker/
+!docker/nginx/
+!docker/nginx/Dockerfile
+!docker/nginx/nginx.conf.template
