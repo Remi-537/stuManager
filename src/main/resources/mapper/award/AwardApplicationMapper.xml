@@ -88,6 +88,12 @@
         WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
     </update>
 
+    <select id="findApprovedIdsForUpdate" resultType="java.lang.Long">
+        SELECT id FROM award_application
+        WHERE item_id = #{itemId} AND status = 2 AND deleted = 0
+        FOR UPDATE
+    </select>
+
     <select id="countApproved" resultType="int">
         SELECT COUNT(*) FROM award_application
         WHERE item_id = #{itemId} AND status = 2 AND deleted = 0

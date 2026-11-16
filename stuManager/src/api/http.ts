@@ -295,7 +295,11 @@ async function performRequest<T>(
   } catch {
     // 读取响应体阶段被取消/中断
     if (controller.signal.aborted) throw new AbortError()
-    if (sealed) throw new CryptoSessionError(sealed.session)
+    if (sealed) {
+      // 收到响应时业务可能已提交，不能与“业务执行前拒绝”共用自动重试分支。
+      invalidateCryptoSession(sealed.session)
+      throw new NetError('响应读取或校验失败，操作结果未知，请先查询结果，不要重复提交', response.status)
+    }
     throw new NetError('读取响应失败，请稍后重试', response.status)
   }
 

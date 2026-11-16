@@ -1,388 +1,157 @@
-# stuManager 部署与重新部署教程
+# 统一部署：后端 + Web 前端 + Nginx
 
-> 适用服务器：当前生产服务器  
-> 项目根目录：`/root/stuManager`  
-> 访问地址：<https://stu.xinsheng139.site>  
-> 统一入口 Nginx：`/root/nginx`
+现在只使用仓库根目录的 `deploy.sh`、`docker-compose.yml`、`.env`。
 
-## 1. 架构与目录
+- 后端和 Nginx 保持两个容器，但由同一条命令构建、更新、检查健康。
+- Web 前端在 Docker 中运行 `npm ci` 和生产构建，然后打入 Nginx 镜像。
+- 不再依赖宿主机 Node/npm，不再挂载宿主机 `stuManager/dist`。
+- `deploy-nginx.sh` 仅为旧入口兼容包装，运行它也会部署全部服务。
+- `docker-compose.nginx.yml` 仅保留空兼容文件，不再包含独立服务配置。
+- 不再读取 `docker/nginx/.env`，配置统一迁移至根目录 `.env`。
 
-```text
-Internet
-  └─ nginx-proxy (80/443, /root/nginx)
-       └─ stu.xinsheng139.site
-            ├─ /var/www/stumanager      = /root/stuManager/stuManager/dist
-            └─ /api/                    -> stumanager-backend:8089
-                                           └─ mysql:3306 / redis:6379
+## 1. 服务器要求
+
+Linux、Git、Docker Engine、Docker Compose v2（建议 2.32+，需支持 `up --wait --wait-timeout`）、
+`flock`（util-linux）、`ss`（iproute2）；已有可访问的 MySQL 和 Redis，以及有效的 HTTPS 证书。
+脚本会创建不存在的 `shared-network`，但不会安装或修改 MySQL/Redis。
+
+证书、数据库密码和 `.env` 不应提交 Git。密码若包含 `$`、`#` 等特殊字符，使用 Compose 的单引号格式：
+
+```dotenv
+DB_PASSWORD='your-real-password'
+JASYPT_ENCRYPTOR_PASSWORD='your-existing-jasypt-secret'
 ```
 
-| 组件 | 位置/容器 | 说明 |
-|---|---|---|
-| 前端源码 | `/root/stuManager/stuManager` | Vue + Vite |
-| 前端构建产物 | `/root/stuManager/stuManager/dist` | 由统一入口 Nginx 挂载 |
-| 后端源码 | `/root/stuManager` | Spring Boot |
-| 后端容器 | `stumanager-backend` | 端口 `8089`，context-path `/api` |
-| 统一入口 | `nginx-proxy` | 占用宿主机 `80/443` |
-| 数据库 | `mysql` 容器 | 数据库 `stuwork_manager_test` |
-| 缓存 | `redis` 容器 | 无密码 |
+不要更换已用于加密数据库配置的 Jasypt 口令。
 
----
+## 2. 一次性迁移现有部署
 
-## 2. 首次部署
+### 2.1 合并环境配置
 
-### 2.1 前置条件
+保留现有根目录 `.env` 中的数据库、Redis、加密配置，只补充以下内容（按真实证书名调整）：
 
-服务器需要：
+```dotenv
+DOMAIN=stu.xinsheng139.site
+HTTP_PORT=80
+HTTPS_PORT=443
+SSL_DIR_HOST=/root/nginx/SSL
+SSL_CERT_FILE=stu.xinsheng139.site.crt
+SSL_KEY_FILE=stu.xinsheng139.site.key
+CLIENT_MAX_BODY_SIZE=20m
+```
 
-- Docker Engine 24+
-- Docker Compose v2
-- Node.js 20+（仅构建前端）
-- 可用的 `shared-network`
-- 运行中的 `mysql`、`redis` 容器
-- 域名 `stu.xinsheng139.site` 解析到服务器公网 IP
-- `stu.xinsheng139.site` 的证书
+- 旧 `SSL_CERT`、`SSL_KEY` 的文件名部分迁移至 `SSL_CERT_FILE`、`SSL_KEY_FILE`。
+- 旧 `WEB_ROOT`、`WEB_DIST_HOST`、`BACKEND_HOST`、`BACKEND_PORT` 不再需要配置。
+- 仍使用现有数据库；不要将实际生产库名擅自改成示例值。
+- 首次全新部署可以 `cp .env.example .env` 后填写；已有环境不能用示例覆盖密码。
 
-检查：
+### 2.2 检查旧入口的端口占用
+
+**如果 80/443 已由 `/root/nginx` 的统一入口占用，脚本会停止，不会擅自停掉它。**
+如果旧入口只服务本项目，可在维护窗口中备份原配置、明确停止原入口后，再启动新统一部署。
+如果旧入口还服务其他站点，禁止整体停止：先用其他 `HTTP_PORT`/`HTTPS_PORT` 验证新服务，
+再由运维规划域名入口迁移；必要时保留共享入口并为本项目设置独立转发。
+直接停止共享 Nginx 会影响其他站点，脚本不会代做这个决定。
+
+旧内置 `stumanager-nginx` 与后端若使用相同 Compose 项目，保持在相同仓库路径执行即可。
+若曾指定 `-p`，继续使用相同的 `COMPOSE_PROJECT_NAME`，不要同时创建两个同名容器。
+
+### 2.3 Git 状态
+
+服务器必须是干净的、已设置远程 tracking 的分支。例如检查：
 
 ```bash
-docker --version
-docker compose version
-node -v
-npm -v
+git status --short
+git branch -vv
 ```
 
-创建共享网络（已存在则跳过）：
+脚本拒绝未提交修改、未跟踪文件、本地领先、分叉及 detached HEAD，不会自动 stash/reset/rebase。
+如历史 `chmod` 改动导致工作区不干净，先确认差异确实只有权限位，再人工恢复；不要把所有差异一键丢弃。
+统一使用 `bash deploy.sh`，不再依赖服务器临时增加可执行位。
+
+## 3. 日常发布
+
+先将开发改动测试、提交并推送到远程。服务器在仓库根目录执行：
 
 ```bash
-docker network create shared-network
+bash deploy.sh
 ```
 
-当前服务器的 MySQL/Redis 由 xinsheng 的通用容器提供：
+实际流程：
+
+1. 获取部署排他锁，检查工作区及当前分支。
+2. `git fetch` 当前分支上游；有新提交则只允许快进合并，随后重新执行新版本部署脚本。
+3. 没有新提交也继续构建、更新全部服务，不会因为代码未变化而跳过部署。
+4. 验证统一配置、证书文件、端口和数据目录。
+5. 构建后端与 Nginx/前端两个镜像；构建失败不会替换运行中的容器。
+6. 用新 Nginx 镜像执行 `nginx -t`，确认配置及证书可加载后才切换。
+7. 更新两个容器并等待健康；Nginx 等后端健康后启动，动态解析后端容器 IP。
+8. 从后端容器验证 Nginx 的 HTTPS -> 后端完整链路，校验证书，不使用 `curl -k`。
+9. 失败返回非零；若已有上一版两个镜像，则尝试恢复旧镜像并重新检查健康。
+
+正常发布不要加 `--skip-build`。该选项仅用于无远程更新且确认已有正确镜像的重启场景：
 
 ```bash
-cd /root/xinsheng
-docker compose -p xinsheng up -d mysql redis
+bash deploy.sh --skip-build
 ```
 
-### 2.2 配置 `.env`
+远程有新提交时使用 `--skip-build` 会被拒绝，防止拉到新代码却运行旧制品。
+
+> 这是单实例替换发布，不保证零停机。镜像恢复不会回退 `.env`、证书、数据库或 Git HEAD；
+> 首次部署没有完整旧镜像时需要人工恢复。从旧宿主机配置/目录挂载架构迁移时，也应保留原配置，不能仅靠镜像恢复旧挂载布局。涉及不兼容数据库变更时，必须先制定备份和兼容迁移方案。
+
+## 4. 数据库初始化和迁移
+
+普通发布**不自动执行数据库迁移**，避免将开发课时脚本中的固定库名用于生产。
+升级已有数据库前，人工审核需要的增量 SQL、确认目标库并备份。
+
+只有明确初始化空的 `stuwork_manager` 时才使用：
 
 ```bash
-cd /root/stuManager
-cp .env.example .env
-chmod 600 .env
+bash deploy.sh --init-db
 ```
 
-至少确认以下配置：
+脚本通过维护 profile 的 MySQL 客户端执行 `init-full.sql`；当 `DB_NAME` 不匹配时硬停止。
+此脚本含基础账号种子，首次初始化后应立即设置管理员安全密码。
 
-| 变量 | 当前值示例 | 说明 |
-|---|---|---|
-| `APP_PORT` | `8089` | 宿主机调试端口 |
-| `DB_HOST` | `mysql` | 使用 shared-network 内的通用 MySQL |
-| `DB_PORT` | `3306` | |
-| `DB_NAME` | `stuwork_manager_test` | 当前生产库 |
-| `DB_USERNAME` | `root` | |
-| `DB_PASSWORD` | `<数据库密码>` | 不要提交到 Git |
-| `REDIS_HOST` | `redis` | 使用 shared-network 内的通用 Redis |
-| `REDIS_PORT` | `6379` | |
-| `REDIS_PASSWORD` | 空 | 当前 Redis 无密码 |
-| `REDIS_DATABASE` | `0` | |
-| `APP_REDIS_ENABLED` | `true` | |
-| `JASYPT_ENCRYPTOR_PASSWORD` | `<强随机串>` | 必须保存好 |
-
-> `.env` 已被 Git 忽略，不会提交。
-> 如果 MySQL/Redis 不在容器网络内，`DB_HOST`/`REDIS_HOST` 可改为 `host.docker.internal`，并保留 `docker-compose.yml` 里的 `extra_hosts`。
-
-### 2.3 构建前端
+## 5. 检查与排障
 
 ```bash
-cd /root/stuManager/stuManager
-npm ci --registry=https://registry.npmmirror.com
-npm run build
+docker compose --env-file .env -f docker-compose.yml ps
+docker compose --env-file .env -f docker-compose.yml logs -f --tail=100 backend nginx
+docker compose --env-file .env -f docker-compose.yml exec -T nginx nginx -t
+curl --fail https://stu.xinsheng139.site/api/actuator/health
 ```
 
-生成：
+不要将完整 `docker compose config` 输出发送到日志/工单，其中可能包含密码；只需校验时使用 `config --quiet`。
+不要再单独对部分配置执行 `--remove-orphans`。
 
-```text
-/root/stuManager/stuManager/dist
-```
-
-生产接口前缀由 `.env.production` 控制：
-
-```text
-VITE_API_BASE=/api
-```
-
-### 2.4 部署后端
+## 6. 本次安全修复验收
 
 ```bash
-cd /root/stuManager
-./deploy.sh
+mvn -Dtest=OperationLogAspectTest,AwardReviewQuotaTest,TransportCryptoServiceTest test
+node --test scripts/verify/request-retry.cjs
+bash scripts/verify/deploy-unified.sh
 ```
 
-脚本会：
+最后一项使用本地临时 Git 仓库和 Docker 命令桩，不连接生产或真实 Docker，验证 Git 同步、
+全部服务更新、本地改动/分叉拒绝、配置失败不切换、失败镜像恢复等分支。
 
-1. 构建 `stumanager-backend:latest` 镜像
-2. 启动/重建 `/root/stuManager/docker-compose.yml` 中的 `backend`
-3. 等待健康检查通过
-
-首次部署且数据库为空时，才考虑：
+真实 MySQL 并发测试默认跳过，不会自动连接开发或生产库。请显式使用隔离 MySQL 测试实例：
 
 ```bash
-./deploy.sh --init-db
+export AWARD_CONCURRENCY_JDBC_URL='jdbc:mysql://127.0.0.1:3306/stumanager_test?useSSL=false&allowPublicKeyRetrieval=true'
+export AWARD_CONCURRENCY_DB_USER='test_user'
+export AWARD_CONCURRENCY_DB_PASSWORD='test-password'
+mvn -Dtest=AwardReviewQuotaMysqlTest test
 ```
 
-> 注意：`src/main/resources/db/init-full.sql` 固定创建 `stuwork_manager`，
-> 当前 `.env` 的 `DB_NAME` 是 `stuwork_manager_test`，脚本会给出警告。
-> 当前数据库已初始化，日常重新部署不要加 `--init-db`。
-
-### 2.5 统一入口 Nginx
-
-入口配置位于 `/root/nginx`：
-
-```text
-/root/nginx/
-├── docker-compose.yml
-├── nginx.conf
-├── conf.d/
-│   ├── 00-common.conf
-│   ├── xinsheng.conf
-│   └── stumanager.conf
-└── SSL/
-```
-
-`conf.d/stumanager.conf` 的关键内容：
-
-```nginx
-server_name stu.xinsheng139.site;
-root /var/www/stumanager;
-
-location /api/ {
-    proxy_pass http://stumanager-backend:8089;
-}
-
-location / {
-    try_files $uri $uri/ /index.html;
-}
-```
-
-启动/重载：
-
-```bash
-cd /root/nginx
-docker compose up -d
-docker exec nginx-proxy nginx -t
-docker exec nginx-proxy nginx -s reload
-```
-
-> **不要运行 `/root/stuManager/deploy-nginx.sh`**。
-> 它会启动独立的 `stumanager-nginx` 并尝试占用 `80/443`，和当前的 `nginx-proxy` 冲突。
-
-### 2.6 DNS 与证书
-
-DNS 需要：
-
-```text
-stu.xinsheng139.site  A  49.235.108.240
-```
-
-证书文件：
-
-```text
-/root/nginx/SSL/stu.xinsheng139.site.crt
-/root/nginx/SSL/stu.xinsheng139.site.key
-```
-
-当前使用 TrustAsia DV 证书，有效期至 `2027-02-10`。
-
-更换证书后：
-
-```bash
-chmod 600 /root/nginx/SSL/stu.xinsheng139.site.key
-docker exec nginx-proxy nginx -t
-docker exec nginx-proxy nginx -s reload
-```
-
-> HTTP-01 续期需要公网 `80` 端口开放；当前 80/443 已放行。
-
-### 2.7 验证
-
-```bash
-curl -sS -o /dev/null -w '前端 %{http_code}\n' https://stu.xinsheng139.site/
-curl -sS -w '\n后端 %{http_code}\n' https://stu.xinsheng139.site/api/actuator/health
-
-docker ps --format 'table {{.Names}}\t{{.Status}}' \
-  | grep -E 'nginx-proxy|stumanager-backend|mysql|redis'
-```
-
-预期：
-
-```text
-前端 200
-后端 200
-{"groups":["liveness","readiness"],"status":"UP"}
-```
-
-### 2.8 微信小程序
-
-小程序不在服务器上“部署”，而是通过微信开发者工具上传：
-
-1. `stuManager-WechatApp/miniprogram/config.ts`：
-
-   ```ts
-   export const API_BASE_URL = 'https://stu.xinsheng139.site/api'
-   ```
-
-2. 微信公众平台 → 开发管理 → 开发设置 → 服务器域名：
-   - `request` 合法域名：`https://stu.xinsheng139.site`
-   - `uploadFile` 合法域名：`https://stu.xinsheng139.site`
-
-3. 在微信开发者工具中重新编译，上传体验版/正式版。
-
----
-
-## 3. 日常重新部署
-
-### 3.1 只改前端
-
-```bash
-cd /root/stuManager/stuManager
-
-# 依赖有变化时执行
-npm ci --registry=https://registry.npmmirror.com
-
-npm run build
-```
-
-构建产物直接更新到 `dist`。正常情况下不需要重启入口 Nginx。
-
-如果页面仍是旧内容，重新挂载并强制刷新：
-
-```bash
-docker compose -f /root/nginx/docker-compose.yml up -d --force-recreate nginx
-```
-
-然后浏览器 `Ctrl + F5`。
-
-### 3.2 只改后端
-
-```bash
-cd /root/stuManager
-./deploy.sh
-```
-
-只重启、不重新构建镜像：
-
-```bash
-./deploy.sh --skip-build
-```
-
-如果只改了 `.env`：
-
-```bash
-docker compose --env-file .env up -d --force-recreate backend
-```
-
-查看日志：
-
-```bash
-docker logs -f --tail=200 stumanager-backend
-```
-
-### 3.3 前后端一起重新部署
-
-推荐顺序：
-
-```bash
-# 1. 前端
-cd /root/stuManager/stuManager
-npm run build
-
-# 2. 后端
-cd /root/stuManager
-./deploy.sh
-
-# 3. 入口 Nginx 重新挂载前端（页面没更新时执行）
-docker compose -f /root/nginx/docker-compose.yml up -d --force-recreate nginx
-
-# 4. 验证
-curl -sS -o /dev/null -w '前端 %{http_code}\n' https://stu.xinsheng139.site/
-curl -sS -w '\n后端 %{http_code}\n' https://stu.xinsheng139.site/api/actuator/health
-```
-
-### 3.4 只改 Nginx 配置或证书
-
-```bash
-docker exec nginx-proxy nginx -t
-docker exec nginx-proxy nginx -s reload
-```
-
-如果修改了 `/root/nginx/docker-compose.yml` 的挂载/端口：
-
-```bash
-docker compose -f /root/nginx/docker-compose.yml up -d
-```
-
----
-
-## 4. 常用命令
-
-```bash
-# 查看所有相关容器
-docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' \
-  | grep -E 'nginx-proxy|stumanager-backend|mysql|redis'
-
-# 入口 Nginx 日志
-docker logs -f --tail=100 nginx-proxy
-
-# 后端日志
-docker logs -f --tail=200 stumanager-backend
-
-# 后端健康检查
-curl -sS https://stu.xinsheng139.site/api/actuator/health
-
-# 进入后端容器
-docker exec -it stumanager-backend sh
-
-# 查看后端挂载
-docker inspect stumanager-backend \
-  --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
-```
-
----
-
-## 5. 故障排查
-
-| 现象 | 排查 |
-|---|---|
-| 502 Bad Gateway | `stumanager-backend` 是否 healthy；`docker logs --tail=200 stumanager-backend` |
-| 前端 404 | `dist` 是否存在；`/root/nginx/docker-compose.yml` 是否挂载到 `/var/www/stumanager` |
-| 页面还是旧版本 | 浏览器强刷；`docker compose -f /root/nginx/docker-compose.yml up -d --force-recreate nginx` |
-| `DNS_PROBE_FINISHED_NXDOMAIN` | 检查是否误用了 `stu.xinsheng139.com`；正确域名是 `stu.xinsheng139.site` |
-| 接口 404 | 确认 `API_BASE_URL=https://stu.xinsheng139.site/api`；后端 context-path 是 `/api` |
-| 上传 413 | 入口 Nginx 的 `client_max_body_size` 是 `50m`；后端单文件上限以配置为准 |
-| 证书不受信任 | 检查 `/root/nginx/SSL/stu.xinsheng139.site.crt` 是否为正式证书；`openssl x509 -noout -issuer -dates -in ...` |
-| `shared-network` 不存在 | `docker network create shared-network` |
-| `--init-db` 警告库名不一致 | `init-full.sql` 固定 `stuwork_manager`，当前 `DB_NAME=stuwork_manager_test`，不要随意执行 |
-| 80/443 被占用 | 检查是否误运行 `deploy-nginx.sh`；当前只允许 `nginx-proxy` 占用 |
-
----
-
-## 6. 注意事项
-
-1. **不要运行 `deploy-nginx.sh` / `docker-compose.nginx.yml`**  
-   它们是独立 Nginx 方案，会占用 80/443，和 `/root/nginx` 统一入口冲突。
-
-2. **`.env` 和证书私钥不要提交到 Git**  
-   它们包含数据库密码、Jasypt 口令和证书私钥。
-
-3. **前端构建后是否重启 Nginx**  
-   通常不需要；如果 `dist` 目录被重新创建导致挂载失效，执行 `--force-recreate nginx`。
-
-4. **后端 8089 端口**  
-   当前仍映射到宿主机，方便调试；确认不再需要外部直连后，可以改为只监听 `127.0.0.1` 或去掉映射。
-
-5. **证书续期**  
-   当前 TrustAsia 证书有效期至 `2027-02-10`。续期后替换 `/root/nginx/SSL` 下两个文件，执行 `nginx -t` 和 `nginx -s reload`。
-
-6. **数据库初始化**  
-   日常部署不要执行 `--init-db`；只有数据库为空或确认需要执行初始化 SQL 时才使用。
+该测试要求测试用户有 CREATE/DROP DATABASE 权限，只创建并删除独有的随机临时库，
+不会清理输入 URL 指定的库。两个事务先建立旧的 REPEATABLE READ 快照，再同时终审两个申请；
+验证一个名额只能成功一人。
+
+### 历史敏感日志
+
+修复只阻止今后记录，不会自动修改已存在的日志或备份。请在受控维护流程中查验并清理
+历史“修改密码”和“新增/修改模型配置”日志中的 `params`，不要将原文复制进工单。
+已暴露的密码和 API Key 应轮换；历史备份和日志导出也需按安全保留策略处理。

@@ -35,6 +35,10 @@
         FROM award_item WHERE id = #{id}
     </select>
 
+    <select id="findByIdForUpdate" resultType="com.kk.stumanager.modules.award.entity.AwardItem">
+        SELECT * FROM award_item WHERE id = #{id} FOR UPDATE
+    </select>
+
     <sql id="voColumns">
         i.id, i.item_name, i.item_type, i.academic_year, i.quota, i.amount,
         i.apply_start, i.apply_end,

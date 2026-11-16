@@ -1,33 +1,19 @@
 #!/usr/bin/env bash
-# 学工管理系统后端一键部署（Docker + docker compose）
-# 用法: ./deploy.sh [--init-db] [--skip-build]
-#   --init-db     首次部署时初始化数据库（执行 src/main/resources/db/init-full.sql，可重复执行）
-#   --skip-build  跳过镜像构建，直接用现有镜像启动
+# 单入口发布：检查 Git 更新 -> 构建后端/前端镜像 -> 验证 Nginx -> 一起部署。
 set -Eeuo pipefail
-
 cd "$(dirname "$0")"
-
-RED=$'\033[31m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; NC=$'\033[0m'
-info() { printf '%s[deploy]%s %s\n' "$GREEN" "$NC" "$*"; }
-warn() { printf '%s[deploy]%s %s\n' "$YELLOW" "$NC" "$*"; }
-err()  { printf '%s[deploy]%s %s\n' "$RED" "$NC" "$*" >&2; }
-
+info() { printf '[deploy] %s\n' "$*"; }
+err() { printf '[deploy] ERROR: %s\n' "$*" >&2; }
 usage() {
   cat <<'EOF'
-用法: ./deploy.sh [--init-db] [--skip-build]
-
-  --init-db     初始化数据库（首次部署时使用，执行 init-full.sql，幂等）
-  --skip-build  跳过镜像构建，直接用现有镜像启动
-  -h, --help    显示帮助
-
-首次部署:
-  1. cp .env.example .env 并填写数据库/Redis 信息（脚本也会自动生成）
-  2. ./deploy.sh --init-db
-之后更新:
-  3. ./deploy.sh
+用法: bash deploy.sh [--init-db] [--skip-build]
+默认先 fetch 当前分支的上游；有更新仅快进拉取，无更新也重新构建并部署全部服务。
+  --init-db     显式初始化空库（仅支持 init-full.sql 的 stuwork_manager）
+  --skip-build  仍检查/拉取代码，但不构建；仅允许远程没有新提交时使用
+首次使用请复制 .env.example 为 .env，填写数据库、Redis、域名和证书。
+要求：Linux、Git、flock、Docker Compose v2（支持 up --wait）。
 EOF
 }
-
 INIT_DB=0
 SKIP_BUILD=0
 for arg in "$@"; do
@@ -39,166 +25,140 @@ for arg in "$@"; do
   esac
 done
 
-# ---------- 环境检查 ----------
-command -v docker >/dev/null 2>&1 || {
-  err "未检测到 docker，请先安装 Docker Engine: https://docs.docker.com/engine/install/"
-  exit 1
+# 禁止自动 stash、reset、rebase：服务器本地文件不能被静默覆盖。
+command -v git >/dev/null || { err '缺少 Git'; exit 1; }
+git rev-parse --is-inside-work-tree >/dev/null
+[[ -z "$(git status --porcelain --untracked-files=normal)" ]] || {
+  err '存在本地修改或未跟踪文件，请先处理；不会自动覆盖或提交。'; exit 1;
 }
-if docker compose version >/dev/null 2>&1; then
-  COMPOSE=(docker compose)
-elif command -v docker-compose >/dev/null 2>&1; then
-  COMPOSE=(docker-compose)
-else
-  err "未检测到 docker compose（插件或独立版均可），请先安装"
-  exit 1
+branch="$(git symbolic-ref --quiet --short HEAD)" || { err '不能在 detached HEAD 上部署'; exit 1; }
+if [[ "${STUMANAGER_SYNCED_REV:-}" != "$(git rev-parse HEAD)" ]]; then
+  command -v flock >/dev/null || { err '缺少 flock，请安装 util-linux'; exit 1; }
+  exec 9>"$(git rev-parse --git-path stumanager-deploy.lock)"
+  flock -n 9 || { err '另一个部署正在运行'; exit 1; }
+  upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" || {
+    err '当前分支没有上游，请先配置 tracking branch'; exit 1;
+  }
+  remote="$(git config --get "branch.${branch}.remote")"
+  [[ "$remote" != '.' ]] || { err '上游必须是远程仓库'; exit 1; }
+  info "检查远程更新: $upstream"
+  git fetch --prune "$remote"
+  local_rev="$(git rev-parse HEAD)"
+  remote_rev="$(git rev-parse "$upstream")"
+  if [[ "$local_rev" != "$remote_rev" ]]; then
+    git merge-base --is-ancestor HEAD "$upstream" || {
+      err '本地分支领先或与上游分叉，停止部署；请人工处理。'; exit 1;
+    }
+    [[ "$SKIP_BUILD" -eq 0 ]] || {
+      err '远程有新提交，不能 --skip-build；请重新运行默认部署。'; exit 1;
+    }
+    git merge --ff-only "$upstream"
+    info '已快进拉取；重新执行更新后的部署脚本。'
+    # 保留 fd 9 的排他锁；新脚本按精确 HEAD 标记跳过第二次同步。
+    export STUMANAGER_SYNCED_REV="$(git rev-parse HEAD)"
+    exec bash ./deploy.sh "$@"
+  fi
+  info '远程没有新提交，继续统一部署。'
 fi
+unset STUMANAGER_SYNCED_REV
 
-if [[ ! -f .env ]]; then
+command -v docker >/dev/null || { err '缺少 Docker'; exit 1; }
+docker compose version >/dev/null
+COMPOSE=(docker compose --env-file .env -f docker-compose.yml)
+[[ -f .env ]] || {
   cp .env.example .env
-  warn "首次部署：已从 .env.example 生成 .env"
-  warn "请编辑 .env，至少填写 DB_HOST / DB_PASSWORD / REDIS_HOST 后重新执行本脚本"
-  exit 1
-fi
-
-# 兼容在 Windows 上编辑过、带 CRLF 的 .env
-if grep -q $'\r' .env 2>/dev/null; then
-  warn ".env 含 Windows 换行，已自动转换为 LF"
-  sed -i 's/\r$//' .env
-fi
-chmod 600 .env 2>/dev/null || true
-
-# 逐行读取，避免 source 对密码中的 $ 等字符做二次展开
+  chmod 600 .env
+  err '已生成 .env，请填写数据库/Redis/域名/证书后重新运行。'; exit 1;
+}
+if grep -q $'\r' .env; then sed -i 's/\r$//' .env; fi
+chmod 600 .env
+# 仅读取用于预检的值，不 source；密码交给 Compose dotenv 处理。
 env_get() {
-  local key=$1 line
-  line=$(grep -E "^[[:space:]]*${key}=" .env | tail -n 1 || true)
-  line=${line#*=}
-  line=${line%$'\r'}
-  if [[ ${#line} -ge 2 && ( "${line:0:1}" == '"' && "${line: -1}" == '"' || "${line:0:1}" == "'" && "${line: -1}" == "'" ) ]]; then
-    line=${line:1:${#line}-2}
+  local line
+  line="$(grep -E "^${1}=" .env | tail -n 1 || true)"
+  line="${line#*=}"
+  if [[ ${#line} -ge 2 && ( "${line:0:1}" == "'" && "${line: -1}" == "'" || "${line:0:1}" == '"' && "${line: -1}" == '"' ) ]]; then
+    line="${line:1:${#line}-2}"
   fi
   printf '%s' "$line"
 }
-
-DB_HOST=$(env_get DB_HOST);   DB_HOST=${DB_HOST:-host.docker.internal}
-DB_PORT=$(env_get DB_PORT);   DB_PORT=${DB_PORT:-3306}
-DB_NAME=$(env_get DB_NAME);   DB_NAME=${DB_NAME:-stuwork_manager}
-DB_USERNAME=$(env_get DB_USERNAME); DB_USERNAME=${DB_USERNAME:-root}
-DB_PASSWORD=$(env_get DB_PASSWORD)
-JASYPT_ENCRYPTOR_PASSWORD=$(env_get JASYPT_ENCRYPTOR_PASSWORD)
-APP_PORT=$(env_get APP_PORT); APP_PORT=${APP_PORT:-8089}
-APP_REDIS_ENABLED=$(env_get APP_REDIS_ENABLED); APP_REDIS_ENABLED=${APP_REDIS_ENABLED:-true}
-
-if [[ -z "$DB_PASSWORD" || "$DB_PASSWORD" == "change-me" ]]; then
-  err "请在 .env 中把 DB_PASSWORD 改成真实数据库密码"
-  exit 1
+for key in DB_PASSWORD JASYPT_ENCRYPTOR_PASSWORD DOMAIN SSL_DIR_HOST SSL_CERT_FILE SSL_KEY_FILE; do
+  value="$(env_get "$key")"
+  [[ -n "$value" && "$value" != change-me ]] || { err "请在 .env 填写 $key"; exit 1; }
+done
+DOMAIN="$(env_get DOMAIN)"
+[[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || { err 'DOMAIN 必须是域名，不带协议/端口/路径'; exit 1; }
+for key in SSL_CERT_FILE SSL_KEY_FILE; do
+  value="$(env_get "$key")"
+  [[ "$value" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { err "$key 只允许证书文件名"; exit 1; }
+  [[ -f "$(env_get SSL_DIR_HOST)/$value" ]] || { err "证书文件不存在: $key"; exit 1; }
+done
+# 安静校验，避免 compose config 的完整输出把密码打印到发布日志。
+"${COMPOSE[@]}" config --quiet
+if ! docker network inspect shared-network >/dev/null 2>&1; then
+  docker network create shared-network >/dev/null
 fi
-
-if [[ -z "$JASYPT_ENCRYPTOR_PASSWORD" || "$JASYPT_ENCRYPTOR_PASSWORD" == "change-me" ]]; then
-  NEW_PASS=$(head -c 32 /dev/urandom | base64 | tr -d '\n=' | cut -c1-32)
-  if grep -q '^JASYPT_ENCRYPTOR_PASSWORD=' .env; then
-    sed -i "s|^JASYPT_ENCRYPTOR_PASSWORD=.*|JASYPT_ENCRYPTOR_PASSWORD=${NEW_PASS}|" .env
-  else
-    printf '\nJASYPT_ENCRYPTOR_PASSWORD=%s\n' "$NEW_PASS" >> .env
-  fi
-  warn "已自动生成 JASYPT_ENCRYPTOR_PASSWORD 并写入 .env，请妥善保存（后续加密配置依赖它）"
+# 外部统一入口占用端口时必须停止，由运维显式迁移，绝不自动停掉其他站点。
+if [[ "$(docker inspect -f '{{.State.Running}}' stumanager-nginx 2>/dev/null || true)" != true ]]; then
+  command -v ss >/dev/null || { err '首次部署需 ss（iproute2）检查端口占用'; exit 1; }
+  for key in HTTP_PORT HTTPS_PORT; do
+    port="$(env_get "$key")"
+    if [[ -z "$port" ]]; then [[ "$key" == HTTP_PORT ]] && port=80 || port=443; fi
+    [[ "$port" =~ ^[0-9]+$ && "$port" -ge 1 && "$port" -le 65535 ]] || { err "$key 端口无效"; exit 1; }
+    [[ -z "$(ss -H -lnt "sport = :${port}")" ]] || {
+      err "端口 $port 已被占用；请迁移旧入口或更改端口，不会自动停止其他 Nginx。"; exit 1;
+    }
+  done
 fi
-
-info "数据库: ${DB_USERNAME}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
-info "Redis 开关: ${APP_REDIS_ENABLED}"
-
-# ---------- 数据目录 ----------
 mkdir -p data/uploads data/logs
 if [[ "$(id -u)" -eq 0 ]]; then
-  # 容器内以 UID 10001 运行，bind mount 目录必须可写
   chown -R 10001:10001 data/uploads data/logs
 else
-  warn "未以 root 运行：若上传/日志写入失败，请执行 sudo chown -R 10001:10001 data/uploads data/logs"
+  [[ -w data/uploads && -w data/logs ]] || { err '请预先为 UID 10001 配置上传/日志目录权限'; exit 1; }
+  info '请确认上传/日志目录对容器 UID 10001 可写。'
 fi
-
-# ---------- 数据库初始化 ----------
-host_client_host() {
-  case "$DB_HOST" in
-    host.docker.internal) echo "127.0.0.1" ;;
-    *) echo "$DB_HOST" ;;
-  esac
-}
-container_client_host() {
-  case "$DB_HOST" in
-    localhost|127.0.0.1) echo "host.docker.internal" ;;
-    *) echo "$DB_HOST" ;;
-  esac
-}
-
-init_db() {
-  local sql="src/main/resources/db/init-full.sql"
-  [[ -f "$sql" ]] || { err "找不到 $sql"; exit 1; }
-  if [[ "$DB_NAME" != "stuwork_manager" ]]; then
-    warn "init-full.sql 固定创建 stuwork_manager，但 .env 中 DB_NAME=${DB_NAME}，请确认两者一致"
-  fi
-
-  if command -v mysql >/dev/null 2>&1; then
-    info "使用宿主机 mysql 客户端初始化数据库（可重复执行）..."
-    MYSQL_PWD="$DB_PASSWORD" mysql --default-character-set=utf8mb4 \
-      -h "$(host_client_host)" -P "$DB_PORT" -u "$DB_USERNAME" < "$sql"
-  else
-    info "宿主机无 mysql 客户端，改用 mysql:8.0 容器初始化（可重复执行）..."
-    docker run --rm -i \
-      --add-host host.docker.internal:host-gateway \
-      -e MYSQL_PWD="$DB_PASSWORD" \
-      mysql:8.0 mysql --default-character-set=utf8mb4 \
-      -h "$(container_client_host)" -P "$DB_PORT" -u "$DB_USERNAME" < "$sql"
-  fi
-  info "数据库初始化完成"
-}
-
 if [[ "$INIT_DB" -eq 1 ]]; then
-  init_db
+  DB_NAME="$(env_get DB_NAME)"; DB_NAME="${DB_NAME:-stuwork_manager}"
+  [[ "$DB_NAME" == stuwork_manager ]] || { err 'init-full.sql 只允许初始化 stuwork_manager，已停止'; exit 1; }
+  info '显式初始化 stuwork_manager（不会自动执行增量迁移）。'
+  "${COMPOSE[@]}" run --rm --no-deps -T db-init < src/main/resources/db/init-full.sql
 fi
 
-# ---------- 构建与启动 ----------
-if [[ "$SKIP_BUILD" -eq 1 ]]; then
-  info "跳过镜像构建"
-else
-  info "构建后端镜像（多阶段 Maven 构建，首次较慢）..."
-  "${COMPOSE[@]}" --env-file .env build --pull
+old_backend="$(docker inspect -f '{{.Image}}' stumanager-backend 2>/dev/null || true)"
+old_nginx="$(docker inspect -f '{{.Image}}' stumanager-nginx 2>/dev/null || true)"
+switched=0
+on_error() {
+  local code=$?
+  trap - ERR
+  set +e
+  err '统一部署失败。'
+  "${COMPOSE[@]}" logs --tail=100 backend nginx
+  if [[ "$switched" -eq 1 && -n "$old_backend" && -n "$old_nginx" ]]; then
+    err '尝试恢复上次的后端和 Nginx/前端镜像（不会回滚数据库或 .env）。'
+    if docker image tag "$old_backend" stumanager-backend:latest && \
+       docker image tag "$old_nginx" stumanager-nginx:latest && \
+       "${COMPOSE[@]}" up -d --no-build --force-recreate --wait --wait-timeout 300 backend nginx; then
+      info '已恢复旧镜像，请检查本次配置和迁移。'
+    else
+      err '恢复失败，需要人工介入；请保留日志。'
+    fi
+  fi
+  exit "$code"
+}
+trap on_error ERR
+if [[ "$SKIP_BUILD" -eq 0 ]]; then
+  info '构建后端及 Nginx/前端镜像；构建失败不会替换运行中的容器。'
+  "${COMPOSE[@]}" build --pull backend nginx
 fi
-
-info "启动容器..."
-"${COMPOSE[@]}" --env-file .env up -d --remove-orphans
-
-info "等待健康检查通过（最长约 4 分钟）..."
-healthy=0
-for _ in $(seq 1 48); do
-  cid="$("${COMPOSE[@]}" --env-file .env ps -q backend 2>/dev/null || true)"
-  if [[ -z "$cid" ]]; then
-    err "容器未创建成功"
-    "${COMPOSE[@]}" --env-file .env logs --tail=200 backend || true
-    exit 1
-  fi
-  state="$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null || echo missing)"
-  health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || echo none)"
-
-  if [[ "$state" != "running" ]]; then
-    err "容器状态异常: $state"
-    "${COMPOSE[@]}" --env-file .env logs --tail=200 backend || true
-    exit 1
-  fi
-  if [[ "$health" == "healthy" ]]; then
-    healthy=1
-    break
-  fi
-  sleep 5
-done
-
-if [[ "$healthy" -ne 1 ]]; then
-  err "健康检查超时，最近日志如下："
-  "${COMPOSE[@]}" --env-file .env logs --tail=200 backend || true
-  exit 1
-fi
-
-info "部署完成"
-echo "  健康检查: http://127.0.0.1:${APP_PORT}/api/actuator/health（后端端口仅绑定回环）"
-echo "  对外入口: 执行 ./deploy-nginx.sh 后通过 https://<DOMAIN>/api 访问"
-echo "  查看日志: ${COMPOSE[*]} logs -f --tail=200 backend"
-echo "  重启服务: ${COMPOSE[*]} restart backend"
-echo "  停止服务: ${COMPOSE[*]} down"
+info '切换之前验证证书、前端镜像和 Nginx 配置。'
+"${COMPOSE[@]}" run --rm --no-deps nginx nginx -t
+switched=1
+info '统一启动/更新后端及 Nginx/前端，等待两个服务健康。'
+"${COMPOSE[@]}" up -d --no-build --force-recreate --wait --wait-timeout 300 backend nginx
+# 验证 Nginx 的实际 HTTPS -> 后端链路，不以 /nginx-health 代替上游检查。
+"${COMPOSE[@]}" exec -T backend curl --fail --silent --show-error \
+  --connect-to "${DOMAIN}:443:nginx:443" "https://${DOMAIN}/api/actuator/health" >/dev/null
+trap - ERR
+info "部署完成: $(git rev-parse --short HEAD)；后端、前端与 Nginx 已一起更新。"
+HTTPS_PORT="$(env_get HTTPS_PORT)"; HTTPS_PORT="${HTTPS_PORT:-443}"
+info "站点: https://${DOMAIN}:${HTTPS_PORT}/"

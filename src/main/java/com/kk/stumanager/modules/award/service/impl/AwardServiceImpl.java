@@ -280,7 +280,11 @@ public class AwardServiceImpl implements AwardService {
         if (app == null || Integer.valueOf(1).equals(app.getDeleted())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "报名记录不存在: id=" + dto.getApplicationId());
         }
-        AwardItem item = requireItem(app.getItemId());
+        // 父行锁将同一奖项的不同申请串行化，不能只依靠单条申请的状态 CAS。
+        AwardItem item = itemMapper.findByIdForUpdate(app.getItemId());
+        if (item == null || Integer.valueOf(1).equals(item.getDeleted())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "奖项不存在: id=" + app.getItemId());
+        }
         if (AwardItemStatus.of(item.getStatus()) != AwardItemStatus.REVIEWING) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "奖项尚未进入审核阶段");
         }
@@ -304,7 +308,8 @@ public class AwardServiceImpl implements AwardService {
             assertReviewerScope(app, false);
             level = 2;
             if (dto.getResult() == 1) {
-                int approved = applicationMapper.countApproved(item.getId());
+                // 必须当前读；父行锁等待前已建立的 RR 快照可能看不到上一位审核人的提交。
+                int approved = applicationMapper.findApprovedIdsForUpdate(item.getId()).size();
                 if (item.getQuota() != null && item.getQuota() > 0 && approved >= item.getQuota()) {
                     throw new BusinessException(ErrorCode.BAD_REQUEST,
                             "名额已满（已通过 " + approved + " / 名额 " + item.getQuota() + "）");

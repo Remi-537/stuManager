@@ -21,6 +21,9 @@ import jakarta.servlet.ServletResponse;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -121,7 +124,7 @@ public class OperationLogAspect {
     }
 
     /** 参数转 JSON：跳过 Servlet 请求/响应/文件（无法序列化），其余用 Jackson 序列化并截断 */
-    private String toParamsJson(Object[] args) {
+    String toParamsJson(Object[] args) {
         List<Object> list = Arrays.stream(args)
                 .filter(arg -> arg != null
                         && !(arg instanceof ServletRequest)
@@ -129,22 +132,37 @@ public class OperationLogAspect {
                         && !(arg instanceof MultipartFile))
                 .collect(Collectors.toList());
         try {
-            String json = objectMapper.writeValueAsString(list);
-            // 🔴 安全红线：登录/注册入参含明文密码，学生建档/编辑入参含身份证与手机号，
-            // 落库前一律脱敏（否则 PII 会在 sys_oper_log 里再存一份，扩大泄露面）
-            return truncate(maskSensitive(json), 2000);
+            // 先转结构再按字段递归脱敏：转义引号、嵌套对象和数组都不能绕过。
+            Object values = objectMapper.convertValue(list, Object.class);
+            return truncate(objectMapper.writeValueAsString(maskSensitive(values)), 2000);
         } catch (Exception e) {
-            return "参数序列化失败: " + e.getMessage();
+            // 序列化异常可能包含原始值，禁止将异常 message 写入日志。
+            return "[参数序列化失败，内容已省略]";
         }
     }
 
-    /** 脱敏：JSON 里的密码、身份证、手机号一律替换为 ****** */
-    private String maskSensitive(String json) {
-        if (json == null) return null;
-        String masked = json.replaceAll("\\\"password\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\\\"password\\\":\\\"******\\\"");
-        masked = masked.replaceAll("\\\"(idCard|id_card)\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\"$1\":\"******\"");
-        masked = masked.replaceAll("\\\"(phone|mobile)\\\"\\s*:\\s*\\\"[^\\\"]*\\\"", "\"$1\":\"******\"");
-        return masked;
+    private Object maskSensitive(Object value) {
+        if (value instanceof Map<?, ?> fields) {
+            Map<String, Object> masked = new LinkedHashMap<>();
+            fields.forEach((key, item) -> {
+                String name = String.valueOf(key);
+                masked.put(name, isSensitiveField(name) ? "******" : maskSensitive(item));
+            });
+            return masked;
+        }
+        if (value instanceof List<?> items) {
+            return items.stream().map(this::maskSensitive).toList();
+        }
+        return value;
+    }
+
+    private boolean isSensitiveField(String name) {
+        String key = name.replace("_", "").replace("-", "").toLowerCase(Locale.ROOT);
+        return key.contains("password") || key.endsWith("passwd")
+                || key.endsWith("apikey") || key.endsWith("secret")
+                || key.endsWith("token") || key.endsWith("privatekey")
+                || key.equals("authorization") || key.equals("cookie")
+                || key.equals("idcard") || key.equals("phone") || key.equals("mobile");
     }
 
     /** 从请求上下文中拿当前请求，取 IP（必须通过 RequestContextHolder——切面拿不到 Controller 的 request 参数） */
