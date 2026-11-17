@@ -10,7 +10,7 @@
         s.household_address, s.blood_type, s.student_category, s.enrollment_date, s.education_level,
         s.study_length, s.enrollment_type, s.contact_address, s.home_phone, s.postal_code, s.qq,
         s.marital_status, s.height_cm, s.weight_kg, s.health_status, s.religion, s.source_province,
-        s.high_school, s.candidate_no, s.admission_notice_no, s.foreign_language, s.specialty,
+        s.school_student_id, s.candidate_source, s.exam_type, s.high_school, s.candidate_no, s.admission_notice_no, s.foreign_language, s.specialty,
         s.volunteer_no, s.admission_score, s.candidate_type, s.exam_category, s.candidate_category,
         s.graduation_category, s.high_school_code, s.nationality_1, s.id_type, s.phone2, s.recipient,
         s.rewards_punishments, s.total_score, s.information_technology_score, s.bonus_score,
@@ -167,7 +167,7 @@
             former_name, english_name, nationality, political_status, political_join_date, household_address,
             blood_type, student_category, enrollment_date, education_level, study_length, enrollment_type,
             contact_address, home_phone, postal_code, qq, marital_status, height_cm, weight_kg, health_status,
-            religion, source_province, high_school, candidate_no, admission_notice_no, foreign_language,
+            religion, source_province, school_student_id, candidate_source, exam_type, high_school, candidate_no, admission_notice_no, foreign_language,
             specialty, volunteer_no, admission_score, candidate_type, exam_category, candidate_category,
             graduation_category, high_school_code, nationality_1, id_type, phone2, recipient,
             rewards_punishments, total_score, information_technology_score, bonus_score,
@@ -177,7 +177,7 @@
             #{formerName}, #{englishName}, #{nationality}, #{politicalStatus}, #{politicalJoinDate}, #{householdAddress},
             #{bloodType}, #{studentCategory}, #{enrollmentDate}, #{educationLevel}, #{studyLength}, #{enrollmentType},
             #{contactAddress}, #{homePhone}, #{postalCode}, #{qq}, #{maritalStatus}, #{heightCm}, #{weightKg}, #{healthStatus},
-            #{religion}, #{sourceProvince}, #{highSchool}, #{candidateNo}, #{admissionNoticeNo},
+            #{religion}, #{sourceProvince}, #{schoolStudentId}, #{candidateSource}, #{examType}, #{highSchool}, #{candidateNo}, #{admissionNoticeNo},
             #{foreignLanguage}, #{specialty}, #{volunteerNo}, #{admissionScore}, #{candidateType},
             #{examCategory}, #{candidateCategory}, #{graduationCategory}, #{highSchoolCode},
             #{nationality1}, #{idType}, #{phone2}, #{recipient}, #{rewardsPunishments},
@@ -205,7 +205,11 @@
             <if test="formerName != null">former_name = NULLIF(#{formerName}, ''),</if>
             <if test="englishName != null">english_name = NULLIF(#{englishName}, ''),</if>
             <if test="nationality != null">nationality = NULLIF(#{nationality}, ''),</if>
-            <if test="politicalStatus != null">political_status = NULLIF(#{politicalStatus}, ''),</if>
+            <if test="politicalStatus != null">political_status = CASE
+                WHEN political_status = '中共党员' THEN political_status
+                WHEN political_status IN ('中共党员（预备党员）', '中共预备党员', '预备党员')
+                     AND COALESCE(#{politicalStatus}, '') != '中共党员' THEN '中共党员（预备党员）'
+                ELSE NULLIF(#{politicalStatus}, '') END,</if>
             political_join_date = #{politicalJoinDate},
             <if test="householdAddress != null">household_address = NULLIF(#{householdAddress}, ''),</if>
             <if test="bloodType != null">blood_type = NULLIF(#{bloodType}, ''),</if>
@@ -225,6 +229,9 @@
             <if test="religion != null">religion = NULLIF(#{religion}, ''),</if>
             <if test="sourceProvince != null">source_province = NULLIF(#{sourceProvince}, ''),</if>
             <if test="highSchool != null">high_school = NULLIF(#{highSchool}, ''),</if>
+            <if test="schoolStudentId != null">school_student_id = NULLIF(#{schoolStudentId}, ''),</if>
+            <if test="candidateSource != null">candidate_source = NULLIF(#{candidateSource}, ''),</if>
+            <if test="examType != null">exam_type = NULLIF(#{examType}, ''),</if>
             <if test="candidateNo != null">candidate_no = NULLIF(#{candidateNo}, ''),</if>
             <if test="admissionNoticeNo != null">admission_notice_no = NULLIF(#{admissionNoticeNo}, ''),</if>
             <if test="foreignLanguage != null">foreign_language = NULLIF(#{foreignLanguage}, ''),</if>
@@ -253,6 +260,15 @@
             <!-- dorm_building/dorm_room 不在此更新：由公寓模块 syncDormEdit/releaseBed 单点维护，
                  防止"档案文本改了、apt_bed 没动"的双事实源漂移 -->
         </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 小字段更新，绝不使用整表单 UPDATE，以免清空生日、班级等无关数据。 -->
+    <update id="syncPartyPoliticalStatus">
+        UPDATE stu_student
+        SET political_status = CASE
+            WHEN political_status = '中共党员' THEN political_status
+            ELSE #{politicalStatus} END
         WHERE id = #{id} AND deleted = 0
     </update>
 

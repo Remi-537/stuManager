@@ -201,4 +201,14 @@ public class StuStudent {
 
     /** 创建时间 */
     private LocalDateTime createTime;
+
+    /** 学校学号ID（外部标识，不作系统主键） */
+    private String schoolStudentId;
+
+    /** 考生来源 */
+    private String candidateSource;
+
+    /** 考试类型 */
+    private String examType;
+
 }

@@ -1,126 +1,94 @@
 package com.kk.stumanager.modules.student.dto;
 
 import com.alibaba.excel.annotation.ExcelProperty;
+import com.alibaba.excel.annotation.write.style.ContentStyle;
 import lombok.Data;
 
-/**
- * 学生导入模板行模型：严格按 37 列新生录取表格生成，不包含旧的班级编码/学院编码等列。
- *
- * 非 API 模型，不进入 Apifox 数据模型。
- *
- * @ignore
- */
+/** 学生处学籍表下载模板，严格按学校 28 列顺序；学号ID是外部标识，不是系统主键。 */
 @Data
+@ContentStyle(dataFormat = 49)
 public class StuStudentImportTemplate {
+    @ExcelProperty(value = "学号ID", index = 0)
+    private String schoolStudentId;
 
-    @ExcelProperty("录取通知书编号")
-    private String admissionNoticeNo;
-
-    @ExcelProperty("考生号")
-    private String candidateNo;
-
-    @ExcelProperty("姓名")
-    private String name;
-
-    @ExcelProperty("班级")
-    private String className;
-
-    @ExcelProperty("学号")
+    @ExcelProperty(value = "学号", index = 1)
     private String studentNo;
 
-    @ExcelProperty("性别")
+    @ExcelProperty(value = "姓名", index = 2)
+    private String name;
+
+    @ExcelProperty(value = "性别", index = 3)
     private String gender;
 
-    @ExcelProperty("外语语种")
-    private String foreignLanguage;
-
-    @ExcelProperty("生源省份")
-    private String sourceProvince;
-
-    @ExcelProperty("考生特长")
-    private String specialty;
-
-    @ExcelProperty("志愿号")
-    private String volunteerNo;
-
-    @ExcelProperty("投档成绩")
-    private String admissionScore;
-
-    @ExcelProperty("所属院系")
+    @ExcelProperty(value = "学院名称", index = 4)
     private String collegeName;
 
-    @ExcelProperty("录取专业")
+    @ExcelProperty(value = "专业名称", index = 5)
     private String majorName;
 
-    @ExcelProperty("出生日期")
-    private String birthDate;
+    @ExcelProperty(value = "班级名称", index = 6)
+    private String className;
 
-    @ExcelProperty("政治面貌")
-    private String politicalStatus;
+    @ExcelProperty(value = "学历层次", index = 7)
+    private String educationLevel;
 
-    @ExcelProperty("民族")
+    @ExcelProperty(value = "考生号", index = 8)
+    private String candidateNo;
+
+    @ExcelProperty(value = "年级", index = 9)
+    private String enrollYear;
+
+    @ExcelProperty(value = "学制", index = 10)
+    private String studyLength;
+
+    @ExcelProperty(value = "民族", index = 11)
     private String nationality;
 
-    @ExcelProperty("考生类型")
-    private String candidateType;
+    @ExcelProperty(value = "政治面貌", index = 12)
+    private String politicalStatus;
 
-    @ExcelProperty("报考科类")
-    private String examCategory;
+    @ExcelProperty(value = "出生日期", index = 13)
+    private String birthDate;
 
-    @ExcelProperty("考生类别")
-    private String candidateCategory;
+    @ExcelProperty(value = "入学日期", index = 14)
+    private String enrollmentDate;
 
-    @ExcelProperty("毕业类别")
-    private String graduationCategory;
+    @ExcelProperty(value = "生源地", index = 15)
+    private String sourceProvince;
 
-    @ExcelProperty("毕业中学代码")
-    private String highSchoolCode;
-
-    @ExcelProperty("毕业中学")
-    private String highSchool;
-
-    @ExcelProperty("民族1")
-    private String nationality1;
-
-    @ExcelProperty("考生户籍")
-    private String householdRegistration;
-
-    @ExcelProperty("证件类别")
+    @ExcelProperty(value = "证件类型", index = 16)
     private String idType;
 
-    @ExcelProperty("通讯地址")
-    private String contactAddress;
+    @ExcelProperty(value = "证件号码", index = 17)
+    private String idNumber;
 
-    @ExcelProperty("邮政编码")
-    private String postalCode;
+    @ExcelProperty(value = "籍贯", index = 18)
+    private String nativePlace;
 
-    @ExcelProperty("联系手机1")
+    @ExcelProperty(value = "手机号码", index = 19)
     private String phone1;
 
-    @ExcelProperty("联系手机2")
-    private String phone2;
+    @ExcelProperty(value = "邮政编码", index = 20)
+    private String postalCode;
 
-    @ExcelProperty("收件人")
-    private String recipient;
+    @ExcelProperty(value = "家庭地址", index = 21)
+    private String familyAddress;
 
-    @ExcelProperty("考生奖励和处分")
-    private String rewardsPunishments;
+    @ExcelProperty(value = "家庭电话", index = 22)
+    private String homePhone;
 
-    @ExcelProperty("总分")
+    @ExcelProperty(value = "入学总分", index = 23)
     private String totalScore;
 
-    @ExcelProperty("信息技术")
-    private String informationTechnologyScore;
+    @ExcelProperty(value = "考生类别", index = 24)
+    private String candidateCategory;
 
-    @ExcelProperty("照顾分")
-    private String bonusScore;
+    @ExcelProperty(value = "考生来源", index = 25)
+    private String candidateSource;
 
-    @ExcelProperty("文化总分")
-    private String cultureTotalScore;
+    @ExcelProperty(value = "考试类型", index = 26)
+    private String examType;
 
-    @ExcelProperty("文化投档分")
-    private String cultureAdmissionScore;
-
-    @ExcelProperty("专业基准分")
-    private String majorBaseScore;
+    @ExcelProperty(value = "毕业中学", index = 27)
+    private String highSchool;
 }

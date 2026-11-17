@@ -272,45 +272,36 @@ public class StuStudentController {
     @GetMapping("/import-template")
     public void downloadTemplate(HttpServletRequest request, HttpServletResponse response) throws IOException {
         log.info("用户[{}] 请求[下载导入模板], IP地址为 {}", StpUtil.getLoginIdAsString(), IPUtils.getClientIp(request));
-        // 一行示例数据：严格按 38 列录取表格生成
+        // 学生处学籍表：第一行固定 28 列，标识和日期示例均写成文本。
         StuStudentImportTemplate sample = new StuStudentImportTemplate();
-        sample.setAdmissionNoticeNo("20260001");
-        sample.setCandidateNo("2632010001");
-        sample.setName("张三");
-        sample.setClassName("23软件工程技术(本科)1班");
+        sample.setSchoolStudentId("00000001");
         sample.setStudentNo("20260001");
+        sample.setName("张三");
         sample.setGender("男");
-        sample.setForeignLanguage("英语");
-        sample.setSourceProvince("江苏省");
-        sample.setSpecialty("篮球");
-        sample.setVolunteerNo("1");
-        sample.setAdmissionScore("459");
         sample.setCollegeName("信息学院");
         sample.setMajorName("软件工程技术(本科)");
-        sample.setBirthDate("2004-09-30");
-        sample.setPoliticalStatus("群众");
+        sample.setClassName("26软件工程技术(本科)1班");
+        sample.setEducationLevel("本科");
+        sample.setCandidateNo("26320100000001");
+        sample.setEnrollYear("2026");
+        sample.setStudyLength("4");
         sample.setNationality("汉族");
-        sample.setCandidateType("秋季统考");
-        sample.setExamCategory("普通类（物理等科目类）");
-        sample.setCandidateCategory("城市应届");
-        sample.setGraduationCategory("普通高中毕业");
-        sample.setHighSchoolCode("32128306");
-        sample.setHighSchool("XX中学");
-        sample.setNationality1("汉族");
-        sample.setHouseholdRegistration("江苏省XX市");
+        sample.setPoliticalStatus("共青团员");
+        sample.setBirthDate("2008-06-15");
+        sample.setEnrollmentDate("2026-09-01");
+        sample.setSourceProvince("江苏省南京市");
         sample.setIdType("居民身份证");
-        sample.setContactAddress("江苏省XX市XX路XX号");
-        sample.setPostalCode("210000");
+        sample.setIdNumber("320102200806150019");
+        sample.setNativePlace("江苏南京");
         sample.setPhone1("13800000000");
-        sample.setPhone2("13900000000");
-        sample.setRecipient("张三");
-        sample.setRewardsPunishments("无");
+        sample.setPostalCode("210000");
+        sample.setFamilyAddress("江苏省南京市XX路XX号");
+        sample.setHomePhone("025-12345678");
         sample.setTotalScore("505");
-        sample.setInformationTechnologyScore("90");
-        sample.setBonusScore("0");
-        sample.setCultureTotalScore("505");
-        sample.setCultureAdmissionScore("505");
-        sample.setMajorBaseScore("225");
+        sample.setCandidateCategory("普通高中应届毕业生");
+        sample.setCandidateSource("普通高中");
+        sample.setExamType("普通高考");
+        sample.setHighSchool("XX中学");
         ExcelTemplateUtils.writeSingleSheet(response, "学生导入模板.xlsx", "学生导入",
                 StuStudentImportTemplate.class, List.of(sample), importReferenceService.list());
     }

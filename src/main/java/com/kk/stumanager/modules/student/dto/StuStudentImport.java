@@ -3,16 +3,7 @@ package com.kk.stumanager.modules.student.dto;
 import com.alibaba.excel.annotation.ExcelProperty;
 import lombok.Data;
 
-/**
- * 新生录取表格导入行模型（39 列：38 个标准列 + 家庭地址兼容列）。
- *
- * 模板下载使用 {@link StuStudentImportTemplate}（严格 38 列）；
- * 读取时额外兼容“家庭地址”表头，旧文件把通讯地址写成家庭地址也能导入。
- *
- * 非 API 模型，不进入 Apifox 数据模型。
- *
- * @ignore
- */
+/** 学生处学籍表读取模型；保留旧录取表字段，通过监听器合并新旧表头别名。 */
 @Data
 public class StuStudentImport {
 
@@ -133,4 +124,51 @@ public class StuStudentImport {
 
     @ExcelProperty("专业基准分")
     private String majorBaseScore;
+    @ExcelProperty("学号ID")
+    private String schoolStudentId;
+
+    @ExcelProperty("学院名称")
+    private String schoolCollegeName;
+
+    @ExcelProperty("专业名称")
+    private String schoolMajorName;
+
+    @ExcelProperty("班级名称")
+    private String schoolClassName;
+
+    @ExcelProperty("学历层次")
+    private String educationLevel;
+
+    @ExcelProperty("年级")
+    private String enrollYear;
+
+    @ExcelProperty("学制")
+    private String studyLength;
+
+    @ExcelProperty("入学日期")
+    private String enrollmentDate;
+
+    @ExcelProperty("生源地")
+    private String schoolSourcePlace;
+
+    @ExcelProperty("证件类型")
+    private String schoolIdType;
+
+    @ExcelProperty("籍贯")
+    private String nativePlace;
+
+    @ExcelProperty("手机号码")
+    private String schoolPhone;
+
+    @ExcelProperty("家庭电话")
+    private String homePhone;
+
+    @ExcelProperty("入学总分")
+    private String schoolTotalScore;
+
+    @ExcelProperty("考生来源")
+    private String candidateSource;
+
+    @ExcelProperty("考试类型")
+    private String examType;
 }

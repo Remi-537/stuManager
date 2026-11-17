@@ -52,6 +52,9 @@ public interface StuStudentService {
      */
     List<StuStudent> findByIds(List<Long> ids);
 
+    /** 入党流程成功推进后同事务同步政治面貌；仅升级，不改动其他档案字段。 */
+    void syncPartyPoliticalStatus(Long studentId, boolean fullMember);
+
     /** 建档：跨模块事务双写（建登录账号+学生角色+档案），返回档案 ID */
     Long create(StuStudentCreate dto);
 

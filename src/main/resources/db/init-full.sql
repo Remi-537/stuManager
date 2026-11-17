@@ -1312,6 +1312,9 @@ CREATE TABLE IF NOT EXISTS `stu_profile_change` (
 
 
 CREATE TABLE IF NOT EXISTS `stu_student` (
+  `school_student_id` varchar(100) DEFAULT NULL COMMENT '学校学号ID（外部标识，非系统主键）',
+  `candidate_source` varchar(100) DEFAULT NULL COMMENT '考生来源',
+  `exam_type` varchar(100) DEFAULT NULL COMMENT '考试类型',
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `user_id` bigint NOT NULL COMMENT '登录账号ID（→sys_user.id）',
   `name` varchar(50) NOT NULL COMMENT '姓名',

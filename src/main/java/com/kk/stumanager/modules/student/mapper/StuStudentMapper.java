@@ -56,6 +56,8 @@ public interface StuStudentMapper {
     /** 编辑（userId/studentNo 不可改——引用键契约） */
     int update(StuStudent student);
 
+    int syncPartyPoliticalStatus(@Param("id") Long id, @Param("politicalStatus") String politicalStatus);
+
     /** 逻辑删除 */
     int softDeleteById(Long id);
 

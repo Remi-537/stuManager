@@ -38,6 +38,9 @@ export interface StudentVO {
   religion: string | null
   sourceProvince: string | null
   highSchool: string | null
+  schoolStudentId?: string | null
+  candidateSource?: string | null
+  examType?: string | null
   candidateNo: string | null
   classId: number | null
   className: string | null

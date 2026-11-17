@@ -29,11 +29,13 @@ interface MissingClassRow {
   newGrade: string
 }
 const GROUPS: Array<{ key: GroupKey; label: string }> = [{ key: 'basic', label: '基本信息' }, { key: 'academic', label: '学籍信息' }, { key: 'contact', label: '联系方式' }, { key: 'other', label: '其他信息' }]
+const POLITICAL_STATUSES = ['群众', '共青团员', '中共党员（预备党员）', '中共党员']
+
 const FIELDS: FieldMeta[] = [
-  { key: 'name', label: '姓名', group: 'basic', self: true }, { key: 'formerName', label: '曾用名', group: 'basic', self: true }, { key: 'englishName', label: '英文姓名', group: 'basic', self: true }, { key: 'gender', label: '性别', group: 'basic', self: true }, { key: 'birthDate', label: '出生日期', group: 'basic', self: true }, { key: 'idCard', label: '身份证号', group: 'basic', self: true }, { key: 'nationality', label: '民族', group: 'basic', self: true }, { key: 'politicalStatus', label: '政治面貌', group: 'basic', self: true }, { key: 'politicalJoinDate', label: '政治面貌加入时间', group: 'basic', self: true }, { key: 'householdAddress', label: '户口所在地', group: 'basic', self: true }, { key: 'bloodType', label: '血型', group: 'basic', self: true }, { key: 'studentCategory', label: '学生类别', group: 'basic', self: true },
-  { key: 'userNo', label: '学号', group: 'academic' }, { key: 'username', label: '登录账号', group: 'academic' }, { key: 'collegeName', label: '学院', group: 'academic' }, { key: 'majorName', label: '专业', group: 'academic' }, { key: 'className', label: '班级', group: 'academic' }, { key: 'enrollYear', label: '入学年份', group: 'academic' }, { key: 'enrollmentDate', label: '入学日期', group: 'academic', self: true }, { key: 'educationLevel', label: '学历层次', group: 'academic', self: true }, { key: 'studyLength', label: '学制', group: 'academic', self: true }, { key: 'enrollmentType', label: '入学方式', group: 'academic', self: true }, { key: 'status', label: '学籍状态', group: 'academic' }, { key: 'dormBuilding', label: '宿舍楼', group: 'academic' }, { key: 'dormRoom', label: '宿舍号', group: 'academic' },
-  { key: 'phone', label: '手机号码', group: 'contact', self: true }, { key: 'email', label: '电子邮箱', group: 'contact', type: 'email', self: true }, { key: 'contactAddress', label: '通讯地址', group: 'contact', self: true }, { key: 'homePhone', label: '家庭电话', group: 'contact', self: true }, { key: 'postalCode', label: '邮政编码', group: 'contact', self: true }, { key: 'qq', label: 'QQ号码', group: 'contact', self: true },
-  { key: 'nativePlace', label: '籍贯', group: 'other', self: true }, { key: 'maritalStatus', label: '婚姻状况', group: 'other', self: true }, { key: 'heightCm', label: '身高（cm）', group: 'other', self: true }, { key: 'weightKg', label: '体重（kg）', group: 'other', self: true }, { key: 'healthStatus', label: '健康状况', group: 'other', self: true }, { key: 'religion', label: '宗教信仰', group: 'other', self: true }, { key: 'sourceProvince', label: '生源省份', group: 'other', self: true }, { key: 'highSchool', label: '毕业中学', group: 'other', self: true }, { key: 'candidateNo', label: '考生号', group: 'other', self: true }, { key: 'admissionNoticeNo', label: '录取通知书编号', group: 'other' }, { key: 'foreignLanguage', label: '外语语种', group: 'other' }, { key: 'specialty', label: '考生特长', group: 'other' }, { key: 'volunteerNo', label: '志愿号', group: 'other' }, { key: 'admissionScore', label: '投档成绩', group: 'other' }, { key: 'candidateType', label: '考生类型', group: 'other' }, { key: 'examCategory', label: '报考科类', group: 'other' }, { key: 'candidateCategory', label: '考生类别', group: 'other' }, { key: 'graduationCategory', label: '毕业类别', group: 'other' }, { key: 'highSchoolCode', label: '毕业中学代码', group: 'other' }, { key: 'nationality1', label: '民族1', group: 'other' }, { key: 'idType', label: '证件类别', group: 'other' }, { key: 'phone2', label: '联系手机2', group: 'other' }, { key: 'recipient', label: '收件人', group: 'other' }, { key: 'rewardsPunishments', label: '考生奖励和处分', group: 'other' }, { key: 'totalScore', label: '总分', group: 'other' }, { key: 'informationTechnologyScore', label: '信息技术', group: 'other' }, { key: 'bonusScore', label: '照顾分', group: 'other' }, { key: 'cultureTotalScore', label: '文化总分', group: 'other' }, { key: 'cultureAdmissionScore', label: '文化投档分', group: 'other' }, { key: 'majorBaseScore', label: '专业基准分', group: 'other' }, { key: 'createTime', label: '建档时间', group: 'other' }]
+  { key: 'name', label: '姓名', group: 'basic', self: true }, { key: 'formerName', label: '曾用名', group: 'basic', self: true }, { key: 'englishName', label: '英文姓名', group: 'basic', self: true }, { key: 'gender', label: '性别', group: 'basic', self: true }, { key: 'birthDate', label: '出生日期', group: 'basic', self: true }, { key: 'idCard', label: '证件号码', group: 'basic', self: true }, { key: 'nationality', label: '民族', group: 'basic', self: true }, { key: 'politicalStatus', label: '政治面貌', group: 'basic', self: true }, { key: 'politicalJoinDate', label: '政治面貌加入时间', group: 'basic', self: true }, { key: 'householdAddress', label: '户口所在地', group: 'basic', self: true }, { key: 'bloodType', label: '血型', group: 'basic', self: true }, { key: 'studentCategory', label: '学生类别', group: 'basic', self: true },
+  { key: 'schoolStudentId', label: '学号ID', group: 'academic' }, { key: 'userNo', label: '学号', group: 'academic' }, { key: 'username', label: '登录账号', group: 'academic' }, { key: 'collegeName', label: '学院', group: 'academic' }, { key: 'majorName', label: '专业', group: 'academic' }, { key: 'className', label: '班级', group: 'academic' }, { key: 'enrollYear', label: '入学年份', group: 'academic' }, { key: 'enrollmentDate', label: '入学日期', group: 'academic', self: true }, { key: 'educationLevel', label: '学历层次', group: 'academic', self: true }, { key: 'studyLength', label: '学制', group: 'academic', self: true }, { key: 'enrollmentType', label: '入学方式', group: 'academic', self: true }, { key: 'status', label: '学籍状态', group: 'academic' }, { key: 'dormBuilding', label: '宿舍楼', group: 'academic' }, { key: 'dormRoom', label: '宿舍号', group: 'academic' },
+  { key: 'phone', label: '手机号码', group: 'contact', self: true }, { key: 'email', label: '电子邮箱', group: 'contact', type: 'email', self: true }, { key: 'contactAddress', label: '家庭地址', group: 'contact', self: true }, { key: 'homePhone', label: '家庭电话', group: 'contact', self: true }, { key: 'postalCode', label: '邮政编码', group: 'contact', self: true }, { key: 'qq', label: 'QQ号码', group: 'contact', self: true },
+  { key: 'nativePlace', label: '籍贯', group: 'other', self: true }, { key: 'maritalStatus', label: '婚姻状况', group: 'other', self: true }, { key: 'heightCm', label: '身高（cm）', group: 'other', self: true }, { key: 'weightKg', label: '体重（kg）', group: 'other', self: true }, { key: 'healthStatus', label: '健康状况', group: 'other', self: true }, { key: 'religion', label: '宗教信仰', group: 'other', self: true }, { key: 'sourceProvince', label: '生源地', group: 'other', self: true }, { key: 'highSchool', label: '毕业中学', group: 'other', self: true }, { key: 'candidateNo', label: '考生号', group: 'other', self: true }, { key: 'admissionNoticeNo', label: '录取通知书编号', group: 'other' }, { key: 'foreignLanguage', label: '外语语种', group: 'other' }, { key: 'specialty', label: '考生特长', group: 'other' }, { key: 'volunteerNo', label: '志愿号', group: 'other' }, { key: 'admissionScore', label: '投档成绩', group: 'other' }, { key: 'candidateType', label: '考生类型', group: 'other' }, { key: 'examCategory', label: '报考科类', group: 'other' }, { key: 'candidateSource', label: '考生来源', group: 'other' }, { key: 'examType', label: '考试类型', group: 'other' }, { key: 'candidateCategory', label: '考生类别', group: 'other' }, { key: 'graduationCategory', label: '毕业类别', group: 'other' }, { key: 'highSchoolCode', label: '毕业中学代码', group: 'other' }, { key: 'nationality1', label: '民族1', group: 'other' }, { key: 'idType', label: '证件类型', group: 'other' }, { key: 'phone2', label: '联系手机2', group: 'other' }, { key: 'recipient', label: '收件人', group: 'other' }, { key: 'rewardsPunishments', label: '考生奖励和处分', group: 'other' }, { key: 'totalScore', label: '入学总分', group: 'other' }, { key: 'informationTechnologyScore', label: '信息技术', group: 'other' }, { key: 'bonusScore', label: '照顾分', group: 'other' }, { key: 'cultureTotalScore', label: '文化总分', group: 'other' }, { key: 'cultureAdmissionScore', label: '文化投档分', group: 'other' }, { key: 'majorBaseScore', label: '专业基准分', group: 'other' }, { key: 'createTime', label: '建档时间', group: 'other' }]
 
 const userStore = useUserStore(), confirm = useConfirm(), toast = useToast()
 const canUpdate = computed(() => userStore.hasPerm('system:student:update')), canDelete = computed(() => userStore.hasPerm('system:student:delete'))
@@ -387,7 +389,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
 
     <aside v-if="isStudent" class="people-guidance"><strong>个人档案</strong><span>可查看学籍资料；提交个人信息修改后，待辅导员审核通过才会生效。</span></aside>
     <aside v-else-if="viewMode === 'review'" class="people-guidance"><strong>信息审核</strong><span>核对原始档案与变更申请后，再决定通过或驳回；当前待处理 {{ pendingChanges.length }} 项。</span></aside>
-    <aside v-else class="people-guidance"><strong>档案管理</strong><span>{{ dataMode === 'archived' ? '当前为归档数据，恢复与查看操作按权限开放。' : '按班级与学籍状态筛选；导入前先预检班级映射，部分成功会单独提示。' }}</span></aside>
+    <aside v-else class="people-guidance"><strong>档案管理</strong><span>{{ dataMode === 'archived' ? '当前为归档数据，恢复与查看操作按权限开放。' : '支持学生处28列学籍表；请先下载模板，导入前预检班级映射，部分成功会单独提示。' }}</span></aside>
 
     <section v-if="createdCredential" class="import-report" aria-live="polite">
       <div><strong>新建学生成功</strong><span>{{ createdCredential.realName }} · 登录账号
@@ -481,6 +483,11 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                 <option :value="1">男</option>
                 <option :value="2">女</option>
               </select></label>
+            <label v-else-if="field.key === 'politicalStatus'" class="select-field"><span>政治面貌</span>
+              <select v-model="personalForm.politicalStatus"><option value="">请选择</option>
+                <option v-for="status in POLITICAL_STATUSES" :key="status" :value="status">{{ status }}</option>
+              </select>
+            </label>
             <AppInput v-else-if="field.self" :model-value="String(personalForm[field.key] ?? '')" @update:model-value="personalForm[field.key] = $event" :label="field.label"
               :type="field.type || 'text'" />
             <div v-else class="info-item"><span>{{ field.label }}</span><strong>{{ fieldValue(rows[0], field)
@@ -567,7 +574,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                 <tr>
                   <th>原班级</th>
                   <th>所属院系</th>
-                  <th>录取专业</th>
+                  <th>专业名称</th>
                   <th>影响行数</th>
                   <th>处理方式</th>
                 </tr>
@@ -721,6 +728,11 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
                     <option :value="1">男</option>
                     <option :value="2">女</option>
                   </select></label>
+                <label v-else-if="field.key === 'politicalStatus'" class="select-field"><span>政治面貌</span>
+                  <select v-model="editForm.politicalStatus"><option value="">请选择</option>
+                    <option v-for="status in POLITICAL_STATUSES" :key="status" :value="status">{{ status }}</option>
+                  </select>
+                </label>
                 <AppInput v-else :model-value="String(editForm[field.key] ?? '')" :label="field.label" :type="field.type || 'text'" @update:model-value="editForm[field.key] = $event" />
               </template>
             </div>

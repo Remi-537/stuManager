@@ -246,6 +246,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
                 process.setCreateTime(LocalDateTime.now());
                 partyProcessMapper.insert(process);
             }
+            syncStudentPoliticalStatus(profile.getStudentId(), startStage);
         }
         return profile.getId();
     }
@@ -661,6 +662,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         // ── ⑤ 开下一阶段行；阶段5推完即毕业（不再开 6 行，推导 finished=正式党员）──
         PartyStage next = PartyStage.of(current.getStage()).next();
         if (next == null || next == PartyStage.FULL_MEMBER) {
+            syncStudentPoliticalStatus(student.getId(), PartyStage.FULL_MEMBER.getCode());
             sysMessageService.sendMessage(student.getUserId(), "入党流程完成",
                     "祝贺你按期转正，正式成为中国共产党党员！");
             return;
@@ -672,8 +674,19 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
         nextRow.setEnterDate(LocalDate.now());
         nextRow.setCreateTime(LocalDateTime.now());
         partyProcessMapper.insert(nextRow);
+        syncStudentPoliticalStatus(student.getId(), next.getCode());
         sysMessageService.sendMessage(student.getUserId(), "入党流程推进",
                 "你已进入第 " + next.getCode() + " 阶段：" + next.getText());
+    }
+
+    /** 阶段4仍在接收审批中；只有进入5才成为预备党员，5完成才成为正式党员。 */
+    private void syncStudentPoliticalStatus(Long studentId, int stage) {
+        if (stage >= PartyStage.FULL_MEMBER.getCode()) {
+            stuStudentService.syncPartyPoliticalStatus(studentId, true);
+        } else if (stage >= PartyStage.PROBATION_EDUCATION.getCode()) {
+            stuStudentService.syncPartyPoliticalStatus(studentId, false);
+        }
+        // 申请/积极分子/发展对象并不改变政治面貌，群众和共青团员保持原值。
     }
 
     // ============================================================

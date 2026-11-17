@@ -174,4 +174,17 @@ public class StuStudentCreate {
     /** 宿舍号：可空，最长 50 个字符，如 302 */
     @Size(max = 50, message = "宿舍号最长 50 个字符")
     private String dormRoom;
+
+    /** 学校学号ID（外部标识，不作系统主键） */
+    @Size(max = 100, message = "学校学号ID（外部标识，不作系统主键）不能超过100个字符")
+    private String schoolStudentId;
+
+    /** 考生来源 */
+    @Size(max = 100, message = "考生来源不能超过100个字符")
+    private String candidateSource;
+
+    /** 考试类型 */
+    @Size(max = 100, message = "考试类型不能超过100个字符")
+    private String examType;
+
 }

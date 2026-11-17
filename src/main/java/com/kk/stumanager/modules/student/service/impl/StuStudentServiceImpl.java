@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.student.service.impl;
 import com.alibaba.excel.EasyExcel;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.modules.student.entity.StudentPoliticalStatus;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.utils.MaskUtils;
@@ -407,7 +408,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         student.setFormerName(dto.getFormerName());
         student.setEnglishName(dto.getEnglishName());
         student.setNationality(dto.getNationality());
-        student.setPoliticalStatus(dto.getPoliticalStatus());
+        student.setPoliticalStatus(StudentPoliticalStatus.normalize(dto.getPoliticalStatus()));
         student.setPoliticalJoinDate(dto.getPoliticalJoinDate());
         student.setHouseholdAddress(dto.getHouseholdAddress());
         student.setBloodType(dto.getBloodType());
@@ -428,6 +429,9 @@ public class StuStudentServiceImpl implements StuStudentService {
         student.setSourceProvince(dto.getSourceProvince());
         student.setHighSchool(dto.getHighSchool());
         student.setCandidateNo(dto.getCandidateNo());
+        student.setSchoolStudentId(dto.getSchoolStudentId());
+        student.setCandidateSource(dto.getCandidateSource());
+        student.setExamType(dto.getExamType());
         student.setAdmissionNoticeNo(dto.getAdmissionNoticeNo());
         student.setForeignLanguage(dto.getForeignLanguage());
         student.setSpecialty(dto.getSpecialty());
@@ -578,6 +582,18 @@ public class StuStudentServiceImpl implements StuStudentService {
         }
         // 学生等其他角色：无建档/转班权限（权限注解已拦，这里兜底）
         throw new BusinessException(ErrorCode.FORBIDDEN, "无权操作该班级的学生");
+    }
+
+    @Override
+    @Transactional
+    public void syncPartyPoliticalStatus(Long studentId, boolean fullMember) {
+        StuStudent student = stuStudentMapper.findByIdAny(studentId);
+        if (student == null || Integer.valueOf(1).equals(student.getDeleted())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在");
+        }
+        stuStudentMapper.syncPartyPoliticalStatus(studentId, fullMember
+                ? StudentPoliticalStatus.MEMBER
+                : StudentPoliticalStatus.PROBATIONARY);
     }
 
     // ===== ：Excel 导入导出 =====

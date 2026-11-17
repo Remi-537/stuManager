@@ -65,7 +65,11 @@
         SET name = #{name}, gender = #{gender}, birth_date = #{birthDate},
             id_card = #{idCard}, phone = #{phone}, native_place = #{nativePlace},
             former_name = #{formerName}, english_name = #{englishName}, nationality = #{nationality},
-            political_status = #{politicalStatus}, political_join_date = #{politicalJoinDate},
+            political_status = CASE
+                WHEN political_status = '中共党员' THEN political_status
+                WHEN political_status IN ('中共党员（预备党员）', '中共预备党员', '预备党员')
+                     AND COALESCE(#{politicalStatus}, '') != '中共党员' THEN '中共党员（预备党员）'
+                ELSE NULLIF(#{politicalStatus}, '') END, political_join_date = #{politicalJoinDate},
             household_address = #{householdAddress}, blood_type = #{bloodType}, student_category = #{studentCategory},
             enrollment_date = #{enrollmentDate}, education_level = #{educationLevel}, study_length = #{studyLength},
             enrollment_type = #{enrollmentType}, contact_address = #{contactAddress}, home_phone = #{homePhone},

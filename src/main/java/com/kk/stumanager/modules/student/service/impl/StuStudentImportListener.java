@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.student.service.impl;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.modules.student.entity.StudentPoliticalStatus;
 import com.kk.stumanager.common.exception.MissingClassException;
 import com.kk.stumanager.common.utils.NameNormalizer;
 import com.kk.stumanager.modules.student.dto.StuStudentCreate;
@@ -119,6 +120,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         result.setTotal(result.getTotal() + 1);
 
         try {
+            mergeSchoolHeaders(row);
             // ② 硬前提：学号、姓名、班级（名称或编码）
             String studentNo = required(row.getStudentNo(), "学号");
             String name = required(row.getName(), "姓名");
@@ -133,7 +135,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             if (row.getCandidateNo() != null && !seenCandidateNos.add(row.getCandidateNo())) {
                 throw new BusinessException("文件内考生号重复: " + row.getCandidateNo());
             }
-            String idNumber = normalizeIdNumber(row.getIdNumber());
+            String idNumber = normalizeIdNumber(row.getIdNumber(), row.getIdType());
             if (idNumber != null && !seenIdNumbers.add(idNumber)) {
                 throw new BusinessException("文件内证件号码重复: " + idNumber);
             }
@@ -153,12 +155,25 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
             // ⑥ 格式校验
             LocalDate birthDate = parseDate(row.getBirthDate(), "出生日期");
-            String phone1 = normalizePhone(row.getPhone1(), "联系手机1");
+            LocalDate enrollmentDate = parseDate(row.getEnrollmentDate(), "入学日期");
+            String grade = row.getEnrollYear();
+            if (grade != null && !grade.matches("\\d{4}")) {
+                throw new BusinessException("年级必须是4位年份");
+            }
+            if (grade != null && hierarchy.clazz().getGrade() != null
+                    && !grade.equals(hierarchy.clazz().getGrade())) {
+                throw new BusinessException("年级与所选班级年级不一致");
+            }
+            String politicalStatus = StudentPoliticalStatus.normalize(row.getPoliticalStatus());
+            checkLength(row.getSchoolStudentId(), 100, "学号ID");
+            checkLength(row.getCandidateSource(), 100, "考生来源");
+            checkLength(row.getExamType(), 100, "考试类型");
+            String phone1 = normalizePhone(row.getPhone1(), "手机号码");
             String phone2 = normalizePhone(row.getPhone2(), "联系手机2");
             String postalCode = normalizePostalCode(row.getPostalCode());
             Integer volunteerNo = parseInteger(row.getVolunteerNo(), "志愿号");
             BigDecimal admissionScore = parseDecimal(row.getAdmissionScore(), "投档成绩");
-            BigDecimal totalScore = parseDecimal(row.getTotalScore(), "总分");
+            BigDecimal totalScore = parseDecimal(row.getTotalScore(), "入学总分");
             BigDecimal infoTechScore = parseDecimal(row.getInformationTechnologyScore(), "信息技术");
             BigDecimal bonusScore = parseDecimal(row.getBonusScore(), "照顾分");
             BigDecimal cultureTotalScore = parseDecimal(row.getCultureTotalScore(), "文化总分");
@@ -178,6 +193,15 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             dto.setName(name);
             dto.setGender(gender);
             dto.setBirthDate(birthDate);
+            dto.setEnrollmentDate(enrollmentDate);
+            dto.setEnrollYear(grade == null ? hierarchy.clazz().getGrade() : grade);
+            dto.setEducationLevel(row.getEducationLevel());
+            dto.setStudyLength(row.getStudyLength());
+            dto.setNativePlace(row.getNativePlace());
+            dto.setHomePhone(row.getHomePhone());
+            dto.setSchoolStudentId(row.getSchoolStudentId());
+            dto.setCandidateSource(row.getCandidateSource());
+            dto.setExamType(row.getExamType());
             dto.setClassId(hierarchy.clazz().getId());
             dto.setPhone(phone1);
             dto.setPhone2(phone2);
@@ -198,7 +222,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             dto.setGraduationCategory(row.getGraduationCategory());
             dto.setNationality(row.getNationality());
             dto.setNationality1(row.getNationality1());
-            dto.setPoliticalStatus(row.getPoliticalStatus());
+            dto.setPoliticalStatus(politicalStatus);
             dto.setHouseholdAddress(row.getHouseholdRegistration());
             dto.setContactAddress(firstNonBlank(row.getFamilyAddress(), row.getContactAddress()));
             dto.setPostalCode(postalCode);
@@ -225,6 +249,22 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
     /** 清洗一行中的全部文本字段 */
     private void cleanRow(StuStudentImport row) {
+        row.setSchoolStudentId(clean(row.getSchoolStudentId()));
+        row.setSchoolCollegeName(clean(row.getSchoolCollegeName()));
+        row.setSchoolMajorName(clean(row.getSchoolMajorName()));
+        row.setSchoolClassName(clean(row.getSchoolClassName()));
+        row.setEducationLevel(clean(row.getEducationLevel()));
+        row.setEnrollYear(clean(row.getEnrollYear()));
+        row.setStudyLength(clean(row.getStudyLength()));
+        row.setEnrollmentDate(clean(row.getEnrollmentDate()));
+        row.setSchoolSourcePlace(clean(row.getSchoolSourcePlace()));
+        row.setSchoolIdType(clean(row.getSchoolIdType()));
+        row.setNativePlace(clean(row.getNativePlace()));
+        row.setSchoolPhone(clean(row.getSchoolPhone()));
+        row.setHomePhone(clean(row.getHomePhone()));
+        row.setSchoolTotalScore(clean(row.getSchoolTotalScore()));
+        row.setCandidateSource(clean(row.getCandidateSource()));
+        row.setExamType(clean(row.getExamType()));
         row.setAdmissionNoticeNo(clean(row.getAdmissionNoticeNo()));
         row.setCandidateNo(clean(row.getCandidateNo()));
         row.setName(clean(row.getName()));
@@ -266,6 +306,28 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         row.setMajorBaseScore(clean(row.getMajorBaseScore()));
     }
 
+    /** 新旧同义列同时存在时拒绝冲突值，不静默吞掉学校字段。 */
+    private void mergeSchoolHeaders(StuStudentImport row) {
+        row.setCollegeName(alias(row.getSchoolCollegeName(), row.getCollegeName(), "学院名称"));
+        row.setMajorName(alias(row.getSchoolMajorName(), row.getMajorName(), "专业名称"));
+        row.setClassName(alias(row.getSchoolClassName(), row.getClassName(), "班级名称"));
+        row.setSourceProvince(alias(row.getSchoolSourcePlace(), row.getSourceProvince(), "生源地"));
+        row.setIdType(alias(row.getSchoolIdType(), row.getIdType(), "证件类型"));
+        row.setPhone1(alias(row.getSchoolPhone(), row.getPhone1(), "手机号码"));
+        row.setTotalScore(alias(row.getSchoolTotalScore(), row.getTotalScore(), "入学总分"));
+    }
+
+    private String alias(String school, String legacy, String label) {
+        if (school != null && legacy != null && !school.equals(legacy)) {
+            throw new BusinessException(label + "的新旧表头值不一致，请保留一列或修正内容");
+        }
+        return school == null ? legacy : school;
+    }
+
+    private void checkLength(String value, int max, String label) {
+        if (value != null && value.length() > max) throw new BusinessException(label + "不能超过" + max + "个字符");
+    }
+
     /** 从班级名称前缀猜年级：23软件... → 2023；无法判断则返回空串 */
     private static String gradeSuggestion(String className) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{2})").matcher(className);
@@ -275,7 +337,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
     /** 全空行（EasyExcel 对尾部空行也会回调） */
     private static boolean isBlankRow(StuStudentImport row) {
         return row.getName() == null && row.getStudentNo() == null
-                && row.getClassName() == null
+                && row.getClassName() == null && row.getSchoolClassName() == null && row.getSchoolStudentId() == null
                 && row.getCandidateNo() == null && row.getIdNumber() == null
                 && row.getPhone1() == null && row.getAdmissionNoticeNo() == null;
     }
@@ -322,7 +384,7 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
             missing.setMajorName(row.getMajorName());
             missing.setCollegeId(college == null ? null : college.getId());
             missing.setMajorId(major == null ? null : major.getId());
-            missing.setGradeSuggestion(gradeSuggestion(row.getClassName()));
+            missing.setGradeSuggestion(row.getEnrollYear() == null ? gradeSuggestion(row.getClassName()) : row.getEnrollYear());
             missing.getRowNumbers().add(rowNum);
             throw new MissingClassException(missing);
         }
@@ -434,6 +496,12 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
 
     private static LocalDate parseDate(String raw, String field) {
         if (raw == null) return null;
+        if (raw.matches("\\d{5}(\\.0+)?")) {
+            double serial = Double.parseDouble(raw);
+            if (serial > 0 && serial < 2958466) {
+                return org.apache.poi.ss.usermodel.DateUtil.getLocalDateTime(serial).toLocalDate();
+            }
+        }
         String[] patterns = {"yyyy/M/d", "yyyy-M-d", "yyyy.M.d", "yyyyMMdd", "yyyy/MM/dd", "yyyy-MM-dd"};
         for (String pattern : patterns) {
             try {
@@ -463,9 +531,15 @@ public class StuStudentImportListener extends AnalysisEventListener<StuStudentIm
         return digits;
     }
 
-    private static String normalizeIdNumber(String raw) {
+    private static String normalizeIdNumber(String raw, String idType) {
         if (raw == null) return null;
         String s = raw.replaceAll("\\s", "").toUpperCase();
+        if (idType != null && !idType.contains("身份证")) {
+            if (s.length() > 50 || !s.matches("[A-Z0-9()-]+")) {
+                throw new BusinessException("证件号码格式不正确");
+            }
+            return s;
+        }
         // 只做格式校验（18 位身份证或 15 位旧证），不做校验位判定，避免误杀脱敏/测试数据
         if (!s.matches("\\d{17}[0-9X]") && !s.matches("\\d{15}")) {
             throw new BusinessException("证件号码格式不正确: " + raw);

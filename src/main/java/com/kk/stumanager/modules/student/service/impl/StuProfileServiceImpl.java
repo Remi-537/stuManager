@@ -2,6 +2,7 @@ package com.kk.stumanager.modules.student.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.modules.student.entity.StudentPoliticalStatus;
 import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.utils.MaskUtils;
 import com.kk.stumanager.modules.student.dto.StuProfileChangeSubmit;
@@ -78,7 +79,7 @@ public class StuProfileServiceImpl implements StuProfileService {
         change.setFormerName(blankToNull(dto.getFormerName()));
         change.setEnglishName(blankToNull(dto.getEnglishName()));
         change.setNationality(blankToNull(dto.getNationality()));
-        change.setPoliticalStatus(blankToNull(dto.getPoliticalStatus()));
+        change.setPoliticalStatus(StudentPoliticalStatus.normalize(dto.getPoliticalStatus()));
         change.setPoliticalJoinDate(dto.getPoliticalJoinDate());
         change.setHouseholdAddress(blankToNull(dto.getHouseholdAddress()));
         change.setBloodType(blankToNull(dto.getBloodType()));
