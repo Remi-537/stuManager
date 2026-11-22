@@ -146,12 +146,6 @@
             <version>4.0.3</version>
         </dependency>
 
-        <dependency>
-            <groupId>com.github.ulisesbocchio</groupId>
-            <artifactId>jasypt-spring-boot-starter</artifactId>
-            <version>3.0.5</version>
-        </dependency>
-
         <!-- 签到二维码使用 ZXing core 生成位矩阵，PNG 输出由 JDK ImageIO 完成。 -->
         <dependency>
             <groupId>com.google.zxing</groupId>

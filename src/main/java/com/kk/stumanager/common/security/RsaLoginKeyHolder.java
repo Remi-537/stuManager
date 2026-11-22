@@ -74,7 +74,7 @@ public class RsaLoginKeyHolder {
                 priv = (RSAPrivateKey) pair.getPrivate();
                 pub = (RSAPublicKey) pair.getPublic();
                 log.warn("未配置 security.login.crypto.private-key，已生成一次性密钥对（重启即换钥）。"
-                        + "生产环境请配置 Jasypt ENC() 包裹的 PKCS#8 私钥。");
+                        + "生产环境请通过环境变量配置 PKCS#8 私钥。");
             }
         } catch (Exception e) {
             // 私钥格式错误属于"启动即失败"的部署问题：绝不静默退回明文传输（fail fast > fail open）

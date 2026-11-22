@@ -14,11 +14,6 @@ spring:
     password: ${DB_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-jasypt:
-  encryptor:
-    password: ${JASYPT_ENCRYPTOR_PASSWORD}   # 无默认值，缺省启动失败
-    algorithm: PBEWITHHMACSHA512ANDAES_256
-
 # 生产：关掉 Sa-Token 操作日志
 sa-token:
   is-log: false
