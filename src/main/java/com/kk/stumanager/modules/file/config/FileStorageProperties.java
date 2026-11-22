@@ -11,7 +11,7 @@ import org.springframework.util.unit.DataSize;
  * 设计约束（类型安全的配置绑定 @ConfigurationProperties）：
  * - prefix="file"：把 file.* 那一坨 YAML 一次性绑到本类字段，比到处写 @Value 更好维护；
  * - 字段名与配置名靠「松散绑定」对应：local-dir ↔ localDir、access-key-id ↔ accessKeyId；
- * - ${ENV:默认值} 写在 YAML 里，本类只声明类型——环境变量、Jasypt ENC() 都在 Environment 层就解析完了；
+ * - ${ENV:默认值} 写在 YAML 里，本类只声明类型——环境变量在 Environment 层就解析完了；
  * - 必须加 @Component（或用 @EnableConfigurationProperties 显式启用），否则 Spring 扫描不到，
  *       注解读了也白读（这是 @ConfigurationProperties 最常见的"配置不生效"坑）。
  *
@@ -48,7 +48,7 @@ public class FileStorageProperties {
         /** Bucket 名称（不带域名前缀），如 stu-manager */
         private String bucket = "";
 
-        /** RAM 子账号 AccessKey ID（生产用 Jasypt ENC() 包裹后填这里） */
+        /** RAM 子账号 AccessKey ID（生产通过环境变量注入） */
         private String accessKeyId = "";
 
         /** RAM 子账号 AccessKey Secret（严禁把明文提交进仓库） */

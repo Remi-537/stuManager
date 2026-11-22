@@ -11,7 +11,7 @@
 # Maven 测试由 pom.xml 默认启用 test profile；IDE 单独运行测试时需显式指定 test，
 # 并先初始化 stuwork_manager_test。严禁让集成测试连接开发或生产数据库。
 #
-# 这里只覆盖数据源与 Redis 开关，其余配置（sa-token / mybatis / jasypt / 日志）继承 application.yml。
+# 这里只覆盖数据源与 Redis 开关，其余配置（sa-token / mybatis / 日志）继承 application.yml。
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/stuwork_manager_test?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8

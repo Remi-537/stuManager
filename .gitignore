@@ -43,3 +43,6 @@ stuManager-WechatApp/miniprogram_npm/
 stuManager-WechatApp/project.private.config.json
 stuManager-WechatApp/*.log
 stuManager-WechatApp/.eslintcache
+
+# 部署运行产物（日志与成功标记，不入库）
+/deploy/

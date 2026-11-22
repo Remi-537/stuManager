@@ -1,2 +1,0 @@
-# 兼容旧命令；所有服务已合入 docker-compose.yml，不再需要叠加此文件。
-services: {}

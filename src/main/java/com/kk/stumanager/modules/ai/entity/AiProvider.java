@@ -36,7 +36,7 @@ public class AiProvider {
     /** 对话接口基址 */
     private String baseUrl;
 
-    /** 对话 API Key（Jasypt 可用时加密） */
+    /** 对话 API Key（落库值不对外返回明文） */
     private String apiKey;
 
     /** 对话模型名（如 deepseek-v4-flash） */

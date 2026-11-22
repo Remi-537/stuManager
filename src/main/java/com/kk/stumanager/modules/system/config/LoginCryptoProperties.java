@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
  *
  * 设计约束（@ConfigurationProperties 松散绑定，与 file.* 同一套写法）：
  *   - private-key ↔ security.login.crypto.private-key；
- *   - YAML 里的 ${ENV:默认} 与 Jasypt ENC() 在 Environment 层就已解析完，本类只声明类型；
+ *   - YAML 里的 ${ENV:默认} 在 Environment 层就已解析完，本类只声明类型；
  *   - 必须 @Component，否则注解读了也白读（扫描不到就不生效）。
  *
  * 【为什么要"传输加密"这一层】数据库里存的是 BCrypt 摘要（不可逆），但请求体里的密码是明文；
@@ -24,7 +24,7 @@ public class LoginCryptoProperties {
     /** 总开关：true=登录密码必须加密传输（生产）；false=兼容明文（仅限本地调试与既有单测） */
     private boolean enabled = true;
 
-    /** RSA 私钥（Base64 编码的 PKCS#8），建议用 Jasypt ENC() 包裹；留空则启动时临时生成一对（重启即换钥） */
+    /** RSA 私钥（Base64 编码的 PKCS#8），通过环境变量注入；留空则启动时临时生成一对（重启即换钥） */
     private String privateKey = "";
 
     /** 密钥标识：随公钥下发、登录时回传，为将来"双密钥并行轮换"留位 */

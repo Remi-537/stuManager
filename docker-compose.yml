@@ -1,34 +1,32 @@
 services:
-  backend:
+  api:
     build:
       context: .
-      dockerfile: Dockerfile
-    image: stumanager-backend:latest
+      target: api
+    image: stumanager-api:latest
     container_name: stumanager-backend
     env_file:
-    - .env
+      - .env
     environment:
       SPRING_PROFILES_ACTIVE: prod
       TZ: Asia/Shanghai
       FILE_LOCAL_DIR: /app/uploads
-    ports:
-    - 127.0.0.1:${APP_PORT:-8089}:8089
     extra_hosts:
-    - host.docker.internal:host-gateway
+      - host.docker.internal:host-gateway
     volumes:
-    - ./data/uploads:/app/uploads
-    - ./data/logs:/app/logs
+      - ./data/uploads:/app/uploads
+      - ./data/logs:/app/logs
     networks:
-    - default
-    - data-network
+      - default
+      - data-network
     restart: unless-stopped
     stop_grace_period: 30s
     healthcheck:
       test:
-      - CMD
-      - curl
-      - -fsS
-      - http://127.0.0.1:8089/api/actuator/health
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8089/api/actuator/health
       interval: 10s
       timeout: 5s
       retries: 12
@@ -38,34 +36,30 @@ services:
       options:
         max-size: 20m
         max-file: '5'
-  nginx:
+
+  web:
     build:
       context: .
-      dockerfile: docker/nginx/Dockerfile
-    image: stumanager-nginx:latest
+      target: web
+    image: stumanager-web:latest
     container_name: stumanager-nginx
     depends_on:
-      backend:
+      api:
         condition: service_healthy
-    environment:
-      BACKEND_HOST: stumanager-backend
-      BACKEND_PORT: '8089'
-      WEB_ROOT: /usr/share/nginx/html
-      CLIENT_MAX_BODY_SIZE: ${CLIENT_MAX_BODY_SIZE:-20m}
-      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
-      NGINX_ENVSUBST_FILTER: ^(BACKEND_HOST|BACKEND_PORT|WEB_ROOT|CLIENT_MAX_BODY_SIZE)$
     networks:
-    - default
-    - shared-network
+      - default
+      - shared-network
+    expose:
+      - '80'
     restart: unless-stopped
     healthcheck:
       test:
-      - CMD
-      - wget
-      - -q
-      - -O
-      - /dev/null
-      - http://127.0.0.1/nginx-health
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1/nginx-health
       interval: 10s
       timeout: 3s
       retries: 6
@@ -75,28 +69,7 @@ services:
       options:
         max-size: 20m
         max-file: '5'
-    expose:
-    - '80'
-  db-init:
-    image: mysql:8.0
-    profiles:
-    - maintenance
-    env_file:
-    - .env
-    environment:
-      DB_HOST: ${DB_HOST:-host.docker.internal}
-      DB_PORT: ${DB_PORT:-3306}
-      DB_USERNAME: ${DB_USERNAME:-root}
-    entrypoint:
-    - /bin/sh
-    - -c
-    command:
-    - export MYSQL_PWD="$$DB_PASSWORD"; exec mysql --default-character-set=utf8mb4
-      -h "$$DB_HOST" -P "$$DB_PORT" -u "$$DB_USERNAME"
-    extra_hosts:
-    - host.docker.internal:host-gateway
-    networks:
-    - data-network
+
 networks:
   shared-network:
     external: true
