@@ -1,0 +1,78 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    image: stumanager-api:latest
+    container_name: stumanager-backend
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+      FILE_LOCAL_DIR: /app/uploads
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./data/uploads:/app/uploads
+      - ./data/logs:/app/logs
+    networks:
+      - default
+      - data-network
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8089/api/actuator/health
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+  web:
+    build:
+      context: .
+      target: web
+    image: stumanager-web:latest
+    container_name: stumanager-nginx
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+      - shared-network
+    expose:
+      - '80'
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1/nginx-health
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: '5'
+
+networks:
+  shared-network:
+    external: true
+  data-network:
+    external: true
+  default: {}

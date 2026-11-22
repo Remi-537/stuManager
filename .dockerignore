@@ -1,0 +1,23 @@
+# Git / IDE
+.git
+.gitignore
+.idea
+.vscode
+
+# 密钥与运行数据
+.env
+.env.*
+data
+deploy
+*.log
+
+# 构建产物
+target
+stuManager/node_modules
+stuManager/dist
+
+# 非构建内容
+docs
+scripts
+tools
+stuManager-WechatApp
