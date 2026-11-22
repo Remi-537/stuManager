@@ -46,3 +46,6 @@ stuManager-WechatApp/.eslintcache
 
 # 部署运行产物（日志与成功标记，不入库）
 /deploy/
+
+# 本地密钥文件（私钥禁止入库）
+*.pem
