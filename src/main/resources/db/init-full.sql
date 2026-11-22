@@ -2374,16 +2374,16 @@ CREATE TABLE IF NOT EXISTS `ai_knowledge_chunk` (
   KEY `idx_doc` (`doc_id`,`chunk_index`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='AI 知识库分块表';
 
-INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (197,1,'模型管理','C','/system/ai-model','ai:model:list',11,0,'2026-11-01 10:00:00');
-INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (198,197,'模型新增','F',NULL,'ai:model:add',1,0,'2026-11-01 10:00:00');
-INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (199,197,'模型修改','F',NULL,'ai:model:update',2,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (208,1,'模型管理','C','/system/ai-model','ai:model:list',11,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (198,208,'模型新增','F',NULL,'ai:model:add',1,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (199,208,'模型修改','F',NULL,'ai:model:update',2,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (200,197,'模型删除','F',NULL,'ai:model:delete',3,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (201,1,'知识库管理','C','/system/ai-knowledge','ai:knowledge:list',12,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (202,201,'知识库上传','F',NULL,'ai:knowledge:upload',1,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (203,201,'知识库删除','F',NULL,'ai:knowledge:delete',2,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (204,201,'知识库检索','F',NULL,'ai:knowledge:search',3,0,'2026-11-01 10:00:00');
 
-INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`) VALUES (1,197),(1,198),(1,199),(1,200),(1,201),(1,202),(1,203),(1,204);
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`) VALUES (1,208),(1,198),(1,199),(1,200),(1,201),(1,202),(1,203),(1,204);
 
 INSERT IGNORE INTO `ai_provider` (`id`, `provider_code`, `provider_name`, `provider_kind`, `api_type`, `base_url`, `chat_model`,
     `embedding_base_url`, `embedding_model`, `embedding_dim`, `default_thinking`, `enabled`, `is_default`, `sort`, `remark`, `deleted`, `create_time`)
