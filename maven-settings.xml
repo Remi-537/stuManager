@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Docker 构建阶段专用：使用阿里云公共仓库加速依赖下载。
+  Docker 构建阶段专用：使用阿里云公共仓库镜像全部远程仓库（含插件仓库），不访问国外源。
   只影响容器内构建，不改变本机 Maven 配置。
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
@@ -11,7 +11,7 @@
             <id>aliyun-public</id>
             <name>Aliyun Public Repository</name>
             <url>https://maven.aliyun.com/repository/public</url>
-            <mirrorOf>central</mirrorOf>
+            <mirrorOf>*</mirrorOf>
         </mirror>
     </mirrors>
 </settings>
