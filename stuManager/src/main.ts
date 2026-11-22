@@ -29,6 +29,7 @@ import '@/styles/tokens.css'
 import '@/styles/reset.css'
 import '@/styles/base.css'
 import '@/styles/crud.css'
+import '@/styles/selects.css'
 
 const app = createApp(App)
 const pinia = createPinia()

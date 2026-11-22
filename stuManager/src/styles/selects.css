@@ -1,0 +1,148 @@
+/**
+ * 全站原生选择控件统一视觉：不接管浏览器的弹层/键盘行为，
+ * 业务 v-model、选项和值转换保持原样。多选与显式 size 列表单独保留原生列表外观。
+ */
+
+/* Field labels become consistent even on pages that do not define local select styles. */
+.select-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-s);
+  font-weight: var(--font-weight-medium);
+}
+
+.select-field > span {
+  line-height: var(--line-height-normal);
+}
+
+.select-field > select:not([multiple]):not([size]) {
+  width: 100%;
+}
+select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select) {
+  box-sizing: border-box;
+  appearance: none;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--space-2) 2.75rem var(--space-2) var(--space-3);
+  color: var(--color-text-primary);
+  font: inherit;
+  line-height: var(--line-height-normal);
+  background-color: var(--color-bg-surface);
+  background-image:
+    linear-gradient(45deg, transparent 48%, var(--color-text-secondary) 49% 65%, transparent 66%),
+    linear-gradient(135deg, transparent 34%, var(--color-text-secondary) 35% 51%, transparent 52%);
+  background-position:
+    calc(100% - 1.05rem) 50%,
+    calc(100% - 0.75rem) 50%;
+  background-size: 0.4rem 0.4rem, 0.4rem 0.4rem;
+  background-repeat: no-repeat;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-short) var(--curve-standard),
+    background-color var(--duration-short) var(--curve-standard),
+    box-shadow var(--duration-short) var(--curve-standard);
+}
+
+select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select):not(:disabled):active {
+  background-color: var(--color-bg-pressed);
+}
+
+@media (hover: hover) {
+  select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select):not(:disabled):hover {
+    border-color: var(--color-text-secondary);
+    background-color: var(--color-bg-surface);
+  }
+}
+
+select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select):focus-visible,
+select[multiple]:focus-visible,
+select[size]:focus-visible {
+  border-color: var(--color-border-focus);
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+select[aria-invalid='true']:not(:disabled) {
+  border-color: var(--color-danger);
+}
+
+select:required:invalid:not(:disabled) {
+  color: var(--color-text-tertiary);
+}
+
+select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select):disabled,
+select[multiple]:disabled,
+select[size]:disabled {
+  color: var(--color-text-disabled);
+  background-color: var(--color-bg-sunken);
+  border-color: var(--color-border-subtle);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+/* 学生/教师长名单等原生列表框：保留滚动和多选语义，只统一边界与焦点。 */
+select[multiple],
+select[size]:not([size='1']) {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: var(--space-2);
+  color: var(--color-text-primary);
+  font: inherit;
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-s);
+  accent-color: var(--color-brand);
+}
+
+select option,
+select optgroup {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-surface);
+}
+
+select option {
+  padding: var(--space-2) var(--space-3);
+}
+
+select option:checked {
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-selected);
+}
+
+select optgroup {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* 紧凑控件仍保持原有尺寸，仅补足统一的箭头和键盘焦点提示。 */
+select.assistant__select,
+select.pager__select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image:
+    linear-gradient(45deg, transparent 48%, var(--color-text-secondary) 49% 65%, transparent 66%),
+    linear-gradient(135deg, transparent 34%, var(--color-text-secondary) 35% 51%, transparent 52%);
+  background-position:
+    calc(100% - 0.8rem) 50%,
+    calc(100% - 0.5rem) 50%;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select) {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) {
+    appearance: auto;
+    background-image: none;
+  }
+}
