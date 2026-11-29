@@ -293,7 +293,7 @@ sup a:hover{text-decoration:underline}
         <tr><td><code>sys_oper_log</code> 按 module 关键字分页</td><td><code>type=index, key=PRIMARY, Backward index scan</code></td><td>无二级索引，沿主键倒序扫描并逐行过滤</td><td>日志越多，关键字命中越晚，扫描行数越大</td></tr>
         <tr><td><code>sys_notice</code> 列表</td><td><code>ref idx_status, Using filesort</code></td><td><code>ORDER BY status, IFNULL(publish_time, create_time), id</code> 非 sargable</td><td>每次列表都 filesort，数据量上来后明显</td></tr>
         <tr><td><code>employment_info</code> 列表</td><td><code>ref idx_status, Using filesort</code></td><td>索引只覆盖 status，不覆盖 <code>create_time DESC, id DESC</code></td><td>分页排序产生 filesort</td></tr>
-        <tr><td><code>act_pu_ledger</code> 学生明细</td><td><code>ref idx_student_year, Using filesort</code></td><td>索引顺序与 <code>occur_date DESC, id DESC</code> 不匹配</td><td>PU 明细/综测下钻可能变慢</td></tr>
+
         <tr><td><code>disc_case</code> 列表</td><td><code>type=index, key=PRIMARY, Backward index scan</code></td><td>无 <code>(status, occur_time/id)</code> 复合索引</td><td>违纪列表随案件量增长退化</td></tr>
         <tr><td><code>stu_student</code> 姓名模糊查询</td><td><code>type=index, key=PRIMARY</code></td><td>name 无索引，<code>LIKE '%x%'</code> 无法走索引</td><td>学生规模上千后全表扫描</td></tr>
         <tr><td><code>sys_message</code> 未读数</td><td><code>ref idx_user_read, Using index</code></td><td>已有覆盖索引，当前良好</td><td>可作为“正确索引”的对照样本</td></tr>
@@ -515,7 +515,7 @@ redis-cli -h NEW -p 6380 INFO replication</code></pre>
       <thead><tr><th>类别</th><th>代表表</th><th>增长驱动</th><th>主要问题</th><th>优先级</th></tr></thead>
       <tbody>
         <tr><td>日志/消息（append-only）</td><td><code>sys_oper_log</code>、<code>sys_message</code>、<code>sys_notice_attachment</code></td><td>登录/操作、通知、附件</td><td>无索引、无归档、无限增长</td><td><span class="badge p0">P0</span></td></tr>
-        <tr><td>流水/积分</td><td><code>act_pu_ledger</code></td><td>活动×学生、每学年</td><td>排序字段与索引不匹配、历史学年累积</td><td><span class="badge p1">P1</span></td></tr>
+
         <tr><td>审批流程</td><td><code>leave_apply</code>、<code>disc_case</code>、<code>aid_application</code>、<code>award_application</code>、<code>employment_info</code>、<code>enlist_record</code>、<code>crisis_incident</code>、<code>keyed_record</code>、<code>party_dev_material</code></td><td>学生规模、每学年业务量</td><td>单列索引不足、filesort、宽表、状态筛选与范围过滤组合</td><td><span class="badge p1">P1</span></td></tr>
         <tr><td>主数据</td><td><code>stu_student</code>、<code>sys_user</code>、<code>edu_class</code>、<code>sys_role_menu</code>、<code>sys_menu</code>、字典</td><td>学生/教师/组织规模</td><td>姓名模糊查询、宽表投影、生成列唯一键</td><td><span class="badge p2">P2</span></td></tr>
         <tr><td>遗留/低效</td><td><code>assess_scheme*</code>、<code>assess_indicator*</code>、<code>assess_record*</code>、<code>assess_result*</code></td><td>已停止读写</td><td>占空间、干扰理解、备份成本</td><td><span class="badge p1">P1</span></td></tr>
@@ -538,7 +538,7 @@ redis-cli -h NEW -p 6380 INFO replication</code></pre>
         <tr><td><code>award_application</code></td><td><code>(item_id, status, create_time, id)</code>、<code>(student_id, create_time, id)</code></td><td>奖项审核、我的申请</td><td><span class="badge p1">P1</span></td><td>保留唯一键 <code>uk_item_student_active</code></td></tr>
         <tr><td><code>employment_info</code></td><td><code>(college_id, status, create_time, id)</code>、<code>(class_id, create_time, id)</code>、<code>(graduate_year, status, create_time, id)</code></td><td>学院/班级总览、统计</td><td><span class="badge p1">P1</span></td><td>解决 <code>Using filesort</code>；保留 <code>idx_student_year</code></td></tr>
         <tr><td><code>enlist_record</code></td><td><code>(college_id, status, create_time, id)</code>、<code>(class_id, status, create_time, id)</code>、<code>(apply_year, status, id)</code></td><td>征兵管理、花名册</td><td><span class="badge p1">P1</span></td><td>宽表先做索引，后评估垂直拆分</td></tr>
-        <tr><td><code>act_pu_ledger</code></td><td><code>(student_id, academic_year, occur_date, id)</code>、<code>(academic_year, status, source_type, student_id, pu_category)</code></td><td>学生明细、综测聚合</td><td><span class="badge p1">P1</span></td><td>与 <code>idx_assess_agg</code> 比较后合并，避免重复索引</td></tr>
+
         <tr><td><code>sys_notice</code></td><td>写入时保证 <code>publish_time</code> 非空（草稿填 <code>create_time</code>）+ <code>(status, publish_time, id)</code>、<code>(college_id, status, publish_time, id)</code></td><td>公告列表</td><td><span class="badge p1">P1</span></td><td>消除 <code>IFNULL(...)</code> 导致的 filesort；避免生成列 DDL 风险</td></tr>
         <tr><td><code>stu_student</code></td><td><code>(class_id, status, id)</code>、<code>(status, id)</code>、<code>(name)</code>、函数索引 <code>(UPPER(id_card))</code></td><td>班级花名册、状态筛选、姓名/身份证匹配</td><td><span class="badge p1">P1</span></td><td>姓名中文模糊查询建议 ngram 全文；身份证用函数索引或生成列</td></tr>
         <tr><td><code>keyed_student</code></td><td><code>(college_id, class_id, status)</code></td><td>重点关注筛选</td><td><span class="badge p2">P2</span></td><td>现有 5 个单列索引可评估合并</td></tr>
@@ -550,59 +550,7 @@ redis-cli -h NEW -p 6380 INFO replication</code></pre>
   </div>
 
   <h4>索引迁移 SQL（示例，按表分批执行）</h4>
-<pre><code>-- 1) 日志：先加时间/用户/模块索引
-ALTER TABLE sys_oper_log
-  ADD INDEX idx_oper_time (create_time, id),
-  ADD INDEX idx_oper_user_time (user_id, create_time),
-  ADD INDEX idx_oper_module_time (module, create_time),
-  ALGORITHM=INPLACE, LOCK=NONE;
 
--- 2) 消息：补齐按 id 倒序
-ALTER TABLE sys_message
-  ADD INDEX idx_user_id_id (user_id, id),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 3) 请假：审批列表
-ALTER TABLE leave_apply
-  ADD INDEX idx_status_level_id (status, current_level, id),
-  ADD INDEX idx_student_id (student_id, id),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 4) 违纪：状态+时间
-ALTER TABLE disc_case
-  ADD INDEX idx_status_time (status, occur_time, id),
-  ADD INDEX idx_student_time (student_id, create_time, id),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 5) 就业：学院/班级/年度列表
-ALTER TABLE employment_info
-  ADD INDEX idx_college_status_time (college_id, status, create_time, id),
-  ADD INDEX idx_class_time (class_id, create_time, id),
-  ADD INDEX idx_year_status_time (graduate_year, status, create_time, id),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 6) PU 流水：学生明细 + 综测聚合
-ALTER TABLE act_pu_ledger
-  ADD INDEX idx_student_year_time (student_id, academic_year, occur_date, id),
-  ADD INDEX idx_year_status_source (academic_year, status, source_type, student_id, pu_category),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 7) 公告：写入时保证 publish_time 非空（草稿填 create_time），再建索引
-ALTER TABLE sys_notice
-  ADD INDEX idx_status_publish (status, publish_time, id),
-  ADD INDEX idx_college_status_publish (college_id, status, publish_time, id),
-  ALGORITHM=INPLACE, LOCK=NONE;
-
--- 8) 学生：班级/状态/姓名/身份证
-ALTER TABLE stu_student
-  ADD INDEX idx_class_status_id (class_id, status, id),
-  ADD INDEX idx_status_id (status, id),
-  ADD INDEX idx_name (name),
-  ALGORITHM=INPLACE, LOCK=NONE;
--- 身份证：优先函数索引（MySQL 8.0.13+）；若测试库不支持，再改为生成列
-ALTER TABLE stu_student
-  ADD INDEX idx_id_card_upper ((UPPER(id_card))),
-  ALGORITHM=INPLACE, LOCK=NONE;</code></pre>
   <p class="footnote">执行前先确认 MySQL 8.0.46 支持 <code>ALGORITHM=INPLACE, LOCK=NONE</code>（加索引通常支持）；每次只执行一张表，观察 <code>SHOW PROCESSLIST</code>、<code>INNODB_TRX</code>、慢日志与主从延迟。回滚用 <code>ALTER TABLE ... DROP INDEX ...</code>。</p>
 
   <h3>3.3 查询语句优化建议</h3>
@@ -633,7 +581,7 @@ ALTER TABLE stu_student
       <tbody>
         <tr><td><code>sys_oper_log</code></td><td>近 3–6 个月</td><td>归档到 <code>sys_oper_log_archive</code>；超过阈值按月分区；定时任务分批归档</td><td>管理端默认查热数据；历史走归档查询/导出</td></tr>
         <tr><td><code>sys_message</code></td><td>未读 + 近 12 个月已读</td><td>已读且超期归档；未读永不归档</td><td>消息中心默认热数据；历史消息可导出</td></tr>
-        <tr><td><code>act_pu_ledger</code></td><td>当前 + 上一学年</td><td>按 <code>academic_year</code> 归档；综测只查当前/指定学年</td><td>学生明细默认当前学年；历史通过学年筛选</td></tr>
+
         <tr><td>审批业务表</td><td>近 3 个学年</td><td>按学年/毕业年度归档；保留审计字段与附件索引</td><td>列表默认当前学年；历史查询走归档库/导出</td></tr>
         <tr><td>遗留 assess 表</td><td>无</td><td>备份后归档/删除 v1 表；保留 v2 的 <code>assess_dimension</code>、<code>assess_pu_category_mapping</code></td><td>代码 grep 确认无引用后执行</td></tr>
       </tbody>
@@ -654,7 +602,7 @@ ALTER TABLE stu_student
       <thead><tr><th>触发条件</th><th>推荐动作</th><th>分片键 / 方式</th><th>说明</th></tr></thead>
       <tbody>
         <tr><td><code>sys_oper_log</code> &gt; 1,000 万行或 &gt; 50GB</td><td>按月分区 / 独立日志库</td><td><code>create_time</code> 月分区</td><td>先归档，再分区；不要一开始就分库</td></tr>
-        <tr><td><code>act_pu_ledger</code> &gt; 1,000 万行</td><td>按学年归档/分区</td><td><code>academic_year</code></td><td>综测只查当前/指定学年</td></tr>
+
         <tr><td>业务表 &gt; 5,000 万行或写入 TPS &gt; 1,000</td><td>按 <code>college_id</code> 分库/分表</td><td>学院租户键</td><td>多学院 SaaS 化时才考虑</td></tr>
         <tr><td>报表/导出拖慢在线业务</td><td>读写分离 / 只读报表库</td><td>主从复制</td><td>报表可接受延迟；先于分片</td></tr>
         <tr><td>跨学院统计频繁</td><td>汇总库/离线数仓</td><td>ETL 汇总</td><td>避免跨分片 JOIN</td></tr>
@@ -669,7 +617,7 @@ ALTER TABLE stu_student
     <table>
       <thead><tr><th>类型</th><th>示例</th><th>处理原则</th></th></tr></thead>
       <tbody>
-        <tr><td><strong>审计快照</strong>（必须保留）</td><td><code>aid_application.difficulty_level/amount</code>、<code>award_application</code> 快照、<code>act_pu_ledger.pu_category/assess_dimension_code/mapping_version</code>、<code>disc_decision</code> 等级</td><td>提交/发放时定格，历史不随源数据漂移；<strong>禁止删除</strong></td></tr>
+
         <tr><td><strong>查询冗余</strong>（保留但治理）</td><td><code>employment_info.class_id/college_id</code>、<code>enlist_record.class_id/college_id</code>、<code>stu_student.dorm_building/dorm_room</code></td><td>用于范围过滤/列表性能；必须有单一写入口 + 一致性校验任务</td></tr>
         <tr><td><strong>过期/重复</strong>（可清理）</td><td>v1 <code>assess_scheme/indicator/record/result*</code>、迁移后的旧 <code>destination_type</code>、重复索引</td><td>备份 → 代码 grep 确认无引用 → 归档/删除；分两个发布周期</td></tr>
       </tbody>

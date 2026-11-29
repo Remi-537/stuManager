@@ -31,3 +31,8 @@ assert.equal(items([]).sections.find(s=>s.key==='main').items.find(i=>i.key==='i
 const info=items(['notice:list']);assert.equal(info.sections.find(s=>s.key==='main').items.find(i=>i.key==='information-hub').to(info.ctx),'/notice')
 for(const key of ['notice','message']) assert.ok(!full.sections.flatMap(s=>s.items).some(i=>i.key===key),'sidebar must not duplicate information pages')
 console.log('Merged navigation: people, education and information landing pages PASS')
+
+for (const isStudent of [false, true]) {
+  const retired = items(['activity:list', 'activity:signup', 'activity:manage', 'activity:pu:role'], isStudent)
+  assert.ok(!retired.sections.flatMap(s => s.items).some(i => ['/activity', '/my-activity', '/pu-role'].includes(i.to(retired.ctx))))
+}

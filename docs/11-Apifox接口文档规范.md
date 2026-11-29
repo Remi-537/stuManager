@@ -203,14 +203,12 @@ PageResult<T>    { total: Long, records: T[] }
 | 测评方案 | `AssessController` | `/assess` | 17 |
 | 奖项管理 | `AwardController` | `/award` | 14 |
 | 突发事件 | `CrisisController` | `/crisis` | 8 |
-| 活动管理 | `ActivityController` | `/activity` | 11 |
 | 社团与学生会 | `OrgController` | `/org` | 21 |
 
 > 原父级归属（备查）：认证/用户/角色/菜单/字典/参数/站内消息/日志/学院/专业/班级管理 → 「系统维护」；
 > 学生档案、请假、违纪、资助、党团、测评、评奖、危机、活动、社团 → 各自的业务域一级目录。
 
 导入后的自查：Apifox 左侧应出现 **22 个目录**，接口总数 **183**（与 docs/12 头部口径一致，
-活动管理/社团与学生会分别于第 32/35 课加入）；
 随机点开「学生档案 → 分页查询学生档案」，应看到 `filterCollegeId`/`filterClassId` 说明；
 `offset`/`userId`/`classIds` 等内部字段带 `@ignore`，不应出现在参数表里。
 

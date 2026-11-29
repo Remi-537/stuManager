@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS org_unit (
 --     负责人/团委副书记从 org_member（member_role IN (1,3)）推导，避免维护第二份事实。
 
 -- 设计要点：uk_unit_student 是"防重复入社"的最后一道闸门——并发下 Service 的"先查后插"
--- 会双双通过，只有数据库唯一键能兜住（与 act_signup 的 uk_activity_student 同款套路）。
+-- 会双双通过，只有数据库唯一键能兜住。
 CREATE TABLE IF NOT EXISTS org_member (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     unit_id     BIGINT       NOT NULL                COMMENT '组织 ID（org_unit.id）',
@@ -58,7 +58,6 @@ CREATE TABLE IF NOT EXISTS org_member (
     UNIQUE KEY uk_unit_student (unit_id, student_id),
     KEY idx_student (student_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成员';
-
 -- 单级审批一张表：status + 审批人 + 意见直接放主表（对照 leave_apply+leave_approve 体会差异）
 CREATE TABLE IF NOT EXISTS org_apply (
     id                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -82,7 +81,6 @@ CREATE TABLE IF NOT EXISTS org_apply (
     KEY idx_status_college (status, college_id),
     KEY idx_applicant (applicant_student_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='组织成立/解散申请';
-
 -- 入社/任职申请（第 35 课补充口径）：
 --   · 普通学生可报名加入组织（可选部门）→ 该组织管理身份（正职/副职/团委副书记）或院级审批；
 --   · 在册成员可申请任职（正职/副职/团委副书记）→ 该组织正职/团委副书记或院级审批（人事是建制）。
@@ -105,7 +103,6 @@ CREATE TABLE IF NOT EXISTS org_member_apply (
     KEY idx_unit_status (unit_id, status),
     KEY idx_student (student_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='入社/任职申请';
-
 -- ---------------------------------------------------------------------------
 -- ② 菜单 86~92（接现有 max=85；93 活动审批留给第 37 课）
 -- ---------------------------------------------------------------------------
@@ -117,13 +114,11 @@ INSERT IGNORE INTO sys_menu (id, parent_id, menu_name, menu_type, path, perms, s
     (90, 0,  '我的组织',     'C', '/my-org', 'org:my',             9),
     (91, 86, '组织申请',     'F', NULL,      'org:apply',          4),
     (92, 86, '组织审批',     'F', NULL,      'org:approve',        5);
-
 -- 新角色：社团负责人（功能权限由角色给，数据范围由 org_member 给——身份不是角色）
 -- sys_role.role_code 有唯一键 → INSERT IGNORE 天然幂等；不写死 id（角色 id 可能漂移，教训见踩坑 7）
 INSERT IGNORE INTO sys_role (role_code, role_name, sort, status, deleted, remark)
 VALUES ('club_leader', '社团负责人', 5, 0, 0,
         '社团/学生会负责人：管本组织的事务；数据范围由 org_member.member_role 决定（第 35 课）');
-
 -- ---------------------------------------------------------------------------
 -- ③ clubleader 账号 / 学生档案 / 负责人绑定
 --    ★ 关键集成点：组织数据范围解析链 = sys_user(登录) → stu_student(档案,按 user_id)
@@ -134,7 +129,6 @@ VALUES ('club_leader', '社团负责人', 5, 0, 0,
 INSERT IGNORE INTO sys_user (username, password, real_name, status, user_type, college_id, phone, create_time)
 SELECT 'clubleader', password, '测试社团负责人', 0, 2, 1, '13800000004', NOW()
 FROM sys_user WHERE username = 'admin';
-
 -- 角色绑定（覆盖式：先删后插，保证脚本可重放）
 DELETE ur FROM sys_user_role ur
 JOIN sys_user u ON u.id = ur.user_id
@@ -142,12 +136,10 @@ WHERE u.username = 'clubleader';
 INSERT INTO sys_user_role (user_id, role_id)
 SELECT u.id, r.id FROM sys_user u, sys_role r
 WHERE u.username = 'clubleader' AND r.role_code = 'club_leader';
-
 -- 学生档案（uk_user_id 保证一个账号只有一条；class 1 = 计算机学院 软件工程1班；status 0=在读）
 INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
 SELECT u.id, '测试社团负责人', 1, 1, '2025', 0, 0
 FROM sys_user u WHERE u.username = 'clubleader';
-
 -- ---------------------------------------------------------------------------
 -- ④ 授权（7 角色矩阵，见 docs/13 第 7.2 节）
 --    sys_role_menu 没有唯一键 → 用 NOT EXISTS 防重，才能做到"脚本可重复执行"
@@ -166,31 +158,25 @@ WHERE r.deleted = 0 AND m.id BETWEEN 86 AND 92
     OR (r.role_code = 'student'       AND m.id IN (86, 90, 91))
     OR (r.role_code = 'club_leader'   AND m.id IN (86, 87, 88, 89, 90, 91))
   );
-
 -- ---------------------------------------------------------------------------
 -- ⑤ 业务种子：1 个学生会（主席团 3 人 + 团委副书记）+ 2 个部门（部长+副部长 / 负责人）+ 2 个社团
 --    现有学生：张三(zhangsan)、李四(lisi)；另种 4 个测试学生 stux1~stux4（学生账号 user_type=2）
 -- ---------------------------------------------------------------------------
 INSERT IGNORE INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id, advisor, founded_date, status, sort)
 VALUES ('SU_CS', '计算机学院学生会', 2, 0, 1, '周书记', '2024-09-01', 1, 1);
-
 -- 自关联插入：MySQL 不允许 INSERT 的子查询直接引用同一张表，用派生表包一层
 INSERT IGNORE INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id, advisor, founded_date, status, sort)
 SELECT 'SU_CS_ORG', '组织部', 2,
        (SELECT p.id FROM (SELECT id FROM org_unit WHERE unit_code = 'SU_CS') p),
        1, '周书记', '2024-09-01', 1, 1;
-
 INSERT IGNORE INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id, advisor, founded_date, status, sort)
 SELECT 'SU_CS_PUB', '宣传部', 2,
        (SELECT p.id FROM (SELECT id FROM org_unit WHERE unit_code = 'SU_CS') p),
        1, '周书记', '2024-09-01', 1, 2;
-
 INSERT IGNORE INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id, advisor, founded_date, status, sort)
 VALUES ('CLUB_CS', '计算机协会', 1, 0, 1, '张老师', '2023-09-01', 1, 3);
-
 INSERT IGNORE INTO org_unit (unit_code, unit_name, unit_type, parent_id, college_id, advisor, founded_date, status, sort)
 VALUES ('CLUB_BASKETBALL', '篮球社', 1, 0, 1, '赵老师', '2024-03-01', 1, 4);
-
 -- 4 个种子学生（主席团/部长/副部长用；学生账号 user_type=2，档案挂班 1）
 INSERT IGNORE INTO sys_user (username, password, real_name, status, user_type, college_id, phone, create_time)
 SELECT 'stux1', password, '王小明', 0, 2, 1, '13800000101', NOW() FROM sys_user WHERE username = 'admin';
@@ -200,11 +186,9 @@ INSERT IGNORE INTO sys_user (username, password, real_name, status, user_type, c
 SELECT 'stux3', password, '陈静', 0, 2, 1, '13800000103', NOW() FROM sys_user WHERE username = 'admin';
 INSERT IGNORE INTO sys_user (username, password, real_name, status, user_type, college_id, phone, create_time)
 SELECT 'stux4', password, '赵蕾', 0, 2, 1, '13800000104', NOW() FROM sys_user WHERE username = 'admin';
-
 INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
 SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
 FROM sys_user u WHERE u.username IN ('stux1', 'stux2', 'stux3', 'stux4');
-
 -- 【第 36 课补】zhangsan / lisi 的学生档案：
 --   init.sql 只建了登录账号、没建 stu_student 档案行（历史缺口），
 --   而下面的成员种子是按 user_id JOIN 档案表的 —— 档案缺失会让成员种子**静默少插几行**
@@ -213,18 +197,15 @@ FROM sys_user u WHERE u.username IN ('stux1', 'stux2', 'stux3', 'stux4');
 INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
 SELECT u.id, u.real_name, 1, 1, '2024', 0, 0
 FROM sys_user u WHERE u.username = 'zhangsan';
-
 INSERT IGNORE INTO stu_student (user_id, name, gender, class_id, enroll_year, status, deleted)
 SELECT u.id, u.real_name, 2, 2, '2024', 0, 0
 FROM sys_user u WHERE u.username = 'lisi';
-
 -- 种子学生补学号（user_no 可空是合法状态，但导出/列表展示需要；uk_user_no 幂等）
 UPDATE sys_user SET user_no = 'STUX000' WHERE username = 'clubleader' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX001' WHERE username = 'stux1' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX002' WHERE username = 'stux2' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX003' WHERE username = 'stux3' AND (user_no IS NULL OR user_no = '');
 UPDATE sys_user SET user_no = 'STUX004' WHERE username = 'stux4' AND (user_no IS NULL OR user_no = '');
-
 -- 成员（uk_unit_student 幂等；身份 1正职 2副职 3团委副书记 4干事 5成员）
 -- 学生会主席团 3 人（正职可多人——用户口径"三个主席"）
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
@@ -239,13 +220,11 @@ INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, stat
 SELECT t.id, s.id, 1, '2024-09-01', 1
 FROM org_unit t JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'stux2')
 WHERE t.unit_code = 'SU_CS';
-
 -- 团委副书记（学生，仅学生会用；按正职级对待）
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
 SELECT t.id, s.id, 3, '2024-09-01', 1
 FROM org_unit t JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'lisi')
 WHERE t.unit_code = 'SU_CS';
-
 -- 组织部：部长（正职）+ 副部长（副职）——演示"权限分正副"
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
 SELECT t.id, s.id, 1, '2024-10-01', 1
@@ -255,13 +234,11 @@ INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, stat
 SELECT t.id, s.id, 2, '2024-10-01', 1
 FROM org_unit t JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'stux4')
 WHERE t.unit_code = 'SU_CS_ORG';
-
 -- 宣传部：只有"负责人"（称谓不同、rank 相同）——由团委副书记兼任，演示"一人管几个部门 = 成员表多行"
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
 SELECT t.id, s.id, 1, '2024-10-01', 1
 FROM org_unit t JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'lisi')
 WHERE t.unit_code = 'SU_CS_PUB';
-
 -- 计算机协会：社长 = clubleader（先删后插，可重放）+ 成员 = 张三
 DELETE m FROM org_member m
 JOIN org_unit t ON t.id = m.unit_id
@@ -271,7 +248,6 @@ SELECT t.id, s.id, 1, '2026-09-01', 1
 FROM org_unit t
 JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'clubleader')
 WHERE t.unit_code = 'CLUB_CS';
-
 INSERT IGNORE INTO org_member (unit_id, student_id, member_role, join_date, status)
 SELECT t.id, s.id, 5, '2026-09-01', 1
 FROM org_unit t JOIN stu_student s ON s.user_id = (SELECT id FROM sys_user WHERE username = 'zhangsan')
@@ -288,7 +264,6 @@ JOIN stu_student s ON s.user_id = u.id
 JOIN org_member m ON m.student_id = s.id AND m.status = 1 AND m.deleted = 0 AND m.member_role IN (1, 2, 3)
 JOIN sys_role r ON r.role_code = 'club_leader'
 WHERE NOT EXISTS (SELECT 1 FROM sys_user_role ur WHERE ur.user_id = u.id AND ur.role_id = r.id);
-
 -- ---------------------------------------------------------------------------
 -- ⑥ 校验（执行后逐条核对）
 -- ---------------------------------------------------------------------------
@@ -299,10 +274,8 @@ JOIN sys_role_menu rm ON rm.role_id = r.id
 JOIN sys_menu m ON m.id = rm.menu_id
 WHERE m.perms LIKE 'org:%'
 GROUP BY r.role_code;
-
 -- 6.2 菜单 id 已推进到 92
 SELECT MAX(id) AS max_menu_id FROM sys_menu;
-
 -- 6.3 组织总览（leaders = 正职 + 团委副书记，从成员表推导，GROUP_CONCAT 拼接）
 SELECT t.id, t.unit_code, t.unit_name, t.unit_type, p.unit_name AS parent_name,
        GROUP_CONCAT(DISTINCT CASE WHEN m.member_role IN (1, 3) THEN s.name END ORDER BY s.id) AS leaders,
@@ -314,7 +287,6 @@ LEFT JOIN org_unit p ON p.id = t.parent_id
 WHERE t.deleted = 0
 GROUP BY t.id, t.unit_code, t.unit_name, t.unit_type, p.unit_name
 ORDER BY t.sort, t.id;
-
 -- 6.4 在册成员明细（role_text 人工核对身份分布）
 SELECT t.unit_code, t.unit_name, s.name AS student_name, m.member_role,
        CASE m.member_role WHEN 1 THEN '正职' WHEN 2 THEN '副职' WHEN 3 THEN '团委副书记'
@@ -324,7 +296,6 @@ JOIN org_unit t ON t.id = m.unit_id
 JOIN stu_student s ON s.id = m.student_id
 WHERE m.deleted = 0 AND m.status = 1
 ORDER BY t.sort, t.id, m.member_role;
-
 -- 6.5 clubleader 的登录链路（档案必须存在，否则数据范围解析断链）
 SELECT u.username, u.user_type, s.id AS student_id, s.class_id, GROUP_CONCAT(r.role_code) roles
 FROM sys_user u
@@ -333,7 +304,6 @@ LEFT JOIN sys_user_role ur ON ur.user_id = u.id
 LEFT JOIN sys_role r ON r.id = ur.role_id
 WHERE u.username = 'clubleader'
 GROUP BY u.id, u.username, u.user_type, s.id, s.class_id;
-
 -- 6.6 各学生账号的系统角色（担任正职/副职/团委副书记的都应有 club_leader）
 SELECT u.username, s.name, GROUP_CONCAT(r.role_code) roles
 FROM sys_user u

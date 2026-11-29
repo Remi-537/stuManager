@@ -6,7 +6,7 @@ import com.kk.stumanager.common.result.ErrorCode;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.common.utils.NameNormalizer;
-import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.pu.entity.PuCategory;
 import com.kk.stumanager.modules.ai.client.AiVisionClient;
 import com.kk.stumanager.modules.ai.entity.AiProvider;
 import com.kk.stumanager.modules.ai.service.AiProviderService;
@@ -358,7 +358,7 @@ public class PuImportServiceImpl implements PuImportService {
             PuImportCategory row = new PuImportCategory();
             row.setImportId(record.getId());
             row.setPuCategory(category);
-            row.setCategoryName(ActCategory.textOf(category));
+            row.setCategoryName(PuCategory.textOf(category));
             row.setPuScore(scores.get(category).setScale(1, RoundingMode.HALF_UP));
             row.setDimensionCode(dimensionByCategory.get(category));
             row.setMappingVersion(AssessMappingVersion.CURRENT);

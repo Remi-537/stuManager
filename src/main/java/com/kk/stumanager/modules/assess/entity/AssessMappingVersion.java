@@ -2,7 +2,7 @@ package com.kk.stumanager.modules.assess.entity;
 
 /**
  * PU 类别→综测维度的当前映射版本。
- * 只新增版本、不原地改旧版本：历史流水保留发放时的版本快照。
+ * 只新增版本、不原地改旧版本：截图分类保留识别时的版本快照。
  */
 public final class AssessMappingVersion {
 

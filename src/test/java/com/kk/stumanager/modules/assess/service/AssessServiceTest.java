@@ -8,8 +8,13 @@ import cn.dev33.satoken.context.mock.SaRequestForMock;
 import cn.dev33.satoken.context.mock.SaStorageForMock;
 import cn.dev33.satoken.context.model.SaResponse;
 import cn.dev33.satoken.stp.StpUtil;
-import com.kk.stumanager.modules.activity.entity.ActPuLedger;
-import com.kk.stumanager.modules.activity.mapper.ActPuLedgerMapper;
+import com.kk.stumanager.modules.pu.entity.PuImport;
+import com.kk.stumanager.modules.pu.entity.PuImportCategory;
+import com.kk.stumanager.modules.pu.entity.PuCategory;
+import com.kk.stumanager.modules.pu.mapper.PuImportCategoryMapper;
+import com.kk.stumanager.modules.pu.mapper.PuImportMapper;
+import com.kk.stumanager.modules.pu.service.PuImportService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.kk.stumanager.modules.assess.dto.AssessScoreQuery;
 import com.kk.stumanager.modules.assess.vo.AssessScoreDimensionVO;
 import com.kk.stumanager.modules.assess.vo.AssessScorePageVO;
@@ -31,7 +36,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.ArrayList;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -41,8 +46,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 综合素质测评实时计分测试。
  *
  * 守住的口径（docs/24-综合素质评价重构设计.md）：
- * ① A/C/D/E = 基础分 60 + 已到账 PU，PU 不折算、不封顶；B 暂按 0 分计入 40%；
- * ② 只统计本学年、活动来源、已到账（status=1）的流水；待发放/已撤销/非活动/未归类都不计；
+ * ① A/C/D/E = 基础分 60 + 已生效截图 PU，PU 不折算、不封顶；B 暂按 0 分计入 40%；
+ * ② 只统计本学年已生效（status=3）的截图分类；待审核、驳回、失败、替换与其它类别不进五维；
  * ③ 总分 = Σ(维度得分 × 官方权重)，五维权重合计 100%；
  * ④ 参评范围为班级内全部在读学生，0 PU 学生也获得 36.00 分；
  * ⑤ 教师查询支持学院/班级/关键字筛选，排名不受筛选影响；
@@ -58,10 +63,12 @@ class AssessServiceTest {
     private static final Long COLLEGE_ID = 1L;
     private static final long MISSING_ID = 999_999L;
     private static final AtomicInteger SEQ = new AtomicInteger();
-    private static final AtomicLong SOURCE_SEQ = new AtomicLong(9_000_000L);
 
     @Autowired private AssessService assessService;
-    @Autowired private ActPuLedgerMapper actPuLedgerMapper;
+    @Autowired private PuImportMapper imports;
+    @Autowired private PuImportCategoryMapper categories;
+    @Autowired private PuImportService puImportService;
+    @Autowired private JdbcTemplate jdbc;
     @Autowired private StuStudentService stuStudentService;
     @Autowired private SysUserService sysUserService;
 
@@ -80,23 +87,19 @@ class AssessServiceTest {
     }
 
     @Test
-    @DisplayName("五维计分-只累加本学年已到账活动 PU，B 维待接入按 0 分计")
-    void scorePage_shouldComputeFiveDimensionsFromIssuedPuOnly() {
+    @DisplayName("五维计分-只累加本学年已生效截图 PU，B 维按 0 分计")
+    void scorePage_shouldComputeFiveDimensionsFromApprovedScreenshotsOnly() {
         String academicYear = currentAcademicYear();
         String studentNo = newStudentNo();
         Long studentId = createStudent(studentNo, "综测计分学生");
 
-        insertLedger(studentId, 4, 1, "10", academicYear, 1);
-        insertLedger(studentId, 8, 1, "5", academicYear, 1);
-        insertLedger(studentId, 2, 1, "8", academicYear, 1);
-        insertLedger(studentId, 1, 1, "45", academicYear, 1);
-        insertLedger(studentId, 3, 1, "20", academicYear, 1);
-        // 以下流水都不该进分：待发放 / 已撤销 / 未归类 / 非活动来源 / 非本学年
-        insertLedger(studentId, 4, 1, "100", academicYear, 0);
-        insertLedger(studentId, 4, 1, "100", academicYear, 2);
-        insertLedger(studentId, 9, 1, "100", academicYear, 1);
-        insertLedger(studentId, 5, 2, "50", academicYear, 1);
-        insertLedger(studentId, 6, 1, "50", "2000-2001", 1);
+        insertScreenshot(studentId, academicYear, 3,
+                Map.of(4, "10", 8, "5", 2, "8", 1, "45", 3, "20", 9, "100"));
+        // 未生效与非本学年的识别分值均不得进入综测。
+        for (int status : List.of(2, 4, 5, 6)) {
+            insertScreenshot(studentId, academicYear, status, Map.of(4, "100"));
+        }
+        insertScreenshot(studentId, "2000-2001", 3, Map.of(6, "50"));
 
         AssessScorePageVO page = assessService.scorePage(queryFor(studentNo));
         assertThat(page.getAcademicYear()).isEqualTo(academicYear);
@@ -141,7 +144,7 @@ class AssessServiceTest {
         assertThat(ideal.getPuDetails())
                 .allSatisfy(detail -> assertThat(detail.getItemCount()).isEqualTo(1));
 
-        // 排除的流水若被计入，PU 合计会明显不同
+        // 其它类别与未生效记录不得计入综测PU合计
         assertThat(record.getPuTotal()).isNotEqualByComparingTo("238.00");
     }
 
@@ -150,7 +153,7 @@ class AssessServiceTest {
     void scorePage_shouldFilterByCollegeAndClassWithoutChangingRanks() {
         String studentNo = newStudentNo();
         Long studentId = createStudent(studentNo, "筛选测试学生");
-        insertLedger(studentId, 4, 1, "12", currentAcademicYear(), 1);
+        insertScreenshot(studentId, currentAcademicYear(), 3, Map.of(4, "12"));
 
         AssessScoreVO listed = findRecord(assessService.scorePage(queryFor(studentNo)), studentId);
         assertThat(listed).isNotNull();
@@ -182,7 +185,7 @@ class AssessServiceTest {
     void myScore_shouldReturnOnlySelfWithConsistentRanks() {
         String studentNo = newStudentNo();
         Long studentId = createStudent(studentNo, "学生自查");
-        insertLedger(studentId, 4, 1, "10", currentAcademicYear(), 1);
+        insertScreenshot(studentId, currentAcademicYear(), 3, Map.of(4, "10"));
 
         loginStudent(studentId);
         AssessScoreVO me = assessService.myScore(null);
@@ -250,27 +253,64 @@ class AssessServiceTest {
         return stuStudentService.create(dto);
     }
 
-    /**
-     * 直接写 PU 流水：类别/维度快照按 V2 映射填写，但计分以 categorize 映射表为准。
-     *
-     * @param status 0 待发放 / 1 已到账 / 2 已撤销
-     */
-    private void insertLedger(Long studentId, int puCategory, int sourceType, String puScore,
-                              String academicYear, int status) {
-        ActPuLedger ledger = new ActPuLedger();
-        ledger.setStudentId(studentId);
-        ledger.setSourceType(sourceType);
-        ledger.setSourceId(SOURCE_SEQ.incrementAndGet());
-        ledger.setPuScore(new BigDecimal(puScore));
-        ledger.setStatus(status);
-        ledger.setOccurDate(LocalDate.now());
-        ledger.setAcademicYear(academicYear);
-        ledger.setPuCategory(puCategory);
-        ledger.setMappingVersion("V2");
-        ledger.setMappingStatus(status == 1 ? 1 : 0);
-        ledger.setSnapshotTime(LocalDateTime.now());
-        ledger.setCreateTime(LocalDateTime.now());
-        actPuLedgerMapper.insert(ledger);
+    /** 构造真实的九类识别结果；生效记录必须经过待审核到通过的状态更新。 */
+    private Long insertScreenshot(Long studentId, String year, int status, Map<Integer, String> scores) {
+        PuImport item = new PuImport();
+        item.setStudentId(studentId);
+        item.setUserId(stuStudentService.findById(studentId).getUserId());
+        item.setAcademicYear(year);
+        item.setFileUrl("/api-dev/file/view/test/pu.png");
+        item.setFileName("pu.png");
+        item.setFileSize(100);
+        item.setStatus(status == 3 ? 2 : status);
+        imports.insert(item);
+        List<PuImportCategory> rows = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (int category = 1; category <= 9; category++) {
+            BigDecimal score = new BigDecimal(scores.getOrDefault(category, "0"));
+            PuImportCategory row = new PuImportCategory();
+            row.setImportId(item.getId());
+            row.setPuCategory(category);
+            row.setCategoryName(PuCategory.textOf(category));
+            row.setPuScore(score);
+            row.setMappingVersion("V2");
+            row.setDimensionCode(jdbc.queryForObject(
+                    "SELECT dimension_code FROM assess_pu_category_mapping WHERE mapping_version='V2' AND pu_category=?",
+                    String.class, category));
+            rows.add(row);
+            total = total.add(score);
+        }
+        categories.insertBatch(rows);
+        jdbc.update("UPDATE pu_import SET total_pu=?, identity_status=1 WHERE id=?", total, item.getId());
+        if (status == 3) {
+            puImportService.approve(item.getId(), "测试审核通过");
+            assertThat(imports.findById(item.getId()).getStatus()).isEqualTo(3);
+        }
+        return item.getId();
+    }
+
+    @Test
+    @DisplayName("无截图记录时仅获得基础分36分")
+    void noScreenshot_shouldHaveBaseScoreOnly() {
+        String no = newStudentNo();
+        Long student = createStudent(no, "无截图学生");
+        AssessScoreVO score = findRecord(assessService.scorePage(queryFor(no)), student);
+        assertThat(score.getTotalScore()).isEqualByComparingTo("36.00");
+        assertThat(score.getPuTotal()).isZero();
+    }
+
+    @Test
+    @DisplayName("旧截图替换后仅新生效记录参与计分")
+    void replacedScreenshot_shouldNotDoubleCount() {
+        String no = newStudentNo();
+        Long student = createStudent(no, "截图替换学生");
+        String year = currentAcademicYear();
+        Long previous = insertScreenshot(student, year, 3, Map.of(4, "100"));
+        insertScreenshot(student, year, 3, Map.of(4, "10"));
+        assertThat(imports.findById(previous).getStatus()).isEqualTo(6);
+        AssessScoreVO score = findRecord(assessService.scorePage(queryFor(no)), student);
+        assertThat(score.getTotalScore()).isEqualByComparingTo("38.00");
+        assertThat(score.getPuTotal()).isEqualByComparingTo("10.00");
     }
 
     private void loginByUsername(String username) {

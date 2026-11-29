@@ -35,8 +35,8 @@ for (const file of [
   'DashboardView.vue', 'LeaveManageView.vue', 'LeaveApproveView.vue', 'MyPartyView.vue',
   'PartyMemberManageView.vue', 'SystemLeaveFlowView.vue', 'enlist/MyEnlistView.vue',
   'employment/EmploymentAdminView.vue', 'assess/MyAssessView.vue', 'assess/AssessManageView.vue',
-  'org/OrgManageView.vue', 'activity/ActivityManageView.vue', 'activity/MyActivityView.vue',
-  'activity/ActivityDetailDialog.vue', 'media/MediaManageView.vue',
+  'org/OrgManageView.vue',
+  'media/MediaManageView.vue',
 ]) {
   const view = source('src/views/' + file)
   assert.match(view, /<AppRefreshButton\b[^>]*label="刷新[^>]*@click=/, `${file} 应保留刷新行为与可读名称`)

@@ -1,7 +1,7 @@
 package com.kk.stumanager.modules.pu.support;
 
 import com.kk.stumanager.common.exception.BusinessException;
-import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.pu.entity.PuCategory;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -124,7 +124,7 @@ public final class PuVisionPrompt {
                 }
                 PuVisionResult.Category entry = new PuVisionResult.Category();
                 entry.setCategory(category);
-                entry.setName(ActCategory.textOf(category));
+                entry.setName(PuCategory.textOf(category));
                 entry.setScore(item.getValue() instanceof Map<?, ?> detail
                         ? decimalOf(detail.get("score"))
                         : decimalOf(item.getValue()));
@@ -142,7 +142,7 @@ public final class PuVisionPrompt {
         }
         String text = textOf(name);
         if (text != null) {
-            for (ActCategory category : ActCategory.values()) {
+            for (PuCategory category : PuCategory.values()) {
                 if (category.getText().equals(text)) {
                     return category.getCode();
                 }

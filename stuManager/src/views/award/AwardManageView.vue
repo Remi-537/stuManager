@@ -40,7 +40,7 @@ import { fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
 import { fetchScorePage, type AssessScore } from '@/api/endpoints/assess'
 import { academicYearOptions, currentAcademicYear } from '@/utils/academicYear'
 import { formatDateTime, toCount, toNullableNumber } from '@/utils/format'
-import { fromLocalInput, toLocalInput } from '@/views/activity/utils'
+import { fromLocalInput, toLocalInput } from '@/utils/dateTimeInput'
 
 type TabKey = 'config' | 'review'
 

@@ -47,9 +47,6 @@ CALL add_key_if_absent('edu_class', 'idx_counselor', 'counselor_id');
 --   没有覆盖索引就每次 filesort；(scheme_id, total_score) 复合索引可同时服务过滤与排序
 CALL add_key_if_absent('assess_result', 'idx_scheme_score', 'scheme_id, total_score');
 
--- 活动列表：ORDER BY start_time DESC（ActActivityMapper.findByQuery / findBySignupStudent）
---   现有 idx_status_start(status, start_time) 的最左列是 status，不传 status 时用不上
-CALL add_key_if_absent('act_activity', 'idx_start_time', 'start_time');
 
 -- 用户列表按身份/状态过滤（SysUserMapper），sys_user 会随学生数一起增长
 CALL add_key_if_absent('sys_user', 'idx_user_type', 'user_type');
@@ -91,7 +88,6 @@ WHERE table_schema = DATABASE()
   AND (
         (table_name = 'edu_class'        AND index_name = 'idx_counselor')
      OR (table_name = 'assess_result'    AND index_name IN ('idx_scheme_score', 'idx_scheme'))
-     OR (table_name = 'act_activity'     AND index_name = 'idx_start_time')
      OR (table_name = 'sys_user'         AND index_name IN ('idx_user_type', 'idx_status'))
      OR (table_name = 'crisis_incident'  AND index_name IN ('idx_incident_type', 'idx_occur_time'))
      OR (table_name = 'aid_fund_item'    AND index_name IN ('idx_fund_type', 'idx_year_type'))

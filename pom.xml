@@ -146,12 +146,6 @@
             <version>4.0.3</version>
         </dependency>
 
-        <!-- 签到二维码使用 ZXing core 生成位矩阵，PNG 输出由 JDK ImageIO 完成。 -->
-        <dependency>
-            <groupId>com.google.zxing</groupId>
-            <artifactId>core</artifactId>
-            <version>3.5.3</version>
-        </dependency>
 
         <!-- OSS 上传使用 SDK V1；升级签名或 SDK 前需验证上传、预览和下载。 -->
         <dependency>

@@ -155,22 +155,6 @@ CREATE TABLE IF NOT EXISTS assess_result_pu_detail (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='结果 PU 类别构成明细';
 
 -- ---------------------------------------------------------------------------
--- 6. 改造表：PU 流水发放快照列
--- ---------------------------------------------------------------------------
-CALL add_col_if_absent65('act_pu_ledger', 'pu_category',
-    "TINYINT DEFAULT NULL COMMENT '发放时类别快照（1~9）'");
-CALL add_col_if_absent65('act_pu_ledger', 'assess_dimension_code',
-    "VARCHAR(20) DEFAULT NULL COMMENT '发放时映射维度快照'");
-CALL add_col_if_absent65('act_pu_ledger', 'mapping_version',
-    "VARCHAR(20) DEFAULT NULL COMMENT '映射版本快照'");
-CALL add_col_if_absent65('act_pu_ledger', 'mapping_status',
-    "TINYINT NOT NULL DEFAULT 0 COMMENT '0待快照 1已归类 2未归类 3非活动来源 4已撤销'");
-CALL add_col_if_absent65('act_pu_ledger', 'snapshot_time',
-    "DATETIME DEFAULT NULL COMMENT '快照时间'");
-CALL add_index_if_absent65('act_pu_ledger', 'idx_assess_agg',
-    '(student_id, academic_year, mapping_status, occur_date)');
-
--- ---------------------------------------------------------------------------
 -- 7. 改造表：方案 / 结果模型字段
 -- ---------------------------------------------------------------------------
 CALL add_col_if_absent65('assess_scheme', 'model_version',
@@ -188,39 +172,6 @@ CALL add_col_if_absent65('assess_result', 'pu_total',
 -- M4：旧数据钉在 v1（默认值即 1，显式执行便于审计）
 UPDATE assess_scheme SET model_version = 1 WHERE model_version IS NULL;
 UPDATE assess_result SET model_version = 1 WHERE model_version IS NULL;
-
--- M5-1：活动来源回填类别 + 映射快照
-UPDATE act_pu_ledger l
-JOIN act_activity a ON l.source_type = 1 AND a.id = l.source_id
-LEFT JOIN assess_pu_category_mapping m
-       ON m.mapping_version = 'V2' AND m.pu_category = a.category AND m.status = 0
-SET l.pu_category = a.category,
-    l.mapping_version = 'V2',
-    l.assess_dimension_code = m.dimension_code,
-    l.mapping_status = CASE
-        WHEN l.status = 2 THEN 4
-        WHEN l.status = 0 THEN 0
-        WHEN a.category = 9 THEN 2
-        WHEN m.dimension_code IS NULL THEN 2
-        ELSE 1
-    END,
-    l.snapshot_time = NOW()
-WHERE l.pu_category IS NULL;
-
--- M5-2：非活动来源（组织任职/其他）
-UPDATE act_pu_ledger
-SET mapping_status = 3, snapshot_time = NOW()
-WHERE source_type <> 1 AND mapping_status = 0;
-
--- M5-3：冲正行复制原行快照
-UPDATE act_pu_ledger r
-JOIN act_pu_ledger o ON r.reverse_of = o.id
-SET r.pu_category = o.pu_category,
-    r.assess_dimension_code = o.assess_dimension_code,
-    r.mapping_version = o.mapping_version,
-    r.mapping_status = 4,
-    r.snapshot_time = NOW()
-WHERE r.reverse_of IS NOT NULL AND r.pu_category IS NULL;
 
 -- ---------------------------------------------------------------------------
 -- 9. 权限点：结果导出（dean/secretary/admin）
@@ -243,25 +194,3 @@ DROP PROCEDURE IF EXISTS add_index_if_absent65;
 -- FROM assess_pu_category_mapping WHERE mapping_version='V2' AND status=0
 -- GROUP BY pu_category ORDER BY pu_category;
 --
--- V2 已到账活动流水不得缺类别/维度（9 除外），期望 0
--- SELECT COUNT(*) FROM act_pu_ledger
--- WHERE source_type=1 AND status=1
---   AND (pu_category IS NULL OR (pu_category BETWEEN 1 AND 8 AND assess_dimension_code IS NULL));
---
--- V3 类别 9 不得被映射，期望 0
--- SELECT COUNT(*) FROM act_pu_ledger
--- WHERE status=1 AND pu_category=9 AND assess_dimension_code IS NOT NULL;
---
--- V4 每笔已到账流水在 V2 映射中可解析，期望 0
--- SELECT COUNT(*) FROM act_pu_ledger l
--- LEFT JOIN assess_pu_category_mapping m
---   ON m.mapping_version='V2' AND m.pu_category=l.pu_category AND m.status=0
--- WHERE l.source_type=1 AND l.status=1 AND m.id IS NULL;
---
--- V6/V6b 仅 v2 方案：权重必须精确等于 A20/B40/C10/D10/E20 且 5 行合计 100
--- SELECT d.scheme_id, COUNT(*) cnt, SUM(d.weight) total
--- FROM assess_scheme_dimension d JOIN assess_scheme s ON s.id=d.scheme_id AND s.model_version=2
--- GROUP BY d.scheme_id HAVING COUNT(*)<>5 OR ABS(SUM(d.weight)-100)>0.001;
---
--- V7 结果维度行数 = 结果行数 × 5
--- V8 结果总分 = Σ(维度分×权重/100)，误差 ≤0.01

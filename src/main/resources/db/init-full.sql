@@ -1,13 +1,13 @@
 -- =============================================================================
--- 学工管理系统 · 唯一全量初始化脚本（结构基线，2026-11-01 同步）
+-- 学工管理系统 · 唯一全量初始化脚本（结构基线，2026-11-29 同步）
 -- =============================================================================
 -- 目标数据库：stuwork_manager（MySQL 8.0+ / InnoDB / utf8mb4_general_ci）
 -- 内容：① 全量建表（CREATE TABLE IF NOT EXISTS）② 基础种子（INSERT IGNORE）
 --   基础种子 = 学院/专业/班级最小组织架构、角色、菜单、角色-菜单授权、admin 账号、字典、参数、
---   活动 PU 档位、综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
--- 不含：学生档案、活动、报名、资助、违纪、评奖等业务数据（由系统上线后录入）。
+--   综测 PU 分类映射、请假流程层级、党团流程步骤/材料、媒体平台。
+-- 不含：学生档案、资助、违纪、评奖等业务数据（由系统上线后录入）。
 -- 幂等：可重复执行；空库一次执行即可得到当前完整结构。
--- 结构基线：77 张表；94 个外键；20 组「活跃行生成列唯一键」
+-- 结构基线：73 张表；86 个外键；19 组「活跃行生成列唯一键」
 --   （deleted=0 才参与唯一约束，软删记录的编码/学号/身份不再占位）。
 -- 说明：本文件由当前开发库结构导出后整理，不再依赖任何 lessonNN 增量脚本；
 --   存量库升级依次执行 lesson77-schema-integrity.sql（唯一键重建 + 外键补齐）、
@@ -24,118 +24,14 @@ USE stuwork_manager;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-CREATE TABLE IF NOT EXISTS `act_activity` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `title` varchar(100) NOT NULL COMMENT '活动标题',
-  `category` tinyint NOT NULL DEFAULT '1' COMMENT '活动类别：1文体 2学术 3志愿 4社团 5其他（ActCategory 枚举）',
-  `content` text COMMENT '活动详情',
-  `location` varchar(100) DEFAULT NULL COMMENT '活动地点',
-  `start_time` datetime NOT NULL COMMENT '活动开始时间',
-  `end_time` datetime NOT NULL COMMENT '活动结束时间',
-  `signup_deadline` datetime NOT NULL COMMENT '报名截止时间（须早于开始时间）',
-  `capacity` int NOT NULL DEFAULT '0' COMMENT '名额上限，0=不限',
-  `signup_count` int NOT NULL DEFAULT '0' COMMENT '已报名人数（冗余计数，事务内维护）',
-  `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态：0草稿 1报名中 2报名结束 3进行中 4已结束 5已取消（ActActivityStatus 枚举）',
-  `publisher_id` bigint NOT NULL COMMENT '发布人（sys_user.id）',
-  `academic_year` varchar(20) DEFAULT NULL COMMENT '所属学年（如 2026-2027；决定本活动 PU 的学年归属）',
-  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
-  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
-  `college_id` bigint NOT NULL DEFAULT '1' COMMENT '主办学院（活动院级化，取发布者学院；学生只见本院）',
-  `org_unit_id` bigint DEFAULT NULL COMMENT '主办组织（→org_unit.id；NULL=学院/校级活动）',
-  `pu_score` decimal(4,1) NOT NULL DEFAULT '0.0' COMMENT '兜底 PU 单值（未启用角色档位时使用；0=不计分）',
-  CONSTRAINT `fk_act_activity_org_unit_id` FOREIGN KEY (`org_unit_id`) REFERENCES `org_unit` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_act_activity_college_id` FOREIGN KEY (`college_id`) REFERENCES `edu_college` (`id`) ON DELETE RESTRICT,
-  PRIMARY KEY (`id`),
-  KEY `idx_status_start` (`status`,`start_time`),
-  KEY `idx_publisher` (`publisher_id`),
-  KEY `idx_start_time` (`start_time`),
-  KEY `idx_college` (`college_id`),
-  KEY `idx_academic_year` (`academic_year`,`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='学生活动';
 
 
-CREATE TABLE IF NOT EXISTS `act_activity_pu_role` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `activity_id` bigint NOT NULL COMMENT '活动 ID（→act_activity.id）',
-  `pu_role_id` bigint NOT NULL COMMENT '档位 ID（→act_pu_role.id）',
-  `pu_score` decimal(4,1) DEFAULT NULL COMMENT '本活动该档位分值（NULL=取档位默认值）',
-  CONSTRAINT `fk_act_activity_pu_role_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_act_activity_pu_role_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE CASCADE,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_activity_role` (`activity_id`,`pu_role_id`),
-  KEY `idx_activity` (`activity_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动开放的 PU 角色档位';
 
 
-CREATE TABLE IF NOT EXISTS `act_pu_ledger` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `student_id` bigint NOT NULL COMMENT '学生档案ID（→stu_student.id）',
-  `source_type` tinyint NOT NULL COMMENT '来源：1活动 2组织任职 3其他',
-  `source_id` bigint DEFAULT NULL COMMENT '来源业务ID（活动ID / org_member.id…）',
-  `pu_role_id` bigint DEFAULT NULL COMMENT '活动来源时的角色档位（→act_pu_role.id）',
-  `pu_score` decimal(4,1) NOT NULL COMMENT '分值，可正可负（负=冲正）',
-  `status` tinyint NOT NULL DEFAULT '0' COMMENT '发放状态：0待发放 1已到账 2已撤销',
-  `occur_date` date NOT NULL COMMENT '发生日期（学年窗口按它过滤）',
-  `academic_year` varchar(20) NOT NULL COMMENT '学年，如 2026-2027（入库定格）',
-  `reverse_of` bigint DEFAULT NULL COMMENT '冲正指向的原流水ID',
-  `issue_by` bigint DEFAULT NULL COMMENT '确认发放人（组织管理员/教师兜底）',
-  `issue_time` datetime DEFAULT NULL COMMENT '发放时间',
-  `issue_remark` varchar(255) DEFAULT NULL COMMENT '发放备注',
-  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  `pu_category` tinyint DEFAULT NULL COMMENT '发放时类别快照（1~9）',
-  `assess_dimension_code` varchar(20) DEFAULT NULL COMMENT '发放时映射维度快照',
-  `mapping_version` varchar(20) DEFAULT NULL COMMENT '映射版本快照',
-  `mapping_status` tinyint NOT NULL DEFAULT '0' COMMENT '0待快照 1已归类 2未归类 3非活动来源 4已撤销',
-  `snapshot_time` datetime DEFAULT NULL COMMENT '快照时间',
-  CONSTRAINT `fk_act_pu_ledger_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_act_pu_ledger_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE SET NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_source` (`source_type`,`source_id`,`student_id`),
-  KEY `idx_student_year` (`student_id`,`academic_year`,`status`),
-  KEY `idx_source_status` (`source_type`,`source_id`,`status`),
-  KEY `idx_assess_agg` (`student_id`,`academic_year`,`mapping_status`,`occur_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='PU 流水（待发放→已到账；撤销用负值冲正）';
 
 
-CREATE TABLE IF NOT EXISTS `act_pu_role` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `activity_id` bigint DEFAULT NULL COMMENT '归属活动：NULL=全局模板；非空=该活动自定义身份',
-  `role_code` varchar(30) NOT NULL COMMENT '角色编码，如 audience/player/organizer',
-  `role_name` varchar(30) NOT NULL COMMENT '角色名称：观众/参赛者/组织者',
-  `default_pu` decimal(4,1) NOT NULL DEFAULT '0.0' COMMENT '默认 PU（活动未覆盖时用它）',
-  `sort` int NOT NULL DEFAULT '0' COMMENT '显示排序',
-  `status` tinyint NOT NULL DEFAULT '0' COMMENT '0启用 1停用',
-  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-  CONSTRAINT `fk_act_pu_role_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_role_code` (`role_code`),
-  KEY `idx_pu_role_activity` (`activity_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动 PU 角色档位（管理员配置）';
 
 
-CREATE TABLE IF NOT EXISTS `act_signup` (
-  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
-  `activity_id` bigint NOT NULL COMMENT '活动 ID',
-  `student_id` bigint NOT NULL COMMENT '学生档案 ID（stu_student.id）',
-  `status` tinyint NOT NULL DEFAULT '1' COMMENT '状态：1已报名 2已取消（ActSignupStatus 枚举）',
-  `remark` varchar(255) DEFAULT NULL COMMENT '备注',
-  `signup_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '报名时间',
-  `cancel_time` datetime DEFAULT NULL COMMENT '取消时间',
-  `deleted` tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除：0正常 1已删除',
-  `pu_role_id` bigint DEFAULT NULL COMMENT '报名时选择的 PU 角色档位（→act_pu_role.id）',
-  `pu_score` decimal(4,1) DEFAULT NULL COMMENT '计分快照（按所选档位定格；NULL=未计分）',
-  `uk_activity_student_active` varchar(64) GENERATED ALWAYS AS (IF(`deleted` = 0, CONCAT(`activity_id`, '-', `student_id`), NULL)) VIRTUAL COMMENT '活跃报名唯一键（软删不占位）',
-  UNIQUE KEY `uk_activity_student_active` (`uk_activity_student_active`),
-  CONSTRAINT `fk_act_signup_activity_id` FOREIGN KEY (`activity_id`) REFERENCES `act_activity` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_act_signup_student_id` FOREIGN KEY (`student_id`) REFERENCES `stu_student` (`id`) ON DELETE RESTRICT,
-  CONSTRAINT `fk_act_signup_pu_role_id` FOREIGN KEY (`pu_role_id`) REFERENCES `act_pu_role` (`id`) ON DELETE SET NULL,
-  PRIMARY KEY (`id`),
-  KEY `idx_student` (`student_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='活动报名';
 
 
 CREATE TABLE IF NOT EXISTS `aid_application` (
@@ -1706,10 +1602,6 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (79,2,'分配角色','F',NULL,'system:user:assign',3,0,'2026-09-08 22:40:26');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (80,56,'编辑档案','F',NULL,'party:profile:update',3,0,'2026-09-09 00:43:56');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (81,56,'删除档案','F',NULL,'party:profile:delete',4,0,'2026-09-09 00:43:56');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (82,0,'活动管理','C','/activity','activity:list',6,0,'2026-09-10 21:23:06');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (83,82,'活动维护','F',NULL,'activity:manage',1,0,'2026-09-10 21:23:06');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (84,82,'报名名单','F',NULL,'activity:signup:list',2,0,'2026-09-10 21:23:06');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (85,0,'我的活动','C','/my-activity','activity:signup',7,0,'2026-09-10 21:23:06');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (86,0,'社团学生会管理','C','/org','org:list',8,0,'2026-09-11 00:14:55');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (87,86,'组织维护','F',NULL,'org:manage',1,0,'2026-09-11 00:14:55');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (88,86,'成员名单','F',NULL,'org:member:list',2,0,'2026-09-11 00:14:55');
@@ -1763,7 +1655,6 @@ INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pa
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (133,1,'公寓管理','C','/apartment','apartment:list',11,0,'2026-09-18 10:48:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (134,133,'公寓维护','F',NULL,'apartment:manage',1,0,'2026-09-18 10:48:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (135,133,'入住办理','F',NULL,'apartment:assign',2,0,'2026-09-18 10:48:33');
-INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (136,1,'活动PU档位','C','/pu-role','activity:pu:role',20,0,'2026-09-24 13:20:44');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (137,1,'评奖评优','C','/award','award:item:list',21,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (143,137,'奖项配置','F',NULL,'award:item:manage',1,0,'2026-10-25 22:54:33');
 INSERT  IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (139,137,'一级审核','F',NULL,'award:review:level1',2,0,'2026-10-25 22:54:33');
@@ -1844,10 +1735,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (436,1,7
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (437,1,79);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (488,1,80);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (489,1,81);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (599,1,82);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (600,1,83);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (601,1,84);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (602,1,85);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (636,1,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (640,1,87);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (646,1,88);
@@ -1901,7 +1788,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1395,1,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1410,1,133);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1413,1,134);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1417,1,135);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1424,1,136);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1454,1,137);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1459,1,143);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1462,1,139);
@@ -1938,7 +1824,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (419,2,7
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (421,2,76);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (481,2,80);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (484,2,81);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (598,2,82);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (635,2,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (639,2,87);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (645,2,88);
@@ -2006,7 +1891,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (415,3,7
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (418,3,74);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (483,3,80);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (486,3,81);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (596,3,82);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (634,3,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (644,3,88);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (726,3,93);
@@ -2052,10 +1936,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (512,4,5
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (253,4,59);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (260,4,62);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (514,4,63);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (589,4,82);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (590,4,83);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (591,4,84);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (592,4,85);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (633,4,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (638,4,87);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (643,4,88);
@@ -2086,8 +1966,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (249,5,5
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (252,5,59);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (259,5,62);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (263,5,63);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (586,5,82);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (587,5,85);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (632,5,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (652,5,90);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (656,5,91);
@@ -2142,7 +2020,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (420,11,
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (422,11,76);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (482,11,80);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (485,11,81);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (597,11,82);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (631,11,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (661,11,87);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (642,11,88);
@@ -2189,10 +2066,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1415,11
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1452,11,137);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1458,11,143);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1464,11,140);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1438,169,82);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1439,169,83);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1440,169,84);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1441,169,85);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1442,169,86);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1443,169,87);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1444,169,88);
@@ -2201,7 +2074,6 @@ INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1446,16
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1447,169,91);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1449,169,113);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1450,169,114);
-INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1448,169,136);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1608,1,197);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1609,11,197);
 INSERT  IGNORE INTO `sys_role_menu` (`id`, `role_id`, `menu_id`) VALUES (1610,2,197);
@@ -2243,10 +2115,6 @@ INSERT  IGNORE INTO `sys_config` (`id`, `config_key`, `config_value`, `remark`, 
 INSERT  IGNORE INTO `sys_config` (`id`, `config_key`, `config_value`, `remark`, `create_time`) VALUES (133,'leave.approval.level1.roles','counselor','请假一级审批角色（逗号分隔角色编码，如 counselor,dean）','2026-09-20 15:26:42');
 INSERT  IGNORE INTO `sys_config` (`id`, `config_key`, `config_value`, `remark`, `create_time`) VALUES (134,'leave.approval.level2.roles','secretary','请假二级审批角色（请假天数超过阈值时进入）','2026-09-20 15:26:42');
 
-INSERT  IGNORE INTO `act_pu_role` (`id`, `role_code`, `role_name`, `default_pu`, `sort`, `status`, `remark`, `create_time`) VALUES (1,'audience','观众',0.5,1,0,'到场观赛/旁听','2026-09-24 13:20:10');
-INSERT  IGNORE INTO `act_pu_role` (`id`, `role_code`, `role_name`, `default_pu`, `sort`, `status`, `remark`, `create_time`) VALUES (2,'player','参赛者',1.0,2,0,'上场参赛/登台演出','2026-09-24 13:20:10');
-INSERT  IGNORE INTO `act_pu_role` (`id`, `role_code`, `role_name`, `default_pu`, `sort`, `status`, `remark`, `create_time`) VALUES (3,'volunteer','志愿者',1.0,3,0,'现场服务与保障','2026-09-24 13:20:10');
-INSERT  IGNORE INTO `act_pu_role` (`id`, `role_code`, `role_name`, `default_pu`, `sort`, `status`, `remark`, `create_time`) VALUES (4,'organizer','组织者',2.0,4,0,'策划与执行（含社团干事）','2026-09-24 13:20:10');
 
 INSERT  IGNORE INTO `assess_pu_category_mapping` (`id`, `mapping_version`, `pu_category`, `dimension_code`, `status`, `effective_from`, `remark`, `create_time`) VALUES (1,'V2',1,'TALENT',0,'2025-09-01','文体艺术','2026-10-26 09:04:06');
 INSERT  IGNORE INTO `assess_pu_category_mapping` (`id`, `mapping_version`, `pu_category`, `dimension_code`, `status`, `effective_from`, `remark`, `create_time`) VALUES (2,'V2',2,'SUNNY',0,'2025-09-01','学术创新','2026-10-26 09:04:06');

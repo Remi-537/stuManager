@@ -153,7 +153,7 @@ W '| 首页汇总 | `GET /dashboard/summary` | 统计卡+待办+最新公告一�
 W ''
 W '## 六、重构不可破坏的 E2E 契约红线'
 W ''
-W '1. **侧栏文案**：`frontend/e2e/helpers.js` 的 `EXPECTED_MENUS` 是**七角色集合相等断言**——菜单增删改名必须同批改 helpers + docs/10 矩阵（同一次提交）。当前基线：全员「仪表盘/公告通知/我的消息」；教师侧「党员管理、团员管理、媒体宣传、社团学生会管理」；学生侧「我的入党、我的团员、社团学生会、我的活动、就业升学填报…」。'
+W '1. **侧栏文案**：`frontend/e2e/helpers.js` 的 `EXPECTED_MENUS` 是**七角色集合相等断言**——菜单增删改名必须同批改 helpers + docs/10 矩阵（同一次提交）。当前基线：全员「仪表盘/公告通知/我的消息」；教师侧「党员管理、团员管理、媒体宣传、社团学生会管理」；学生侧「我的入党、我的团员、社团学生会、就业升学填报…」。'
 W '2. **DOM 锚点**（spec 依赖）：`.hub-card/.hub-name`、`.org-card`、`.stage-card[data-stage]`、`.step-row .step-name`（:text-is 精确匹配，防 timeHint 子串误伤）、`.mat-card/.mat-actions`、`.dev-steps`、`.banner/.missing-tip/.skip-tag`、`.menu .el-sub-menu__title`、`.el-dialog:visible`、`.el-message-box__input`；**EP2.9 disabled 类在 `.el-select__wrapper`**（不在根 `.el-select`）。'
 W '3. **按钮文案**：「提交审核」（党团学生端，非"进入下一阶段"）、「推进」「申请加入」「查看详情」「定名单」「开始审核」「通过/驳回」等被断言。'
 W '4. **登录页**：账号输入框占位符含「学生=学号」（helpers 定位用）。'

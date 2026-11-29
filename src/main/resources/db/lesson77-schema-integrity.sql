@@ -53,7 +53,6 @@ CREATE TEMPORARY TABLE l77_key_spec (
 ) ENGINE=InnoDB;
 
 INSERT INTO l77_key_spec (tbl, key_col, old_idx, old_cols, src_col, kind, expr, group_cols, group_where, key_len, comment_text) VALUES
-('act_signup', 'uk_activity_student_active', 'uk_activity_student', 'activity_id,student_id', '', 'CONCAT', 'IF(`deleted` = 0, CONCAT(`activity_id`, ''-'', `student_id`), NULL)', 'activity_id, student_id', '', 64, '活跃报名唯一键（软删不占位）'),
 ('apt_building', 'uk_building_code_active', 'uk_apt_building_code', 'building_code', 'building_code', 'CODE', 'IF(`deleted` = 0, `building_code`, NULL)', 'building_code', '', 0, '活跃楼栋编码唯一键（软删不占位）'),
 ('apt_room', 'uk_apt_room_active', 'uk_apt_room', 'building_id,room_no', '', 'CONCAT', 'IF(`deleted` = 0, CONCAT(`building_id`, '':'', `room_no`), NULL)', 'building_id, room_no', '', 100, '活跃房间唯一键（软删不占位）'),
 ('assess_indicator', 'uk_code_active', 'uk_code', 'code', 'code', 'CODE', 'IF(`deleted` = 0, `code`, NULL)', 'code', '', 0, '活跃指标编码唯一键（软删不占位）'),
@@ -345,7 +344,6 @@ END$$
 DELIMITER ;
 
 -- ===== ① 全量自检：活跃唯一键重复 =====
-CALL l77_dup_check('act_signup', 'activity_id, student_id', '');
 CALL l77_dup_check('apt_building', 'building_code', '');
 CALL l77_dup_check('apt_room', 'building_id, room_no', '');
 CALL l77_dup_check('assess_indicator', 'code', '');
@@ -380,16 +378,6 @@ CALL l77_orphan_check('stu_student', 'class_id', 'edu_class', 'id');
 CALL l77_orphan_check('apt_room', 'building_id', 'apt_building', 'id');
 CALL l77_orphan_check('apt_bed', 'room_id', 'apt_room', 'id');
 CALL l77_orphan_check('apt_bed', 'student_id', 'stu_student', 'id');
-CALL l77_orphan_check('act_activity', 'org_unit_id', 'org_unit', 'id');
-CALL l77_orphan_check('act_activity', 'college_id', 'edu_college', 'id');
-CALL l77_orphan_check('act_pu_role', 'activity_id', 'act_activity', 'id');
-CALL l77_orphan_check('act_activity_pu_role', 'activity_id', 'act_activity', 'id');
-CALL l77_orphan_check('act_activity_pu_role', 'pu_role_id', 'act_pu_role', 'id');
-CALL l77_orphan_check('act_signup', 'activity_id', 'act_activity', 'id');
-CALL l77_orphan_check('act_signup', 'student_id', 'stu_student', 'id');
-CALL l77_orphan_check('act_signup', 'pu_role_id', 'act_pu_role', 'id');
-CALL l77_orphan_check('act_pu_ledger', 'student_id', 'stu_student', 'id');
-CALL l77_orphan_check('act_pu_ledger', 'pu_role_id', 'act_pu_role', 'id');
 CALL l77_orphan_check('aid_application', 'student_id', 'stu_student', 'id');
 CALL l77_orphan_check('aid_application', 'fund_item_id', 'aid_fund_item', 'id');
 CALL l77_orphan_check('aid_difficulty_apply', 'student_id', 'stu_student', 'id');
@@ -459,7 +447,6 @@ CALL l77_orphan_check('party_dev_material', 'profile_id', 'party_profile', 'id')
 CALL l77_orphan_check('stu_profile_change', 'student_id', 'stu_student', 'id');
 
 -- ===== ③ 活跃唯一键迁移（删旧键 + 生成列 + 唯一索引，一条 ALTER 原子完成） =====
-CALL l77_active_key('act_signup', 'uk_activity_student_active');
 CALL l77_active_key('apt_building', 'uk_building_code_active');
 CALL l77_active_key('apt_room', 'uk_apt_room_active');
 CALL l77_active_key('assess_indicator', 'uk_code_active');
@@ -494,16 +481,6 @@ CALL l77_add_fk('stu_student', 'class_id', 'edu_class', 'id', 'SET NULL');
 CALL l77_add_fk('apt_room', 'building_id', 'apt_building', 'id', 'RESTRICT');
 CALL l77_add_fk('apt_bed', 'room_id', 'apt_room', 'id', 'RESTRICT');
 CALL l77_add_fk('apt_bed', 'student_id', 'stu_student', 'id', 'SET NULL');
-CALL l77_add_fk('act_activity', 'org_unit_id', 'org_unit', 'id', 'SET NULL');
-CALL l77_add_fk('act_activity', 'college_id', 'edu_college', 'id', 'RESTRICT');
-CALL l77_add_fk('act_pu_role', 'activity_id', 'act_activity', 'id', 'CASCADE');
-CALL l77_add_fk('act_activity_pu_role', 'activity_id', 'act_activity', 'id', 'CASCADE');
-CALL l77_add_fk('act_activity_pu_role', 'pu_role_id', 'act_pu_role', 'id', 'CASCADE');
-CALL l77_add_fk('act_signup', 'activity_id', 'act_activity', 'id', 'CASCADE');
-CALL l77_add_fk('act_signup', 'student_id', 'stu_student', 'id', 'RESTRICT');
-CALL l77_add_fk('act_signup', 'pu_role_id', 'act_pu_role', 'id', 'SET NULL');
-CALL l77_add_fk('act_pu_ledger', 'student_id', 'stu_student', 'id', 'RESTRICT');
-CALL l77_add_fk('act_pu_ledger', 'pu_role_id', 'act_pu_role', 'id', 'SET NULL');
 CALL l77_add_fk('aid_application', 'student_id', 'stu_student', 'id', 'RESTRICT');
 CALL l77_add_fk('aid_application', 'fund_item_id', 'aid_fund_item', 'id', 'RESTRICT');
 CALL l77_add_fk('aid_difficulty_apply', 'student_id', 'stu_student', 'id', 'RESTRICT');
@@ -583,7 +560,7 @@ DROP TEMPORARY TABLE IF EXISTS l77_key_spec;
 -- 终态展示：活跃唯一键、外键数量、迁移标记
 SELECT table_name, index_name, column_name FROM information_schema.statistics
  WHERE table_schema = DATABASE() AND index_name IN (
-   'uk_activity_student_active', 'uk_building_code_active', 'uk_apt_room_active', 'uk_code_active',
+   'uk_building_code_active', 'uk_apt_room_active', 'uk_code_active',
    'uk_scheme_student_active', 'uk_item_student_active', 'uk_incident_no_active', 'uk_class_code_active',
    'uk_college_code_active', 'uk_major_code_active', 'uk_name_active', 'uk_unit_student_active',
    'uk_unit_code_active', 'uk_student_active', 'uk_user_active', 'uk_user_id_active',

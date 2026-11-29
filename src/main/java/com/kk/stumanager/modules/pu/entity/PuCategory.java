@@ -1,16 +1,7 @@
-package com.kk.stumanager.modules.activity.entity;
+package com.kk.stumanager.modules.pu.entity;
 
-/**
- * 活动类别枚举。
- *
- * 【设计说明：为什么类别用枚举、而资助项目类型用字典？】
- *   字典（sys_dict_data）适合"运营可改"的数据：资助类型以后可能加"勤工助学"，
- *   不改代码、后台配一条就行；
- *   枚举适合"与代码逻辑绑定"的数据：活动类别会参与页面分组统计、前端图标映射，
- *   改它意味着要动代码，那就用枚举把取值钉死在类型层面（编译期就能查错）。
- *   判断口诀：**会变的用字典，不会变/与逻辑耦合的用枚举。**
- */
-public enum ActCategory {
+/** PU 截图中的九类积分，类别码与综测映射表保持一致。 */
+public enum PuCategory {
 
     /** 文体艺术：文艺演出、体育竞赛、艺术展演等 */
     SPORTS(1, "文体艺术"),
@@ -36,7 +27,7 @@ public enum ActCategory {
     /** 展示文案 */
     private final String text;
 
-    ActCategory(int code, String text) {
+    PuCategory(int code, String text) {
         this.code = code;
         this.text = text;
     }
@@ -56,13 +47,13 @@ public enum ActCategory {
      * @return 对应枚举
      * @throws IllegalArgumentException 非法类别码
      */
-    public static ActCategory of(int code) {
-        for (ActCategory c : values()) {
+    public static PuCategory of(int code) {
+        for (PuCategory c : values()) {
             if (c.code == code) {
                 return c;
             }
         }
-        throw new IllegalArgumentException("未知的活动类别码: " + code);
+        throw new IllegalArgumentException("未知的PU 类别码: " + code);
     }
 
     /**
@@ -75,7 +66,7 @@ public enum ActCategory {
         if (code == null) {
             return "未知";
         }
-        for (ActCategory c : values()) {
+        for (PuCategory c : values()) {
             if (c.code == code) {
                 return c.text;
             }

@@ -7,16 +7,13 @@ import { useUserStore } from '@/stores/user'
 withDefaults(defineProps<{
   title: string
   description: string
-  current: 'activity' | 'mine' | 'org' | 'pu'
+  current: 'org'
   count?: number
   loading?: boolean
 }>(), { count: undefined, loading: false })
 const user = useUserStore()
 const links = computed(() => [
   { key: 'org', to: '/org', label: user.isStudent && !user.isOrgManager ? '社团与学生会' : '组织架构', icon: 'org' as const, visible: user.hasPerm('org:list') },
-  { key: 'activity', to: '/activity', label: '活动管理', icon: 'activity' as const, visible: user.hasPerm('activity:list') && (!user.isStudent || user.hasPerm('activity:manage')) },
-  { key: 'mine', to: '/my-activity', label: '我的活动 / PU', icon: 'myActivity' as const, visible: user.hasPerm('activity:signup') && user.isStudent },
-  { key: 'pu', to: '/pu-role', label: 'PU 身份模板', icon: 'award' as const, visible: user.hasPerm('activity:pu:role') },
 ].filter(item => item.visible))
 </script>
 

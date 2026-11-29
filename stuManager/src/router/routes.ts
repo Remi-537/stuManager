@@ -11,7 +11,8 @@ declare module 'vue-router' {
     /** 需要的权限点；不满足则进入 403（前端只是体验，后端仍二次校验） */
     perm?: string
     /** 需要的角色之一 */
-    roles?: string[]    /** 对应的导航条目 key（用于侧栏高亮与底部导航） */
+    roles?: string[]
+    /** 对应的导航条目 key（用于侧栏高亮与底部导航） */
     navKey?: string
     /** 面包屑：层级与返回关系一致；一级页面只有单节点 */
     breadcrumb?: Array<{ label: string; to?: string }>
@@ -42,7 +43,8 @@ export const routes: RouteRecordRaw[] = [
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
         meta: {
-          title: '仪表盘',          navKey: 'dashboard',
+          title: '仪表盘',
+          navKey: 'dashboard',
           // 一级页面：单节点，不伪造层级
           breadcrumb: [{ label: '仪表盘' }],
         },
@@ -54,7 +56,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/DiscManageView.vue'),
         meta: {
           title: '违纪管理',
-          perm: 'disc:case:list',          navKey: 'disc',
+          perm: 'disc:case:list',
+          navKey: 'disc',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '违纪管理' }],
         },
       },
@@ -65,7 +68,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/crisis/CrisisManageView.vue'),
         meta: {
           title: '危机处理',
-          perm: 'crisis:incident:list',          navKey: 'crisis',
+          perm: 'crisis:incident:list',
+          navKey: 'crisis',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '危机处理' }],
         },
       },
@@ -76,7 +80,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/keyed/KeyedManageView.vue'),
         meta: {
           title: '重点建档',
-          perm: 'keyed:case:list',          navKey: 'keyed',
+          perm: 'keyed:case:list',
+          navKey: 'keyed',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '重点建档' }],
         },
       },
@@ -87,7 +92,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/enlist/MyEnlistView.vue'),
         meta: {
           title: '我的应征',
-          perm: 'enlist:apply',          navKey: 'my-enlist',
+          perm: 'enlist:apply',
+          navKey: 'my-enlist',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的应征' }],
         },
       },
@@ -98,7 +104,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/enlist/EnlistManageView.vue'),
         meta: {
           title: '征兵管理',
-          perm: 'enlist:record:list',          navKey: 'enlist-admin',
+          perm: 'enlist:record:list',
+          navKey: 'enlist-admin',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '征兵管理' }],
         },
       },
@@ -109,7 +116,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/enlist/EnlistPoliticalView.vue'),
         meta: {
           title: '政审统计',
-          perm: 'enlist:record:list',          breadcrumb: [
+          perm: 'enlist:record:list',
+          breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '征兵管理', to: '/enlist-admin' },
             { label: '政审统计' },
@@ -123,7 +131,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/employment/MyEmploymentView.vue'),
         meta: {
           title: '就业升学填报',
-          perm: 'employment:fill',          navKey: 'my-employment',
+          perm: 'employment:fill',
+          navKey: 'my-employment',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '就业升学填报' }],
         },
       },
@@ -134,7 +143,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/employment/EmploymentAdminView.vue'),
         meta: {
           title: '就业升学管理',
-          perm: 'employment:list',          navKey: 'employment-admin',
+          perm: 'employment:list',
+          navKey: 'employment-admin',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '就业升学管理' }],
         },
       },
@@ -145,7 +155,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/media/MediaManageView.vue'),
         meta: {
           title: '媒体宣传',
-          perm: 'media:article:list',          navKey: 'media',
+          perm: 'media:article:list',
+          navKey: 'media',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '媒体宣传' }],
         },
       },
@@ -156,7 +167,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/aid/AidManageView.vue'),
         meta: {
           title: '奖助学金管理',
-          perm: 'aid:fund:list',          navKey: 'aid',
+          perm: 'aid:fund:list',
+          navKey: 'aid',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '奖助学金管理' }],
         },
       },
@@ -167,7 +179,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/award/AwardManageView.vue'),
         meta: {
           title: '评奖评优',
-          perm: 'award:item:list',          breadcrumb: [
+          perm: 'award:item:list',
+          breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '评奖评优' },
           ],
@@ -180,24 +193,10 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/award/MyAwardView.vue'),
         meta: {
           title: '我的评奖',
-          perm: 'award:my:list',          breadcrumb: [
-            { label: '仪表盘', to: '/dashboard' },
-            { label: '我的评奖' },
-          ],
-        },
-      },
-      {
-        // 活动管理：列表 / 发布 / 报名名单 / PU 发放
-        path: 'activity',
-        name: 'activity',
-        component: () => import('@/views/activity/ActivityManageView.vue'),
-        meta: {
-          title: '活动管理',
-          perm: 'activity:list',          navKey: 'activity',
+          perm: 'award:my:list',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
-            { label: '社团学生会管理' },
-            { label: '活动管理' },
+            { label: '我的评奖' },
           ],
         },
       },
@@ -208,7 +207,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/org/OrgManageView.vue'),
         meta: {
           title: '社团与学生会',
-          perm: 'org:list',          navKey: 'org',
+          perm: 'org:list',
+          navKey: 'org',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '社团学生会管理' },
@@ -223,38 +223,13 @@ export const routes: RouteRecordRaw[] = [
         redirect: { path: '/org', query: { tab: 'my' } },
       },
       {
-        // 学生端：浏览本院活动、选择 PU 档位报名、查看/取消我的报名
-        path: 'my-activity',
-        name: 'my-activity',
-        component: () => import('@/views/activity/MyActivityView.vue'),
-        meta: {
-          title: '我的活动',
-          perm: 'activity:signup',          navKey: 'my-activity',
-          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的活动' }],
-        },
-      },
-      {
-        // 活动PU档位：全局参与身份模板与默认分值（仅 admin）
-        path: 'pu-role',
-        name: 'pu-role',
-        component: () => import('@/views/PuRoleManageView.vue'),
-        meta: {
-          title: '活动PU档位',
-          perm: 'activity:pu:role',          navKey: 'sys-pu-role',
-          breadcrumb: [
-            { label: '仪表盘', to: '/dashboard' },
-            { label: '系统管理' },
-            { label: '活动PU档位' },
-          ],
-        },
-      },
-      {
         path: 'recycle',
         name: 'recycle',
         component: () => import('@/views/RecycleBinView.vue'),
         meta: {
           title: '回收站',
-          perm: 'system:user:list',          navKey: 'sys-recycle',
+          perm: 'system:user:list',
+          navKey: 'sys-recycle',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '系统管理' }, { label: '回收站' }],
         },
       },
@@ -265,7 +240,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/SystemLeaveFlowView.vue'),
         meta: {
           title: '请假流程配置',
-          perm: 'system:config:update',          navKey: 'sys-flow',
+          perm: 'system:config:update',
+          navKey: 'sys-flow',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -279,7 +255,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/StudentManageView.vue'),
         meta: {
           title: '学生管理',
-          perm: 'system:student:list',          navKey: 'student',
+          perm: 'system:student:list',
+          navKey: 'student',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '人员管理' },
@@ -295,7 +272,8 @@ export const routes: RouteRecordRaw[] = [
         meta: {
           title: '我的请假',
           perm: 'leave:apply',
-          roles: ['student', 'student_admin'],          navKey: 'leave-mine',
+          roles: ['student', 'student_admin'],
+          navKey: 'leave-mine',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的请假' }],
         },
       },
@@ -306,7 +284,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/LeaveApproveView.vue'),
         meta: {
           title: '请假审批',
-          perm: 'leave:approve',          navKey: 'leave-approve',
+          perm: 'leave:approve',
+          navKey: 'leave-approve',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '请假审批' }],
         },
       },
@@ -317,7 +296,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/PartyMemberManageView.vue'),
         meta: {
           title: '组织管理',
-          perm: 'party:profile:list',          navKey: 'party-member',
+          perm: 'party:profile:list',
+          navKey: 'party-member',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '组织管理' }],
         },
       },
@@ -328,7 +308,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MyPartyView.vue'),
         meta: {
           title: '我的入党',
-          perm: 'party:my:develop',          navKey: 'my-party',
+          perm: 'party:my:develop',
+          navKey: 'my-party',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的入党' }],
         },
       },
@@ -339,7 +320,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/assess/AssessManageView.vue'),
         meta: {
           title: '综合素质测评',
-          perm: 'assess:result:list',          navKey: 'assess',
+          perm: 'assess:result:list',
+          navKey: 'assess',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '综合素质测评' }],
         },
       },
@@ -350,7 +332,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/assess/MyAssessView.vue'),
         meta: {
           title: '我的综测',
-          perm: 'assess:result:list',          navKey: 'assess',
+          perm: 'assess:result:list',
+          navKey: 'assess',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的综测' }],
         },
       },
@@ -360,7 +343,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ApartmentManageView.vue'),
         meta: {
           title: '公寓管理',
-          perm: 'apartment:list',          navKey: 'apartment',
+          perm: 'apartment:list',
+          navKey: 'apartment',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '人员管理' },
@@ -391,7 +375,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/TeacherManageView.vue'),
         meta: {
           title: '教师管理',
-          perm: 'system:teacher:list',          navKey: 'teacher',
+          perm: 'system:teacher:list',
+          navKey: 'teacher',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '人员管理' },
@@ -406,7 +391,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/CollegeManageView.vue'),
         meta: {
           title: '学院管理',
-          perm: 'system:college:list',          navKey: 'sys-college',
+          perm: 'system:college:list',
+          navKey: 'sys-college',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -421,7 +407,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MajorManageView.vue'),
         meta: {
           title: '专业管理',
-          perm: 'system:major:list',          navKey: 'sys-major',
+          perm: 'system:major:list',
+          navKey: 'sys-major',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -436,7 +423,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ClassManageView.vue'),
         meta: {
           title: '班级管理',
-          perm: 'system:class:list',          navKey: 'sys-class',
+          perm: 'system:class:list',
+          navKey: 'sys-class',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -451,7 +439,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/student/OrgImportView.vue'),
         meta: {
           title: '架构导入',
-          perm: 'system:college:add',          navKey: 'sys-org-import',
+          perm: 'system:college:add',
+          navKey: 'sys-org-import',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -466,7 +455,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/NoticeManageView.vue'),
         meta: {
           title: '公告通知',
-          perm: 'notice:list',          navKey: 'notice',
+          perm: 'notice:list',
+          navKey: 'notice',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '公告通知' }],
         },
       },
@@ -476,7 +466,8 @@ export const routes: RouteRecordRaw[] = [
         name: 'message',
         component: () => import('@/views/MessageCenterView.vue'),
         meta: {
-          title: '我的消息',          navKey: 'message',
+          title: '我的消息',
+          navKey: 'message',
           breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '我的消息' }],
         },
       },
@@ -487,7 +478,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/UserManageView.vue'),
         meta: {
           title: '用户管理',
-          perm: 'system:user:list',          navKey: 'sys-user',
+          perm: 'system:user:list',
+          navKey: 'sys-user',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -502,7 +494,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/RoleManageView.vue'),
         meta: {
           title: '角色管理',
-          perm: 'system:role:list',          navKey: 'sys-role',
+          perm: 'system:role:list',
+          navKey: 'sys-role',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -517,7 +510,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/MenuPermissionView.vue'),
         meta: {
           title: '菜单权限',
-          perm: 'system:role:assign',          navKey: 'sys-menu',
+          perm: 'system:role:assign',
+          navKey: 'sys-menu',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -532,7 +526,8 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AiModelManageView.vue'),
         meta: {
           title: '模型管理',
-          perm: 'ai:model:list',          navKey: 'sys-ai-model',
+          perm: 'ai:model:list',
+          navKey: 'sys-ai-model',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
@@ -547,14 +542,16 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AiKnowledgeManageView.vue'),
         meta: {
           title: '知识库管理',
-          perm: 'ai:knowledge:list',          navKey: 'sys-ai-knowledge',
+          perm: 'ai:knowledge:list',
+          navKey: 'sys-ai-knowledge',
           breadcrumb: [
             { label: '仪表盘', to: '/dashboard' },
             { label: '系统管理' },
             { label: '知识库管理' },
           ],
         },
-      },      // 仅开发环境注册：组件与 http 层自测台（生产构建不含此入口，也没有该 chunk）
+      },
+      // 仅开发环境注册：组件与 http 层自测台（生产构建不含此入口，也没有该 chunk）
       ...(import.meta.env.DEV
         ? [
             {

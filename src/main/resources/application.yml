@@ -16,7 +16,7 @@ spring:
       client-type: lettuce
       host: ${REDIS_HOST:49.235.108.240}
       port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
+      password: ${REDIS_PASSWORD:Ldk040728.}
       database: ${REDIS_DATABASE:0}
       timeout: 3s
       connect-timeout: 3s
@@ -144,6 +144,6 @@ app:
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
   # 第 60 课：award.entity 已随旧评奖评优代码一并删除，别留在别名扫描列表里（会每次启动报"包不存在"）
-  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.activity.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity,com.kk.stumanager.modules.notice.entity,com.kk.stumanager.modules.apartment.entity
+  type-aliases-package: com.kk.stumanager.modules.system.entity,com.kk.stumanager.modules.student.entity,com.kk.stumanager.modules.leave.entity,com.kk.stumanager.modules.disc.entity,com.kk.stumanager.modules.aid.entity,com.kk.stumanager.modules.party.entity,com.kk.stumanager.modules.assess.entity,com.kk.stumanager.modules.crisis.entity,com.kk.stumanager.modules.org.entity,com.kk.stumanager.modules.keyed.entity,com.kk.stumanager.modules.enlist.entity,com.kk.stumanager.modules.media.entity,com.kk.stumanager.modules.employment.entity,com.kk.stumanager.modules.notice.entity,com.kk.stumanager.modules.apartment.entity
   configuration:
     map-underscore-to-camel-case: true

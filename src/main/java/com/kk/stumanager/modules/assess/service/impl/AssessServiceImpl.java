@@ -3,7 +3,7 @@ package com.kk.stumanager.modules.assess.service.impl;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.common.utils.AcademicYearUtils;
-import com.kk.stumanager.modules.activity.entity.ActCategory;
+import com.kk.stumanager.modules.pu.entity.PuCategory;
 import com.kk.stumanager.modules.assess.dto.AssessPuAggregateRow;
 import com.kk.stumanager.modules.assess.dto.AssessRosterRow;
 import com.kk.stumanager.modules.assess.dto.AssessScoreQuery;
@@ -302,7 +302,7 @@ public class AssessServiceImpl implements AssessService {
                         rawSum = rawSum.add(value);
                         AssessScorePuDetailVO detail = new AssessScorePuDetailVO();
                         detail.setPuCategory(aggregate.getPuCategory());
-                        detail.setCategoryName(ActCategory.textOf(aggregate.getPuCategory()));
+                        detail.setCategoryName(PuCategory.textOf(aggregate.getPuCategory()));
                         detail.setPuScore(value.setScale(2, RoundingMode.HALF_UP));
                         detail.setItemCount(aggregate.getItemCount() == null ? 0 : aggregate.getItemCount());
                         puDetails.add(detail);
@@ -451,7 +451,7 @@ public class AssessServiceImpl implements AssessService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
-    /** 学年口径：9/1 ~ 次年 8/31，与 PU 流水的 academic_year 保持一致。 */
+    /** 学年口径：9/1 ~ 次年 8/31，与 PU 截图批次的 academic_year 保持一致。 */
     private static class LiveScoreRow {
         AssessRosterRow student;
         String academicYear;

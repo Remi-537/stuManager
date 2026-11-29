@@ -69,7 +69,6 @@ const greeting = computed(() => {
 const shortcuts = computed(() => [
   { to: '/student', label: '学生档案', note: '查看学生资料与学籍信息', perm: 'system:student:list', icon: 'student' as const },
   { to: '/apartment', label: '公寓管理', note: '查看楼栋与床位入住情况', perm: 'apartment:list', icon: 'apartment' as const },
-  { to: '/activity', label: '活动管理', note: '管理活动与参与记录', perm: 'activity:list', icon: 'activity' as const },
   { to: '/notice', label: '公告通知', note: '查看学校及学院最新公告', perm: 'notice:list', icon: 'bell' as const },
 ].filter((item) => userStore.hasPerm(item.perm)))
 

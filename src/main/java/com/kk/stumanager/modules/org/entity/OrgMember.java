@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
  * 组织成员实体。
  *
  * 对应表：org_member。成员身份存业务表（身份不是角色）；
- * uk_unit_student 是"防重复入社"的最后一道闸门（与 act_signup 同款套路）。
+ * uk_unit_student 是"防重复入社"的最后一道闸门。
  * 退出不删行（status=2 + quit_date），保留入社/退社痕迹便于统计。
  */
 @Data
