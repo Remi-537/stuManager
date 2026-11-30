@@ -23,16 +23,20 @@ import static org.assertj.core.api.Assertions.within;
 @DisplayName("Redis 8 向量存储集成")
 class AiVectorStoreRedisTest {
 
-    private static final String HOST = "127.0.0.1";
-    private static final int PORT = 6379;
+    private static final String HOST = System.getenv().getOrDefault("AI_TEST_REDIS_HOST", "127.0.0.1");
+    private static final int PORT = Integer.parseInt(System.getenv().getOrDefault("AI_TEST_REDIS_PORT", "6379"));
 
     @Test
     @DisplayName("写入→检索→删除：命中顺序与分数正确；VSIM 能力可探测")
     void pushSearchRemove() {
         String key = "ai:test:vectors:" + UUID.randomUUID();
-        AiVectorStore store = new AiVectorStore(HOST, PORT, "", 0, 2000, true, key);
+        AiVectorStore store = new AiVectorStore(HOST, PORT, System.getenv().getOrDefault("AI_TEST_REDIS_PASSWORD", ""), 0, 5000, true, key);
         try {
-            Assumptions.assumeTrue(store.probe(), "本机 6379 未提供 Redis 8 的 VSIM 能力，跳过集成验证");
+            if (System.getenv("AI_TEST_REDIS_HOST") != null) {
+                assertThat(store.probe()).as("显式配置的 Redis 必须支持向量命令").isTrue();
+            } else {
+                Assumptions.assumeTrue(store.probe(), "本机未提供 Redis 8 向量能力");
+            }
 
             assertThat(store.push("chunk:1", new float[] {1f, 0f, 0f})).isTrue();
             assertThat(store.push("chunk:2", new float[] {0f, 1f, 0f})).isTrue();

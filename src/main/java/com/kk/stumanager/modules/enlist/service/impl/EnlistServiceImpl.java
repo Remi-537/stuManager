@@ -90,7 +90,6 @@ public class EnlistServiceImpl implements EnlistService {
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     /** 导出用紧凑格式：与真实工作文件一致（20240901） */
-    private static final DateTimeFormatter COMPACT_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final List<DateTimeFormatter> DATE_PARSERS = List.of(
             DateTimeFormatter.ofPattern("yyyy-M-d"),
             DateTimeFormatter.ofPattern("yyyy/M/d"),
@@ -1088,7 +1087,7 @@ public class EnlistServiceImpl implements EnlistService {
     // 方法 13：学费类导出（起一个文件三 Sheet：减免/补偿/助学金，按数据归属自动归类）
     //   归类口径看字段不看状态：有资助金额或减免明细 → 减免表；有补偿金额或补偿标记 → 补偿表；
     //   有助学金金额/档次或发放标记 → 助学金表。一条记录可同时进多表，与真实汇总表一人一行的口径一致。
-    //   日期与真实文件同格式（yyyyMMdd）。
+    //   日期统一导出为 yyyy-MM-dd。
     // ============================================================
 
     @Override
@@ -1107,11 +1106,11 @@ public class EnlistServiceImpl implements EnlistService {
             row.setCollegeName(vo.getCollegeName());
             row.setMajorName(vo.getMajorName());
             row.setClassName(vo.getClassName());
-            row.setEnrollDate(formatCompact(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
-            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatCompact(vo.getEnlistTime().toLocalDate()));
-            row.setRetireTime(formatCompact(vo.getRetireTime()));
-            row.setResumeTime(formatCompact(vo.getResumeTime()));
-            row.setGraduateTime(formatCompact(vo.getGraduateTime()));
+            row.setEnrollDate(formatDate(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
+            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatDate(vo.getEnlistTime().toLocalDate()));
+            row.setRetireTime(formatDate(vo.getRetireTime()));
+            row.setResumeTime(formatDate(vo.getResumeTime()));
+            row.setGraduateTime(formatDate(vo.getGraduateTime()));
             row.setResumeYears(vo.getResumeYears());
             row.setResumeEducationLevel(vo.getResumeEducationLevel());
             row.setRetireTuitionDue(vo.getRetireTuitionDue());
@@ -1143,9 +1142,9 @@ public class EnlistServiceImpl implements EnlistService {
             row.setCollegeName(vo.getCollegeName());
             row.setMajorName(vo.getMajorName());
             row.setClassName(vo.getClassName());
-            row.setEnrollDate(formatCompact(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
-            row.setGraduateTime(formatCompact(vo.getGraduateTime()));
-            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatCompact(vo.getEnlistTime().toLocalDate()));
+            row.setEnrollDate(formatDate(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
+            row.setGraduateTime(formatDate(vo.getGraduateTime()));
+            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatDate(vo.getEnlistTime().toLocalDate()));
             row.setRetireTuitionDue(vo.getRetireTuitionDue());
             row.setCompensationAmount(vo.getCompensationAmount());
             row.setCompensationDetail(vo.getCompensationDetail());
@@ -1178,10 +1177,10 @@ public class EnlistServiceImpl implements EnlistService {
             row.setClassName(vo.getClassName());
             row.setName(vo.getStudentName());
             row.setIdCard(upper(vo.getIdCard()));
-            row.setEnrollDate(formatCompact(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
-            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatCompact(vo.getEnlistTime().toLocalDate()));
-            row.setRetireTime(formatCompact(vo.getRetireTime()));
-            row.setResumeTime(formatCompact(vo.getResumeTime()));
+            row.setEnrollDate(formatDate(firstNonNull(vo.getEnrollDate(), vo.getStudentEnrollmentDate())));
+            row.setEnlistTime(vo.getEnlistTime() == null ? null : formatDate(vo.getEnlistTime().toLocalDate()));
+            row.setRetireTime(formatDate(vo.getRetireTime()));
+            row.setResumeTime(formatDate(vo.getResumeTime()));
             row.setStudyDuration(vo.getStudyDuration());
             row.setRetireIdentity(vo.getRetireIdentity());
             row.setEntranceExam(vo.getEntranceExam());
@@ -1835,9 +1834,6 @@ public class EnlistServiceImpl implements EnlistService {
         return date == null ? null : date.format(DATE_FMT);
     }
 
-    private String formatCompact(LocalDate date) {
-        return date == null ? null : date.format(COMPACT_DATE_FMT);
-    }
 
     private String upper(String value) {
         return value == null ? null : value.trim().toUpperCase();

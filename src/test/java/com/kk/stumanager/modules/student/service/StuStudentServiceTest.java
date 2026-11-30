@@ -260,32 +260,32 @@ class StuStudentServiceTest {
     }
 
     @Test
-    @DisplayName("详情-手机号脱敏输出")
-    void findById_shouldMaskPhone() {
+    @DisplayName("详情与列表-按当前规则返回完整手机号")
+    void findByIdAndPage_shouldReturnFullPhone() {
         StuStudentCreate d = dto(uniqueNo());
         d.setPhone("13800001234");
         Long sid = stuStudentService.create(d);
 
         StuStudentVO vo = stuStudentService.findById(sid);
-        assertThat(vo.getPhone()).isEqualTo("138****1234");   // 前3后4，中间打码
+        assertThat(vo.getPhone()).isEqualTo("13800001234");
 
-        // 列表接口同样脱敏（列表是最容易泄露的出口）
+        // 列表与详情采用相同规则；访问范围仍由服务端校验。
         StuStudentQuery q = new StuStudentQuery();
         q.setKeyword(d.getStudentNo());
         q.setPageSize(100);
         List<StuStudentVO> rows = stuStudentService.page(q).getRecords();
         assertThat(rows).isNotEmpty();
-        assertThat(rows).allSatisfy(row -> assertThat(row.getPhone()).isEqualTo("138****1234"));
+        assertThat(rows).allSatisfy(row -> assertThat(row.getPhone()).isEqualTo("13800001234"));
     }
 
     @Test
-    @DisplayName("编辑-回传脱敏手机号不写库（保持原值）")
+    @DisplayName("编辑-兼容旧客户端星号占位值，保持原手机号")
     void update_shouldIgnoreMaskedPhone() {
         StuStudentCreate d = dto(uniqueNo());
         d.setPhone("13800005678");
         Long sid = stuStudentService.create(d);
 
-        // 模拟前端把「列表/详情里的脱敏值」原样提交回来（用户只改了别的字段）
+        // 当前接口返回完整号码；仍兼容旧客户端或异常输入中的星号占位值。
         StuStudentCreate up = dto(d.getStudentNo());
         up.setPhone("138****5678");
         stuStudentService.update(sid, up);

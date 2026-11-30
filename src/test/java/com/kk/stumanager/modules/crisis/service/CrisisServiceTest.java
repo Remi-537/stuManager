@@ -433,7 +433,8 @@ class CrisisServiceTest {
         assertThat(crisisService.incidentPage(pageQuery()).getTotal()).isZero();
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> crisisService.incidentDetail(1L));
-        assertThat(ex.getMessage()).contains("无权查看危机事件");
+        assertThat(ex.getErrorCode()).isEqualTo(com.kk.stumanager.common.result.ErrorCode.NOT_FOUND);
+        assertThat(ex.getMessage()).contains("事件不存在");
     }
 
     @Test

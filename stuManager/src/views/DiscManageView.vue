@@ -22,6 +22,7 @@ import {
   createDiscCase,
   createDiscDecision,
   effectDecision,
+  exportDiscCases,
   getDiscCaseDetail,
   handleAppeal,
   pageAppeals,
@@ -68,6 +69,28 @@ const pageNum = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
 const loading = ref(false)
+const exporting = ref(false)
+
+async function exportList(): Promise<void> {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const blob = await exportDiscCases({ keyword: keyword.value.trim() || undefined, status: status.value ?? undefined })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = '违纪记录.xlsx'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast.success('违纪记录已导出')
+  } catch (caught) {
+    toast.error(caught instanceof Error ? caught.message : '导出失败，请重试')
+  } finally {
+    exporting.value = false
+  }
+}
 const error = ref<Error | null>(null)
 const rows = ref<Array<DiscCaseVO | DiscAppealVO | DiscRemoveVO>>([])
 
@@ -88,6 +111,7 @@ const statusOptions = computed(() => {
   return [
     { value: 0, label: '待处理' },
     { value: 1, label: '已处分' },
+    { value: 2, label: '已处理（无处分）' },
   ]
 })
 
@@ -292,6 +316,7 @@ const decisionForm = reactive({
 const decisionError = ref('')
 
 const levelOptions = [
+  { value: 0, label: '无（仅记录违规，不予处分）' },
   { value: 1, label: '警告' },
   { value: 2, label: '严重警告' },
   { value: 3, label: '记过' },
@@ -312,19 +337,19 @@ function openDecision(): void {
 async function submitDecision(): Promise<void> {
   decisionError.value = ''
   if (!detail.value) return
-  if (!decisionForm.decisionNo.trim()) {
+  if (decisionForm.discLevel !== 0 && !decisionForm.decisionNo.trim()) {
     decisionError.value = '请填写处分文号'
     return
   }
   try {
     await createDiscDecision(detail.value.id, {
       discLevel: decisionForm.discLevel,
-      decisionNo: decisionForm.decisionNo.trim(),
+      decisionNo: decisionForm.discLevel === 0 ? '' : decisionForm.decisionNo.trim(),
       decisionDate: decisionForm.decisionDate,
-      validPeriod: decisionForm.validPeriod ? Number(decisionForm.validPeriod) : null,
+      validPeriod: decisionForm.discLevel !== 0 && decisionForm.validPeriod ? Number(decisionForm.validPeriod) : null,
       remark: decisionForm.remark.trim() || null,
     })
-    toast.success('处分决定已提交')
+    toast.success(decisionForm.discLevel === 0 ? '违纪事件已处理，不予处分' : '处分决定已提交')
     decisionDialog.value?.close()
     await refreshDetail()
   } catch (caught) {
@@ -491,6 +516,7 @@ onMounted(() => {
       "
     >
       <template #actions>
+        <AppButton v-if="tab === 'cases' && userStore.hasPerm('disc:case:list')" variant="ghost" :loading="exporting" @click="exportList">一键导出</AppButton>
         <AppButton v-if="canAddCase" variant="primary" @click="openCreate">登记违纪</AppButton>
       </template>
     </StudentAffairsHeader>
@@ -568,7 +594,7 @@ onMounted(() => {
                 <small v-if="caseRow(row).decisionStatusText">{{ caseRow(row).decisionStatusText }}</small>
               </td>
               <td>
-                <span class="disc-status" :class="caseRow(row).status === 1 ? 'is-done' : 'is-pending'">
+                <span class="disc-status" :class="caseRow(row).status !== 0 ? 'is-done' : 'is-pending'">
                   {{ caseRow(row).statusText || '—' }}
                 </span>
               </td>
@@ -795,13 +821,14 @@ onMounted(() => {
               <option v-for="item in levelOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
             </select>
           </label>
-          <AppInput v-model="decisionForm.decisionNo" label="处分文号" required :maxlength="50"
+          <p v-if="decisionForm.discLevel === 0" class="disc-muted">无需填写处分文号和期限；提交后直接生效，计入评奖资格校验，并可申诉或申请解除。</p>
+          <AppInput v-if="decisionForm.discLevel !== 0" v-model="decisionForm.decisionNo" label="处分文号" required :maxlength="50"
             placeholder="如：校学字〔2026〕12号" />
           <label class="crud-field">
             <span>决定日期</span>
             <input v-model="decisionForm.decisionDate" type="date" required>
           </label>
-          <AppInput v-model="decisionForm.validPeriod" label="处分期限（月）" inputmode="numeric"
+          <AppInput v-if="decisionForm.discLevel !== 0" v-model="decisionForm.validPeriod" label="处分期限（月）" inputmode="numeric"
             hint="开除学籍可留空；其余建议填写 1~120" />
           <AppInput v-model="decisionForm.remark" label="备注" :maxlength="500" />
           <p v-if="decisionError" class="crud-form-error" role="alert">{{ decisionError }}</p>

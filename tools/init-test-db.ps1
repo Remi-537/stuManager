@@ -95,6 +95,19 @@ cmd /c "`"$MySql`" --protocol=TCP --host=$DbHost --port=$Port --default-characte
 if ($LASTEXITCODE -ne 0) { throw '测试角色种子导入失败' }
 
 
+Write-Host "②.8 灌入组织、成员和危机回归样例（仅测试库）..." -ForegroundColor Cyan
+$previousOutputEncoding = $OutputEncoding
+try {
+    $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    foreach ($fixtureName in @('org-regression.sql', 'crisis-regression.sql')) {
+        $fixturePath = Join-Path $PSScriptRoot "..\src\test\resources\fixtures\$fixtureName"
+        Get-Content -LiteralPath $fixturePath -Raw -Encoding UTF8 | & $MySql @mysqlArgs $dbName
+        if ($LASTEXITCODE -ne 0) { throw "回归样例导入失败：$fixtureName" }
+    }
+} finally {
+    $OutputEncoding = $previousOutputEncoding
+}
+
 Write-Host "③ 校验：" -ForegroundColor Cyan
 & $MySql @mysqlArgs -N -B -e "SELECT CONCAT('表数量=', COUNT(*)) FROM information_schema.tables WHERE table_schema='$dbName'; SELECT CONCAT('菜单数=', COUNT(*)) FROM $dbName.sys_menu; SELECT CONCAT('角色数=', COUNT(*)) FROM $dbName.sys_role WHERE deleted=0;" 2>$null
 

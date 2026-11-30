@@ -5,7 +5,7 @@ import lombok.Data;
 
 /**
  * 退役学生助学金汇总导出行：列结构与「退役复学汇总表」助学金 Sheet 逐列一致，
- * 导出文件可回灌导入。日期与真实文件同格式（yyyyMMdd）。
+ * 导出文件可回灌导入。日期统一使用 yyyy-MM-dd。
  */
 @Data
 public class EnlistGrantExport {

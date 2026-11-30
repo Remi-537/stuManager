@@ -16,7 +16,7 @@ public class DiscCaseQuery {
     /** 业务字段：keyword */
     private String keyword;
 
-    /** 违纪事件状态筛选（可空，0待处理 1已处分，不传=全部） */
+    /** 违纪事件状态筛选（可空，0待处理 1已处分 2已处理无处分，不传=全部） */
     /** 状态编码，按当前业务字典取值 */
     private Integer status;
 

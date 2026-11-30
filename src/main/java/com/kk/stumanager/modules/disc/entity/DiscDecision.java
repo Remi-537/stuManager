@@ -35,7 +35,7 @@ public class DiscDecision {
     /** 学生档案ID（→stu_student.id，冗余存储） */
     private Long studentId;
 
-    /** 处分级别：1警告 2严重警告 3记过 4留校察看 5开除学籍（DiscLevel 枚举） */
+    /** 处分级别：0无 1警告 2严重警告 3记过 4留校察看 5开除学籍（DiscLevel 枚举） */
     private Integer discLevel;
 
     /** 处分决定文号，如 校学字〔2026〕12号 */

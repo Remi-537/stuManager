@@ -1,5 +1,5 @@
 /** 违纪处分接口（第 13~18 课）。 */
-import { http } from '../http'
+import { http, downloadFile } from '../http'
 import type { PageResult } from '../types'
 
 /** 违纪事件（列表行）。 */
@@ -13,13 +13,13 @@ export interface DiscCaseVO {
   description: string
   reporterId: number | null
   reporterName: string | null
-  /** 0 待处理 / 1 已处分 */
+  /** 0 待处理 / 1 已处分 / 2 已处理（无处分） */
   status: number
   statusText: string | null
   createTime: string | null
   decisionId: number | null
   decisionNo: string | null
-  /** 1警告 2严重警告 3记过 4留校察看 5开除学籍 */
+  /** 0无 1警告 2严重警告 3记过 4留校察看 5开除学籍 */
   discLevel: number | null
   discLevelText: string | null
   /** 0决定中 1已生效 2已解除 */
@@ -115,6 +115,10 @@ export function createDiscCase(data: DiscCaseForm): Promise<number> {
 
 export function pageDiscCases(query: DiscQuery): Promise<PageResult<DiscCaseVO>> {
   return http.get<PageResult<DiscCaseVO>>('/disc/case/page', { params: { ...query } })
+}
+
+export function exportDiscCases(query: DiscQuery): Promise<Blob> {
+  return downloadFile('/disc/case/export', { ...query })
 }
 
 export function getDiscCaseDetail(id: number): Promise<DiscCaseDetailVO> {

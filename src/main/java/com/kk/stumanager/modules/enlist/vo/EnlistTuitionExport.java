@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 /**
  * 学费资助汇总导出模型（21 列，顺序与需求给定表头一致）。
  *
- * 金额写数值单元格（BigDecimal），日期统一 yyyyMMdd 文本（与真实工作文件一致）。
+ * 金额写数值单元格（BigDecimal），日期统一 yyyy-MM-dd 文本（按当前导出要求）。
  *
  * @ignore
  */

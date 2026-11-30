@@ -6,12 +6,12 @@
          【维护约束】决定表只有 insert + 查 + 改状态：
          没有 update 全字段（决定内容不可改）、没有 delete（决定不可删）——审计铁律。 -->
 
-    <!-- 落一条处分决定（初始状态=0 决定中；生效走 updateStatus） -->
+    <!-- 落一条决定：常规处分为决定中，无级别记录按服务层状态直接生效 -->
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO disc_decision (case_id, student_id, disc_level, decision_no, decision_date,
                                    valid_period, status, remark, create_time)
         VALUES (#{caseId}, #{studentId}, #{discLevel}, #{decisionNo}, #{decisionDate},
-                #{validPeriod}, 0, #{remark}, #{createTime})
+                #{validPeriod}, #{status}, #{remark}, #{createTime})
     </insert>
 
     <!-- 按主键查询 -->

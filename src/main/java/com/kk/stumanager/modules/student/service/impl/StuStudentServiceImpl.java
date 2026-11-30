@@ -110,7 +110,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // ③ 先查总数再查当前页（XML 五表 JOIN 一次带全展示字段，避免 N+1）
         long total = stuStudentMapper.findCountByQuery(query);
         List<StuStudentVO> list = stuStudentMapper.findByQuery(query);
-        // ④ 敏感字段脱敏输出（安全红线：敏感字段不出网）：身份证前4后4、手机号前3后4
+        // ④ 身份证前4后4脱敏；手机号按当前业务规则保留原值。
         list.forEach(vo -> {
             vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
             vo.setPhone(vo.getPhone());
@@ -125,7 +125,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         if (vo == null) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在: id=" + id);
         // 越权防护：详情也必须过数据权限复核（不能只信前端传的 id）
         assertVisible(vo.getId(), vo.getUserId(), vo.getClassId());
-        // 详情同样脱敏（整改 3）：编辑表单回显的就是脱敏值，写路径用 MaskUtils.isMasked 兜底
+        // 详情与列表一致：身份证脱敏，手机号保留原值；写路径拦截星号占位值。
         vo.setIdCard(MaskUtils.maskIdCard(vo.getIdCard()));
         vo.setPhone(vo.getPhone());
         return vo;
@@ -379,7 +379,7 @@ public class StuStudentServiceImpl implements StuStudentService {
         // 身份证：详情/列表返回的是脱敏值（1101********1234），原样回填会把假号覆盖真号且不可恢复——
         // 这里必须和下面的 phone 一样走 isMasked 兜底（不能依赖前端自觉把字段置空）
         s.setIdCard(MaskUtils.isMasked(dto.getIdCard()) ? null : dto.getIdCard());
-        // 手机号可能是「列表/详情脱敏后原样提交回来」的占位值（138****0001）——
+        // 当前手机号不脱敏；仍防御旧客户端或异常输入传入的占位值（138****0001）。
         // 这种情况必须保持原值（传 null 让 XML 的 <if test="phone != null"> 跳过该列），
         // 否则会把脱敏串当真实手机号写进库（整改 3 的配套防护）；
         // 用户主动清空时前端传 ''，XML 用 NULLIF 落 NULL

@@ -48,6 +48,7 @@ class AwardServiceTest {
     private static final Long COLLEGE_ID = 1L;
     private static final AtomicInteger SEQ = new AtomicInteger();
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private AwardService awardService;
     @Autowired private AwardApplicationMapper applicationMapper;
     @Autowired private StuStudentService stuStudentService;
@@ -155,10 +156,10 @@ class AwardServiceTest {
     @DisplayName("不在申报窗口内报名被拒")
     void applyOutsideWindow_shouldBlock() {
         AwardItemCreate dto = baseItem(0);
-        dto.setApplyStart(LocalDateTime.now().minusDays(3));
-        dto.setApplyEnd(LocalDateTime.now().minusDays(1));
-        loginByUsername("admin");
-        Long itemId = awardService.createItem(dto);
+        Long itemId = createPublishedItem(dto);
+        // 构造已发布后申报时间结束的状态，避免草稿校验先行拦截。
+        jdbcTemplate.update("UPDATE award_item SET apply_start=?, apply_end=? WHERE id=?",
+                LocalDateTime.now().minusDays(3), LocalDateTime.now().minusDays(1), itemId);
 
         Long studentId = createStudent("窗口外学生");
         loginStudent(studentId);
@@ -168,6 +169,7 @@ class AwardServiceTest {
         assertThatThrownBy(() -> awardService.apply(apply))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不在申报时间内");
+        assertThat(applicationMapper.findByItemAndStudent(itemId, studentId)).isNull();
     }
 
     // ==================== 私有助手 ====================

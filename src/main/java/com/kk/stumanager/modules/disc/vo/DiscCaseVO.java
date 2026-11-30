@@ -69,7 +69,7 @@ public class DiscCaseVO {
     /** 业务字段：decisionNo */
     private String decisionNo;
 
-    /** 处分级别码（1警告 2严重警告 3记过 4留校察看 5开除学籍；联表带出，未处分时为 null） */
+    /** 处分级别码（0无 1警告 2严重警告 3记过 4留校察看 5开除学籍；联表带出，未处分时为 null） */
     /** 业务字段：discLevel */
     private Integer discLevel;
 

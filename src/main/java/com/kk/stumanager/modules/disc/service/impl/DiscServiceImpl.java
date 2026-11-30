@@ -128,7 +128,7 @@ public class DiscServiceImpl implements DiscService {
         if (discCase == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "违纪事件不存在: id=" + caseId);
         }
-        if (discCase.getStatus() != null && discCase.getStatus() == 1) {
+        if (discCase.getStatus() != null && discCase.getStatus() != 0) {
             throw new BusinessException("该事件已作出处分决定，不能重复处分");
         }
         // ② 写路径数据权限（越权按"事件不存在"404，H-15）
@@ -137,31 +137,35 @@ public class DiscServiceImpl implements DiscService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "学生档案不存在: id=" + discCase.getStudentId());
         }
         assertStudentInScope(userId, student.getClassId(), "违纪事件不存在: id=" + caseId);
-        // ③ 级别合法性（DTO 限 1~5，枚举再收编一次——多层防御）
+        // ③ 级别合法性（DTO 限 0~5，枚举再收编一次——多层防御）
         DiscLevel level = DiscLevel.of(dto.getDiscLevel());
-        // ④ 同事务双写：插决定（初始=决定中）+ 事件置为已处分
+        // ④ 实际处分先进入决定中；无级别记录直接生效，同样参与评奖校验和申诉、解除流程。
         DiscDecision decision = new DiscDecision();
         decision.setCaseId(caseId);
         decision.setStudentId(discCase.getStudentId());
         decision.setDiscLevel(dto.getDiscLevel());
-        decision.setDecisionNo(dto.getDecisionNo());
+        boolean noPenalty = level == DiscLevel.NONE;
+        decision.setDecisionNo(noPenalty ? null : dto.getDecisionNo());
         decision.setDecisionDate(dto.getDecisionDate());
-        decision.setValidPeriod(dto.getValidPeriod());
-        decision.setStatus(DiscStatus.DRAFT.getCode());
+        decision.setValidPeriod(noPenalty ? null : dto.getValidPeriod());
+        decision.setStatus(noPenalty ? DiscStatus.EFFECTIVE.getCode() : DiscStatus.DRAFT.getCode());
         decision.setRemark(dto.getRemark());
         decision.setCreateTime(LocalDateTime.now());
         discDecisionMapper.insert(decision);
-        // 事件侧改状态走 CAS（0待处理 → 1已处分）。
+        // 事件侧改状态走 CAS（0待处理 → 1已处分 / 2已处理无处分）。
         // 原来是无条件 UPDATE：两个并发请求都能通过前面的"status==1 就拒绝"检查（都读到 0），
         // 于是各插一条处分决定、各发一条通知（disc_decision.case_id 没有唯一键兜底）。
         // CAS 返回 0 → 抛错，整个事务回滚，刚插的决定行也不会留下。
-        if (discCaseMapper.updateStatusIf(caseId, 0, 1) == 0) {
+        if (discCaseMapper.updateStatusIf(caseId, 0, noPenalty ? 2 : 1) == 0) {
             throw new BusinessException("该事件已作出处分决定，不能重复处分");
         }
         // ⑤ 消息通知学生（与业务同事务：回滚则消息不落库）
-        sysMessageService.sendMessage(student.getUserId(),
-                "违纪处分决定",
-                "你因违纪被作出处分决定（" + level.getText() + "，文号：" + dto.getDecisionNo() + "），如有异议可按规定申诉。");
+        if (student.getUserId() != null) {
+            sysMessageService.sendMessage(student.getUserId(),
+                    noPenalty ? "违纪处理结果" : "违纪处分决定",
+                    noPenalty ? "你的违纪事件已处理，处分级别：无，已生效并计入评奖资格校验，可按规定申诉或申请解除。"
+                            : "你因违纪被作出处分决定（" + level.getText() + "，文号：" + dto.getDecisionNo() + "），如有异议可按规定申诉。");
+        }
         return decision.getId();
     }
 
@@ -196,7 +200,7 @@ public class DiscServiceImpl implements DiscService {
         if (student.getUserId() != null) {
             sysMessageService.sendMessage(student.getUserId(),
                     "处分已生效",
-                    "你的处分决定（" + DiscLevel.of(decision.getDiscLevel()).getText() + "，文号：" + decision.getDecisionNo() + "）已生效。");
+                    "你的处分决定（" + DiscLevel.of(decision.getDiscLevel()).getText() + "，文号：" + (decision.getDecisionNo() == null ? "无" : decision.getDecisionNo()) + "）已生效。");
         }
     }
 
@@ -227,6 +231,35 @@ public class DiscServiceImpl implements DiscService {
             }
         });
         return new PageResult<>(total, records);
+    }
+
+    @Override
+    public byte[] exportCases(DiscCaseQuery input) {
+        // 只复制公开筛选字段，分页和客户端传入的内部权限字段均不可信。
+        DiscCaseQuery query = new DiscCaseQuery();
+        query.setKeyword(input.getKeyword());
+        query.setStatus(input.getStatus());
+        query.setFilterCollegeId(input.getFilterCollegeId());
+        query.setFilterClassId(input.getFilterClassId());
+        applyScope(query);
+        List<DiscCaseVO> records = discCaseMapper.findByQuery(query);
+        List<List<String>> head = List.of("事件编号", "学生", "班级", "发生时间", "地点", "违纪事实",
+                "登记人", "事件状态", "处分级别", "处分文号", "决定状态", "登记时间")
+                .stream().map(List::of).toList();
+        List<List<Object>> rows = new java.util.ArrayList<>();
+        for (DiscCaseVO row : records) {
+            rows.add(java.util.Arrays.asList(row.getId(), row.getStudentName(), row.getClassName(),
+                    row.getOccurTime() == null ? "" : row.getOccurTime().toString().replace('T', ' '),
+                    row.getLocation(), row.getDescription(), row.getReporterName(), caseStatusText(row.getStatus()),
+                    row.getDiscLevel() == null ? "" : DiscLevel.of(row.getDiscLevel()).getText(), row.getDecisionNo(),
+                    row.getDecisionStatus() == null ? "" : DiscStatus.of(row.getDecisionStatus()).getText(),
+                    row.getCreateTime() == null ? "" : row.getCreateTime().toString().replace('T', ' ')));
+        }
+        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+        com.alibaba.excel.EasyExcel.write(output).head(head)
+                .registerWriteHandler(new com.alibaba.excel.write.style.column.LongestMatchColumnWidthStyleStrategy())
+                .sheet("违纪事件").doWrite(rows);
+        return output.toByteArray();
     }
 
     // ===== 事件详情聚合（查看详情弹窗，前端一次请求） =====
@@ -332,7 +365,7 @@ public class DiscServiceImpl implements DiscService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该处分已提交过申诉");
         }
         sysMessageService.sendMessage(userId, "申诉已提交",
-                "你对处分决定（文号：" + decision.getDecisionNo() + "）的申诉已提交，等待处理。");
+                "你对处分决定（文号：" + (decision.getDecisionNo() == null ? "无" : decision.getDecisionNo()) + "）的申诉已提交，等待处理。");
         return appeal.getId();
     }
 
@@ -375,7 +408,7 @@ public class DiscServiceImpl implements DiscService {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该处分已提交过解除申请");
         }
         sysMessageService.sendMessage(userId, "解除申请已提交",
-                "你对处分（文号：" + decision.getDecisionNo() + "）的解除申请已提交，等待审批。");
+                "你对处分（文号：" + (decision.getDecisionNo() == null ? "无" : decision.getDecisionNo()) + "）的解除申请已提交，等待审批。");
         return remove.getId();
     }
 
@@ -425,8 +458,8 @@ public class DiscServiceImpl implements DiscService {
         }
         sysMessageService.sendMessage(student.getUserId(),
                 approve ? "处分已解除" : "解除申请被驳回",
-                approve ? "你的处分（文号：" + decision.getDecisionNo() + "）已解除。"
-                        : "你的解除申请（处分文号：" + decision.getDecisionNo() + "）被驳回"
+                approve ? "你的处分（文号：" + (decision.getDecisionNo() == null ? "无" : decision.getDecisionNo()) + "）已解除。"
+                        : "你的解除申请（处分文号：" + (decision.getDecisionNo() == null ? "无" : decision.getDecisionNo()) + "）被驳回"
                           + (dto.getRemark() == null || dto.getRemark().isBlank() ? "。" : "，意见：" + dto.getRemark()));
         return next.getText();
     }
@@ -612,9 +645,10 @@ public class DiscServiceImpl implements DiscService {
         throw new BusinessException(ErrorCode.NOT_FOUND, notFoundMessage);
     }
 
-    /** 违纪事件状态文案（0待处理 / 1已处分），编码入库、文案出库。 */
+    /** 违纪事件状态文案（0待处理 / 1已处分 / 2已处理无处分），编码入库、文案出库。 */
     private String caseStatusText(Integer status) {
-        return status != null && status == 1 ? "已处分" : "待处理";
+        if (Integer.valueOf(2).equals(status)) return "已处理（无处分）";
+        return Integer.valueOf(1).equals(status) ? "已处分" : "待处理";
     }
 
     /** 查询数据范围：dean/书记本院 / 辅导员本班 / 学生本人（无档案或空范围 = 空结果，绝不放行全部） */

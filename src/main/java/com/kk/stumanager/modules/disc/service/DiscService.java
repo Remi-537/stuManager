@@ -36,6 +36,9 @@ public interface DiscService {
     /** 事件分页（dean/书记本院 / 辅导员本班 / 学生本人） */
     PageResult<DiscCaseVO> page(DiscCaseQuery query);
 
+    /** 导出当前筛选条件和数据权限范围内全部违纪事件。 */
+    byte[] exportCases(DiscCaseQuery query);
+
     /**
      * 事件详情聚合：事件 + 最新处分决定 + 全部申诉记录 + 全部解除申请记录。
      *

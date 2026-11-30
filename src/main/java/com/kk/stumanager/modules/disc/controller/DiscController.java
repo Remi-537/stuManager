@@ -72,7 +72,7 @@ public class DiscController {
      * 分页返回。
      *
      * @param query 查询条件（可空，未传字段不参与过滤）：keyword 学生姓名模糊匹配；
-     *              status 事件状态筛选（0待处理 1已处分，不传=全部）；
+     *              status 事件状态筛选（0待处理 1已处分 2已处理无处分，不传=全部）；
      *              filterCollegeId 学院筛选；filterClassId 班级筛选；
      *              pageNum 页码（默认 1）；pageSize 每页条数（默认 10，1~100）
      * @return 统一返回体，data 为 {total 总条数, records 当前页列表}，records 为 DiscCaseVO（含处分决定信息与级别/状态文案）；
@@ -84,6 +84,21 @@ public class DiscController {
         log.info("用户[{}] 请求[违纪事件分页 status={} keyword={}], IP地址为 {}",
                 StpUtil.getLoginIdAsString(), query.getStatus(), query.getKeyword(), IPUtils.getClientIp(request));
         return Result.success(discService.page(query));
+    }
+
+    /** 导出全部匹配事件；复用列表权限，数据范围仍由服务端强制。 */
+    @SaCheckPermission("disc:case:list")
+    @OperationLog(module = "违纪处分", action = "导出违纪事件")
+    @GetMapping("/case/export")
+    public void exportCases(@ModelAttribute DiscCaseQuery query,
+                            jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        byte[] data = discService.exportCases(query);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("UTF-8");
+        String filename = java.net.URLEncoder.encode("违纪记录.xlsx", java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + filename);
+        response.getOutputStream().write(data);
     }
 
     // 权限：需登录且拥有 disc:case:list 权限。 数据范围：dean/书记本院 / 辅导员本班 / 学生本人；越权与不存在同返 404（防探测）。
@@ -109,7 +124,7 @@ public class DiscController {
      * 作出处分决定
      *
      * @param caseId 违纪事件 ID（必填，路径参数，取值 ≥1，须为"待处理"状态，重复处分 code=400）
-     * @param dto    决定入参（必填）：discLevel 处分级别（必填，取值 1警告/2严重警告/3记过/4留校察看/5开除学籍）；
+     * @param dto    决定入参（必填）：discLevel 处分级别（必填，取值 0无/1警告/2严重警告/3记过/4留校察看/5开除学籍）；
      *               decisionNo 处分决定文号（必填，≤50 字符）；decisionDate 决定日期（必填，格式 yyyy-MM-dd）；
      *               validPeriod 处分期限/月（可空，取值 1~120，开除学籍可不传=NULL）；
      *               remark 备注（可空，≤500 字符）

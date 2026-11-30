@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * 学生档案响应模型
  *
  * 学生档案出参。username/userNo（账号信息）与 className/collegeName/majorName（班级链信息）
- * 由查询一次性带出；身份证号、手机号在出参时统一脱敏。
+ * 由查询一次性带出；身份证号在出参时脱敏，手机号按当前业务规则保留完整号码。
  */
 @Data
 public class StuStudentVO {

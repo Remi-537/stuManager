@@ -21,6 +21,7 @@ import java.util.Arrays;
  */
 public enum DiscLevel {
 
+    NONE(0, "无"),
     WARNING(1, "警告"),
     SERIOUS_WARNING(2, "严重警告"),
     DEMERIT(3, "记过"),
@@ -30,7 +31,7 @@ public enum DiscLevel {
     private final int code;
     private final String text;
 
-    /** 枚举构造器默认 private：只在上面 5 个常量创建时被调用一次 */
+    /** 枚举构造器默认 private；0 表示仅记录违纪、不予处分，其余为实际处分级别。 */
     DiscLevel(int code, String text) {
         this.code = code;
         this.text = text;

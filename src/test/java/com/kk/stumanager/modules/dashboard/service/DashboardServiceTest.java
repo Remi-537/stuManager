@@ -90,10 +90,14 @@ class DashboardServiceTest {
     @Test
     @DisplayName("学生账号未存学院-回退班级学院，仍能看到本院仪表盘")
     void studentWithoutUserCollege_shouldFallBackToClassCollege() {
-        // 测试库中学生账号的 college_id 可能未同步；这里显式置空以覆盖回退分支
-        jdbcTemplate.update("UPDATE sys_user SET college_id = NULL WHERE id = 3");
-
-        StpUtil.login(3L);
+        // 用例独立建立无账号学院、但档案归属班级的学生，不依赖固定用户ID。
+        String username = "dash_fallback_" + java.util.UUID.randomUUID().toString().replace("-", "");
+        jdbcTemplate.update("INSERT INTO sys_user (username,password,real_name,status,user_type,college_id) VALUES (?,?,?,?,?,?)",
+                username, "test-only", "仪表盘回退测试学生", 0, 2, null);
+        Long userId = jdbcTemplate.queryForObject("SELECT id FROM sys_user WHERE username=?", Long.class, username);
+        jdbcTemplate.update("INSERT INTO stu_student (user_id,name,gender,class_id,status,deleted) VALUES (?,?,?,?,?,?)",
+                userId, "仪表盘回退测试学生", 1, 1L, 0, 0);
+        StpUtil.login(userId);
         DashboardVO vo = dashboardService.summary();
 
         long college1Students = countStudentsOfCollege(1L);
