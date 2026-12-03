@@ -1691,9 +1691,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 }
 
 .assistant__input:focus-visible {
-  outline: var(--focus-ring-width) solid var(--color-border-focus);
-  outline-offset: var(--focus-ring-offset);
-  background: var(--color-bg-surface);
+  outline: none;
 }
 
 .assistant__send,
