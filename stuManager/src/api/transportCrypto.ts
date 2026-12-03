@@ -41,6 +41,8 @@ interface SessionVO {
   serverTime: number
 }
 
+export const TRANSPORT_ERROR_MESSAGE = '后台服务异常，请联系辅导员'
+
 const HKDF_INFO = 'stuManager-transport-v1'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -52,7 +54,7 @@ let disabled = false
 function subtleCrypto(): SubtleCrypto {
   const subtle = globalThis.crypto?.subtle
   if (!subtle) {
-    throw new Error('当前浏览器不支持安全加密，请升级浏览器后重试')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   return subtle
 }
@@ -120,7 +122,7 @@ async function createSession(): Promise<CryptoSession | null> {
     clientPublicKey: bytesToBase64(clientSpki),
   })
   if (!created?.sessionId) {
-    throw new Error('加密会话建立失败，请稍后重试')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   return { sessionId: created.sessionId, key: sessionKey, keyId: handshake.keyId }
 }
@@ -166,7 +168,7 @@ export async function openResponse(
   if (response.headers.get('X-Crypto-Encrypted') !== '1') return null
   const envelope = (await response.json()) as { iv?: string; data?: string }
   if (!envelope?.iv || !envelope?.data) {
-    throw new Error('加密响应格式错误')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   const subtle = subtleCrypto()
   const plain = await subtle.decrypt(
@@ -199,16 +201,16 @@ async function fetchResult<T>(method: 'GET' | 'POST', path: string, body?: unkno
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new Error('网络连接失败，无法建立加密通道')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   let result: Result<T>
   try {
     result = (await response.json()) as Result<T>
   } catch {
-    throw new Error('加密通道不可用，请稍后重试')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   if (result.code !== 200) {
-    throw new Error(result.msg || '加密通道建立失败')
+    throw new Error(TRANSPORT_ERROR_MESSAGE)
   }
   return result.data as T
 }

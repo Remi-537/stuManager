@@ -22,6 +22,10 @@ public class AiChatDTO {
     @Size(max = 5000, message = "问题不超过 5000 个字符")
     private String question;
 
+    /** 本会话的附件标识；后端绑定后可供后续问答复用。 */
+    @Size(max = 5, message = "每个会话最多使用 5 个附件")
+    private List<@NotBlank(message = "附件标识不能为空") @Size(max = 36, message = "附件标识无效") String> attachmentIds;
+
     /** 思考等级：none/low/high/max；为空 = 用模型配置里的默认值 */
     private String thinkingLevel;
 

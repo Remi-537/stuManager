@@ -4,7 +4,7 @@
  * 三个特殊点（与普通 CRUD 不同）：
  *  1. 对话是 SSE 流：用 fetch + ReadableStream 手动解析 `event:/data:` 帧，
  *     不用 EventSource（它只支持 GET，且无法携带问题与历史）。
- *  2. 上传要真实进度：fetch 没有上传进度事件，改用 XMLHttpRequest 的 upload.onprogress。
+ *  2. 知识库上传用 XMLHttpRequest 展示进度；聊天附件需等待服务端解析完成。
  *  3. 失败语义沿用全局铁律：业务错误看 body.code，绝不只看 HTTP 状态码。
  */
 import { API_BASE, AbortError, BizError, NetError, http } from '../http'
@@ -126,10 +126,17 @@ export interface AiChatHistoryItem {
   content: string
 }
 
+export interface AiChatAttachment {
+  id: string
+  name: string
+  size: number
+}
+
 export interface AiChatPayload {
   conversationId?: string | null
   providerId?: number | null
   question: string
+  attachmentIds?: string[]
   thinkingLevel?: AiThinkingCode
   useKnowledge?: boolean
   history?: AiChatHistoryItem[]
@@ -266,6 +273,18 @@ export function uploadKnowledge(
   })
 }
 
+/** 上传后会在模型服务完成解析；附件绑定会话后可在后续问答继续引用。 */
+export function uploadChatAttachment(file: File, providerId: number, signal?: AbortSignal): Promise<AiChatAttachment> {
+  const formData = new FormData()
+  formData.append('providerId', String(providerId))
+  formData.append('file', file)
+  return http.post<AiChatAttachment>('/ai/chat/attachments', { formData, signal, timeoutMs: 170000, silent: true })
+}
+
+export function deleteChatAttachment(id: string): Promise<void> {
+  return http.del<void>(`/ai/chat/attachments/${encodeURIComponent(id)}`, { silent: true })
+}
+
 // ---------------------------------------------------------------------------
 // 流式对话
 // ---------------------------------------------------------------------------
@@ -274,6 +293,11 @@ export function uploadKnowledge(
  * 发起流式对话。事件契约与后端一致：
  * sources / reasoning / content / done / error。
  */
+/** 先取得会话编号，取消首次附件问答后仍能在同一会话重试。 */
+export function createChatConversation(signal?: AbortSignal): Promise<string> {
+  return http.post<string>('/ai/chat/conversations', { signal, silent: true })
+}
+
 export function deleteChatConversation(id: string): Promise<void> {
   return http.del<void>(`/ai/chat/conversations/${encodeURIComponent(id)}`)
 }

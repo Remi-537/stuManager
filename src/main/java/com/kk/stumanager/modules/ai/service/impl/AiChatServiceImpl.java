@@ -16,6 +16,7 @@ import jakarta.annotation.PreDestroy;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -47,6 +48,7 @@ public class AiChatServiceImpl implements AiChatService {
     private final AiPromptFactory prompts;
     private final AiKnowledgePublicationService publication;
     private final TaskExecutor executor;
+    private final AiChatAttachmentService attachments;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient client =
             HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -68,6 +70,7 @@ public class AiChatServiceImpl implements AiChatService {
             AiConversationStore conversations,
             AiPromptFactory prompts,
             AiKnowledgePublicationService publication,
+            AiChatAttachmentService attachments,
             @Qualifier("aiChatExecutor") TaskExecutor executor) {
         this.providers = providers;
         this.knowledge = knowledge;
@@ -77,6 +80,7 @@ public class AiChatServiceImpl implements AiChatService {
         this.conversations = conversations;
         this.prompts = prompts;
         this.publication = publication;
+        this.attachments = attachments;
         this.executor = executor;
     }
 
@@ -161,6 +165,7 @@ public class AiChatServiceImpl implements AiChatService {
             run.studentNumbers.addAll(lease.state().studentNumbers());
             String question = dto.getQuestion().trim();
             AiProvider provider = providers.requireUsable(dto.getProviderId());
+            List<AiChatAttachmentService.Attachment> files = conversations.bindAttachments(lease, provider, dto.getAttachmentIds());
             AiApiType type = AiApiType.of(provider.getApiType());
             AiThinkingLevel thinking =
                     dto.getThinkingLevel() == null || dto.getThinkingLevel().isBlank()
@@ -176,22 +181,27 @@ public class AiChatServiceImpl implements AiChatService {
                             actor.staff() ? "STAFF" : "PUBLIC"));
             boolean business = lease.state().business();
             List<AiChatSourceVO> sources = List.of();
+            String knowledgeFailure = "";
             if ((dto.getUseKnowledge() == null || dto.getUseKnowledge())
-                    && needsKnowledge(question, actor)) {
-                sources =
-                        publication.publicSources(knowledge.retrievePublished(question, 8)).stream()
-                                .map(this::sourceCopy)
-                                .toList();
+                    && needsKnowledge(question, actor, !files.isEmpty())) {
+                try {
+                    sources = publication.publicSources(knowledge.retrievePublished(question, 8)).stream()
+                            .map(this::sourceCopy).toList();
+                } catch (DataAccessException e) {
+                    knowledgeFailure = "知识库服务暂不可用，本轮未使用知识库资料。不能将此情况表述为没有相关制度，也不能编造本校制度或引用。";
+                    log.warn("知识库数据库查询失败，本轮不引用知识库资料，请检查数据库增量脚本: {}", e.getClass().getSimpleName());
+                    send(emitter, "notice", Map.of("message", "知识库服务暂不可用，本次回答未使用知识库资料"));
+                }
             }
             send(emitter, "sources", Map.of("items", sources));
             List<Map<String, Object>> messages = new ArrayList<>();
-            messages.add(message("system", prompts.system(actor, sources)));
+            messages.add(message("system", prompts.system(actor, sources) + knowledgeFailure));
             for (var turn : lease.state().history())
                 messages.add(message(turn.role(), turn.content()));
             // Client-supplied history is deliberately ignored: it is forgeable and may belong to
             // another
             // identity.
-            messages.add(message("user", question));
+            messages.add(attachments.userMessage(type, question, files));
             if (type != AiApiType.CHAT_COMPLETIONS)
                 send(
                         emitter,
@@ -416,14 +426,14 @@ public class AiChatServiceImpl implements AiChatService {
         if (!text.isEmpty()) sendText(emitter, "content", text);
     }
 
-    /** Explicit student-record questions do not need a slow public-policy RAG call first. */
-    private boolean needsKnowledge(String question, AiAccessContext actor) {
+    /** 附件理解和实时记录查询不先检索无关制度；明确询问制度时仍查询知识库。 */
+    private boolean needsKnowledge(String question, AiAccessContext actor, boolean hasAttachments) {
         if (question.matches("[你好您好嗨哈喽谢谢再见早上下午晚上好！!。？?\\s]{1,16}")) return false;
+        boolean policy = question.matches("(?s).*(知识库|制度|政策|规定|办法|规则|流程|条件|如何|怎么|材料|依据|条款).*");
+        if (hasAttachments) return policy && question.matches("(?s).*(知识库|本校|学校|校内).*");
         if (!actor.staff()) return true;
-        boolean policy = question.matches("(?s).*(制度|政策|规定|办法|规则|流程|条件|如何|怎么|材料|依据|条款).*");
-        boolean records =
-                question.matches(
-                        "(?s).*(查询|查一下|查下|查一查|查看|查|学号|寝室|宿舍|处分|违纪|综测|获奖|请假|applicationId).*");
+        boolean records = question.matches(
+                "(?s).*(查询|查一下|查下|查一查|查看|查|学号|寝室|宿舍|处分|违纪|综测|获奖|请假|applicationId).*");
         return policy || !records;
     }
 

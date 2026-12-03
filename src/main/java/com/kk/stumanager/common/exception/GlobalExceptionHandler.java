@@ -44,7 +44,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public Result<Void> handleBusiness(BusinessException e) {
         log.warn("业务异常: {}", e.getMessage());
-        return Result.error(e.getErrorCode().getCode(), e.getMessage());
+        String message = switch (e.getErrorCode()) {
+            case TRANSPORT_CRYPTO_REQUIRED, TRANSPORT_CRYPTO_SESSION_EXPIRED,
+                    TRANSPORT_CRYPTO_INVALID, TRANSPORT_CRYPTO_KEY_MISMATCH -> e.getErrorCode().getMsg();
+            default -> e.getMessage();
+        };
+        return Result.error(e.getErrorCode().getCode(), message);
     }
 
     /**

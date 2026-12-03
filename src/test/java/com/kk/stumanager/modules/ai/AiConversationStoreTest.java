@@ -1,6 +1,9 @@
 package com.kk.stumanager.modules.ai.conversation;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import com.kk.stumanager.modules.ai.service.AiChatAttachmentService;
+import com.kk.stumanager.modules.ai.entity.AiProvider;
 
 import com.kk.stumanager.modules.ai.security.AiAccessContext;
 
@@ -35,7 +38,8 @@ class AiConversationStoreTest {
     }
 
     final TestClock clock = new TestClock();
-    final AiConversationStore store = new AiConversationStore(clock);
+    final AiChatAttachmentService attachments = mock(AiChatAttachmentService.class);
+    final AiConversationStore store = new AiConversationStore(clock, attachments);
 
     AiAccessContext actor(long id) {
         return new AiAccessContext(
@@ -56,7 +60,7 @@ class AiConversationStoreTest {
                         new AiConversationStore.Turn("assistant", "回答"));
         assertThat(continued.state().business()).isTrue();
         assertThat(continued.state().studentNumbers()).containsExactly("20260001");
-        assertThatThrownBy(() -> new AiConversationStore().open(lease.state().id(), actor(1)))
+        assertThatThrownBy(() -> new AiConversationStore(attachments).open(lease.state().id(), actor(1)))
                 .hasMessageContaining("服务已重启");
     }
 
@@ -70,16 +74,32 @@ class AiConversationStoreTest {
         assertThat(reopened.state().history()).isEmpty();
         assertThat(reopened.state().business()).isFalse();
         assertThat(reopened.state().studentNumbers()).isEmpty();
+        verify(attachments).releaseConversation(1L, lease.state().id());
     }
 
     @Test
     void deleteDoesNotResurrectAndCannotDeleteAnotherUsersSession() {
         var lease = store.open(null, actor(1));
         store.delete(2L, lease.state().id());
+        verifyNoInteractions(attachments);
         store.complete(lease, "问题", "回答", false);
         store.delete(1L, lease.state().id());
+        verify(attachments).releaseConversation(1L, lease.state().id());
         assertThatThrownBy(() -> store.complete(lease, "问题", "回答", false))
                 .hasMessageContaining("取消或过期");
+    }
+
+    @Test
+    void attachmentBindingUsesLiveLeaseAndCannotResurrectDeletedConversation() {
+        var lease = store.open(null, actor(1));
+        var provider = new AiProvider();
+        store.bindAttachments(lease, provider, List.of("file-id"));
+        verify(attachments).bind(1L, lease.state().id(), provider, List.of("file-id"));
+        store.delete(1L, lease.state().id());
+        clearInvocations(attachments);
+        assertThatThrownBy(() -> store.bindAttachments(lease, provider, List.of("file-id")))
+                .hasMessageContaining("取消或过期");
+        verifyNoInteractions(attachments);
     }
 
     @Test
@@ -88,6 +108,7 @@ class AiConversationStoreTest {
         store.release(lease);
         clock.advance(Duration.ofMinutes(30));
         store.cleanupExpired();
+        verify(attachments).releaseConversation(1L, lease.state().id());
         assertThatThrownBy(() -> store.open(lease.state().id(), actor(1)))
                 .hasMessageContaining("会话已过期");
     }

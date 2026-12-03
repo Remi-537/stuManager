@@ -13,6 +13,7 @@
  */
 import { API_BASE } from './base'
 import {
+  TRANSPORT_ERROR_MESSAGE,
   decodeUtf8,
   ensureCryptoSession,
   invalidateCryptoSession,
@@ -183,7 +184,7 @@ class CryptoSessionError extends Error {
   readonly session?: CryptoSession
 
   constructor(session?: CryptoSession) {
-    super('加密会话已失效')
+    super(TRANSPORT_ERROR_MESSAGE)
     this.name = 'CryptoSessionError'
     this.session = session
   }
@@ -215,7 +216,7 @@ export async function request<T>(
         return await performRequest<T>(method, url, options, allowCrypto)
       } catch (retryError) {
         if (retryError instanceof CryptoSessionError) {
-          throw new NetError('加密通道校验失败，请刷新页面后重试')
+          throw new NetError(TRANSPORT_ERROR_MESSAGE)
         }
         throw retryError
       }
@@ -242,8 +243,8 @@ async function performRequest<T>(
           : new TextEncoder().encode(JSON.stringify(data))
         sealed = await sealRequest(session, method, url + buildQuery(params), plainBody)
       }
-    } catch (error) {
-      throw new NetError(error instanceof Error ? error.message : '加密通道建立失败，请稍后重试')
+    } catch {
+      throw new NetError(TRANSPORT_ERROR_MESSAGE)
     }
   }
 
@@ -298,7 +299,7 @@ async function performRequest<T>(
     if (sealed) {
       // 收到响应时业务可能已提交，不能与“业务执行前拒绝”共用自动重试分支。
       invalidateCryptoSession(sealed.session)
-      throw new NetError('响应读取或校验失败，操作结果未知，请先查询结果，不要重复提交', response.status)
+      throw new NetError(TRANSPORT_ERROR_MESSAGE, response.status)
     }
     throw new NetError('读取响应失败，请稍后重试', response.status)
   }
@@ -324,7 +325,8 @@ async function performRequest<T>(
     if (sealed && (result.code === 1003 || result.code === 1004 || result.code === 1006)) {
       throw new CryptoSessionError(sealed.session)
     }
-    const bizError = new BizError(result.code, result.msg || '请求失败')
+    const message = result.code >= 1003 && result.code <= 1006 ? TRANSPORT_ERROR_MESSAGE : result.msg || '请求失败'
+    const bizError = new BizError(result.code, message)
 
     // 1002「请先修改初始密码」：不能当普通 400 弹提示，必须把用户送到改密页
     if (result.code === 1002) {

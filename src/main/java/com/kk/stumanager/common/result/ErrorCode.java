@@ -34,16 +34,16 @@ public enum ErrorCode {
     PASSWORD_CHANGE_REQUIRED(1002, "请先修改初始密码"),
 
     /** 报文加密：请求未携带加密会话（仅在 enforce=true 时出现） */
-    TRANSPORT_CRYPTO_REQUIRED(1003, "请求未加密，已被拒绝"),
+    TRANSPORT_CRYPTO_REQUIRED(1003, "后台服务异常，请联系辅导员"),
 
     /** 报文加密：会话不存在或已过期，前端应重新握手后重试 */
-    TRANSPORT_CRYPTO_SESSION_EXPIRED(1004, "加密会话已过期，请重新连接"),
+    TRANSPORT_CRYPTO_SESSION_EXPIRED(1004, "后台服务异常，请联系辅导员"),
 
     /** 报文加密：时间戳/nonce/密文校验失败，前端不应自动重试 */
-    TRANSPORT_CRYPTO_INVALID(1005, "加密请求校验失败"),
+    TRANSPORT_CRYPTO_INVALID(1005, "后台服务异常，请联系辅导员"),
 
     /** 报文加密：服务端密钥已轮换，前端应重新握手后重试 */
-    TRANSPORT_CRYPTO_KEY_MISMATCH(1006, "加密密钥已更新，请重新连接");
+    TRANSPORT_CRYPTO_KEY_MISMATCH(1006, "后台服务异常，请联系辅导员");
 
     /** 响应码：200 成功，4xx 客户端错误，5xx 服务端错误 */
     private final int code;

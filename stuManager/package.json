@@ -11,7 +11,8 @@
     "verify:theme": "node scripts/verify/theme-layout.mjs",
     "verify:actions": "node scripts/verify/action-visibility.mjs",
     "verify:headers": "node scripts/verify/header-actions.mjs",
-    "verify:ai": "node scripts/verify/ai-stream.mjs"
+    "verify:ai": "node scripts/verify/ai-stream.mjs",
+    "verify:crypto": "node scripts/verify/transport-crypto.mjs"
   },
   "dependencies": {
     "docx-preview": "^0.4.1",

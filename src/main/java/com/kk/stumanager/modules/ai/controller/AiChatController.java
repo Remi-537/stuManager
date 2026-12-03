@@ -3,6 +3,7 @@ package com.kk.stumanager.modules.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.modules.ai.dto.AiChatDTO;
+import com.kk.stumanager.modules.ai.security.AiAccessContextResolver;
 import com.kk.stumanager.modules.ai.conversation.AiConversationStore;
 import com.kk.stumanager.common.result.Result;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,10 +31,21 @@ public class AiChatController {
 
     private final AiChatService chatService;
     private final AiConversationStore conversations;
+    private final AiAccessContextResolver access;
 
-    public AiChatController(AiChatService chatService, AiConversationStore conversations) {
+    public AiChatController(AiChatService chatService, AiConversationStore conversations, AiAccessContextResolver access) {
         this.chatService = chatService;
         this.conversations = conversations;
+        this.access = access;
+    }
+
+    /** 附件提问前先取得会话编号，避免首次流式响应被取消后无法继续追问。 */
+    @SaCheckLogin
+    @PostMapping("/conversations")
+    public Result<String> createConversation() {
+        var lease = conversations.open(null, access.resolve(StpUtil.getLoginIdAsLong()));
+        conversations.release(lease);
+        return Result.success(lease.state().id());
     }
 
     @SaCheckLogin

@@ -25,6 +25,9 @@ import {
   listProviderOptions,
   streamChat,
   deleteChatConversation,
+  createChatConversation,
+  uploadChatAttachment,
+  deleteChatAttachment,
   type AiBusinessResult,
   type AiChatSource,
   type AiProviderOption,
@@ -53,6 +56,7 @@ interface ChatMessage {
   streaming?: boolean
   notices?: string[]
   results?: AiBusinessResult[]
+  attachments?: string[]
 }
 
 const THINKING_OPTIONS: Array<{ code: AiThinkingCode; label: string; hint: string }> = [
@@ -77,6 +81,133 @@ const messages = ref<ChatMessage[]>([])
 const input = ref('')
 const streaming = ref(false)
 const optionsLoading = ref(false)
+
+interface ChatAttachment {
+  key: number
+  name: string
+  size: number
+  preview?: string
+  status: 'uploading' | 'ready' | 'error' | 'removing'
+  id?: string
+  error?: string
+  used?: boolean
+  abort: AbortController
+}
+const chatAttachments = ref<ChatAttachment[]>([])
+const draftAttachments = computed(() => chatAttachments.value.filter((item) => !item.used))
+const fileEl = ref<HTMLInputElement | null>(null)
+let attachmentSeq = 0
+const attachmentSupported = computed(() => options.value.some((item) => item.id === providerId.value))
+const fileDragActive = ref(false)
+let fileDragDepth = 0
+const ATTACHMENT_EXTENSIONS = new Set(['xlsx', 'xls', 'csv', 'doc', 'docx', 'md', 'markdown', 'txt', 'json', 'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'])
+
+function attachmentType(name: string): string {
+  return name.split('.').pop()?.toUpperCase().slice(0, 8) || '文件'
+}
+function attachmentSize(size: number): string {
+  if (size < 1024) return `${size} B`
+  return size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`
+}
+function releasePreview(item: ChatAttachment): void {
+  if (item.preview) URL.revokeObjectURL(item.preview)
+  item.preview = undefined
+}
+function resetFileDrag(): void {
+  fileDragDepth = 0
+  fileDragActive.value = false
+}
+function onFileDragEnter(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  fileDragDepth++
+  fileDragActive.value = !streaming.value
+}
+function onFileDragOver(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = streaming.value ? 'none' : 'copy'
+}
+function onFileDragLeave(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  fileDragDepth = Math.max(0, fileDragDepth - 1)
+  if (!fileDragDepth) fileDragActive.value = false
+}
+function onFileDrop(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  resetFileDrag()
+  addAttachments(Array.from(event.dataTransfer.files))
+}
+
+async function discardAttachment(item: ChatAttachment): Promise<void> {
+  if (item.status === 'removing' || streaming.value) return
+  item.abort.abort()
+  if (item.id) {
+    item.status = 'removing'
+    try {
+      await deleteChatAttachment(item.id)
+    } catch (error) {
+      item.status = 'ready'
+      toast.error(error instanceof Error ? error.message : '附件移除失败，请重试')
+      return
+    }
+  }
+  chatAttachments.value = chatAttachments.value.filter((entry) => entry.key !== item.key)
+  releasePreview(item)
+}
+
+async function uploadAttachment(item: ChatAttachment, file: File, modelId: number): Promise<void> {
+  try {
+    const uploaded = await uploadChatAttachment(file, modelId, item.abort.signal)
+    if (!chatAttachments.value.some((entry) => entry.key === item.key)) {
+      void deleteChatAttachment(uploaded.id).catch(() => { /* 取消与上传完成并发时仍清理引用。 */ })
+      return
+    }
+    item.id = uploaded.id
+    item.status = 'ready'
+  } catch (error) {
+    if (item.abort.signal.aborted) return
+    item.status = 'error'
+    item.error = error instanceof Error ? error.message : '附件上传失败，请移除后重试'
+  }
+}
+
+function selectAttachments(event: Event): void {
+  const element = event.target as HTMLInputElement
+  const files = Array.from(element.files ?? [])
+  element.value = ''
+  addAttachments(files)
+}
+
+/** 文件选择和拖拽共用同一上传流程。 */
+function addAttachments(files: File[]): void {
+  if (streaming.value) { toast.info('请先停止或等待当前回答完成，再添加附件'); return }
+  if (!attachmentSupported.value || providerId.value == null) { toast.info('当前没有可用的聊天模型'); return }
+  for (const file of files) {
+    if (chatAttachments.value.length >= 5) { toast.info('每个会话最多上传 5 个附件'); break }
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
+    if (!ATTACHMENT_EXTENSIONS.has(extension)) { toast.info('支持 Excel、Word、Markdown、PDF、文本和常见图片格式'); continue }
+    if (!file.size || file.size > 10 * 1024 * 1024) { toast.info('附件不能为空，单个附件不超过 10MB'); continue }
+    const item = reactive<ChatAttachment>({
+      key: ++attachmentSeq, name: file.name, size: file.size, status: 'uploading', abort: new AbortController(),
+      preview: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(extension) ? URL.createObjectURL(file) : undefined,
+    })
+    chatAttachments.value.push(item)
+    void uploadAttachment(item, file, providerId.value)
+  }
+}
+
+function clearAttachments(): void {
+  resetFileDrag()
+  const items = chatAttachments.value
+  chatAttachments.value = []
+  for (const item of items) {
+    releasePreview(item)
+    item.abort.abort()
+    if (item.id) void deleteChatAttachment(item.id).catch(() => { /* 会话清理和文件有效期兜底。 */ })
+  }
+}
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
@@ -170,7 +301,8 @@ function resetSize(): void {
   size.value = { width: null, height: null }
 }
 
-const canSend = computed(() => input.value.trim().length > 0 && !streaming.value)
+const canSend = computed(() => (input.value.trim().length > 0 || draftAttachments.value.length > 0)
+  && !streaming.value && chatAttachments.value.every((item) => item.status === 'ready'))
 
 const followingOutput = ref(true)
 
@@ -192,6 +324,7 @@ function bump(): void {
 
 /** A reset invalidates callbacks from an older in-flight generation. */
 function resetConversation(): void {
+  clearAttachments()
   generation++
   controller?.abort()
   controller = null
@@ -353,11 +486,13 @@ function ensureThinkStep(reply: ChatMessage): ChatStep {
 }
 
 async function send(preset?: string): Promise<void> {
-  const question = (preset ?? input.value).trim()
-  if (!question || streaming.value) return
+  const files = [...chatAttachments.value]
+  const question = (preset ?? input.value).trim() || (draftAttachments.value.length ? '请阅读并分析这些附件。' : '')
+  if (!question || streaming.value || files.some((item) => item.status !== 'ready')) return
+  const attachmentIds = files.map((item) => item.id!)
 
   input.value = ''
-  messages.value.push({ id: ++seq, role: 'user', content: question })
+  messages.value.push({ id: ++seq, role: 'user', content: question, attachments: files.filter((item) => !item.used).map((item) => item.name) })
 
   // 【必须 reactive】messages 是 ref 数组，直接 push 普通对象后再用原引用改字段，
   // 修改会绕过 Vue 的响应式代理 → 不触发重渲染，表现为"最后一次性弹出"。
@@ -375,19 +510,32 @@ async function send(preset?: string): Promise<void> {
   bump()
 
   const currentGeneration = generation
-  controller = new AbortController()
+  const requestController = new AbortController()
+  controller = requestController
   try {
+    if (files.length && !conversationId.value) {
+      const id = await createChatConversation(requestController.signal)
+      if (currentGeneration !== generation || requestController.signal.aborted) {
+        void deleteChatConversation(id).catch(() => { /* 未使用的临时会话由服务端过期清理。 */ })
+        throw new AbortError()
+      }
+      conversationId.value = id
+    }
     await streamChat(
       {
         providerId: providerId.value,
         question,
+        attachmentIds,
         thinkingLevel: thinking.value,
         useKnowledge: true,
         conversationId: conversationId.value,
       },
       {
         onSession: (info) => {
-          if (currentGeneration === generation) conversationId.value = info.conversationId
+          if (currentGeneration === generation) {
+            conversationId.value = info.conversationId
+            files.forEach((item) => { item.used = true; releasePreview(item) })
+          }
         },
         onNotice: (message) => { (reply.notices ??= []).push(message) },
         onBusinessResult: (result) => { (reply.results ??= []).push(result); bump() },
@@ -426,14 +574,18 @@ async function send(preset?: string): Promise<void> {
           settleSteps(reply, 'done')
         },
         onError: (message) => {
-          if (message.includes('会话') && /过期|无法解密|取消/.test(message)) conversationId.value = null
+          if (currentGeneration !== generation) return
+          if (message.includes('会话') && /过期|无法解密|取消/.test(message)) {
+            conversationId.value = null
+            clearAttachments()
+          }
           reply.error = message
           settleSteps(reply, 'error')
           bump()
           toast.error(message)
         },
       },
-      controller.signal,
+      requestController.signal,
     )
   } catch (error) {
     if (error instanceof AbortError) {
@@ -487,6 +639,7 @@ watch(open, (value) => {
 })
 
 onBeforeUnmount(() => {
+  clearAttachments()
   document.removeEventListener('keydown', onDocumentKeydown)
   controller?.abort()
   window.removeEventListener(AI_ASSISTANT_EVENT, onAssistantRequest)
@@ -515,7 +668,20 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
       :style="panelStyle"
       role="complementary"
       aria-label="智能助手对话"
+      @dragenter="onFileDragEnter"
+      @dragover="onFileDragOver"
+      @dragleave="onFileDragLeave"
+      @drop="onFileDrop"
+      @dragend="resetFileDrag"
     >
+      <div v-if="fileDragActive" class="assistant__drop" role="status" aria-live="polite">
+        <svg viewBox="0 0 48 48" width="48" height="48" fill="none" aria-hidden="true">
+          <path d="M14 7h14l8 8v26H14V7Z M28 7v9h8 M19 24h12 M19 30h8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+        <strong>松开即可上传文件和图片</strong>
+        <span>最多 5 个，每个 10MB · 会话内可连续追问</span>
+      </div>
+
       <!-- 左上角/左边/上边 拖拽把手：面板贴右下角，所以从左上方向拉大 -->
       <span class="assistant__grip assistant__grip--corner" aria-hidden="true" @pointerdown="startResize('wh', $event)" />
       <span class="assistant__grip assistant__grip--w" aria-hidden="true" @pointerdown="startResize('w', $event)" />
@@ -527,7 +693,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         </span>
         <strong class="assistant__title">智枢</strong>
         <button
-          v-if="messages.length"
+          v-if="messages.length || chatAttachments.length"
           type="button"
           class="assistant__clear"
           aria-label="清空当前会话"
@@ -558,7 +724,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         <select
           class="assistant__select"
           :value="providerId ?? ''"
-          :disabled="optionsLoading || !options.length"
+          :disabled="optionsLoading || !options.length || chatAttachments.length > 0 || streaming"
           aria-label="选择模型"
           @change="onProviderSelect"
         >
@@ -594,6 +760,9 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
           :data-message-id="message.id"
         >
           <div class="message__body">
+            <div v-if="message.attachments?.length" class="message__attachments" aria-label="本条消息的附件">
+              <span v-for="(name, index) in message.attachments" :key="index">↳ {{ name }}</span>
+            </div>
             <!-- One understated activity line per action. Evidence stays inside that action. -->
             <div v-if="visibleSteps(message).length" class="steps" aria-label="查询过程">
               <details v-for="step in visibleSteps(message)" :key="step.key" class="step" :open="step.open === true">
@@ -658,30 +827,46 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         ↓ 回到底部
       </button>
       <div class="assistant__composer">
+        <input ref="fileEl" type="file" hidden multiple accept=".xlsx,.xls,.csv,.doc,.docx,.md,.markdown,.txt,.json,.pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff" @change="selectAttachments" />
+        <div v-if="draftAttachments.length" class="assistant__attachments" aria-live="polite" aria-label="会话附件">
+          <div v-for="item in draftAttachments" :key="item.key" class="attachment" :class="{ 'attachment--error': item.status === 'error' }" :title="`${item.name} · 会话内可连续追问`">
+            <img v-if="item.preview" :src="item.preview" alt="" class="attachment__preview" @error="releasePreview(item)" />
+            <svg v-else class="attachment__icon" viewBox="0 0 32 36" width="29" height="33" fill="none" aria-hidden="true">
+              <path d="M5 1h15l8 8v23a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".16" />
+              <path d="M20 1v9h8 M8 17h14 M8 23h14 M8 29h9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            </svg>
+            <div class="attachment__info">
+              <span class="attachment__name">{{ item.name }}</span>
+              <small>{{ item.status === 'uploading' ? '上传并解析中…' : item.status === 'ready' ? `${attachmentType(item.name)} · ${attachmentSize(item.size)}` : item.status === 'removing' ? '正在移除…' : item.error }}</small>
+            </div>
+            <button type="button" :aria-label="`移除附件 ${item.name}`" :disabled="streaming || item.status === 'removing'" @click="discardAttachment(item)">×</button>
+          </div>
+        </div>
         <textarea
           ref="inputEl"
           v-model="input"
           class="assistant__input"
-          rows="1"
-          placeholder="输入问题，或查询学生事务…"
+          rows="2"
+          placeholder="输入问题，或拖入文件和图片…"
           aria-label="输入问题"
           @keydown="onKeydown"
         />
-        <button
-          v-if="!streaming"
-          type="button"
-          class="assistant__send"
-          :disabled="!canSend"
-          aria-label="发送"
-          @click="send()"
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
-            <path d="M4 12 20 5l-4.6 15-5-6.1z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </button>
-        <button v-else type="button" class="assistant__stop" aria-label="停止生成" @click="stop()">
-          <span aria-hidden="true" />
-        </button>
+        <div class="assistant__actions">
+          <button type="button" class="assistant__attach" aria-label="上传附件"
+            :disabled="streaming || !attachmentSupported || chatAttachments.length >= 5"
+            title="上传文件或图片，会话内可连续追问；最多 5 个，每个 10MB，文件最长有效 1 小时"
+            @click="fileEl?.click()">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
+              <path d="m8 12 7-7a4 4 0 0 1 5.7 5.7l-10 10a6 6 0 0 1-8.5-8.5l10-10m-7 13 10-10a2 2 0 0 1 2.8 2.8l-10 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button v-if="!streaming" type="button" class="assistant__send" :disabled="!canSend" aria-label="发送" @click="send()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+              <path d="M4 12 20 5l-4.6 15-5-6.1z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button v-else type="button" class="assistant__stop" aria-label="停止生成" @click="stop()"><span aria-hidden="true" /></button>
+        </div>
       </div>
 
       <Teleport to="body">
@@ -1409,10 +1594,77 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   outline-offset: var(--focus-ring-offset);
 }
 
+.assistant__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  text-align: center;
+  background: color-mix(in srgb, var(--color-bg-surface) 92%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--color-text-primary);
+  pointer-events: none;
+}
+.assistant__drop svg { color: var(--color-brand); }
+.assistant__drop strong { font-size: var(--font-size-l); font-weight: 500; }
+.assistant__drop span { color: var(--color-text-secondary); font-size: var(--font-size-s); }
+.assistant__attachments {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: var(--space-1);
+  flex-shrink: 0;
+}
+.attachment {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  width: 14rem;
+  max-width: 90%;
+  min-height: 3.75rem;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-m);
+  font-size: var(--font-size-s);
+}
+.attachment__info { min-width: 0; flex: 1; }
+.attachment__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-primary); }
+.attachment small { display: block; margin-top: var(--space-1); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.attachment__icon { color: var(--color-brand); flex: none; }
+.attachment__preview { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius-s); flex: none; }
+.attachment button, .assistant__attach {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.attachment button { position: absolute; top: 0; right: 0; width: 1.5rem; height: 1.5rem; }
+.attachment button:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.attachment--error { border-color: var(--color-danger-border); }
+.attachment--error small { color: var(--color-danger-text); }
+.assistant__attach:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.attachment button:focus-visible, .assistant__attach:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
+.message__attachments { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); font-size: var(--font-size-s); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .assistant__composer {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0 var(--space-4) var(--space-4);
   flex-shrink: 0;
   padding: var(--space-2);
@@ -1420,11 +1672,12 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   border: 0;
   border-radius: var(--radius-m);
 }
-
+.assistant__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .assistant__input {
-  flex: 1 1 auto;
+  width: 100%;
+  box-sizing: border-box;
   min-width: 0;
-  min-height: 2.5rem;
+  min-height: 3rem;
   max-height: 6rem;
   padding: var(--space-2);
   font: inherit;

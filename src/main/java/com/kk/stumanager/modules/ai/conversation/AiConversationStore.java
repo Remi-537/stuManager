@@ -2,6 +2,9 @@ package com.kk.stumanager.modules.ai.conversation;
 
 import com.kk.stumanager.common.exception.BusinessException;
 import com.kk.stumanager.modules.ai.security.AiAccessContext;
+import com.kk.stumanager.modules.ai.entity.AiProvider;
+import com.kk.stumanager.modules.ai.service.AiChatAttachmentService;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,16 +28,19 @@ public class AiConversationStore {
     private static final int MAX_ACTIVE_USERS = 2048;
     private static final int MAX_HISTORY_CHARS = 36000;
     private final Clock clock;
+    private final AiChatAttachmentService attachments;
     private final Map<String, Entry> conversations = new HashMap<>();
     private final Map<Long, Lock> locks = new HashMap<>();
     private final Map<Long, Rate> rates = new HashMap<>();
 
-    public AiConversationStore() {
-        this(Clock.systemUTC());
+    @Autowired
+    public AiConversationStore(AiChatAttachmentService attachments) {
+        this(Clock.systemUTC(), attachments);
     }
 
-    AiConversationStore(Clock clock) {
+    AiConversationStore(Clock clock, AiChatAttachmentService attachments) {
         this.clock = clock;
+        this.attachments = attachments;
     }
 
     public record Turn(String role, String content) {}
@@ -101,7 +107,8 @@ public class AiConversationStore {
             Entry entry = conversations.get(key(actor.userId(), requested));
             if (entry == null) throw new BusinessException("会话已过期或服务已重启，请新建对话");
             state = entry.state();
-            if (!state.authorization().equals(actor.authorizationVersion()))
+            if (!state.authorization().equals(actor.authorizationVersion())) {
+                attachments.releaseConversation(state.owner(), state.id());
                 state =
                         new State(
                                 requested,
@@ -109,6 +116,7 @@ public class AiConversationStore {
                                 actor.authorizationVersion(),
                                 List.of(),
                                 false);
+            }
         }
         String token = UUID.randomUUID().toString();
         conversations.put(key(actor.userId(), state.id()), new Entry(state, now + TTL));
@@ -129,13 +137,7 @@ public class AiConversationStore {
         long now = clock.millis();
         cleanup(now);
         String key = key(lease.state().owner(), lease.state().id());
-        Lock lock = locks.get(lease.state().owner());
-        Entry current = conversations.get(key);
-        if (lock == null
-                || !lock.token().equals(lease.lockToken())
-                || current == null
-                || !current.state().authorization().equals(lease.state().authorization()))
-            throw new BusinessException("会话已取消或过期，请新建对话");
+        requireCurrent(lease);
         // Keep complete turns in context; reject an oversized turn instead of silently truncating.
         if (question == null
                 || answer == null
@@ -158,9 +160,25 @@ public class AiConversationStore {
         conversations.put(key, new Entry(state, now + TTL));
     }
 
+    /** 在会话锁内绑定附件，避免清空会话与问答启动并发时重新挂上已取消的附件。 */
+    public synchronized List<AiChatAttachmentService.Attachment> bindAttachments(
+            Lease lease, AiProvider provider, List<String> ids) {
+        cleanup(clock.millis());
+        requireCurrent(lease);
+        return attachments.bind(lease.state().owner(), lease.state().id(), provider, ids);
+    }
+
+    private void requireCurrent(Lease lease) {
+        Entry current = conversations.get(key(lease.state().owner(), lease.state().id()));
+        Lock lock = locks.get(lease.state().owner());
+        if (lock == null || !lock.token().equals(lease.lockToken()) || current == null
+                || !current.state().authorization().equals(lease.state().authorization()))
+            throw new BusinessException("会话已取消或过期，请新建对话");
+    }
+
     public synchronized void delete(Long userId, String id) {
         validateId(id);
-        conversations.remove(key(userId, id));
+        if (conversations.remove(key(userId, id)) != null) attachments.releaseConversation(userId, id);
     }
 
     public synchronized void release(Lease lease) {
@@ -176,7 +194,11 @@ public class AiConversationStore {
     }
 
     private void cleanup(long now) {
-        conversations.values().removeIf(e -> e.expiresAt() <= now);
+        conversations.values().removeIf(e -> {
+            if (e.expiresAt() > now) return false;
+            attachments.releaseConversation(e.state().owner(), e.state().id());
+            return true;
+        });
         locks.values().removeIf(e -> e.expiresAt() <= now);
         rates.values().removeIf(e -> e.expiresAt() <= now);
     }

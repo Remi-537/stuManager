@@ -38,7 +38,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
                     Base64.getEncoder().encodeToString(key), ttlSeconds, TimeUnit.SECONDS);
         } catch (DataAccessException e) {
             log.error("Redis 写入加密会话失败", e);
-            throw new BusinessException(ErrorCode.ERROR, "加密会话服务暂不可用，请稍后重试");
+            throw new BusinessException(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
         }
     }
 
@@ -53,7 +53,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
             redis.expire(SESSION_PREFIX + sessionId, ttlSeconds, TimeUnit.SECONDS);
         } catch (DataAccessException e) {
             log.error("Redis 读取加密会话失败", e);
-            throw new BusinessException(ErrorCode.ERROR, "加密会话服务暂不可用，请稍后重试");
+            throw new BusinessException(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
         }
         return Base64.getDecoder().decode(stored);
     }
@@ -66,7 +66,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
             return Boolean.TRUE.equals(fresh);
         } catch (DataAccessException e) {
             log.error("Redis 登记加密 nonce 失败", e);
-            throw new BusinessException(ErrorCode.ERROR, "加密会话服务暂不可用，请稍后重试");
+            throw new BusinessException(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
         }
     }
 }

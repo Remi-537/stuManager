@@ -52,6 +52,7 @@ class AiChatFlowTest {
     final java.util.concurrent.ExecutorService worker =
             java.util.concurrent.Executors.newSingleThreadExecutor();
     AiChatServiceImpl service;
+    AiChatAttachmentService attachments;
     StpLogic previousLogic;
     StpLogic loginLogic;
     final SaTokenDao tokenDao = new SaTokenDaoDefaultImpl();
@@ -86,10 +87,18 @@ class AiChatFlowTest {
                     exchange.getResponseBody().write(bytes);
                     exchange.close();
                 });
+        server.createContext("/files", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] bytes = "{\"id\":\"file-api-question\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
         server.start();
         var provider = new AiProvider();
         provider.setApiType("CHAT_COMPLETIONS");
-        provider.setChatModel("local-test");
+        provider.setChatModel("deepseek-flash");
+        provider.setId(7L);
         provider.setProviderName("local-test");
         provider.setDefaultThinking("none");
         provider.setApiKey("local-test-key");
@@ -98,6 +107,11 @@ class AiChatFlowTest {
         var privacy = new AiPayloadPolicy();
         var business = new AiBusinessToolService(queries, mock(AssessService.class), privacy);
         var registry = new AiToolRegistry(common, business, access, privacy);
+        attachments = new AiChatAttachmentService(providers, new AiSecretCodec());
+        when(store.bindAttachments(any(), any(), any())).thenAnswer(invocation -> {
+            AiConversationStore.Lease lease = invocation.getArgument(0);
+            return attachments.bind(lease.state().owner(), lease.state().id(), invocation.getArgument(1), invocation.getArgument(2));
+        });
         service =
                 new AiChatServiceImpl(
                         providers,
@@ -108,6 +122,7 @@ class AiChatFlowTest {
                         store,
                         new AiPromptFactory(),
                         publication,
+                        attachments,
                         command -> {
                             try {
                                 worker.submit(command)
@@ -122,6 +137,7 @@ class AiChatFlowTest {
     void stop() {
         if (previousLogic != null) StpUtil.setStpLogic(previousLogic);
         if (service != null) service.shutdown();
+        if (attachments != null) attachments.shutdown();
         worker.shutdownNow();
         if (server != null) server.stop(0);
     }
@@ -144,16 +160,20 @@ class AiChatFlowTest {
         when(access.resolve(1L)).thenReturn(actor);
         var state =
                 new AiConversationStore.State(
-                        UUID.randomUUID().toString(),
+                        dto.getConversationId() == null ? UUID.randomUUID().toString() : dto.getConversationId(),
                         1L,
                         actor.authorizationVersion(),
                         List.of(),
                         false);
-        when(store.open(isNull(), eq(actor)))
+        when(store.open(eq(dto.getConversationId()), eq(actor)))
                 .thenReturn(new AiConversationStore.Lease(state, "lock", "token"));
         if (tokenOwner != null) loginLogic.saveTokenToIdMapping(tokenValue, tokenOwner, 300);
         // Exercise actual Sa-Token token resolution; never stub isLogin(token) to hide misuse.
         var emitter = service.stream(dto, 1L, tokenValue);
+        return events(emitter);
+    }
+
+    String events(org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter) {
         @SuppressWarnings("unchecked")
         var pending =
                 (Set<ResponseBodyEmitter.DataWithMediaType>)
@@ -211,6 +231,118 @@ class AiChatFlowTest {
         dto.setQuestion(text);
         dto.setUseKnowledge(false);
         return dto;
+    }
+
+    @Test
+    void attachmentIsReusedAcrossQuestionsAndToolsWithoutBeingCopiedIntoTextHistory() {
+        when(common.definitions()).thenReturn(List.of(Map.of("type", "function", "function", Map.of("name", "get_current_time"))));
+        when(common.execute(eq("get_current_time"), anyString())).thenReturn(new AiToolResult("当前时间", "已查询", "{\"time\":\"2026-12-04\"}"));
+        responses.add(tool("get_current_time", Map.of()));
+        responses.add(answer("附件分析完成"));
+        var uploaded = attachments.upload(1L, 7L, new org.springframework.mock.web.MockMultipartFile(
+                "file", "说明.md", "text/markdown", "附件正文".getBytes(StandardCharsets.UTF_8)));
+        String session = UUID.randomUUID().toString();
+        var dto = question("结合当前时间分析附件");
+        dto.setConversationId(session);
+        dto.setAttachmentIds(List.of(uploaded.id()));
+        assertThat(run(dto, actor(true))).contains("event:done");
+        assertThat(requests).hasSize(2).allSatisfy(body -> assertThat(body).contains("file-api-question"));
+        verify(store).complete(any(), eq("结合当前时间分析附件"), eq("附件分析完成"), eq(false), anySet());
+        var followUp = question("再核对原文件中的细节");
+        followUp.setConversationId(session);
+        assertThat(run(followUp, actor(true))).contains("event:done");
+        assertThat(requests.get(2)).contains("file-api-question");
+        assertThat(attachments.bind(1L, session, providers.requireUsable(7L), List.of())).hasSize(1);
+        attachments.remove(1L, uploaded.id());
+        assertThat(run(followUp, actor(true))).contains("event:done");
+        assertThat(requests.get(3)).doesNotContain("file-api-question");
+    }
+
+    @Test
+    void realConversationCarriesTextHistoryAndReusesFileThenDeletesItWithSession() {
+        responses.add(answer("第一轮已读取附件"));
+        responses.add(answer("已按追问重新核对附件"));
+        var actor = actor(true);
+        when(access.resolve(1L)).thenReturn(actor);
+        loginLogic.saveTokenToIdMapping("multi-turn-token", 1L, 300);
+        var realStore = new AiConversationStore(attachments);
+        var policy = new AiPayloadPolicy();
+        var registry = new AiToolRegistry(common, new AiBusinessToolService(queries, mock(AssessService.class), policy), access, policy);
+        AiChatServiceImpl realService;
+        try {
+            realService = new AiChatServiceImpl(providers, knowledge, registry, new AiSecretCodec(), access,
+                    realStore, new AiPromptFactory(), publication, attachments, Runnable::run);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("测试提示词加载失败", e);
+        }
+        try {
+            var uploaded = attachments.upload(1L, 7L, new org.springframework.mock.web.MockMultipartFile(
+                    "file", "说明.md", "text/markdown", "附件正文".getBytes(StandardCharsets.UTF_8)));
+            String createdId;
+            try (var requestIdentity = mockStatic(StpUtil.class)) {
+                requestIdentity.when(StpUtil::getLoginIdAsLong).thenReturn(1L);
+                var controller = new com.kk.stumanager.modules.ai.controller.AiChatController(realService, realStore, access);
+                createdId = controller.createConversation().getData();
+            }
+            var first = question("先总结附件");
+            first.setConversationId(createdId);
+            first.setAttachmentIds(List.of(uploaded.id()));
+            String result = events(realService.stream(first, 1L, "multi-turn-token"));
+            assertThat(result).contains("event:done");
+            var match = java.util.regex.Pattern.compile("\"conversationId\":\"([^\"]+)\"").matcher(result);
+            assertThat(match.find()).isTrue();
+            String id = match.group(1);
+            assertThat(id).isEqualTo(createdId);
+            var next = question("再核对文件中的第二部分");
+            next.setConversationId(id);
+            assertThat(events(realService.stream(next, 1L, "multi-turn-token"))).contains("event:done");
+            assertThat(requests).hasSize(2);
+            assertThat(requests.get(1)).contains("先总结附件", "第一轮已读取附件", "file-api-question", "再核对文件中的第二部分");
+            assertThat(requests.get(1).split("file-api-question", -1)).hasSize(2);
+            realStore.delete(1L, id);
+            assertThatThrownBy(() -> attachments.bind(1L, id, providers.requireUsable(7L), List.of(uploaded.id())))
+                    .hasMessageContaining("已失效");
+            assertThatThrownBy(() -> realService.stream(next, 1L, "multi-turn-token")).hasMessageContaining("会话已过期");
+        } finally {
+            realService.shutdown();
+        }
+    }
+
+    @Test
+    void fileQuestionSkipsUnrelatedKnowledgeButPolicyQuestionCanDegradeWithoutLosingFiles() {
+        responses.add(answer("已读取附件"));
+        var uploaded = attachments.upload(1L, 7L, new org.springframework.mock.web.MockMultipartFile(
+                "file", "说明.md", "text/markdown", "附件正文".getBytes(StandardCharsets.UTF_8)));
+        var dto = question("这个文件是什么");
+        dto.setUseKnowledge(true);
+        dto.setConversationId(UUID.randomUUID().toString());
+        dto.setAttachmentIds(List.of(uploaded.id()));
+        assertThat(run(dto, actor(true))).contains("event:done");
+        verify(knowledge, never()).retrievePublished(anyString(), anyInt());
+        when(knowledge.retrievePublished(anyString(), anyInt())).thenThrow(new org.springframework.jdbc.BadSqlGrammarException(
+                "检索已发布资料", "查询语句", new java.sql.SQLException("缺少发布字段")));
+        dto.setQuestion("结合学校制度分析附件");
+        String events = run(dto, actor(true));
+        assertThat(events).contains("event:done", "知识库服务暂不可用");
+        assertThat(requests).hasSize(2).allSatisfy(body -> assertThat(body).contains("file-api-question"));
+        assertThat(requests.get(1)).contains("不能将此情况表述为没有相关制度");
+        attachments.releaseConversation(1L, dto.getConversationId());
+    }
+
+    @Test
+    void failedAnswerDoesNotConsumeSessionAttachmentAndCanBeRetried() {
+        responses.add("data: [DONE]\n\n");
+        responses.add(answer("再次分析完成"));
+        var uploaded = attachments.upload(1L, 7L, new org.springframework.mock.web.MockMultipartFile(
+                "file", "说明.md", "text/markdown", "附件正文".getBytes(StandardCharsets.UTF_8)));
+        var dto = question("分析附件");
+        dto.setConversationId(UUID.randomUUID().toString());
+        dto.setAttachmentIds(List.of(uploaded.id()));
+        assertThat(run(dto, actor(true))).contains("模型未返回有效回答");
+        dto.setAttachmentIds(List.of());
+        assertThat(run(dto, actor(true))).contains("再次分析完成");
+        assertThat(requests).hasSize(2).allSatisfy(body -> assertThat(body).contains("file-api-question"));
+        attachments.releaseConversation(1L, dto.getConversationId());
     }
 
     @Test

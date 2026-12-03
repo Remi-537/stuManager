@@ -105,7 +105,7 @@ public class TransportCryptoFilter extends OncePerRequestFilter {
             decrypted = cryptoService.decrypt(request, readBody(request));
         } catch (BusinessException e) {
             log.warn("加密请求被拒绝: {} {} - {}", request.getMethod(), path, e.getMessage());
-            writeError(response, e.getErrorCode(), e.getMessage());
+            writeError(response, e.getErrorCode(), ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
             return;
         }
 
@@ -161,7 +161,7 @@ public class TransportCryptoFilter extends OncePerRequestFilter {
             response.resetBuffer();
             response.setStatus(HttpServletResponse.SC_OK);
             response.setContentType("application/json;charset=UTF-8");
-            response.getOutputStream().write(errorJson(ErrorCode.ERROR));
+            response.getOutputStream().write(errorJson(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg()));
         } finally {
             response.copyBodyToResponse();
         }
