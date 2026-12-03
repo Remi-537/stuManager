@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * 附件在线预览弹窗。
+ * 附件在线预览弹窗，兼容远程附件和浏览器内存中的本地 File。
+ * 本地预览不重复上传；纯文本直接展示，图片支持缩放，关闭时释放临时地址。
  *
  * 浏览器原生只能内联渲染图片与 PDF：图片直接展示，PDF 用 iframe（后端 inline=1）。
  * Word/Excel 由前端库解析后渲染（docx-preview / exceljs，按需动态加载，不进首屏包）；
  * 旧版 .doc/.xls 与压缩包浏览器无法解析，引导下载查看。
  */
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import { API_BASE } from '@/api/http'
@@ -14,13 +15,17 @@ import type { NoticeFileLike } from '@/utils/noticeFile'
 import { downloadUrl, previewUrl } from '@/utils/noticeFile'
 
 type PreviewState = 'loading' | 'ready' | 'error' | 'unsupported'
-type PreviewKind = 'image' | 'pdf' | 'docx' | 'xlsx' | 'unsupported'
+type PreviewKind = 'image' | 'pdf' | 'docx' | 'xlsx' | 'text' | 'unsupported'
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const file = ref<NoticeFileLike | null>(null)
 const kind = ref<PreviewKind>('unsupported')
 const state = ref<PreviewState>('loading')
 const errorMessage = ref('')
+const textContent = ref('')
+const textTruncated = ref(false)
+const imageZoom = ref(1)
+let localUrl: string | null = null
 
 const docxContainer = ref<HTMLElement | null>(null)
 const sheetContainer = ref<HTMLElement | null>(null)
@@ -30,6 +35,7 @@ const sheetTruncated = ref(false)
 let workbookRef: import('exceljs').Workbook | null = null
 let requestToken = 0
 
+const MAX_TEXT_BYTES = 256 * 1024
 const MAX_PREVIEW_ROWS = 500
 const MAX_PREVIEW_COLS = 50
 
@@ -40,10 +46,11 @@ function fileExt(name: string): string {
 
 function detectKind(name: string): PreviewKind {
   const ext = fileExt(name)
-  if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'image'
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) return 'image'
   if (ext === 'pdf') return 'pdf'
   if (ext === 'docx') return 'docx'
   if (ext === 'xlsx') return 'xlsx'
+  if (['md', 'markdown', 'txt', 'csv', 'json', 'log'].includes(ext)) return 'text'
   return 'unsupported'
 }
 
@@ -59,28 +66,40 @@ async function fetchBlob(url: string): Promise<Blob> {
   return response.blob()
 }
 
-async function open(target: NoticeFileLike): Promise<void> {
-  file.value = target
+async function open(target: NoticeFileLike, source?: Blob): Promise<void> {
+  const token = ++requestToken
+  releaseLocalUrl()
+  if (source) localUrl = URL.createObjectURL(source)
+  file.value = { ...target, url: localUrl ?? target.url }
   kind.value = detectKind(target.name || target.url)
   state.value = kind.value === 'unsupported' ? 'unsupported' : 'loading'
   errorMessage.value = ''
+  textContent.value = ''
+  textTruncated.value = false
+  imageZoom.value = 1
   sheetTabs.value = []
   activeSheetId.value = 0
   sheetTruncated.value = false
   workbookRef = null
   void nextTick(() => {
+    if (token !== requestToken || !file.value) return
     if (!dialogRef.value?.open) dialogRef.value?.showModal()
   })
   if (kind.value === 'image' || kind.value === 'pdf' || kind.value === 'unsupported') {
     state.value = kind.value === 'unsupported' ? 'unsupported' : 'ready'
     return
   }
-  const token = ++requestToken
   try {
-    const blob = await fetchBlob(target.url)
+    const blob = source ?? await fetchBlob(target.url)
     if (token !== requestToken) return
-    if (kind.value === 'docx') await renderDocx(blob)
-    else await renderXlsx(blob)
+    if (kind.value === 'docx') await renderDocx(blob, token)
+    else if (kind.value === 'xlsx') await renderXlsx(blob, token)
+    else {
+      const content = await blob.slice(0, MAX_TEXT_BYTES).text()
+      if (token !== requestToken) return
+      textContent.value = content
+      textTruncated.value = blob.size > MAX_TEXT_BYTES
+    }
     if (token === requestToken) state.value = 'ready'
   } catch (caught) {
     if (token !== requestToken) return
@@ -89,12 +108,27 @@ async function open(target: NoticeFileLike): Promise<void> {
   }
 }
 
-async function renderDocx(blob: Blob): Promise<void> {
+/** 聊天附件只使用浏览器内存中的原文件，不重复上传，也不写入持久化存储。 */
+function openLocal(source: File): Promise<void> {
+  const blob = fileExt(source.name) === 'pdf' && source.type !== 'application/pdf'
+    ? new Blob([source], { type: 'application/pdf' }) : source
+  return open({ name: source.name, url: '' }, blob)
+}
+
+function releaseLocalUrl(): void {
+  if (localUrl) URL.revokeObjectURL(localUrl)
+  localUrl = null
+}
+
+function zoomImage(delta: number): void {
+  imageZoom.value = Math.max(0.25, Math.min(4, imageZoom.value + delta))
+}
+
+async function renderDocx(blob: Blob, token: number): Promise<void> {
   const { renderAsync } = await import('docx-preview')
-  await nextTick()
-  if (!docxContainer.value) return
-  docxContainer.value.innerHTML = ''
-  await renderAsync(blob, docxContainer.value, undefined, {
+  if (token !== requestToken) return
+  const container = document.createElement('div')
+  await renderAsync(blob, container, undefined, {
     className: 'docx',
     inWrapper: true,
     breakPages: true,
@@ -102,19 +136,23 @@ async function renderDocx(blob: Blob): Promise<void> {
     ignoreHeight: false,
     useBase64URL: true,
   })
+  await nextTick()
+  if (token === requestToken && docxContainer.value) docxContainer.value.replaceChildren(...container.childNodes)
 }
 
-async function renderXlsx(blob: Blob): Promise<void> {
+async function renderXlsx(blob: Blob, token: number): Promise<void> {
   const excelModule = await import('exceljs')
+  if (token !== requestToken) return
   const ExcelJS = ((excelModule as unknown as { default?: typeof excelModule }).default ??
     excelModule) as typeof excelModule
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(await blob.arrayBuffer())
+  if (token !== requestToken) return
   workbookRef = workbook
   sheetTabs.value = workbook.worksheets.map((sheet) => ({ id: sheet.id, name: sheet.name }))
   activeSheetId.value = workbook.worksheets[0]?.id ?? 0
   await nextTick()
-  renderSheet(activeSheetId.value)
+  if (token === requestToken) renderSheet(activeSheetId.value)
 }
 
 function pad(value: number): string {
@@ -184,6 +222,9 @@ function close(): void {
 
 function onClosed(): void {
   requestToken += 1
+  releaseLocalUrl()
+  textContent.value = ''
+  imageZoom.value = 1
   if (docxContainer.value) docxContainer.value.innerHTML = ''
   if (sheetContainer.value) sheetContainer.value.innerHTML = ''
   file.value = null
@@ -191,12 +232,14 @@ function onClosed(): void {
   sheetTabs.value = []
 }
 
-defineExpose({ open })
+onBeforeUnmount(onClosed)
+
+defineExpose({ open, openLocal, close })
 </script>
 
 <template>
   <dialog ref="dialogRef" class="crud-dialog preview-dialog" :aria-label="file ? `预览 ${file.name}` : '附件预览'"
-    @close="onClosed">
+    @close="onClosed" @keydown.esc.stop>
     <article v-if="file" class="crud-dialog__body">
       <header class="crud-dialog__header">
         <div class="preview-dialog__heading">
@@ -216,12 +259,25 @@ defineExpose({ open })
 
         <div v-else-if="state === 'unsupported'" class="preview-dialog__state">
           <p>该格式暂不支持在线预览（浏览器无法直接渲染）。</p>
-          <p class="preview-dialog__hint">支持图片、PDF、Word（.docx）与 Excel（.xlsx）；旧版 .doc/.xls 请下载后查看。</p>
+          <p class="preview-dialog__hint">支持常见图片、PDF、Word（.docx）、Excel（.xlsx）和文本；旧版 .doc/.xls 请下载后查看。</p>
         </div>
 
-        <img v-if="state === 'ready' && kind === 'image'" class="preview-image" :src="file.url" :alt="file.name" />
+        <div v-if="state === 'ready' && kind === 'image'" class="preview-image__tools" aria-label="图片缩放">
+          <button type="button" aria-label="缩小图片" :disabled="imageZoom <= 0.25" @click="zoomImage(-0.25)">−</button>
+          <button type="button" aria-label="重置图片缩放" @click="imageZoom = 1">{{ Math.round(imageZoom * 100) }}%</button>
+          <button type="button" aria-label="放大图片" :disabled="imageZoom >= 4" @click="zoomImage(0.25)">＋</button>
+        </div>
+        <div v-if="state === 'ready' && kind === 'image'" class="preview-image__viewport"
+          @wheel.prevent="zoomImage($event.deltaY < 0 ? 0.25 : -0.25)">
+          <img class="preview-image" :src="file.url" :alt="file.name" :style="{ transform: `scale(${imageZoom})` }"
+            @error="state = 'error'; errorMessage = '图片格式不受浏览器支持或文件已损坏'" />
+        </div>
+        <div v-if="state === 'ready' && kind === 'text'" class="preview-text">
+          <p v-if="textTruncated" class="preview-dialog__hint">文件较大，仅预览前 256KB，可下载原文件查看完整内容。</p>
+          <pre>{{ textContent }}</pre>
+        </div>
 
-        <iframe v-if="state === 'ready' && kind === 'pdf'" class="preview-frame" :src="previewUrl(file)"
+        <iframe v-if="state === 'ready' && kind === 'pdf'" class="preview-frame" :src="file.url.startsWith('blob:') ? file.url : previewUrl(file)"
           :title="file.name" />
 
         <!-- 容器必须始终挂载：docx/xlsx 在加载阶段就开始往这里渲染 -->
@@ -243,7 +299,7 @@ defineExpose({ open })
       </div>
 
       <footer class="crud-dialog__footer">
-        <a class="preview-dialog__download" :href="downloadUrl(file)" :download="file.name">下载原文件</a>
+        <a class="preview-dialog__download" :href="file.url.startsWith('blob:') ? file.url : downloadUrl(file)" :download="file.name">下载原文件</a>
         <AppButton @click="close">关闭</AppButton>
       </footer>
     </article>
@@ -299,7 +355,15 @@ defineExpose({ open })
   max-width: 100%;
   margin: 0 auto;
   object-fit: contain;
+  transform-origin: top left;
 }
+
+.preview-image__tools { display: flex; justify-content: center; gap: var(--space-2); padding: var(--space-2); background: var(--color-bg-surface); }
+.preview-image__tools button { min-width: 2.5rem; min-height: 2.5rem; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-s); background: transparent; color: var(--color-text-primary); cursor: pointer; }
+.preview-image__tools button:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.preview-image__viewport { min-height: 0; overflow: auto; padding: var(--space-3); }
+.preview-text { padding: var(--space-4); }
+.preview-text pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; color: var(--color-text-primary); }
 
 .preview-frame {
   flex: 1;

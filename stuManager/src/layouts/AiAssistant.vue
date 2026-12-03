@@ -14,6 +14,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import AiMark from '@/components/ai/AiMark.vue'
+import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import AiBusinessResultCard from '@/components/ai/AiBusinessResultCard.vue'
 import { useUserStore } from '@/stores/user'
 import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
@@ -56,7 +57,7 @@ interface ChatMessage {
   streaming?: boolean
   notices?: string[]
   results?: AiBusinessResult[]
-  attachments?: string[]
+  attachments?: ChatAttachment[]
 }
 
 const THINKING_OPTIONS: Array<{ code: AiThinkingCode; label: string; hint: string }> = [
@@ -86,6 +87,7 @@ interface ChatAttachment {
   key: number
   name: string
   size: number
+  file: File
   preview?: string
   status: 'uploading' | 'ready' | 'error' | 'removing'
   id?: string
@@ -96,11 +98,16 @@ interface ChatAttachment {
 const chatAttachments = ref<ChatAttachment[]>([])
 const draftAttachments = computed(() => chatAttachments.value.filter((item) => !item.used))
 const fileEl = ref<HTMLInputElement | null>(null)
+const attachmentDialog = ref<InstanceType<typeof FilePreviewDialog> | null>(null)
 let attachmentSeq = 0
 const attachmentSupported = computed(() => options.value.some((item) => item.id === providerId.value))
 const fileDragActive = ref(false)
 let fileDragDepth = 0
 const ATTACHMENT_EXTENSIONS = new Set(['xlsx', 'xls', 'csv', 'doc', 'docx', 'md', 'markdown', 'txt', 'json', 'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'])
+
+function openChatAttachment(item: ChatAttachment): void {
+  void attachmentDialog.value?.openLocal(item.file)
+}
 
 function attachmentType(name: string): string {
   return name.split('.').pop()?.toUpperCase().slice(0, 8) || '文件'
@@ -190,7 +197,7 @@ function addAttachments(files: File[]): void {
     if (!ATTACHMENT_EXTENSIONS.has(extension)) { toast.info('支持 Excel、Word、Markdown、PDF、文本和常见图片格式'); continue }
     if (!file.size || file.size > 10 * 1024 * 1024) { toast.info('附件不能为空，单个附件不超过 10MB'); continue }
     const item = reactive<ChatAttachment>({
-      key: ++attachmentSeq, name: file.name, size: file.size, status: 'uploading', abort: new AbortController(),
+      key: ++attachmentSeq, name: file.name, size: file.size, file, status: 'uploading', abort: new AbortController(),
       preview: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(extension) ? URL.createObjectURL(file) : undefined,
     })
     chatAttachments.value.push(item)
@@ -199,6 +206,7 @@ function addAttachments(files: File[]): void {
 }
 
 function clearAttachments(): void {
+  attachmentDialog.value?.close()
   resetFileDrag()
   const items = chatAttachments.value
   chatAttachments.value = []
@@ -492,7 +500,8 @@ async function send(preset?: string): Promise<void> {
   const attachmentIds = files.map((item) => item.id!)
 
   input.value = ''
-  messages.value.push({ id: ++seq, role: 'user', content: question, attachments: files.filter((item) => !item.used).map((item) => item.name) })
+  messages.value.push({ id: ++seq, role: 'user', content: question, attachments: files.filter((item) => !item.used) })
+  files.forEach((item) => { item.used = true; releasePreview(item) })
 
   // 【必须 reactive】messages 是 ref 数组，直接 push 普通对象后再用原引用改字段，
   // 修改会绕过 Vue 的响应式代理 → 不触发重渲染，表现为"最后一次性弹出"。
@@ -534,7 +543,6 @@ async function send(preset?: string): Promise<void> {
         onSession: (info) => {
           if (currentGeneration === generation) {
             conversationId.value = info.conversationId
-            files.forEach((item) => { item.used = true; releasePreview(item) })
           }
         },
         onNotice: (message) => { (reply.notices ??= []).push(message) },
@@ -761,7 +769,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         >
           <div class="message__body">
             <div v-if="message.attachments?.length" class="message__attachments" aria-label="本条消息的附件">
-              <span v-for="(name, index) in message.attachments" :key="index">↳ {{ name }}</span>
+              <button v-for="item in message.attachments" :key="item.key" type="button" class="message__attachment" :aria-label="`预览 ${item.name}`" @click="openChatAttachment(item)">↳ {{ item.name }}</button>
             </div>
             <!-- One understated activity line per action. Evidence stays inside that action. -->
             <div v-if="visibleSteps(message).length" class="steps" aria-label="查询过程">
@@ -830,16 +838,18 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         <input ref="fileEl" type="file" hidden multiple accept=".xlsx,.xls,.csv,.doc,.docx,.md,.markdown,.txt,.json,.pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff" @change="selectAttachments" />
         <div v-if="draftAttachments.length" class="assistant__attachments" aria-live="polite" aria-label="会话附件">
           <div v-for="item in draftAttachments" :key="item.key" class="attachment" :class="{ 'attachment--error': item.status === 'error' }" :title="`${item.name} · 会话内可连续追问`">
-            <img v-if="item.preview" :src="item.preview" alt="" class="attachment__preview" @error="releasePreview(item)" />
-            <svg v-else class="attachment__icon" viewBox="0 0 32 36" width="29" height="33" fill="none" aria-hidden="true">
-              <path d="M5 1h15l8 8v23a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".16" />
-              <path d="M20 1v9h8 M8 17h14 M8 23h14 M8 29h9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            </svg>
-            <div class="attachment__info">
-              <span class="attachment__name">{{ item.name }}</span>
-              <small>{{ item.status === 'uploading' ? '上传并解析中…' : item.status === 'ready' ? `${attachmentType(item.name)} · ${attachmentSize(item.size)}` : item.status === 'removing' ? '正在移除…' : item.error }}</small>
-            </div>
-            <button type="button" :aria-label="`移除附件 ${item.name}`" :disabled="streaming || item.status === 'removing'" @click="discardAttachment(item)">×</button>
+            <button type="button" class="attachment__open" :aria-label="`预览 ${item.name}`" @click="openChatAttachment(item)">
+              <img v-if="item.preview" :src="item.preview" alt="" class="attachment__preview" @error="releasePreview(item)" />
+              <svg v-else class="attachment__icon" viewBox="0 0 32 36" width="29" height="33" fill="none" aria-hidden="true">
+                <path d="M5 1h15l8 8v23a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3Z" fill="currentColor" opacity=".16" />
+                <path d="M20 1v9h8 M8 17h14 M8 23h14 M8 29h9" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+              </svg>
+              <div class="attachment__info">
+                <span class="attachment__name">{{ item.name }}</span>
+                <small>{{ item.status === 'uploading' ? '上传并解析中…' : item.status === 'ready' ? `${attachmentType(item.name)} · ${attachmentSize(item.size)}` : item.status === 'removing' ? '正在移除…' : item.error }}</small>
+              </div>
+            </button>
+            <button type="button" class="attachment__remove" :aria-label="`移除附件 ${item.name}`" :disabled="streaming || item.status === 'removing'" @click="discardAttachment(item)">×</button>
           </div>
         </div>
         <textarea
@@ -869,6 +879,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         </div>
       </div>
 
+      <FilePreviewDialog ref="attachmentDialog" />
       <Teleport to="body">
         <div
           v-if="citeTip"
@@ -1636,12 +1647,15 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   border-radius: var(--radius-m);
   font-size: var(--font-size-s);
 }
+.attachment__open { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.message__attachment { padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.message__attachment:hover { text-decoration: underline; }
 .attachment__info { min-width: 0; flex: 1; }
 .attachment__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-primary); }
 .attachment small { display: block; margin-top: var(--space-1); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .attachment__icon { color: var(--color-brand); flex: none; }
 .attachment__preview { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius-s); flex: none; }
-.attachment button, .assistant__attach {
+.attachment__remove, .assistant__attach {
   flex: none;
   display: grid;
   place-items: center;
@@ -1654,12 +1668,12 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   color: var(--color-text-secondary);
   cursor: pointer;
 }
-.attachment button { position: absolute; top: 0; right: 0; width: 1.5rem; height: 1.5rem; }
-.attachment button:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
+.attachment__remove { position: absolute; top: 0; right: 0; width: 1.5rem; height: 1.5rem; }
+.attachment__remove:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
 .attachment--error { border-color: var(--color-danger-border); }
 .attachment--error small { color: var(--color-danger-text); }
 .assistant__attach:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
-.attachment button:focus-visible, .assistant__attach:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
+.attachment__open:focus-visible, .attachment__remove:focus-visible, .assistant__attach:focus-visible, .message__attachment:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
 .message__attachments { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); font-size: var(--font-size-s); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .assistant__composer {
   display: flex;

@@ -129,7 +129,7 @@ function attachmentFixture() {
     deleteChatAttachment: async id => { if (deleteFails) throw new Error('移除失败'); removed.push(id) },
   }
   const component = readFileSync(new URL('../../src/layouts/AiAssistant.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
-  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, input, send, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
+  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, attachmentDialog, openChatAttachment, messages, input, send, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
   const output = ts.transpileModule(component + expose, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
   const requireStub = name => {
@@ -201,13 +201,16 @@ await test('生成中不接收拖入文件，清空释放已有附件和预览',
   assert.equal(ui.chatAttachments.value.length, 0)
   assert.deepEqual(revoked, ['blob:attachment-preview'])
 })
-await test('后台接收后清空输入框附件，回答失败也能保留会话引用继续追问', async () => {
+await test('点击发送立即清空附件，不等待后台事件，失败后仍可继续追问', async () => {
   const { ui, requests, uploaded, revoked, removed } = attachmentFixture()
   ui.addAttachments([new File(['图片'], '图片.png')])
   await Promise.resolve()
   ui.input.value = '这个是什么'
-  await ui.send()
+  const sending = ui.send()
   assert.equal(ui.draftAttachments.value.length, 0)
+  assert.equal(requests.length, 0)
+  assert.equal(ui.messages.value[0].attachments[0].file.name, '图片.png')
+  await sending
   assert.equal(ui.chatAttachments.value.length, 1)
   assert.equal(ui.canSend.value, false)
   assert.deepEqual(revoked, ['blob:attachment-preview'])
@@ -217,5 +220,52 @@ await test('后台接收后清空输入框附件，回答失败也能保留会�
   assert.equal(uploaded.length, 1)
   assert.deepEqual(requests[1].attachmentIds, requests[0].attachmentIds)
   assert.equal(requests[1].conversationId, 'session-id')
+})
+await test('草稿和已发送标题预览同一原文件，清空时关闭预览', async () => {
+  const { ui } = attachmentFixture()
+  const opened = []; let closed = 0
+  ui.attachmentDialog.value = { openLocal: async file => { opened.push(file) }, close: () => { closed++ } }
+  const file = new File(['# 文件内容'], '说明.md')
+  ui.addAttachments([file]); await Promise.resolve()
+  ui.openChatAttachment(ui.draftAttachments.value[0])
+  ui.input.value = '分析文件'; await ui.send()
+  ui.openChatAttachment(ui.messages.value[0].attachments[0])
+  assert.deepEqual(opened, [file, file])
+  ui.clearAttachments()
+  assert.equal(closed, 1)
+})
+
+// 预览直接读取原文件；文本不执行 HTML，关闭后释放临时地址。
+function previewFixture() {
+  const source = readFileSync(new URL('../../src/components/FilePreviewDialog.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
+  const output = ts.transpileModule(source + '\nexports.state = { kind, state, textContent, textTruncated, imageZoom, zoomImage, onClosed, file };', { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
+  const module = { exports: {} }, revoked = []
+  let methods, urls = 0
+  new Function('require', 'module', 'exports', 'defineExpose', 'URL', output)(name => name === 'vue' ? { ...vue, onBeforeUnmount: () => {} } : {}, module, module.exports, value => { methods = value }, {
+    createObjectURL: () => `blob:preview-${++urls}`, revokeObjectURL: url => revoked.push(url),
+  })
+  return { ...methods, ...module.exports.state, revoked }
+}
+await test('Markdown 本地预览保留原文，切换与关闭会释放地址', async () => {
+  const ui = previewFixture()
+  await ui.openLocal(new File(['# 标题\n<script>测试内容</script>'], '说明.md'))
+  assert.equal(ui.kind.value, 'text'); assert.equal(ui.state.value, 'ready')
+  assert.equal(ui.textContent.value, '# 标题\n<script>测试内容</script>')
+  await ui.openLocal(new File(['下一文件'], '说明.txt'))
+  assert.deepEqual(ui.revoked, ['blob:preview-1'])
+  ui.onClosed()
+  assert.deepEqual(ui.revoked, ['blob:preview-1', 'blob:preview-2'])
+  assert.equal(ui.file.value, null)
+})
+await test('大文本预览限制体积，图片缩放可复位且有边界', async () => {
+  const ui = previewFixture()
+  await ui.openLocal(new File(['a'.repeat(300000)], '大文件.md'))
+  assert.equal(ui.textTruncated.value, true)
+  assert.equal(ui.textContent.value.length, 256 * 1024)
+  await ui.openLocal(new File(['图片'], '图片.webp'))
+  assert.equal(ui.kind.value, 'image')
+  ui.zoomImage(10); assert.equal(ui.imageZoom.value, 4)
+  ui.zoomImage(-10); assert.equal(ui.imageZoom.value, 0.25)
+  ui.onClosed(); assert.equal(ui.imageZoom.value, 1)
 })
 console.log(`${passed} AI stream and attachment runtime tests passed`)
