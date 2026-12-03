@@ -17,6 +17,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import {
   deleteKnowledge,
+  publishKnowledge,
   listKnowledge,
   searchKnowledge,
   uploadKnowledge,
@@ -38,6 +39,7 @@ const status = ref<number | null>(null)
 const pageNum = ref(1)
 const pageSize = ref(10)
 
+const publicationBusy = ref<number | null>(null)
 const uploading = ref(false)
 const uploadPct = ref(0)
 const uploadName = ref('')
@@ -166,6 +168,23 @@ async function upload(file: File): Promise<void> {
 
 function cancelUpload(): void {
   uploadCtrl.value?.abort()
+}
+
+async function setPublication(row: AiKnowledgeDoc): Promise<void> {
+  if (publicationBusy.value !== null) return
+  const publish = row.chatPublished !== 1
+  if (publish && !await confirm.ask({
+    title: '发布到公共问答',
+    message: '请确认此文档仅含可供所有登录用户查看的制度、流程等公共资料，不含学生档案、个人业务记录、电话、账户、家庭地址或证明材料。发布后学生也能检索。',
+    confirmText: '确认审核并发布',
+  })) return
+  publicationBusy.value = row.id
+  try {
+    await publishKnowledge(row.id, publish)
+    toast.success(publish ? '已发布到公共问答' : '已撤回公共问答')
+    await reload()
+  } catch { /* unified API notifications */ }
+  finally { publicationBusy.value = null }
 }
 
 async function remove(row: AiKnowledgeDoc): Promise<void> {
@@ -324,11 +343,13 @@ onBeforeUnmount(() => {
                   <span class="dot" :class="`dot--${row.status}`" aria-hidden="true" />
                   {{ row.statusLabel }}
                 </span>
+                <small>{{ row.chatPublished === 1 ? '已发布到公共问答' : '未发布，不参与对话' }}</small>
                 <small v-if="row.errorMsg">{{ row.errorMsg }}</small>
               </td>
               <td>{{ row.createTime?.replace('T', ' ').slice(0, 16) ?? '-' }}</td>
               <td>
                 <div class="crud-row-actions">
+                  <AppButton v-if="row.status === 2" size="s" :disabled="publicationBusy !== null" :loading="publicationBusy === row.id" @click="setPublication(row)">{{ row.chatPublished === 1 ? '撤回发布' : '审核发布' }}</AppButton>
                   <AppButton size="s" variant="danger" @click="remove(row)">删除</AppButton>
                 </div>
               </td>

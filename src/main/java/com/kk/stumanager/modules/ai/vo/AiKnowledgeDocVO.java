@@ -12,6 +12,9 @@ public class AiKnowledgeDocVO {
 
     private Long id;
 
+    /** 0未发布；1已审核为所有登录用户可用的公共问答资料。 */
+    private Integer chatPublished;
+
     private String docName;
 
     private String fileName;

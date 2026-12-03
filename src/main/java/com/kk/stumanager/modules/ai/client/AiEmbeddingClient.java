@@ -84,7 +84,7 @@ public class AiEmbeddingClient {
         }
 
         if (response.statusCode() != 200) {
-            throw new BusinessException("向量化失败（HTTP " + response.statusCode() + "）：" + brief(response.body()));
+            throw new BusinessException("向量化失败（HTTP " + response.statusCode() + "）");
         }
 
         return parseVectors(response.body(), texts.size());
@@ -100,7 +100,7 @@ public class AiEmbeddingClient {
         }
         Object data = body.get("data");
         if (!(data instanceof List<?> list) || list.isEmpty()) {
-            throw new BusinessException("向量化返回为空：" + brief(json));
+            throw new BusinessException("向量化返回为空");
         }
         // 按 index 归位：部分服务会乱序返回
         float[][] ordered = new float[expected][];

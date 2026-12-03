@@ -33,5 +33,9 @@ public interface AiKnowledgeDocMapper {
                      @Param("chunkCount") Integer chunkCount,
                      @Param("charCount") Integer charCount);
 
+    int updatePublication(@Param("id") Long id, @Param("published") int published);
+
+    List<Long> publishedIds(@Param("ids") List<Long> ids);
+
     int softDelete(@Param("id") Long id);
 }

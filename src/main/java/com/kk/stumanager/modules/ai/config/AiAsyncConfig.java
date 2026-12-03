@@ -18,6 +18,20 @@ import java.util.concurrent.ThreadPoolExecutor;
 @Configuration
 public class AiAsyncConfig {
 
+    /** 独立对话池：有界队列、满载直接拒绝，不阻塞Servlet请求线程。 */
+    @Bean("aiChatExecutor")
+    public ThreadPoolTaskExecutor aiChatExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(8);
+        executor.setQueueCapacity(16);
+        executor.setThreadNamePrefix("ai-chat-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setAwaitTerminationSeconds(5);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean("aiTaskExecutor")
     public ThreadPoolTaskExecutor aiTaskExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

@@ -277,6 +277,7 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         for (AiKnowledgeDoc doc : docs) {
             AiKnowledgeDocVO vo = new AiKnowledgeDocVO();
             vo.setId(doc.getId());
+            vo.setChatPublished(doc.getChatPublished());
             vo.setDocName(doc.getDocName());
             vo.setFileName(doc.getFileName());
             vo.setFileExt(doc.getFileExt());

@@ -6,6 +6,7 @@
  * Tab 按权限显隐：奖项配置（award:item:manage）、报名审核（level1/level2 任一）。
  * 审核层级由后端按申请当前状态推导：0 待一审（辅导员）、1 待二审（权限点可配置）。
  */
+import { requestAiApplicationCheck } from '@/composables/useAiAssistant'
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
@@ -590,6 +591,7 @@ onMounted(() => {
                 <td>
                   <div class="crud-row-actions">
                     <AppButton size="s" variant="ghost" @click="openScore(row)">查看综测</AppButton>
+                    <AppButton v-if="canReviewRow(row)" size="s" variant="ghost" @click="requestAiApplicationCheck('award', row.id)">AI辅助核查</AppButton>
                     <AppButton v-if="canReviewRow(row)" size="s" variant="primary"
                       @click="openReview(row, 1)">通过</AppButton>
                     <AppButton v-if="canReviewRow(row)" size="s" variant="danger"

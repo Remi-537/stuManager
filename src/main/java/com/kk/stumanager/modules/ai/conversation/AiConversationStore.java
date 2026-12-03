@@ -1,0 +1,193 @@
+package com.kk.stumanager.modules.ai.conversation;
+
+import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.modules.ai.security.AiAccessContext;
+
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.*;
+
+/**
+ * Ephemeral, bounded server-owned conversation context. Nothing is written to Redis or disk. State
+ * disappears on restart; multi-instance deployments need sticky routing for ongoing chats.
+ * Synchronization covers short in-memory operations only, never model/SQL calls.
+ */
+@Component
+public class AiConversationStore {
+    private static final long TTL = Duration.ofMinutes(30).toMillis();
+    private static final long LEASE_TTL = Duration.ofSeconds(330).toMillis();
+    private static final long RATE_WINDOW = Duration.ofMinutes(1).toMillis();
+    private static final int MAX_CONVERSATIONS = 128;
+    private static final int MAX_PER_USER = 4;
+    private static final int MAX_ACTIVE_USERS = 2048;
+    private static final int MAX_HISTORY_CHARS = 36000;
+    private final Clock clock;
+    private final Map<String, Entry> conversations = new HashMap<>();
+    private final Map<Long, Lock> locks = new HashMap<>();
+    private final Map<Long, Rate> rates = new HashMap<>();
+
+    public AiConversationStore() {
+        this(Clock.systemUTC());
+    }
+
+    AiConversationStore(Clock clock) {
+        this.clock = clock;
+    }
+
+    public record Turn(String role, String content) {}
+
+    public record State(
+            String id,
+            Long owner,
+            String authorization,
+            List<Turn> history,
+            boolean business,
+            Set<String> studentNumbers) {
+        public State {
+            history = List.copyOf(history);
+            studentNumbers =
+                    studentNumbers == null
+                            ? Set.of()
+                            : Set.copyOf(studentNumbers.stream().limit(200).toList());
+        }
+
+        public State(
+                String id, Long owner, String authorization, List<Turn> history, boolean business) {
+            this(id, owner, authorization, history, business, Set.of());
+        }
+    }
+
+    // Lease shape retained so the orchestration layer does not depend on the storage mechanism.
+    public record Lease(State state, String lockKey, String lockToken) {}
+
+    private record Entry(State state, long expiresAt) {}
+
+    private record Lock(String token, long expiresAt) {}
+
+    private record Rate(int count, long expiresAt) {}
+
+    public synchronized Lease open(String requested, AiAccessContext actor) {
+        long now = clock.millis();
+        cleanup(now);
+        if (requested != null) validateId(requested);
+        Rate rate = rates.get(actor.userId());
+        if (rate != null && rate.count() >= 12) throw new BusinessException("请求过于频繁，请稍后重试");
+        if (rate == null && rates.size() >= MAX_ACTIVE_USERS)
+            throw new BusinessException("AI服务繁忙，请稍后重试");
+        rates.put(
+                actor.userId(),
+                new Rate(
+                        rate == null ? 1 : rate.count() + 1,
+                        rate == null ? now + RATE_WINDOW : rate.expiresAt()));
+        if (locks.containsKey(actor.userId())) throw new BusinessException("已有对话正在处理中，请稍后重试");
+        State state;
+        if (requested == null) {
+            if (conversations.size() >= MAX_CONVERSATIONS
+                    || conversations.values().stream()
+                                    .filter(e -> e.state().owner().equals(actor.userId()))
+                                    .count()
+                            >= MAX_PER_USER) throw new BusinessException("临时会话数量已达上限，请清空旧对话或稍后重试");
+            state =
+                    new State(
+                            UUID.randomUUID().toString(),
+                            actor.userId(),
+                            actor.authorizationVersion(),
+                            List.of(),
+                            false);
+        } else {
+            Entry entry = conversations.get(key(actor.userId(), requested));
+            if (entry == null) throw new BusinessException("会话已过期或服务已重启，请新建对话");
+            state = entry.state();
+            if (!state.authorization().equals(actor.authorizationVersion()))
+                state =
+                        new State(
+                                requested,
+                                actor.userId(),
+                                actor.authorizationVersion(),
+                                List.of(),
+                                false);
+        }
+        String token = UUID.randomUUID().toString();
+        conversations.put(key(actor.userId(), state.id()), new Entry(state, now + TTL));
+        locks.put(actor.userId(), new Lock(token, now + LEASE_TTL));
+        return new Lease(state, actor.userId().toString(), token);
+    }
+
+    public void complete(Lease lease, String question, String answer, boolean business) {
+        complete(lease, question, answer, business, Set.of());
+    }
+
+    public synchronized void complete(
+            Lease lease,
+            String question,
+            String answer,
+            boolean business,
+            Set<String> studentNumbers) {
+        long now = clock.millis();
+        cleanup(now);
+        String key = key(lease.state().owner(), lease.state().id());
+        Lock lock = locks.get(lease.state().owner());
+        Entry current = conversations.get(key);
+        if (lock == null
+                || !lock.token().equals(lease.lockToken())
+                || current == null
+                || !current.state().authorization().equals(lease.state().authorization()))
+            throw new BusinessException("会话已取消或过期，请新建对话");
+        // Keep complete turns in context; reject an oversized turn instead of silently truncating.
+        if (question == null
+                || answer == null
+                || question.length() + answer.length() > MAX_HISTORY_CHARS)
+            throw new BusinessException("本轮对话过长，请缩小查询范围");
+        List<Turn> turns = new ArrayList<>(lease.state().history());
+        turns.add(new Turn("user", question));
+        turns.add(new Turn("assistant", answer));
+        while (turns.size() > 12
+                || turns.stream().mapToInt(t -> t.content().length()).sum() > MAX_HISTORY_CHARS)
+            turns.subList(0, 2).clear();
+        State state =
+                new State(
+                        lease.state().id(),
+                        lease.state().owner(),
+                        lease.state().authorization(),
+                        turns,
+                        business,
+                        studentNumbers);
+        conversations.put(key, new Entry(state, now + TTL));
+    }
+
+    public synchronized void delete(Long userId, String id) {
+        validateId(id);
+        conversations.remove(key(userId, id));
+    }
+
+    public synchronized void release(Lease lease) {
+        if (lease == null) return;
+        Lock lock = locks.get(lease.state().owner());
+        if (lock != null && lock.token().equals(lease.lockToken()))
+            locks.remove(lease.state().owner());
+    }
+
+    @Scheduled(fixedDelay = 60000)
+    public synchronized void cleanupExpired() {
+        cleanup(clock.millis());
+    }
+
+    private void cleanup(long now) {
+        conversations.values().removeIf(e -> e.expiresAt() <= now);
+        locks.values().removeIf(e -> e.expiresAt() <= now);
+        rates.values().removeIf(e -> e.expiresAt() <= now);
+    }
+
+    private static void validateId(String id) {
+        if (id == null
+                || !id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))
+            throw new BusinessException("会话标识无效");
+    }
+
+    private static String key(Long owner, String id) {
+        return owner + ":" + id;
+    }
+}

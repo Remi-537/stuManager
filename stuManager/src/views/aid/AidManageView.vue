@@ -8,6 +8,7 @@
  *
  * 数据范围由后端强制（本院 / 本班 / 本人）；按钮显隐只按权限点，越权仍由 Service 兜底。
  */
+import { requestAiApplicationCheck } from '@/composables/useAiAssistant'
 import { computed, onMounted, reactive, ref, type Ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
@@ -945,6 +946,7 @@ onMounted(() => {
               </td>
               <td v-if="!isStudent">
                 <div class="crud-row-actions">
+                  <AppButton v-if="canReviewAidRow(row)" size="s" variant="ghost" @click="requestAiApplicationCheck('aid', row.id)">AI辅助核查</AppButton>
                   <AppButton v-if="canReviewAidRow(row)" size="s" variant="primary"
                     @click="openAidReview(row, 1)">通过</AppButton>
                   <AppButton v-if="canReviewAidRow(row)" size="s" variant="danger"

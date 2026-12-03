@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.ai.business.AiBusinessQueryMapper">
+    <sql id="identity">COALESCE(u.user_no,u.username) AS student_no,s.name AS student_name,c.class_name</sql>
+    <sql id="studentJoins">
+        JOIN stu_student s ON s.id=a.student_id AND s.deleted=0
+        JOIN sys_user u ON u.id=s.user_id AND u.deleted=0 AND u.status=0
+        JOIN edu_class c ON c.id=s.class_id AND c.deleted=0
+    </sql>
+    <!-- Mandatory fail-closed scope; null/empty scope NEVER means all rows. -->
+    <sql id="scope">
+        <choose>
+            <when test="scope != null and scope.all">AND 1=1</when>
+            <when test="scope != null and scope.collegeId != null">AND c.college_id=#{scope.collegeId}</when>
+            <when test="scope != null and scope.classIds != null and scope.classIds.size() > 0">
+                AND s.class_id IN <foreach collection="scope.classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </when>
+            <when test="scope != null and scope.userId != null">AND s.user_id=#{scope.userId}</when>
+            <otherwise>AND 1=0</otherwise>
+        </choose>
+    </sql>
+    <sql id="studentColumns">
+        s.id AS student_id,<include refid="identity"/>,co.college_name,
+        b.building_name,r.room_no
+    </sql>
+    <sql id="studentBase">
+        FROM stu_student s
+        JOIN sys_user u ON u.id=s.user_id AND u.deleted=0 AND u.status=0
+        JOIN edu_class c ON c.id=s.class_id AND c.deleted=0
+        LEFT JOIN edu_college co ON co.id=c.college_id AND co.deleted=0
+        LEFT JOIN apt_bed bed ON bed.student_id=s.id
+        LEFT JOIN apt_room r ON r.id=bed.room_id AND r.deleted=0
+        LEFT JOIN apt_building b ON b.id=r.building_id AND b.deleted=0
+        WHERE s.deleted=0
+        <include refid="scope"/>
+    </sql>
+    <select id="students" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Student" timeout="10">
+        SELECT <include refid="studentColumns"/><include refid="studentBase"/>
+        AND (s.name=#{keyword} OR u.user_no=#{keyword} OR u.username=#{keyword})
+        <if test="className != null">AND c.class_name=#{className}</if>
+        ORDER BY s.id LIMIT 11
+    </select>
+    <select id="student" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Student" timeout="10">
+        SELECT <include refid="studentColumns"/><include refid="studentBase"/>
+        AND COALESCE(u.user_no,u.username)=#{studentNo} LIMIT 1
+    </select>
+    <select id="leaves" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Leave" timeout="10">
+        SELECT <include refid="identity"/>,a.leave_type,a.start_time,a.end_time,a.reason,a.status
+        FROM leave_apply a <include refid="studentJoins"/>
+        WHERE a.deleted=0 <include refid="scope"/>
+        <if test="studentNo != null">AND COALESCE(u.user_no,u.username)=#{studentNo}</if>
+        <if test="from != null">AND a.end_time &gt;= #{from}</if>
+        <if test="to != null">AND a.start_time &lt; #{to}</if>
+        <if test="status != null">AND a.status=#{status}</if>
+        ORDER BY a.start_time DESC,a.id DESC LIMIT #{offset},#{limit}
+    </select>
+    <select id="disciplines" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Discipline" timeout="10">
+        SELECT <include refid="identity"/>,a.occur_time,a.description,a.status AS event_status,
+               d.disc_level,d.decision_date,d.status AS decision_status
+        FROM disc_case a <include refid="studentJoins"/>
+        LEFT JOIN (SELECT case_id,MAX(id) AS id FROM disc_decision GROUP BY case_id) latest ON latest.case_id=a.id
+        LEFT JOIN disc_decision d ON d.id=latest.id
+        WHERE a.deleted=0 <include refid="scope"/>
+        <if test="studentNo != null">AND COALESCE(u.user_no,u.username)=#{studentNo}</if>
+        <if test="status != null">AND d.status=#{status}</if>
+        ORDER BY a.occur_time DESC,a.id DESC LIMIT #{offset},#{limit}
+    </select>
+    <select id="effectiveDisciplineCount" resultType="long" timeout="10">
+        SELECT COUNT(*) FROM disc_case a <include refid="studentJoins"/>
+        JOIN (SELECT case_id,MAX(id) AS id FROM disc_decision GROUP BY case_id) latest ON latest.case_id=a.id
+        JOIN disc_decision d ON d.id=latest.id
+        WHERE a.deleted=0 AND d.status=1 AND d.disc_level&gt;0 <include refid="scope"/>
+        AND COALESCE(u.user_no,u.username)=#{studentNo}
+    </select>
+    <select id="awards" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Award" timeout="10">
+        SELECT <include refid="identity"/>,i.item_name,i.academic_year,i.item_type,a.status
+        FROM award_application a <include refid="studentJoins"/>
+        JOIN award_item i ON i.id=a.item_id AND i.deleted=0 AND i.status&lt;&gt;9
+        WHERE a.deleted=0 AND a.status=2 <include refid="scope"/>
+        AND COALESCE(u.user_no,u.username)=#{studentNo}
+        <if test="academicYear != null">AND i.academic_year=#{academicYear}</if>
+        ORDER BY a.apply_time DESC,a.id DESC LIMIT #{offset},#{limit}
+    </select>
+    <select id="awardApplication" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Application" timeout="10">
+        SELECT COALESCE(u.user_no,u.username) AS student_no,i.item_name,i.academic_year,a.status
+        FROM award_application a <include refid="studentJoins"/>
+        JOIN award_item i ON i.id=a.item_id AND i.deleted=0 AND i.status&lt;&gt;9
+        WHERE a.id=#{id} AND a.deleted=0 <include refid="scope"/>
+    </select>
+    <select id="aidApplication" resultType="com.kk.stumanager.modules.ai.business.AiBusinessModels$Application" timeout="10">
+        SELECT COALESCE(u.user_no,u.username) AS student_no,i.item_name,i.academic_year,a.status
+        FROM aid_application a <include refid="studentJoins"/>
+        JOIN aid_fund_item i ON i.id=a.fund_item_id AND i.deleted=0
+        WHERE a.id=#{id} AND a.deleted=0 <include refid="scope"/>
+    </select>
+</mapper>

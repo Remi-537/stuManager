@@ -54,7 +54,7 @@ public class AiQueryRewriter {
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
-    public AiQueryRewriter(@Value("${app.ai.rag.rewrite-enabled:true}") boolean enabled,
+    public AiQueryRewriter(@Value("${app.ai.rag.rewrite-enabled:false}") boolean enabled,
                            AiProviderService providerService,
                            AiSecretCodec secretCodec) {
         this.enabled = enabled;

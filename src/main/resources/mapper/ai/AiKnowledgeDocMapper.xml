@@ -3,7 +3,7 @@
 <mapper namespace="com.kk.stumanager.modules.ai.mapper.AiKnowledgeDocMapper">
 
     <sql id="columns">
-        id, doc_name, file_name, file_ext, file_size, content_hash, chunk_count, char_count,
+        id, chat_published, doc_name, file_name, file_ext, file_size, content_hash, chunk_count, char_count,
         status, error_msg, uploader_id, deleted, create_time, update_time
     </sql>
 
@@ -60,6 +60,14 @@
         WHERE id = #{id} AND deleted = 0
     </update>
 
+    <select id="publishedIds" resultType="java.lang.Long">
+        SELECT id FROM ai_knowledge_doc WHERE deleted=0 AND status=2 AND chat_published=1
+        AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <update id="updatePublication">
+        UPDATE ai_knowledge_doc SET chat_published=#{published}, update_time=NOW()
+        WHERE id=#{id} AND deleted=0 AND status=2
+    </update>
     <update id="softDelete">
         UPDATE ai_knowledge_doc SET deleted = 1, update_time = NOW() WHERE id = #{id} AND deleted = 0
     </update>

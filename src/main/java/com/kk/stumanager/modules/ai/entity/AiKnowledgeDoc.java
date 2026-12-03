@@ -16,6 +16,9 @@ public class AiKnowledgeDoc {
 
     private Long id;
 
+    /** 0未发布；1已审核为所有登录用户可用的公共问答资料。 */
+    private Integer chatPublished;
+
     /** 文档显示名（默认取文件名去扩展名） */
     private String docName;
 

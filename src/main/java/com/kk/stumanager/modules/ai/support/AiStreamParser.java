@@ -85,11 +85,11 @@ public final class AiStreamParser {
         Map<String, Object> delta = asMap(choice.get("delta"));
         String reasoning = asText(delta.get("reasoning_content"), "");
         String content = asText(delta.get("content"), "");
-        if (!reasoning.isEmpty()) {
-            return Optional.of(new Event(Kind.REASONING, reasoning));
-        }
         if (!content.isEmpty()) {
             return Optional.of(new Event(Kind.CONTENT, content));
+        }
+        if (!reasoning.isEmpty()) {
+            return Optional.of(new Event(Kind.REASONING, reasoning));
         }
         String finish = asText(choice.get("finish_reason"), "");
         if (!finish.isEmpty()) {
@@ -135,11 +135,11 @@ public final class AiStreamParser {
         Map<String, Object> message = asMap(choice.get("message"));
         String reasoning = asText(message.get("reasoning_content"), "");
         String content = asText(message.get("content"), "");
-        if (!reasoning.isEmpty()) {
-            return Optional.of(new Event(Kind.REASONING, reasoning));
-        }
         if (!content.isEmpty()) {
             return Optional.of(new Event(Kind.CONTENT, content));
+        }
+        if (!reasoning.isEmpty()) {
+            return Optional.of(new Event(Kind.REASONING, reasoning));
         }
         String finish = asText(choice.get("finish_reason"), asText(output.get("finish_reason"), ""));
         return finish.isEmpty() ? Optional.empty() : Optional.of(new Event(Kind.DONE, ""));

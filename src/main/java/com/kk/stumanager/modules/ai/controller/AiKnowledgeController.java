@@ -9,6 +9,8 @@ import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.modules.ai.dto.AiKnowledgeQuery;
 import com.kk.stumanager.modules.ai.entity.AiProvider;
 import com.kk.stumanager.modules.ai.service.AiKnowledgeService;
+import com.kk.stumanager.modules.ai.service.AiKnowledgePublicationService;
+import org.springframework.web.bind.annotation.PutMapping;
 import com.kk.stumanager.modules.ai.service.AiProviderService;
 import com.kk.stumanager.modules.ai.vector.AiVectorStore;
 import com.kk.stumanager.modules.ai.vo.AiChatSourceVO;
@@ -36,12 +38,14 @@ import java.util.Map;
 public class AiKnowledgeController {
 
     private final AiKnowledgeService knowledgeService;
+    private final AiKnowledgePublicationService publication;
     private final AiProviderService providerService;
     private final AiVectorStore vectorStore;
 
     public AiKnowledgeController(AiKnowledgeService knowledgeService,
                                  AiProviderService providerService,
-                                 AiVectorStore vectorStore) {
+                                 AiVectorStore vectorStore, AiKnowledgePublicationService publication) {
+        this.publication = publication;
         this.knowledgeService = knowledgeService;
         this.providerService = providerService;
         this.vectorStore = vectorStore;
@@ -58,6 +62,14 @@ public class AiKnowledgeController {
     @PostMapping("/upload")
     public Result<Long> upload(@RequestParam("file") MultipartFile file) {
         return Result.success(knowledgeService.upload(file, StpUtil.getLoginIdAsLong()));
+    }
+
+    @SaCheckPermission("ai:knowledge:publish")
+    @OperationLog(module = "AI知识库", action = "变更对话发布状态")
+    @PutMapping("/{id}/publication")
+    public Result<Void> publication(@PathVariable Long id, @RequestParam boolean published) {
+        publication.publish(id, published);
+        return Result.success();
     }
 
     @SaCheckPermission("ai:knowledge:delete")

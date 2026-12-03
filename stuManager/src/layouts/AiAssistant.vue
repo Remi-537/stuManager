@@ -8,19 +8,23 @@
  *  - 检索知识库 / 思考过程做成**扁平可折叠行**：默认收起，点一下展开细节；
  *  - 正文走轻量 Markdown 渲染（标题/列表/粗体/代码/链接），不再显示 ** 与 1. 原文。
  *
- * 【流式】后端 reasoning/content 事件是纯文本增量，前端逐块拼接；思考过程独立通道，
- * 与正文分开展示，避免"边想边答"混在一起。
+ * 【安全】过程事件实时展示；正文随模型输出增量直接显示，不展示原始推理内容。
+ * 历史由服务端管理，浏览器不缓存学生业务记录。
  */
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import AiMark from '@/components/ai/AiMark.vue'
+import AiBusinessResultCard from '@/components/ai/AiBusinessResultCard.vue'
+import { useUserStore } from '@/stores/user'
+import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
 import { AbortError, BizError } from '@/api/http'
 import { useToast } from '@/composables/useToast'
 import { renderMarkdown } from '@/utils/markdown'
 import {
   listProviderOptions,
   streamChat,
-  type AiChatHistoryItem,
+  deleteChatConversation,
+  type AiBusinessResult,
   type AiChatSource,
   type AiProviderOption,
   type AiThinkingCode,
@@ -46,6 +50,8 @@ interface ChatMessage {
   error?: string
   stopped?: boolean
   streaming?: boolean
+  notices?: string[]
+  results?: AiBusinessResult[]
 }
 
 const THINKING_OPTIONS: Array<{ code: AiThinkingCode; label: string; hint: string }> = [
@@ -58,24 +64,26 @@ const THINKING_OPTIONS: Array<{ code: AiThinkingCode; label: string; hint: strin
 const PROMPT_CHIPS = ['困难补助怎么申请？', '请假审批要走几级？']
 
 const toast = useToast()
+const userStore = useUserStore()
+const conversationId = ref<string | null>(null)
+let generation = 0
 
 const open = ref(false)
 const options = ref<AiProviderOption[]>([])
 const providerId = ref<number | null>(null)
-const thinking = ref<AiThinkingCode>('high')
+const thinking = ref<AiThinkingCode>('none')
 const messages = ref<ChatMessage[]>([])
 const input = ref('')
 const streaming = ref(false)
 const optionsLoading = ref(false)
-const burst = ref(false)
 
 const inputEl = ref<HTMLTextAreaElement | null>(null)
 const listEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 
-/** 会话历史缓存键：用 sessionStorage（关闭标签页即清），不污染 localStorage 白名单 */
-const SESSION_KEY = 'stu-manager:ai-chat'
-let saveTimer: ReturnType<typeof setTimeout> | null = null
+/** 会话仅在内存显示，不持久化到浏览器；清理旧版本缓存。 */
+// No browser storage: server history has owner checks and a 30-minute TTL.
+try { window.sessionStorage.removeItem('stu-manager:ai-chat') } catch { /* remove legacy cache when available */ }
 
 /** 用户拖拽后的窗口尺寸（px）；null = 使用 CSS 默认尺寸 */
 const size = ref<{ width: number | null; height: number | null }>({ width: null, height: null })
@@ -83,7 +91,6 @@ const resizing = ref(false)
 
 let controller: AbortController | null = null
 let seq = 0
-let burstTimer: ReturnType<typeof setTimeout> | null = null
 
 type DragMode = 'w' | 'h' | 'wh'
 
@@ -169,68 +176,22 @@ function bump(): void {
     const el = listEl.value
     if (el) el.scrollTop = el.scrollHeight
   })
-  scheduleSave()
 }
 
-/** 会话持久化：只存最近 20 条，流式期间做 400ms 防抖，避免每个 token 都写一次 */
-function scheduleSave(): void {
-  if (saveTimer) clearTimeout(saveTimer)
-  saveTimer = setTimeout(persist, 400)
-}
-
-function persist(): void {
-  try {
-    const plain = messages.value.slice(-20).map((message) => ({
-      id: message.id,
-      role: message.role,
-      content: message.content,
-      reasoning: message.reasoning ?? '',
-      steps: message.steps ?? [],
-    }))
-    if (plain.length) {
-      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(plain))
-    } else {
-      window.sessionStorage.removeItem(SESSION_KEY)
-    }
-  } catch {
-    // 存储不可用（隐私模式等）时静默忽略：会话缓存是便利功能
-  }
-}
-
-function restoreSession(): void {
-  try {
-    const raw = window.sessionStorage.getItem(SESSION_KEY)
-    if (!raw) return
-    const list = JSON.parse(raw) as Array<Partial<ChatMessage>>
-    const restored: ChatMessage[] = []
-    for (const item of list) {
-      if (!item || item.role !== 'user' && item.role !== 'assistant') continue
-      restored.push(reactive<ChatMessage>({
-        id: Number(item.id) || ++seq,
-        role: item.role,
-        content: String(item.content ?? ''),
-        reasoning: String(item.reasoning ?? ''),
-        steps: (item.steps as ChatStep[]) ?? [],
-        streaming: false,
-      }))
-    }
-    messages.value = restored
-    seq = Math.max(seq, ...restored.map((item) => item.id))
-  } catch {
-    messages.value = []
-  }
-}
-
-/** 清空当前会话：正在生成时先停止，再清空列表与缓存 */
-function clearChat(): void {
+/** A reset invalidates callbacks from an older in-flight generation. */
+function resetConversation(): void {
+  generation++
   controller?.abort()
+  controller = null
+  streaming.value = false
+  const previous = conversationId.value
+  conversationId.value = null
   messages.value = []
-  try {
-    window.sessionStorage.removeItem(SESSION_KEY)
-  } catch {
-    // 忽略
-  }
-  toast.info('已清空当前会话')
+  if (previous) void deleteChatConversation(previous).catch(() => { /* server TTL remains a fallback */ })
+}
+function clearChat(): void {
+  resetConversation()
+  toast.info('已新建对话')
 }
 
 async function toggle(): Promise<void> {
@@ -255,7 +216,8 @@ async function loadOptions(): Promise<void> {
     if (providerId.value == null || !options.value.some((item) => item.id === providerId.value)) {
       const preferred = options.value.find((item) => item.isDefault === 1) ?? options.value[0]
       providerId.value = preferred?.id ?? null
-      thinking.value = preferred?.defaultThinking ?? 'high'
+      // Chat starts in fast mode; deeper reasoning remains an explicit user choice.
+      thinking.value = 'none'
     }
   } catch {
     // 下拉加载失败不打断面板：发送时会给明确业务提示
@@ -267,16 +229,7 @@ async function loadOptions(): Promise<void> {
 function onProviderSelect(event: Event): void {
   const value = Number((event.target as HTMLSelectElement).value)
   providerId.value = Number.isFinite(value) && value > 0 ? value : null
-  const option = options.value.find((item) => item.id === providerId.value)
-  if (option?.defaultThinking) thinking.value = option.defaultThinking
-}
-
-function fireBurst(): void {
-  burst.value = true
-  if (burstTimer) clearTimeout(burstTimer)
-  burstTimer = setTimeout(() => {
-    burst.value = false
-  }, 520)
+  // Switching providers does not silently enable costly high-depth reasoning.
 }
 
 /** 检索步骤：拿到来源即收尾；命中 0 条时明确告知"未命中" */
@@ -300,6 +253,22 @@ function settleSteps(reply: ChatMessage, status: 'done' | 'error' | 'stopped'): 
     }
     if (step.key === 'think') step.open = false
   }
+}
+
+/** Quiet activity text, not another message/card competing with the answer. */
+function visibleSteps(message: ChatMessage): ChatStep[] {
+  return (message.steps ?? []).filter((step) => step.key !== 'retrieve' || step.status === 'running' || !!step.sources?.length)
+}
+function activityLabel(step: ChatStep): string {
+  const subject = step.label.replace(/^(查询|检索)/, '')
+  if (step.status === 'running') return `${step.key === 'retrieve' ? '正在检索' : '正在查询'}${subject}`
+  if (step.status === 'error') return `${step.label}未完成`
+  if (step.status === 'stopped') return `已停止${step.label}`
+  if (step.key === 'think') return '已完成分析'
+  return `${step.key === 'retrieve' ? '已检索' : '已查询'}${subject}`
+}
+function resultForStep(message: ChatMessage, step: ChatStep): AiBusinessResult | undefined {
+  return message.results?.find((result) => `tool:${result.id}` === step.key)
 }
 
 /** 某条回答的引用文档列表（编号 [1] 对应数组下标 0） */
@@ -375,7 +344,6 @@ async function send(preset?: string): Promise<void> {
   if (!question || streaming.value) return
 
   input.value = ''
-  fireBurst()
   messages.value.push({ id: ++seq, role: 'user', content: question })
 
   // 【必须 reactive】messages 是 ref 数组，直接 push 普通对象后再用原引用改字段，
@@ -392,13 +360,7 @@ async function send(preset?: string): Promise<void> {
   streaming.value = true
   bump()
 
-  // 历史只带"已完成"的过往轮次：先去掉本轮提问与占位回复，再过滤失败/空消息
-  const history: AiChatHistoryItem[] = messages.value
-    .slice(0, -2)
-    .filter((item) => !item.error && item.content.trim().length > 0)
-    .slice(-10)
-    .map((item) => ({ role: item.role, content: item.content }))
-
+  const currentGeneration = generation
   controller = new AbortController()
   try {
     await streamChat(
@@ -407,9 +369,14 @@ async function send(preset?: string): Promise<void> {
         question,
         thinkingLevel: thinking.value,
         useKnowledge: true,
-        history,
+        conversationId: conversationId.value,
       },
       {
+        onSession: (info) => {
+          if (currentGeneration === generation) conversationId.value = info.conversationId
+        },
+        onNotice: (message) => { (reply.notices ??= []).push(message) },
+        onBusinessResult: (result) => { (reply.results ??= []).push(result); bump() },
         onSources: (items) => {
           finishRetrieve(reply, items)
           bump()
@@ -438,13 +405,14 @@ async function send(preset?: string): Promise<void> {
             reply.steps.push(step)
           }
           step.status = info.status
-          step.detail = info.status === 'done' ? info.summary || '完成' : '查询中'
+          step.detail = info.status === 'running' ? '查询中' : info.summary || (info.status === 'error' ? '查询未完成' : '完成')
           bump()
         },
         onDone: () => {
           settleSteps(reply, 'done')
         },
         onError: (message) => {
+          if (message.includes('会话') && /过期|无法解密|取消/.test(message)) conversationId.value = null
           reply.error = message
           settleSteps(reply, 'error')
           bump()
@@ -458,6 +426,7 @@ async function send(preset?: string): Promise<void> {
       reply.stopped = true
       if (!reply.content) reply.content = '（已停止生成）'
     } else if (error instanceof BizError) {
+      if (error.message.includes('会话已过期')) conversationId.value = null
       reply.error = error.message
       toast.error(error.message)
     } else {
@@ -465,6 +434,7 @@ async function send(preset?: string): Promise<void> {
       toast.error(reply.error)
     }
   } finally {
+    if (currentGeneration !== generation) return
     settleSteps(reply, reply.error ? 'error' : reply.stopped ? 'stopped' : 'done')
     reply.streaming = false
     streaming.value = false
@@ -505,13 +475,20 @@ watch(open, (value) => {
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onDocumentKeydown)
   controller?.abort()
-  if (burstTimer) clearTimeout(burstTimer)
-  if (saveTimer) clearTimeout(saveTimer)
-  persist()
+  window.removeEventListener(AI_ASSISTANT_EVENT, onAssistantRequest)
 })
 
-// 组件初始化时恢复本次标签页的会话历史
-restoreSession()
+async function onAssistantRequest(event: Event): Promise<void> {
+  const detail = (event as CustomEvent<{ question?: string }>).detail
+  if (!detail?.question || detail.question.length > 5000) return
+  if (streaming.value) { toast.info('请先停止或等待当前查询完成'); return }
+  resetConversation()
+  open.value = true
+  if (!options.value.length) await loadOptions()
+  await send(detail.question)
+}
+window.addEventListener(AI_ASSISTANT_EVENT, onAssistantRequest)
+watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms]), () => resetConversation())
 </script>
 
 <template>
@@ -531,8 +508,8 @@ restoreSession()
       <span class="assistant__grip assistant__grip--h" aria-hidden="true" @pointerdown="startResize('h', $event)" />
 
       <header class="assistant__head" title="双击恢复默认窗口大小" @dblclick="resetSize">
-        <span class="assistant__badge" :class="{ 'assistant__badge--live': streaming }">
-          <AiMark :size="18" :thinking="streaming" />
+        <span class="assistant__badge">
+          <AiMark :size="18" />
         </span>
         <strong class="assistant__title">智枢</strong>
         <button
@@ -543,13 +520,13 @@ restoreSession()
           title="清空当前会话"
           @click="clearChat"
         >
-          清空
+          新对话
         </button>
         <button type="button" class="assistant__close" aria-label="收起助手" @click="open = false">×</button>
       </header>
 
       <div class="assistant__controls">
-        <span class="assistant__label">强度</span>
+        <span class="assistant__label">思考</span>
         <div class="thinking" role="group" aria-label="思考强度">
           <button
             v-for="item in THINKING_OPTIONS"
@@ -586,7 +563,7 @@ restoreSession()
         @mouseout="onCiteOut"
       >
         <div v-if="!messages.length" class="assistant__empty">
-          <p class="assistant__empty-title">查制度、理流程、写说明</p>
+          <p class="assistant__empty-title">有什么可以帮你？</p>
           <div class="assistant__chips">
             <button v-for="chip in PROMPT_CHIPS" :key="chip" type="button" class="assistant__chip" @click="send(chip)">
               {{ chip }}
@@ -602,35 +579,36 @@ restoreSession()
           :data-message-id="message.id"
         >
           <div class="message__body">
-            <!-- 过程：扁平可折叠（检索 / 思考） -->
-            <div v-if="message.steps && message.steps.length" class="steps">
-              <details v-for="step in message.steps" :key="step.key" class="step" :open="step.open === true">
-                <summary class="step__summary">
-                  <span class="step__dot" :class="`step__dot--${step.status}`" aria-hidden="true" />
-                  <span class="step__label">{{ step.label }}</span>
-                  <span class="step__detail">{{ step.detail }}</span>
-                  <span class="step__chevron" aria-hidden="true">›</span>
+            <!-- One understated activity line per action. Evidence stays inside that action. -->
+            <div v-if="visibleSteps(message).length" class="steps" aria-label="查询过程">
+              <details v-for="step in visibleSteps(message)" :key="step.key" class="step" :open="step.open === true">
+                <summary class="step__summary" :class="{ 'step__summary--error': step.status === 'error' }">
+                  <svg class="step__icon" :class="{ 'step__icon--running': step.status === 'running' }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="8.5" cy="8.5" r="5" stroke="currentColor" stroke-width="1.3" />
+                    <path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                  </svg>
+                  <span class="step__label">{{ activityLabel(step) }}</span>
+                  <span v-if="step.key === 'retrieve' && step.sources?.length" class="step__detail">{{ step.sources.length }} 份资料</span>
+                  <span class="step__chevron" aria-hidden="true">⌄</span>
                 </summary>
                 <div class="step__body">
                   <template v-if="step.key === 'retrieve'">
-                    <p v-if="!step.sources || !step.sources.length" class="step__empty">知识库未命中相关片段</p>
+                    <p v-if="!step.sources?.length" class="step__empty">正在查找相关资料…</p>
                     <ul v-else class="step__list">
                       <li v-for="(source, index) in step.sources" :key="source.docName + index">
-                        <div class="step__row">
-                          <span class="step__doc">《{{ source.docName }}》</span>
-                          <span class="step__score">{{ Math.round((source.score ?? 0) * 100) }}%</span>
-                        </div>
+                        <button type="button" class="step__source" @click="openSource(message, index)">{{ source.docName }}</button>
                         <p class="step__snippet">{{ source.snippet }}</p>
                       </li>
                     </ul>
                   </template>
-                  <p v-else-if="step.key === 'think'" class="step__reasoning">{{ message.reasoning || '（无思考内容）' }}</p>
-                  <p v-else class="step__tool">
-                    工具执行完成，结果仅用于生成回答；涉及学生信息时已按数据范围过滤并剔除隐私字段。
-                  </p>
+                  <p v-else-if="step.key === 'think'" class="step__reasoning">{{ message.reasoning || '分析已完成' }}</p>
+                  <AiBusinessResultCard v-else-if="resultForStep(message, step)" :item="resultForStep(message, step)!" />
+                  <p v-else class="step__tool">{{ step.detail || (step.status === 'running' ? '查询中…' : '已完成') }}</p>
                 </div>
               </details>
             </div>
+
+            <p v-for="notice in message.notices" :key="notice" class="message__notice" role="status">{{ notice }}</p>
 
             <!-- 正文：Markdown -->
             <div v-if="message.content" class="md" v-html="renderMarkdown(message.content)" />
@@ -666,7 +644,7 @@ restoreSession()
           v-model="input"
           class="assistant__input"
           rows="1"
-          placeholder="输入问题，Enter 发送"
+          placeholder="输入问题，或查询学生事务…"
           aria-label="输入问题"
           @keydown="onKeydown"
         />
@@ -732,10 +710,8 @@ restoreSession()
     aria-label="打开智能助手"
     @click="toggle"
   >
-    <span class="fab__halo" aria-hidden="true" />
-    <span v-if="burst" class="fab__burst" aria-hidden="true" />
     <span class="fab__mark">
-      <AiMark :size="25" :thinking="streaming" />
+      <AiMark :size="25" />
     </span>
     <span v-if="!open" class="fab__tip" aria-hidden="true">智枢</span>
   </button>
@@ -772,34 +748,10 @@ restoreSession()
   transition: transform var(--duration-complex) var(--curve-standard);
 }
 
-.fab__halo {
-  position: absolute;
-  inset: -0.3rem;
-  border-radius: inherit;
-  border: 1px dashed var(--color-brand);
-  opacity: 0;
-  transform: scale(0.86);
-  transition:
-    opacity var(--duration-move) var(--curve-standard),
-    transform var(--duration-move) var(--curve-standard);
-  pointer-events: none;
-}
-
 @media (hover: hover) {
   .fab:hover {
     transform: translateY(-2px);
-    box-shadow:
-      var(--elevation-3),
-      0 0 0 0.35rem var(--color-brand-weak);
-  }
-
-  .fab:hover .fab__halo {
-    opacity: 0.55;
-    transform: scale(1.06);
-  }
-
-  .fab:hover .fab__mark {
-    transform: rotate(120deg);
+    box-shadow: var(--elevation-3);
   }
 
   .fab:hover .fab__tip {
@@ -815,27 +767,6 @@ restoreSession()
 .fab:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus);
   outline-offset: var(--focus-ring-offset);
-}
-
-.fab__burst {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle, var(--color-text-inverse) 0%, transparent 62%);
-  opacity: 0;
-  animation: fab-burst 520ms var(--curve-decelerate) forwards;
-  pointer-events: none;
-}
-
-@keyframes fab-burst {
-  0% {
-    opacity: 0.5;
-    transform: scale(0.4);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.1);
-  }
 }
 
 .fab__tip {
@@ -867,15 +798,16 @@ restoreSession()
   right: var(--space-5);
   bottom: calc(var(--space-5) + 4.2rem);
   z-index: var(--z-ai);
-  /* 默认就给足可读空间：宽 30rem、高 76dvh（内容再少也不塌缩） */
-  width: min(30rem, calc(100vw - 2rem));
-  height: min(76dvh, 42rem);
+  width: min(32rem, calc(100vw - 2rem));
+  height: min(78dvh, 44rem);
   max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 6rem);
   display: flex;
   flex-direction: column;
+  font-family: var(--font-family-base);
+  color: var(--color-text-primary);
   background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
+  border: 0;
   border-radius: var(--radius-l);
   box-shadow: var(--elevation-3);
   overflow: hidden;
@@ -916,55 +848,20 @@ restoreSession()
   cursor: nwse-resize;
 }
 
-/* 左上角两道短线：给"可拖拽"一个可见暗示，不做多余装饰 */
-.assistant__grip--corner::after {
-  content: '';
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--color-border-control);
-  border-left: 2px solid var(--color-border-control);
-  border-top-left-radius: 2px;
-  opacity: 0.45;
-  transition: opacity var(--duration-instant) var(--curve-standard);
-}
-
-.assistant__grip--corner:hover::after {
-  opacity: 0.9;
-}
-
 .assistant__head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-2);
+  flex-shrink: 0;
 }
 
 .assistant__badge {
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
   flex: none;
-  color: var(--color-text-inverse);
-  background: var(--color-brand);
-  border-radius: var(--radius-s);
-}
-
-.assistant__badge--live {
-  animation: badge-breathe 2.2s ease-in-out infinite;
-}
-
-@keyframes badge-breathe {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--color-brand-weak);
-  }
-  50% {
-    box-shadow: 0 0 0 0.25rem var(--color-brand-weak);
-  }
+  color: var(--color-brand);
+  background: transparent;
 }
 
 .assistant__title {
@@ -973,7 +870,7 @@ restoreSession()
 }
 
 .assistant__close {
-  margin-left: auto;
+  margin-left: 0;
   width: 1.75rem;
   height: 1.75rem;
   flex: none;
@@ -1013,8 +910,9 @@ restoreSession()
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-2);
+  padding: 0 var(--space-5) var(--space-3);
   border-bottom: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
 }
 
 .assistant__label {
@@ -1024,53 +922,54 @@ restoreSession()
 
 .assistant__select {
   min-width: 0;
-  max-width: 8.5rem;
+  max-width: 11rem;
+  min-height: 2rem;
   margin-left: auto;
-  min-height: 1.6rem;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-sunken);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xs);
-}
-
-.thinking {
-  display: inline-flex;
-  padding: 1px;
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-pill);
-}
-
-.thinking__item {
-  min-width: 1.5rem;
-  padding: 1px var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-s);
+}
+
+.thinking {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: 0;
+  background: transparent;
+}
+
+.thinking__item {
+  min-width: 1.75rem;
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-s);
   cursor: pointer;
-  transition:
-    background-color var(--duration-instant) var(--curve-standard),
-    color var(--duration-instant) var(--curve-standard);
 }
 
 .thinking__item--active {
-  color: var(--color-text-inverse);
-  background: var(--color-brand);
+  color: var(--color-brand);
+  background: var(--color-bg-hover);
 }
 
 /* --- 消息区 --- */
 .assistant__messages {
   flex: 1 1 auto;
   min-height: 7rem;
-  padding: var(--space-3);
+  padding: var(--space-5);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-6);
 }
 
 .assistant__empty {
@@ -1078,9 +977,11 @@ restoreSession()
 }
 
 .assistant__empty-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-s);
-  color: var(--color-text-secondary);
+  margin: 0 0 var(--space-5);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-relaxed);
+  color: var(--color-text-primary);
 }
 
 .assistant__chips {
@@ -1090,21 +991,23 @@ restoreSession()
 }
 
 .assistant__chip {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-size-s);
-  color: var(--color-text-primary);
+  display: block;
+  width: 100%;
+  padding: var(--space-3) 0;
+  font: inherit;
+  font-size: var(--font-size-m);
+  line-height: var(--line-height-normal);
+  color: var(--color-text-secondary);
   text-align: left;
-  background: var(--color-bg-sunken);
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: 0;
   cursor: pointer;
-  transition:
-    background-color var(--duration-instant) var(--curve-standard),
-    border-color var(--duration-instant) var(--curve-standard);
 }
 
 .assistant__chip:hover {
-  border-color: var(--color-border-control);
+  color: var(--color-brand);
 }
 
 .message {
@@ -1117,20 +1020,25 @@ restoreSession()
 
 .message__body {
   min-width: 0;
-  max-width: 92%;
-  font-size: var(--font-size-s);
-  line-height: var(--line-height-relaxed);
+  max-width: 88%;
+  font-size: var(--font-size-m);
+  line-height: 1.85;
+  overflow-wrap: anywhere;
 }
 
 .message--user .message__body {
-  padding: var(--space-2) var(--space-3);
-  color: var(--color-text-inverse);
-  background: var(--color-brand);
-  border-radius: var(--radius-m) var(--radius-m) var(--radius-xs) var(--radius-m);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-primary);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-m);
 }
 
 .message--assistant .message__body {
+  width: 100%;
   max-width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .message__error {
@@ -1173,147 +1081,44 @@ restoreSession()
   }
 }
 
-/* --- 扁平可折叠过程行 --- */
-.steps {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: var(--space-2);
-}
-
-.step + .step {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
+/* Quiet inline activity: no cards, status badges, nested surfaces or success decoration. */
+.steps { margin: 0 0 var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--color-border-subtle); }
+.step + .step { border-top: 1px solid var(--color-border-subtle); }
 .step__summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) 0;
+  min-height: 2.25rem;
+  padding: var(--space-2) 0;
   font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
   color: var(--color-text-tertiary);
   cursor: pointer;
   list-style: none;
-  user-select: none;
 }
-
-.step__summary::-webkit-details-marker {
-  display: none;
-}
-
-.step__dot {
-  width: 0.35rem;
-  height: 0.35rem;
-  flex: none;
-  border-radius: var(--radius-pill);
-  background: var(--color-border-control);
-}
-
-.step__dot--running {
-  background: var(--color-brand);
-  animation: dot-pulse 1.2s ease-in-out infinite;
-}
-
-.step__dot--done {
-  background: var(--color-success);
-}
-
-.step__dot--error {
-  background: var(--color-danger);
-}
-
-.step__dot--stopped {
-  background: var(--color-border-control);
-}
-
-@keyframes dot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 var(--color-brand-weak);
-  }
-  50% {
-    opacity: 0.55;
-    box-shadow: 0 0 0 0.25rem var(--color-brand-weak);
-  }
-}
-
-.step__label {
-  color: var(--color-text-secondary);
-}
-
-.step__detail {
-  margin-left: auto;
-  color: var(--color-text-tertiary);
-}
-
-.step__chevron {
-  flex: none;
-  transition: transform var(--duration-instant) var(--curve-standard);
-}
-
-.step[open] .step__chevron {
-  transform: rotate(90deg);
-}
-
-.step__body {
-  margin: 0 0 var(--space-2) 0.6rem;
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--color-border-subtle);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-}
-
-.step__empty {
-  margin: var(--space-1) 0;
-  color: var(--color-text-tertiary);
-}
-
-.step__list {
-  margin: var(--space-1) 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.step__row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.step__doc {
-  color: var(--color-text-secondary);
-}
-
-.step__score {
-  margin-left: auto;
-  color: var(--color-text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.step__snippet {
-  margin: 2px 0 0;
-  color: var(--color-text-tertiary);
-  line-height: var(--line-height-normal);
-}
-
-.step__reasoning {
-  margin: var(--space-1) 0;
-  /* 生成中不设高度上限：让外层的消息列表统一滚动，思考内容始终跟着最新一行 */
-  white-space: pre-wrap;
-  color: var(--color-text-tertiary);
-}
-
-.step__tool {
-  margin: var(--space-1) 0;
-  color: var(--color-text-tertiary);
-}
+.step__summary::-webkit-details-marker { display: none; }
+.step__icon { width: 1rem; height: 1rem; flex: none; }
+.step__icon--running { animation: activity-pulse 1.5s ease-in-out infinite; }
+@keyframes activity-pulse { 50% { opacity: .4; } }
+.step__label { min-width: 0; }
+.step__detail { margin-left: auto; white-space: nowrap; }
+.step__chevron { margin-left: auto; transition: transform var(--duration-instant) var(--curve-standard); }
+.step__detail + .step__chevron { margin-left: 0; }
+.step[open] > .step__summary .step__chevron { transform: rotate(180deg); }
+.step__summary--error { color: var(--color-danger-text); }
+.step__body { padding: var(--space-1) 0 var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-s); }
+.step__empty, .step__tool, .step__reasoning { margin: 0; line-height: var(--line-height-relaxed); }
+.step__reasoning { white-space: pre-wrap; }
+.step__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.step__source { padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; text-align: left; }
+.step__snippet { margin: var(--space-1) 0 0; color: var(--color-text-tertiary); line-height: var(--line-height-relaxed); }
 
 /* --- Markdown 正文 --- */
+.md { line-height: 1.85; }
+.md :deep(> :first-child) { margin-top: 0; }
+
 .md :deep(p) {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-4);
 }
 
 .md :deep(p:last-child) {
@@ -1324,20 +1129,20 @@ restoreSession()
 .md :deep(h2),
 .md :deep(h3),
 .md :deep(h4) {
-  margin: var(--space-2) 0 var(--space-1);
-  font-size: var(--font-size-s);
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: var(--font-size-m);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
 }
 
 .md :deep(ul),
 .md :deep(ol) {
-  margin: 0 0 var(--space-2);
-  padding-left: 1.15rem;
+  margin: 0 0 var(--space-4);
+  padding-left: var(--space-5);
 }
 
 .md :deep(li) {
-  margin-bottom: 2px;
+  margin-bottom: var(--space-2);
 }
 
 .md :deep(strong) {
@@ -1383,8 +1188,8 @@ restoreSession()
   height: 1.15em;
   margin: 0 1px;
   padding: 0 0.18em;
-  border: 1px solid var(--color-brand);
-  border-radius: var(--radius-pill);
+  border: 0;
+  border-radius: var(--radius-xs);
   color: var(--color-brand);
   font-size: 0.72em;
   font-weight: var(--font-weight-semibold);
@@ -1411,7 +1216,7 @@ restoreSession()
   gap: 4px var(--space-2);
   margin-top: var(--space-2);
   padding-top: var(--space-2);
-  border-top: 1px dashed var(--color-border-subtle);
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .cites__label {
@@ -1460,7 +1265,7 @@ restoreSession()
 /* 悬浮提示：跟随鼠标，显示被引文档名 */
 .cite-tip {
   position: fixed;
-  z-index: 2000;
+  z-index: calc(var(--z-ai) + 1);
   max-width: 20rem;
   padding: 5px 8px;
   border: 1px solid var(--color-border-subtle);
@@ -1476,11 +1281,11 @@ restoreSession()
 .cite-preview {
   position: fixed;
   inset: 0;
-  z-index: 2001;
+  z-index: calc(var(--z-ai) + 2);
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background: rgb(0 0 0 / 42%);
+  background: var(--color-bg-overlay);
 }
 
 .cite-preview__panel {
@@ -1490,7 +1295,7 @@ restoreSession()
   flex-direction: column;
   padding: var(--space-4);
   border-radius: var(--radius-m);
-  background: var(--color-bg-base, #fff);
+  background: var(--color-bg-surface);
   box-shadow: var(--elevation-3);
 }
 
@@ -1571,21 +1376,27 @@ restoreSession()
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--color-border-subtle);
+  margin: 0 var(--space-4) var(--space-4);
+  flex-shrink: 0;
+  padding: var(--space-2);
+  background: var(--color-bg-sunken);
+  border: 0;
+  border-radius: var(--radius-m);
 }
 
 .assistant__input {
   flex: 1 1 auto;
-  min-height: 2.25rem;
-  max-height: 5rem;
-  padding: var(--space-1) var(--space-2);
+  min-width: 0;
+  min-height: 2.5rem;
+  max-height: 6rem;
+  padding: var(--space-2);
   font: inherit;
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-m);
+  line-height: var(--line-height-normal);
   color: var(--color-text-primary);
   resize: none;
-  background: var(--color-bg-sunken);
-  border: 1px solid transparent;
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-s);
 }
 
@@ -1689,9 +1500,7 @@ restoreSession()
     transform: none;
   }
 
-  .fab__burst,
-  .assistant__badge--live,
-  .step__dot--running,
+  .step__icon--running,
   .message__typing i {
     animation: none;
   }
@@ -1700,5 +1509,17 @@ restoreSession()
   .ai-panel-leave-to {
     transform: none;
   }
+}
+
+.message__notice { margin: var(--space-2) 0 var(--space-3); padding: 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); line-height: var(--line-height-relaxed); }
+.step__summary:focus-visible, .step__source:focus-visible, .thinking__item:focus-visible, .assistant__select:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-xs);
+}
+@media (hover: hover) { .step__summary:hover, .step__source:hover { color: var(--color-text-primary); } }
+@media (max-width: 767px) {
+  .assistant__head { padding-inline: var(--space-4); }
+  .assistant__controls { padding-inline: var(--space-4); }
+  .assistant__messages { padding: var(--space-4); gap: var(--space-5); }
+  .assistant__select { max-width: 8rem; }
 }
 </style>

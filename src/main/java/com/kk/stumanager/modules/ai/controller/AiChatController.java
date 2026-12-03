@@ -3,6 +3,10 @@ package com.kk.stumanager.modules.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckLogin;
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.modules.ai.dto.AiChatDTO;
+import com.kk.stumanager.modules.ai.conversation.AiConversationStore;
+import com.kk.stumanager.common.result.Result;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import com.kk.stumanager.modules.ai.service.AiChatService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
@@ -25,15 +29,24 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class AiChatController {
 
     private final AiChatService chatService;
+    private final AiConversationStore conversations;
 
-    public AiChatController(AiChatService chatService) {
+    public AiChatController(AiChatService chatService, AiConversationStore conversations) {
         this.chatService = chatService;
+        this.conversations = conversations;
+    }
+
+    @SaCheckLogin
+    @DeleteMapping("/conversations/{id}")
+    public Result<Void> deleteConversation(@PathVariable String id) {
+        conversations.delete(StpUtil.getLoginIdAsLong(), id);
+        return Result.success();
     }
 
     @SaCheckLogin
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody AiChatDTO dto) {
         // 登录身份必须在请求线程取好：SSE 转发在异步线程执行，拿不到 Sa-Token 的 ThreadLocal
-        return chatService.stream(dto, StpUtil.getLoginIdAsLong());
+        return chatService.stream(dto, StpUtil.getLoginIdAsLong(), StpUtil.getTokenValue());
     }
 }

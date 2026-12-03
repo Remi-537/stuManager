@@ -81,6 +81,7 @@ export interface AiProviderSavePayload {
 }
 
 export interface AiKnowledgeDoc {
+  chatPublished: number
   id: number
   docName: string
   fileName: string
@@ -109,7 +110,7 @@ export interface AiToolEvent {
   id: string
   name: string
   label: string
-  status: 'running' | 'done'
+  status: 'running' | 'done' | 'error'
   summary?: string
 }
 
@@ -126,6 +127,7 @@ export interface AiChatHistoryItem {
 }
 
 export interface AiChatPayload {
+  conversationId?: string | null
   providerId?: number | null
   question: string
   thinkingLevel?: AiThinkingCode
@@ -133,7 +135,16 @@ export interface AiChatPayload {
   history?: AiChatHistoryItem[]
 }
 
+export interface AiBusinessResult {
+  id: string
+  label: string
+  result: Record<string, unknown>
+}
+
 export interface AiStreamHandlers {
+  onSession?: (info: { conversationId: string; mode: 'PUBLIC' | 'STAFF' }) => void
+  onNotice?: (message: string) => void
+  onBusinessResult?: (info: AiBusinessResult) => void
   onSources?: (items: AiChatSource[]) => void
   onReasoning?: (text: string) => void
   onContent?: (text: string) => void
@@ -263,6 +274,14 @@ export function uploadKnowledge(
  * 发起流式对话。事件契约与后端一致：
  * sources / reasoning / content / done / error。
  */
+export function deleteChatConversation(id: string): Promise<void> {
+  return http.del<void>(`/ai/chat/conversations/${encodeURIComponent(id)}`)
+}
+
+export function publishKnowledge(id: number, published: boolean): Promise<void> {
+  return http.put<void>(`/ai/knowledge/${id}/publication?published=${published}`)
+}
+
 export async function streamChat(
   payload: AiChatPayload,
   handlers: AiStreamHandlers,
@@ -299,6 +318,7 @@ export async function streamChat(
   const reader = response.body.getReader()
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
+  let terminal = false
 
   const consume = (block: string): void => {
     const lines = block.split(/\r?\n/)
@@ -327,6 +347,15 @@ export async function streamChat(
       return
     }
     switch (event) {
+      case 'session':
+        handlers.onSession?.({ conversationId: String(data.conversationId ?? ''), mode: data.mode === 'STAFF' ? 'STAFF' : 'PUBLIC' })
+        break
+      case 'notice':
+        handlers.onNotice?.(String(data.message ?? ''))
+        break
+      case 'business_result':
+        handlers.onBusinessResult?.(data as unknown as AiBusinessResult)
+        break
       case 'sources':
         handlers.onSources?.((data.items as AiChatSource[]) ?? [])
         break
@@ -335,11 +364,12 @@ export async function streamChat(
           id: String(data.id ?? data.name ?? ''),
           name: String(data.name ?? ''),
           label: String(data.label ?? '工具'),
-          status: (data.status as 'running' | 'done') ?? 'running',
+          status: (data.status as 'running' | 'done' | 'error') ?? 'running',
           summary: String(data.summary ?? ''),
         })
         break
       case 'done':
+        terminal = true
         handlers.onDone?.({
           providerName: String(data.providerName ?? ''),
           chatModel: String(data.chatModel ?? ''),
@@ -347,6 +377,7 @@ export async function streamChat(
         })
         break
       case 'error':
+        terminal = true
         handlers.onError?.(String(data.message ?? '对话失败'))
         break
       default:
@@ -359,13 +390,16 @@ export async function streamChat(
       const { done, value } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
+      if (buffer.length > 300_000) throw new NetError('响应数据超过限制')
       const blocks = buffer.split(/\r?\n\r?\n/)
       buffer = blocks.pop() ?? ''
       for (const block of blocks) {
         if (block.trim()) consume(block)
       }
     }
+    buffer += decoder.decode()
     if (buffer.trim()) consume(buffer)
+    if (!terminal) throw new NetError('对话连接提前结束，请重新查询')
   } catch (error) {
     if (signal?.aborted) throw new AbortError()
     throw new NetError(error instanceof Error ? error.message : '读取响应失败')

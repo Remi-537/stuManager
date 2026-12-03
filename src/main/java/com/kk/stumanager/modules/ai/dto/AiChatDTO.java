@@ -7,15 +7,13 @@ import lombok.Data;
 
 import java.util.List;
 
-/**
- * 流式对话入参。
- *
- * 【为什么不把 messages 全量丢给前端拼】
- * 前端只传最近若干轮历史；RAG 参考资料由后端检索后拼进系统提示词，
- * 避免前端伪造"参考资料"绕过知识库边界。
- */
+/** 对话请求；历史由服务端按用户和会话维护，兼容保留的history字段不被发送给模型。 */
 @Data
 public class AiChatDTO {
+
+    /** 服务端会话标识；为空创建新会话。 */
+    @jakarta.validation.constraints.Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", message = "会话标识无效")
+    private String conversationId;
 
     /** 模型配置 id；为空 = 使用默认配置 */
     private Long providerId;
@@ -30,7 +28,8 @@ public class AiChatDTO {
     /** 是否启用知识库检索（默认 true） */
     private Boolean useKnowledge;
 
-    /** 最近若干轮历史（最多 20 条，只保留 user/assistant 角色） */
+    /** 已废弃，仅兼容旧客户端；服务端忽略，防止伪造或跨账户历史。 */
+    @Deprecated
     @Valid
     @Size(max = 20, message = "最多携带 20 条历史消息")
     private List<AiMessageDTO> history;

@@ -72,6 +72,12 @@
             <scope>test</scope>
         </dependency>
 
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- POI scratchpad：解析旧版二进制 Word(.doc)。版本与 EasyExcel 传递的 POI 5.2.5 对齐，
              避免 5.4.x 覆盖导致 EasyExcel 读写行为变化。 -->
         <dependency>

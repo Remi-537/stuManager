@@ -116,13 +116,15 @@ app:
 
   # AI 向量存储（Redis 8 Vector Set）：未部署 Redis 8 时自动降级为 MySQL 本地余弦/关键词检索
   ai:
+    assistant:
+      business-tools-enabled: ${AI_BUSINESS_TOOLS_ENABLED:true}
     vector:
       enabled: ${APP_AI_VECTOR_ENABLED:true}
       key: ${APP_AI_VECTOR_KEY:ai:kb:vectors}
     # 检索质量参数：阈值过松会引入噪声，过紧会漏召回；建议用评估集校准
     rag:
-      # 查询改写：用默认聊天模型把口语化问题改写成检索式（失败自动退回原句）
-      rewrite-enabled: ${APP_AI_RAG_REWRITE_ENABLED:true}
+      # 默认直接检索，避免每次提问先串行调用聊天模型；需要时可显式开启查询改写
+      rewrite-enabled: ${APP_AI_RAG_REWRITE_ENABLED:false}
       # 向量召回候选数（阈值/去重/邻块扩展都在候选集内进行）
       recall-size: ${APP_AI_RAG_RECALL_SIZE:20}
       # 绝对阈值：余弦相似度低于该值直接丢弃

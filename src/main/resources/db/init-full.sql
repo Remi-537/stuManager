@@ -2208,6 +2208,7 @@ CREATE TABLE IF NOT EXISTS `ai_provider` (
 
 CREATE TABLE IF NOT EXISTS `ai_knowledge_doc` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `chat_published` tinyint NOT NULL DEFAULT '0' COMMENT '0未发布 1已审核为公共问答资料',
   `doc_name` varchar(200) NOT NULL COMMENT '文档显示名称',
   `file_name` varchar(200) NOT NULL COMMENT '原始文件名',
   `file_ext` varchar(20) NOT NULL COMMENT '扩展名（小写，不含点）',
@@ -2250,8 +2251,10 @@ INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `pat
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (202,201,'知识库上传','F',NULL,'ai:knowledge:upload',1,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (203,201,'知识库删除','F',NULL,'ai:knowledge:delete',2,0,'2026-11-01 10:00:00');
 INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (204,201,'知识库检索','F',NULL,'ai:knowledge:search',3,0,'2026-11-01 10:00:00');
+INSERT IGNORE INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `perms`, `sort`, `status`, `create_time`) VALUES (209,201,'公共问答发布','F',NULL,'ai:knowledge:publish',4,0,'2026-12-02 10:00:00');
 
 INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`) VALUES (1,208),(1,198),(1,199),(1,200),(1,201),(1,202),(1,203),(1,204);
+INSERT IGNORE INTO `sys_role_menu` (`role_id`, `menu_id`) SELECT 1,`id` FROM `sys_menu` WHERE `perms`='ai:knowledge:publish';
 
 INSERT IGNORE INTO `ai_provider` (`id`, `provider_code`, `provider_name`, `provider_kind`, `api_type`, `base_url`, `chat_model`,
     `embedding_base_url`, `embedding_model`, `embedding_dim`, `default_thinking`, `enabled`, `is_default`, `sort`, `remark`, `deleted`, `create_time`)
