@@ -22,6 +22,11 @@ public interface AiKnowledgeChunkMapper {
      */
     List<AiKnowledgeChunk> findVectors(@Param("limit") Integer limit);
 
+    /** Chat candidate set: filter published documents in SQL before the scan limit. */
+    List<AiKnowledgeChunk> findPublishedVectors(@Param("limit") Integer limit);
+
+    List<AiKnowledgeChunk> searchPublishedByKeyword(@Param("keyword") String keyword, @Param("limit") Integer limit);
+
     /** 按 id 批量取（Redis 命中后回表拿原文） */
     List<AiKnowledgeChunk> findByIds(@Param("ids") List<Long> ids);
 

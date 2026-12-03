@@ -198,11 +198,14 @@ public class AiCommonToolService {
             Map<String, Object> root = objectMapper.readValue(json, Map.class);
             Object results = root.get("results");
             if (!(results instanceof List<?> list)) {
-                return items;
+                throw new IllegalArgumentException("搜索响应缺少results列表");
             }
             for (Object raw : list) {
                 if (items.size() >= maxResults) {
                     break;
+                }
+                if (!(raw instanceof Map<?, ?>)) {
+                    throw new IllegalArgumentException("搜索结果条目不是对象");
                 }
                 Map<String, Object> row = asMap(raw);
                 String title = text(row.get("title"));
@@ -219,7 +222,7 @@ public class AiCommonToolService {
                     snippet = text(row.get("content"));
                 }
                 if (title == null && url == null) {
-                    continue;
+                    throw new IllegalArgumentException("搜索结果条目缺少标题和地址");
                 }
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("title", title == null ? "" : stripHtml(title));
@@ -236,7 +239,7 @@ public class AiCommonToolService {
                 items.add(item);
             }
         } catch (Exception e) {
-            log.warn("联网搜索结果解析失败: {}", e.toString());
+            throw new IllegalStateException("联网搜索结果格式异常", e);
         }
         return items;
     }

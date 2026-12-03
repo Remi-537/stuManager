@@ -20,6 +20,7 @@ import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
 import { AbortError, BizError } from '@/api/http'
 import { useToast } from '@/composables/useToast'
 import { renderMarkdown } from '@/utils/markdown'
+import { isNearChatBottom } from '@/utils/chatScroll'
 import {
   listProviderOptions,
   streamChat,
@@ -171,10 +172,21 @@ function resetSize(): void {
 
 const canSend = computed(() => input.value.trim().length > 0 && !streaming.value)
 
+const followingOutput = ref(true)
+
+function onMessagesScroll(): void {
+  if (listEl.value) followingOutput.value = isNearChatBottom(listEl.value)
+}
+function scrollToLatest(): void {
+  followingOutput.value = true
+  void nextTick(() => {
+    if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
+  })
+}
 function bump(): void {
   void nextTick(() => {
     const el = listEl.value
-    if (el) el.scrollTop = el.scrollHeight
+    if (el && followingOutput.value) el.scrollTop = el.scrollHeight
   })
 }
 
@@ -187,6 +199,7 @@ function resetConversation(): void {
   const previous = conversationId.value
   conversationId.value = null
   messages.value = []
+  followingOutput.value = true
   if (previous) void deleteChatConversation(previous).catch(() => { /* server TTL remains a fallback */ })
 }
 function clearChat(): void {
@@ -357,6 +370,7 @@ async function send(preset?: string): Promise<void> {
     streaming: true,
   })
   messages.value.push(reply)
+  followingOutput.value = true
   streaming.value = true
   bump()
 
@@ -557,6 +571,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         ref="listEl"
         class="assistant__messages"
         aria-live="polite"
+        @scroll="onMessagesScroll"
         @click="onMessagesClick"
         @mouseover="onCiteOver"
         @mousemove="onCiteMove"
@@ -638,6 +653,10 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         </div>
       </div>
 
+      <button v-if="!followingOutput && messages.length" type="button"
+        class="assistant__latest" aria-label="回到底部，跟随最新回答" @click="scrollToLatest">
+        ↓ 回到底部
+      </button>
       <div class="assistant__composer">
         <textarea
           ref="inputEl"
@@ -1372,6 +1391,24 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 }
 
 /* --- 输入区 --- */
+.assistant__latest {
+  flex-shrink: 0;
+  align-self: center;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-sunken);
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.assistant__latest:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .assistant__composer {
   display: flex;
   align-items: flex-end;

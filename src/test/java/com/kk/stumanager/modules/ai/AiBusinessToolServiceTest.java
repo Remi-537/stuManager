@@ -224,4 +224,20 @@ class AiBusinessToolServiceTest {
         verify(queries, never()).disciplines(any(), any(), any(), anyInt(), anyInt());
         verifyNoInteractions(assessments);
     }
+    @Test void customAwardReviewerUsesAwardCollegeScopeForLookupAndRecords() {
+        var reviewer=new AiAccessContext(8L,Set.of("custom_reviewer"),
+            Set.of("award:item:list","award:review:level2"),9L,List.of(),false);
+        var scope=new AiBusinessModels.Scope(false,9L,List.of());
+        when(queries.student(scope,"20260001")).thenReturn(student());
+        when(queries.awards(scope,"20260001",null,0,21)).thenReturn(List.of());
+        assertThat(service.execute("query_award_records",Map.of("studentNo","20260001"),reviewer).json()).contains("NO_RECORDS");
+        verify(queries).student(scope,"20260001");verify(queries).awards(scope,"20260001",null,0,21);
+    }
+    @Test void customAwardReviewerCannotQueryOutsideCollegeScope() {
+        var reviewer=new AiAccessContext(8L,Set.of("custom_reviewer"),
+            Set.of("award:item:list","award:review:level2"),9L,List.of(),false);
+        assertThatThrownBy(()->service.execute("query_award_records",Map.of("studentNo","20269999"),reviewer))
+            .hasMessageContaining("不在职责范围");
+        verify(queries,never()).awards(any(),any(),any(),anyInt(),anyInt());
+    }
 }

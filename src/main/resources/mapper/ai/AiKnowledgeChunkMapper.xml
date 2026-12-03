@@ -25,6 +25,25 @@
         LIMIT #{limit}
     </select>
 
+    <!-- Publication eligibility is applied before candidate LIMIT and similarity thresholds. -->
+    <sql id="publishedDocument">
+        EXISTS (SELECT 1 FROM ai_knowledge_doc d WHERE d.id=ai_knowledge_chunk.doc_id
+            AND d.deleted=0 AND d.status=2 AND d.chat_published=1)
+    </sql>
+    <select id="findPublishedVectors" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted=0 AND embedding IS NOT NULL AND <include refid="publishedDocument"/>
+        ORDER BY id ASC LIMIT #{limit}
+    </select>
+    <select id="searchPublishedByKeyword" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
+        SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
+        FROM ai_knowledge_chunk
+        WHERE deleted=0 AND content LIKE CONCAT('%', #{keyword}, '%')
+            AND <include refid="publishedDocument"/>
+        ORDER BY id ASC LIMIT #{limit}
+    </select>
+
     <select id="findByIds" resultType="com.kk.stumanager.modules.ai.entity.AiKnowledgeChunk">
         SELECT id, doc_id, chunk_index, content, char_count, vector_id, embedding_status, deleted
         FROM ai_knowledge_chunk

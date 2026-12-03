@@ -366,6 +366,27 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
         return keywordSearch(question, limit);
     }
 
+    @Override
+    public List<AiChatSourceVO> retrievePublished(String question, int topK) {
+        if (question == null || question.isBlank()) return List.of();
+        int limit = Math.max(1, Math.min(topK, 8));
+        AiProvider provider = providerService.findEmbeddingProvider();
+        if (provider != null) {
+            String rewritten = queryRewriter.rewrite(question);
+            try {
+                // The shared Redis set includes draft documents. Use the existing bounded
+                // cosine scorer with a SQL-filtered candidate set, not a larger shared recall.
+                float[] vector = embed(provider, rewritten == null ? question.trim() : rewritten);
+                List<AiChatSourceVO> sources = localCosine(vector, limit, true);
+                if (!sources.isEmpty() || rewritten == null) return sources;
+                return localCosine(embed(provider, question.trim()), limit, true);
+            } catch (Exception e) {
+                log.warn("公共资料向量检索失败，降级关键词检索: {}", e.getClass().getSimpleName());
+            }
+        }
+        return keywordSearch(question, limit, true);
+    }
+
     private float[] embed(AiProvider provider, String text) {
         List<float[]> vectors = embeddingClient.embed(provider, List.of(text), provider.getEmbeddingDim());
         return vectors.get(0);
@@ -426,7 +447,13 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
 
     /** 本地余弦：Redis 不可用时的主力路径（扫描上限 3000 块），阈值与多样性同样生效 */
     private List<AiChatSourceVO> localCosine(float[] queryVector, int limit) {
-        List<AiKnowledgeChunk> chunks = chunkMapper.findVectors(LOCAL_SCAN_LIMIT);
+        return localCosine(queryVector, limit, false);
+    }
+
+    private List<AiChatSourceVO> localCosine(float[] queryVector, int limit, boolean publishedOnly) {
+        List<AiKnowledgeChunk> chunks = publishedOnly
+                ? chunkMapper.findPublishedVectors(LOCAL_SCAN_LIMIT)
+                : chunkMapper.findVectors(LOCAL_SCAN_LIMIT);
         if (chunks.isEmpty()) {
             return List.of();
         }
@@ -451,11 +478,17 @@ public class AiKnowledgeServiceImpl implements AiKnowledgeService {
 
     /** 关键词兜底：取问句里最长的一段做 LIKE（整句做 LIKE 命中率极低） */
     private List<AiChatSourceVO> keywordSearch(String question, int limit) {
+        return keywordSearch(question, limit, false);
+    }
+
+    private List<AiChatSourceVO> keywordSearch(String question, int limit, boolean publishedOnly) {
         String keyword = keywordOf(question);
         if (keyword == null) {
             return List.of();
         }
-        List<AiKnowledgeChunk> chunks = chunkMapper.searchByKeyword(keyword, limit * 2);
+        List<AiKnowledgeChunk> chunks = publishedOnly
+                ? chunkMapper.searchPublishedByKeyword(keyword, limit * 2)
+                : chunkMapper.searchByKeyword(keyword, limit * 2);
         if (chunks.isEmpty()) {
             return List.of();
         }

@@ -25,6 +25,9 @@ public interface AiKnowledgeService {
     /** 对话前检索：返回可引用的资料片段（Redis 向量 → 本地余弦 → 关键词 三级降级） */
     List<AiChatSourceVO> retrieve(String question, int topK);
 
+    /** Chat-only retrieval; unpublished documents never enter its candidate set. */
+    List<AiChatSourceVO> retrievePublished(String question, int topK);
+
     /** 管理页「检索测试」：口径与对话检索完全一致 */
     List<AiChatSourceVO> search(String keyword, int topK);
 }

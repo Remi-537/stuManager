@@ -44,4 +44,13 @@ class AiPayloadPolicyTest {
         assertThat(policy.publicSearchQuery("2026奖学金政策")).isEqualTo("2026奖学金政策");
         assertThatThrownBy(() -> policy.publicSearchQuery("张三手机号码")).hasMessageContaining("公开主题");
     }
+    @Test void publicDisciplineAndLeavePoliciesAreNotIndividualLookups() {
+        assertThat(policy.publicSearchQuery("高校学生处分申诉规定")).isEqualTo("高校学生处分申诉规定");
+        assertThat(policy.publicSearchQuery("查询学生请假管理制度")).isEqualTo("查询学生请假管理制度");
+        assertThat(policy.publicSearchQuery("学生处分\n申诉政策")).isEqualTo("学生处分 申诉政策");
+    }
+    @Test void newlinesDoNotBypassIndividualSearchRestriction() {
+        for(String value:List.of("高校政策\n张三手机号","高校政策\r\n张三联系方式","高校政策\t张三家庭地址"))
+            assertThatThrownBy(()->policy.publicSearchQuery(value)).hasMessageContaining("公开主题");
+    }
 }

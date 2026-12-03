@@ -210,14 +210,16 @@ public class AiProviderServiceImpl implements AiProviderService {
             throw new BusinessException("配置类型不可变更，如需切换请新建一条配置");
         }
 
+        String previousApiKey = current.getApiKey();
+        String previousEmbeddingApiKey = current.getEmbeddingApiKey();
         AiProvider provider = fill(current, dto);
         provider.setProviderKind(current.getProviderKind());
         // 留空 = 沿用原密钥（前端不回传明文）
         if (isBlank(dto.getApiKey())) {
-            provider.setApiKey(current.getApiKey());
+            provider.setApiKey(previousApiKey);
         }
         if (isBlank(dto.getEmbeddingApiKey())) {
-            provider.setEmbeddingApiKey(current.getEmbeddingApiKey());
+            provider.setEmbeddingApiKey(previousEmbeddingApiKey);
         }
         provider.setUpdateTime(LocalDateTime.now());
         providerMapper.update(provider);

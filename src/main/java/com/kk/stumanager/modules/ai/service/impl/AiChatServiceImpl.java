@@ -179,7 +179,7 @@ public class AiChatServiceImpl implements AiChatService {
             if ((dto.getUseKnowledge() == null || dto.getUseKnowledge())
                     && needsKnowledge(question, actor)) {
                 sources =
-                        publication.publicSources(knowledge.retrieve(question, 8)).stream()
+                        publication.publicSources(knowledge.retrievePublished(question, 8)).stream()
                                 .map(this::sourceCopy)
                                 .toList();
             }

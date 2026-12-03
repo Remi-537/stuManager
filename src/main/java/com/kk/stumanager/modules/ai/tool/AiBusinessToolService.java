@@ -266,11 +266,12 @@ public class AiBusinessToolService {
             case "query_award_records" -> {
                 keys(args, "studentNo", "academicYear", "page");
                 String no = required(args, "studentNo", 40);
-                student(scope, no);
+                AiBusinessModels.Scope awardScope = awardScope(actor);
+                student(awardScope, no);
                 int page = page(args);
                 data =
                         pageResult(
-                                queries.awards(scope, no, year(args), (page - 1) * 20, 21),
+                                queries.awards(awardScope, no, year(args), (page - 1) * 20, 21),
                                 page,
                                 "仅包含系统内二审通过的评奖评优申请，不代表已正式发奖，也不覆盖所有校外获奖档案");
             }
