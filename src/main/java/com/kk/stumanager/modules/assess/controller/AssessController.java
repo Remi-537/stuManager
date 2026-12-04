@@ -2,9 +2,14 @@ package com.kk.stumanager.modules.assess.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import cn.dev33.satoken.stp.StpUtil;
+import com.kk.stumanager.common.annotation.OperationLog;
 import com.kk.stumanager.common.result.Result;
 import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.assess.dto.AssessScoreQuery;
+import com.kk.stumanager.modules.assess.dto.AssessCultureScoreSaveDTO;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import com.kk.stumanager.modules.assess.service.AssessService;
 import com.kk.stumanager.modules.assess.vo.AssessScorePageVO;
 import com.kk.stumanager.modules.assess.vo.AssessScoreVO;
@@ -47,6 +52,15 @@ public class AssessController {
                 StpUtil.getLoginIdAsString(), query.getKeyword(), query.getAcademicYear(),
                 query.getFilterCollegeId(), query.getFilterClassId(), IPUtils.getClientIp(request));
         return Result.success(assessService.scorePage(query));
+    }
+
+    /** 保存最终 B 成绩，既有查询实时重新计算总分与排名。 */
+    @SaCheckPermission("assess:culture:edit")
+    @OperationLog(module = "综合素质测评", action = "录入B维度成绩")
+    @PutMapping("/culture-score")
+    public Result<Void> saveCultureScore(@Valid @RequestBody AssessCultureScoreSaveDTO dto) {
+        assessService.saveCultureScore(dto);
+        return Result.success();
     }
 
     /**

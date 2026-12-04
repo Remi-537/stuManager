@@ -61,7 +61,7 @@
         GROUP BY i.student_id, m.dimension_code, ic.pu_category
     </select>
 
-    <!-- 数据范围内有已生效截图 PU 的学年：供“全部学年”与分学年筛选 -->
+    <!-- 数据范围内有已生效截图 PU 或 B 成绩的学年：供“全部学年”与分学年筛选 -->
     <select id="findAcademicYearsByScope" resultType="java.lang.String">
         SELECT DISTINCT i.academic_year
         FROM pu_import i
@@ -80,7 +80,19 @@
         <if test="userId != null">
             AND s.user_id = #{userId}
         </if>
-        ORDER BY i.academic_year DESC
+        UNION
+        SELECT DISTINCT b.academic_year
+        FROM assess_culture_score b
+        JOIN stu_student s ON s.id = b.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
+        JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
+        WHERE 1 = 1
+        <if test="collegeId != null">AND c.college_id = #{collegeId}</if>
+        <if test="classIds != null and classIds.size() > 0">
+            AND s.class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="userId != null">AND s.user_id = #{userId}</if>
+        ORDER BY academic_year DESC
     </select>
 
 </mapper>

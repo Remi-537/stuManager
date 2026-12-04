@@ -55,7 +55,7 @@ public enum AssessDimensionCode {
     public int getScoreSource() { return scoreSource; }
     public int getScoreMode() { return scoreMode; }
 
-    /** PU 维度（A/C/D/E）：基础分 60，已到账 PU 直接累加。B 待接入学业成绩。 */
+    /** PU 维度（A/C/D/E）：基础分 60，已到账 PU 直接累加。B 使用授权人员录入的最终成绩。 */
     public boolean isPuDimension() {
         return scoreSource == 1;
     }

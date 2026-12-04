@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * 综合素质测评（教师端成绩查询）。
+ * 综合素质测评（成绩查询及授权人员最终 B 成绩录入）。
  *
- * 不依赖测评方案/结果快照：后端按所选学年审核通过的 PU 截图与官方五维口径实时计算，
+ * 不依赖测评方案/结果快照：后端按所选学年审核通过的 PU 截图、人工 B 成绩与官方五维口径实时计算，
  * 支持按姓名/学号、学院、班级、学年（全部/单学年）筛选；点击“查看明细”可下钻五维与 PU 构成。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -26,6 +26,7 @@ import { formatDateTime, truncate } from '@/utils/format'
 import { formatFileSize } from '@/utils/noticeFile'
 import {
   fetchScorePage,
+  saveCultureScore,
   type AssessScore,
   type AssessScoreDimension,
   type AssessScorePage,
@@ -61,7 +62,7 @@ const formulaText = computed(
   () => pageData.value?.formulaText ?? '总分 = A×20% + B×40% + C×10% + D×10% + E×20%',
 )
 const cultureNote = computed(
-  () => pageData.value?.cultureNote ?? '学业成绩（B，40%）待接入，本期暂按 0 分计入',
+  () => pageData.value?.cultureNote ?? 'B 维度由授权人员录入最终成绩，未录入暂按 0 分计入',
 )
 const academicYear = computed(() => pageData.value?.academicYear ?? '—')
 const yearOptions = computed(() => pageData.value?.availableYears ?? academicYearOptions())
@@ -84,7 +85,7 @@ function rankText(value: number | null | undefined): string {
 }
 
 function dimensionPuText(dimension: AssessScoreDimension): string {
-  if (dimension.pending) return '学业成绩待接入'
+  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '未录入最终 B 成绩' : '人工录入最终 B 成绩'
   if (!dimension.puDetails?.length) return '—'
   return dimension.puDetails
     .map((item) => `${item.categoryName} ${scoreText(item.puScore)}`)
@@ -192,6 +193,53 @@ function closeDetail(): void {
 }
 
 // ---------------------------------------------------------------------------
+// B 维度按权限点编辑，不依赖角色名称。
+const canEditCulture = computed(() => user.hasPerm('assess:culture:edit'))
+const cultureDialog = ref<HTMLDialogElement | null>(null)
+const cultureTarget = ref<AssessScore | null>(null)
+const cultureValue = ref('')
+const cultureError = ref('')
+const cultureSaving = ref(false)
+
+function cultureDimension(row: AssessScore): AssessScoreDimension | undefined {
+  return row.dimensions.find(item => item.dimensionCode === 'CULTURE')
+}
+function openCultureEditor(row: AssessScore): void {
+  if (!canEditCulture.value) return
+  cultureTarget.value = row
+  const dimension = cultureDimension(row)
+  cultureValue.value = dimension && !dimension.pending ? String(dimension.score) : ''
+  cultureError.value = ''
+  cultureDialog.value?.showModal()
+}
+function closeCultureEditor(): void {
+  if (cultureSaving.value) return
+  cultureDialog.value?.close()
+  cultureTarget.value = null
+}
+async function submitCulture(): Promise<void> {
+  const target = cultureTarget.value
+  if (!target || cultureSaving.value) return
+  const value = cultureValue.value.trim()
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) {
+    cultureError.value = '请填写非负成绩，最多八位整数、两位小数'
+    return
+  }
+  cultureSaving.value = true
+  cultureError.value = ''
+  try {
+    await saveCultureScore({ studentId: target.studentId, academicYear: target.academicYear, score: Number(value) })
+    cultureDialog.value?.close()
+    cultureTarget.value = null
+    toast.success('B 维度成绩已保存，总分与排名已重新计算')
+    await loadScores()
+  } catch (caught) {
+    cultureError.value = caught instanceof Error ? caught.message : 'B 维度成绩保存失败'
+  } finally {
+    cultureSaving.value = false
+  }
+}
+
 // PU 识别审核（学生上传截图 → AI 识别 → 教师通过后计入综测）
 // ---------------------------------------------------------------------------
 const user = useUserStore()
@@ -418,7 +466,7 @@ onMounted(() => {
     <div class="formula-bar">
       <p class="formula">{{ formulaText }}</p>
       <p class="formula__note">
-        {{ cultureNote }}；只统计审核通过且已归类的 PU 截图，待识别、待审核与已驳回的截图不计入。
+        {{ cultureNote }}；A/C/D/E 只统计审核通过且已归类的 PU 截图，待识别、待审核与已驳回的截图不计入。
       </p>
     </div>
 
@@ -457,6 +505,7 @@ onMounted(() => {
                 <th>学生</th>
                 <th>学院</th>
                 <th>班级</th>
+                <th>B 维度成绩</th>
                 <th>综测总分</th>
                 <th>班级排名</th>
                 <th class="col-action">详细</th>
@@ -471,11 +520,15 @@ onMounted(() => {
                 </td>
                 <td>{{ row.collegeName ?? '—' }}</td>
                 <td>{{ row.className ?? '—' }}</td>
+                <td>{{ cultureDimension(row)?.pending ? '未录入' : scoreText(cultureDimension(row)?.score) }}</td>
                 <td><strong class="score">{{ scoreText(row.totalScore) }}</strong></td>
                 <td>{{ rankText(row.classRank) }}</td>
                 <td class="col-action">
                   <AppButton size="s" variant="ghost" @click="openDetail(row)">
                     查看明细
+                  </AppButton>
+                  <AppButton v-if="canEditCulture" size="s" variant="ghost" @click="openCultureEditor(row)">
+                    {{ cultureDimension(row)?.pending ? '录入 B 成绩' : '修改 B 成绩' }}
                   </AppButton>
                 </td>
               </tr>
@@ -493,6 +546,20 @@ onMounted(() => {
         />
       </template>
     </AppCard>
+
+    <dialog ref="cultureDialog" class="assess-dialog culture-dialog" @cancel.prevent="closeCultureEditor">
+      <form v-if="cultureTarget" class="dialog-shell" @submit.prevent="submitCulture">
+        <header class="dialog-header">
+          <div><h2>录入最终 B 维度成绩</h2><p class="dialog-meta">{{ cultureTarget.studentName }} · {{ cultureTarget.studentNo }} · {{ cultureTarget.academicYear }}</p></div>
+          <AppButton variant="ghost" :disabled="cultureSaving" @click="closeCultureEditor">关闭</AppButton>
+        </header>
+        <div class="dialog-body">
+          <AppInput v-model="cultureValue" label="博学多才文化素质（B）" inputmode="decimal" required
+            :disabled="cultureSaving" :error="cultureError" hint="填写最终 B 成绩，系统按 40% 计入总分；0 分是有效录入。" />
+        </div>
+        <footer class="dialog-footer"><AppButton :disabled="cultureSaving" variant="ghost" @click="closeCultureEditor">取消</AppButton><AppButton type="submit" :loading="cultureSaving">保存成绩</AppButton></footer>
+      </form>
+    </dialog>
 
     <dialog ref="yearSummaryDialog" class="assess-dialog" @cancel.prevent="closeYearSummary">
       <div class="dialog-shell">
@@ -585,10 +652,10 @@ onMounted(() => {
                   <th>维度</th>
                   <th>权重</th>
                   <th>基础分</th>
-                  <th>PU 原始分</th>
+                  <th>原始分 / B 成绩</th>
                   <th>维度得分</th>
                   <th>加权得分</th>
-                  <th>PU 构成</th>
+                  <th>成绩来源 / PU 构成</th>
                 </tr>
               </thead>
               <tbody>
@@ -596,7 +663,7 @@ onMounted(() => {
                   <td>
                     <span class="letter">{{ dimension.letter }}</span>
                     <strong>{{ dimension.dimensionName }}</strong>
-                    <small v-if="dimension.pending">学业成绩待接入，暂按 0 分计入</small>
+                    <small v-if="dimension.pending">B 维度成绩未录入，暂按 0 分计入</small>
                   </td>
                   <td>{{ dimension.weight }}%</td>
                   <td>{{ scoreText(dimension.baseScore) }}</td>
@@ -825,6 +892,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.assess-dialog.culture-dialog { width: min(32rem, calc(100vw - var(--space-6))); }
 .assess-page {
   width: 100%;
   min-width: 0;

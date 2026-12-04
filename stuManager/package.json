@@ -12,7 +12,8 @@
     "verify:actions": "node scripts/verify/action-visibility.mjs",
     "verify:headers": "node scripts/verify/header-actions.mjs",
     "verify:ai": "node scripts/verify/ai-stream.mjs",
-    "verify:crypto": "node scripts/verify/transport-crypto.mjs"
+    "verify:crypto": "node scripts/verify/transport-crypto.mjs",
+    "verify:assess": "node scripts/verify/assess-culture.mjs"
   },
   "dependencies": {
     "docx-preview": "^0.4.1",

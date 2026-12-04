@@ -110,8 +110,8 @@ const MAIN_ITEMS: NavItem[] = [
   },
   {
     key: 'assess',
-    label: (ctx) => (ctx.isStudent ? '我的综测' : '综合素质测评'),
-    to: (ctx) => (ctx.isStudent ? '/my-assess' : '/assess'),
+    label: (ctx) => (ctx.isStudent && !ctx.hasPerm('assess:culture:edit') ? '我的综测' : '综合素质测评'),
+    to: (ctx) => (ctx.isStudent && !ctx.hasPerm('assess:culture:edit') ? '/my-assess' : '/assess'),
     icon: 'assess',
     perm: 'assess:result:list',
   },

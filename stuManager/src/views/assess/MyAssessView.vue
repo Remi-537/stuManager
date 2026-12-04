@@ -2,7 +2,7 @@
 /**
  * 我的综测（学生端）。
  *
- * 综测由 PU 自动计分、取消人工评分：可按学年查看本人实时总分、
+ * A/C/D/E 由 PU 自动计分，B 使用授权人员录入的最终成绩：可按学年查看本人实时总分、
  * 班级/学院排名与五维 PU 构成；“全部学年”按学年分列展示，不跨年求和。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -58,7 +58,7 @@ function rankText(value: number | null | undefined): string {
 }
 
 function dimensionPuText(dimension: AssessScoreDimension): string {
-  if (dimension.pending) return '学业成绩待接入'
+  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '未录入最终 B 成绩' : '人工录入最终 B 成绩'
   if (!dimension.puDetails?.length) return '暂无计入的 PU'
   return dimension.puDetails
     .map((item) => `${item.categoryName} ${scoreText(item.puScore)}`)
@@ -410,10 +410,10 @@ onBeforeUnmount(stopPolling)
                 <th>维度</th>
                 <th>权重</th>
                 <th>基础分</th>
-                <th>PU 原始分</th>
+                <th>原始分 / B 成绩</th>
                 <th>维度得分</th>
                 <th>加权得分</th>
-                <th>PU 构成</th>
+                <th>成绩来源 / PU 构成</th>
               </tr>
             </thead>
             <tbody>
@@ -421,7 +421,7 @@ onBeforeUnmount(stopPolling)
                 <td>
                   <span class="letter">{{ dimension.letter }}</span>
                   <strong>{{ dimension.dimensionName }}</strong>
-                  <small v-if="dimension.pending">学业成绩待接入，暂按 0 分计入</small>
+                  <small v-if="dimension.pending">B 维度成绩未录入，暂按 0 分计入</small>
                 </td>
                 <td>{{ dimension.weight }}%</td>
                 <td>{{ scoreText(dimension.baseScore) }}</td>
@@ -435,7 +435,7 @@ onBeforeUnmount(stopPolling)
         </div>
 
         <p class="table-note">
-          只统计审核通过的 PU 截图；「其它」类别不计入五维，但计入 PU 总分；分数不折算、不封顶。
+          A/C/D/E 只统计审核通过的 PU 截图；B 使用已录入的最终成绩。「其它」类别不计入五维；PU 分数不折算、不封顶。
         </p>
       </AppCard>
     </template>

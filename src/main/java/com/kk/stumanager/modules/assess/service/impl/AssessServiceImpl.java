@@ -2,6 +2,10 @@ package com.kk.stumanager.modules.assess.service.impl;
 
 import cn.dev33.satoken.stp.StpUtil;
 import com.kk.stumanager.common.exception.BusinessException;
+import com.kk.stumanager.common.result.ErrorCode;
+import com.kk.stumanager.modules.assess.dto.AssessCultureScoreSaveDTO;
+import com.kk.stumanager.modules.assess.entity.AssessCultureScore;
+import com.kk.stumanager.modules.assess.mapper.AssessCultureScoreMapper;
 import com.kk.stumanager.common.utils.AcademicYearUtils;
 import com.kk.stumanager.modules.pu.entity.PuCategory;
 import com.kk.stumanager.modules.assess.dto.AssessPuAggregateRow;
@@ -39,7 +43,7 @@ import java.util.Map;
  *
  * 计分口径：
  *  - A/C/D/E 维度得分 = 基础分 60 + 已到账 PU（不封顶，负分归零）；
- *  - B 学业成绩待接入，本期按 0 分计入 40% 权重；
+ *  - B 为按学生学年录入的最终成绩，未录入时暂按 0 分计入并标记；
  *  - 总分 = Σ(维度得分 × 权重)，排名按同班/同院全体参评学生计算。
  */
 @Slf4j
@@ -50,18 +54,21 @@ public class AssessServiceImpl implements AssessService {
     private static final long EMPTY_SCOPE = -1L;
 
     private static final String FORMULA_TEXT = "总分 = A×20% + B×40% + C×10% + D×10% + E×20%";
-    private static final String CULTURE_NOTE = "学业成绩（B，40%）待接入，本期暂按 0 分计入";
+    private static final String CULTURE_NOTE = "博学多才文化素质（B，40%）由授权人员录入最终成绩；未录入暂按 0 分计入，不视为完整最终成绩";
 
     private final AssessPuQueryMapper assessPuQueryMapper;
+    private final AssessCultureScoreMapper cultureScores;
     private final StuStudentService stuStudentService;
     private final EduClassService eduClassService;
     private final SysUserService sysUserService;
 
     public AssessServiceImpl(AssessPuQueryMapper assessPuQueryMapper,
+                             AssessCultureScoreMapper cultureScores,
                              StuStudentService stuStudentService,
                              EduClassService eduClassService,
                              SysUserService sysUserService) {
         this.assessPuQueryMapper = assessPuQueryMapper;
+        this.cultureScores = cultureScores;
         this.stuStudentService = stuStudentService;
         this.eduClassService = eduClassService;
         this.sysUserService = sysUserService;
@@ -123,6 +130,30 @@ public class AssessServiceImpl implements AssessService {
                 .map(this::toScoreVO)
                 .toList());
         return page;
+    }
+
+    @Override
+    public void saveCultureScore(AssessCultureScoreSaveDTO dto) {
+        StpUtil.checkPermission("assess:culture:edit");
+        String year = AcademicYearUtils.normalize(dto.getAcademicYear());
+        BigDecimal score = dto.getScore();
+        if (score == null || score.signum() < 0 || score.scale() > 2
+                || score.compareTo(new BigDecimal("99999999.99")) > 0)
+            throw new BusinessException("B 维度成绩须为非负数，最多八位整数、两位小数");
+        AssessScoreQuery scope = new AssessScoreQuery();
+        applyScope(scope);
+        if (scope.getClassIds() != null && scope.getClassIds().isEmpty())
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在或不在可编辑范围内");
+        boolean visible = assessPuQueryMapper.findRosterByScope(scope.getCollegeId(), scope.getClassIds(), scope.getUserId())
+                .stream().anyMatch(row -> row.getStudentId().equals(dto.getStudentId()));
+        if (!visible) throw new BusinessException(ErrorCode.NOT_FOUND, "学生不存在或不在可编辑范围内");
+        AssessCultureScore value = new AssessCultureScore();
+        value.setStudentId(dto.getStudentId());
+        value.setAcademicYear(year);
+        value.setScore(score.setScale(2, RoundingMode.UNNECESSARY));
+        value.setUpdatedBy(StpUtil.getLoginIdAsLong());
+        cultureScores.upsert(value);
+        log.info("B维度成绩已保存: studentId={} year={} operator={}", dto.getStudentId(), year, value.getUpdatedBy());
     }
 
     @Override
@@ -208,7 +239,7 @@ public class AssessServiceImpl implements AssessService {
         page.setFormulaText(FORMULA_TEXT);
         page.setCultureNote(CULTURE_NOTE);
         page.setTotal(0);
-        page.setAvailableYears(availableYears(query));
+        page.setAvailableYears(List.of(AcademicYearUtils.current()));
         page.setYearSummaries(List.of());
         page.setRecords(List.of());
         return page;
@@ -271,6 +302,10 @@ public class AssessServiceImpl implements AssessService {
         if (roster.isEmpty()) {
             return List.of();
         }
+        Map<Long, BigDecimal> cultureByStudent = new HashMap<>();
+        for (AssessCultureScore culture : cultureScores.findByStudents(academicYear,
+                roster.stream().map(AssessRosterRow::getStudentId).toList()))
+            cultureByStudent.put(culture.getStudentId(), culture.getScore());
         Map<Long, Map<String, List<AssessPuAggregateRow>>> puByStudentDim = new HashMap<>();
         for (AssessPuAggregateRow aggregate : assessPuQueryMapper.findIssuedAggregatesByScope(
                 academicYear, AssessMappingVersion.CURRENT, collegeId, classIds, userId)) {
@@ -289,12 +324,14 @@ public class AssessServiceImpl implements AssessService {
             for (AssessDimensionCode code : AssessDimensionCode.ordered()) {
                 BigDecimal weight = code.getDefaultWeight();
                 BigDecimal base = code.getBaseScore();
-                boolean pending = !code.isPuDimension();
+                boolean manual = !code.isPuDimension();
+                boolean pending = manual && !cultureByStudent.containsKey(student.getStudentId());
                 BigDecimal raw = null;
                 BigDecimal score;
                 List<AssessScorePuDetailVO> puDetails = new ArrayList<>();
-                if (pending) {
-                    score = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                if (manual) {
+                    raw = cultureByStudent.get(student.getStudentId());
+                    score = nullToZero(raw).setScale(2, RoundingMode.HALF_UP);
                 } else {
                     BigDecimal rawSum = BigDecimal.ZERO;
                     for (AssessPuAggregateRow aggregate : byDimension.getOrDefault(code.getCode(), List.of())) {
@@ -330,10 +367,10 @@ public class AssessServiceImpl implements AssessService {
                 dimension.setWeight(weight);
                 dimension.setWeightedScore(weighted);
                 dimension.setStatus(pending ? 1 : 0);
-                dimension.setStatusText(pending ? "待接入（暂按 0 分计入）" : "PU 自动计分");
+                dimension.setStatusText(pending ? "未录入（暂按 0 分计入）" : manual ? "已录入" : "PU 自动计分");
                 dimension.setPending(pending);
-                dimension.setScoreSourceText(pending
-                        ? "学业成绩待接入，暂按 0 分计入"
+                dimension.setScoreSourceText(manual
+                        ? pending ? "B 维度最终成绩未录入，暂按 0 分计入" : "授权人员录入的最终 B 维度成绩"
                         : "PU 自动计分（基础分 " + base.stripTrailingZeros().toPlainString() + "）");
                 dimension.setPuDetails(puDetails);
                 dimensions.add(dimension);
@@ -439,6 +476,11 @@ public class AssessServiceImpl implements AssessService {
             return;
         }
         StuStudent student = stuStudentService.findByUserId(userId);
+        if (StpUtil.hasPermission("assess:culture:edit")) {
+            query.setClassIds(student != null && student.getClassId() != null
+                    ? List.of(student.getClassId()) : List.of());
+            return;
+        }
         // 花名册按 sys_user.id 过滤，不能用学生主键
         query.setUserId(student != null && student.getUserId() != null ? student.getUserId() : EMPTY_SCOPE);
     }

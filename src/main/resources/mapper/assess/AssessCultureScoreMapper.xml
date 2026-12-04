@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kk.stumanager.modules.assess.mapper.AssessCultureScoreMapper">
+    <select id="findByStudents" resultType="com.kk.stumanager.modules.assess.entity.AssessCultureScore">
+        SELECT student_id, academic_year, score, updated_by, update_time
+        FROM assess_culture_score
+        WHERE academic_year = #{academicYear} AND student_id IN
+        <foreach collection="studentIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </select>
+    <insert id="upsert">
+        INSERT INTO assess_culture_score(student_id, academic_year, score, updated_by, create_time, update_time)
+        VALUES(#{studentId}, #{academicYear}, #{score}, #{updatedBy}, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE score = #{score}, updated_by = #{updatedBy}, update_time = NOW()
+    </insert>
+</mapper>

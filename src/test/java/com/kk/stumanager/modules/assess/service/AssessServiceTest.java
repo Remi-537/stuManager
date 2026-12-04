@@ -104,7 +104,7 @@ class AssessServiceTest {
         AssessScorePageVO page = assessService.scorePage(queryFor(studentNo));
         assertThat(page.getAcademicYear()).isEqualTo(academicYear);
         assertThat(page.getFormulaText()).contains("A×20%", "B×40%", "E×20%");
-        assertThat(page.getCultureNote()).contains("待接入");
+        assertThat(page.getCultureNote()).contains("未录入", "最终成绩");
         assertThat(page.getTotal()).isEqualTo(1);
         assertThat(page.getAverageScore()).isEqualByComparingTo("48.30");
         assertThat(page.getMaxScore()).isEqualByComparingTo("48.30");

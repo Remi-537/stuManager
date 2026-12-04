@@ -37,6 +37,6 @@ public class AssessScoreQuery {
     /** 数据范围内部字段：院长/书记本院 */
     private Long collegeId;
 
-    /** 数据范围内部字段：辅导员本班 */
+    /** 数据范围内部字段：辅导员负责班级或授权录入人的所属班级 */
     private List<Long> classIds;
 }

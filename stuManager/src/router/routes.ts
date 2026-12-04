@@ -314,7 +314,7 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
-        // 教师端：综合素质测评（实时五维成绩查询）
+        // 综合素质测评：教师查询及具备 B 录入权限的学生班级管理。
         path: 'assess',
         name: 'assess',
         component: () => import('@/views/assess/AssessManageView.vue'),

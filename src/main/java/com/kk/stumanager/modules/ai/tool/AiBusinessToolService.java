@@ -144,7 +144,7 @@ public class AiBusinessToolService {
             tools.add(
                     definition(
                             "query_assessment",
-                            "使用系统现有公式查询某学生综测和班级/学院排名。学业B维度暂未接入，不能声称为最终完整成绩；严禁自行重算排名。",
+                            "使用系统现有公式查询某学生综测和班级/学院排名。B维度未录入时不能声称为最终完整成绩；严禁自行重算排名。",
                             props(
                                     "studentNo",
                                     str("学生学号"),
@@ -412,7 +412,7 @@ public class AiBusinessToolService {
             result.put("collegeRank", score.getCollegeRank());
             result.put("dimensions", score.getDimensions());
         }
-        result.put("note", "复用系统实时综测算法；B学业维度待接入，暂按0计入40%权重；排名按同班/同院在册样本，非最终完整学业成绩");
+        result.put("note", "复用系统实时综测算法；B维度按授权人员录入的最终成绩计入40%权重；维度pending=true时尚未录入，暂按0计分，不得认定为完整最终成绩；排名按系统返回结果");
         return result;
     }
 

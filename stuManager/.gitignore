@@ -38,3 +38,4 @@ scripts/verify/*
 # 保留 AI 对话与附件的运行时回归检查。
 !scripts/verify/ai-stream.mjs
 !scripts/verify/transport-crypto.mjs
+!scripts/verify/assess-culture.mjs

@@ -1,4 +1,4 @@
-/** 综合素质测评接口（实时按 PU 五维计算，不依赖测评方案/结果快照）。 */
+/** 综合素质测评接口（实时按 PU 和最终 B 成绩计算，不依赖测评方案/结果快照）。 */
 import { http } from '../http'
 
 /** 维度下的 PU 类别构成。 */
@@ -93,4 +93,9 @@ export function fetchMyScore(academicYear?: string): Promise<AssessScore | null>
 /** 本人全部学年成绩：GET /assess/score/me/history（每年一条，不跨年求和）。 */
 export function fetchMyHistory(): Promise<AssessScore[]> {
   return http.get<AssessScore[]>('/assess/score/me/history')
+}
+
+/** 保存指定学生、学年的最终 B 成绩，需要独立录入权限。 */
+export function saveCultureScore(payload: { studentId: number; academicYear: string; score: number }): Promise<void> {
+  return http.put<void>('/assess/culture-score', { data: payload })
 }

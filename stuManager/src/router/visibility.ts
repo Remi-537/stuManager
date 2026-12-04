@@ -28,10 +28,10 @@ export interface AchievementLink {
   icon: IconName
 }
 
-/** 个人页严格按学生角色显示；有相同权限码不等于拥有另一个角色的个人入口。 */
+/** 个人页按学生身份显示；获得独立 B 录入权限的学生另外开放综测管理入口。 */
 export function visibleAchievementLinks(user: VisibilityContext): AchievementLink[] {
   const links: AchievementLink[] = []
-  if (!user.isStudent && user.hasPerm('assess:result:list')) links.push({ key: 'assess', to: '/assess', label: '综合素质测评', icon: 'assess' })
+  if ((!user.isStudent || user.hasPerm('assess:culture:edit')) && user.hasPerm('assess:result:list')) links.push({ key: 'assess', to: '/assess', label: '综合素质测评', icon: 'assess' })
   if (user.isStudent && user.hasPerm('assess:result:list')) links.push({ key: 'my-assess', to: '/my-assess', label: '我的综测', icon: 'assess' })
   if (!user.isStudent && user.hasPerm('award:item:list')) links.push({ key: 'award', to: '/award', label: '评奖评优', icon: 'award' })
   if (user.isStudent && user.hasPerm('award:my:list')) links.push({ key: 'my-award', to: '/my-award', label: '我的评奖', icon: 'award' })
