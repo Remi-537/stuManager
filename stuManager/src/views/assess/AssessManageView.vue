@@ -61,9 +61,7 @@ const rows = computed(() => pageData.value?.records ?? [])
 const formulaText = computed(
   () => pageData.value?.formulaText ?? '总分 = A×20% + B×40% + C×10% + D×10% + E×20%',
 )
-const cultureNote = computed(
-  () => pageData.value?.cultureNote ?? '学业成绩由授权人员录入最终成绩，未录入暂按 0 分计入',
-)
+
 const academicYear = computed(() => pageData.value?.academicYear ?? '—')
 const yearOptions = computed(() => pageData.value?.availableYears ?? academicYearOptions())
 
@@ -470,9 +468,6 @@ onMounted(() => {
 
     <div class="formula-bar">
       <p class="formula">{{ formulaText }}</p>
-      <p class="formula__note">
-        {{ cultureNote }}；A/C/D/E 只统计审核通过且已归类的 PU 截图，待识别、待审核与已驳回的截图不计入。
-      </p>
     </div>
 
     <AppCard class="section" divided>

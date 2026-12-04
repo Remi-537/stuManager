@@ -1,6 +1,9 @@
 -- 存量库升级：先 USE 明确选中的业务/测试库，再执行本脚本。
 -- 保留旧业务数据：旧表只改名，不删除；确认备份与实例身份后执行。
 -- 可重复执行；目标归档表已存在且旧表也存在时停止，避免覆盖数据。
+
+USE stuwork_manager;
+
 DROP PROCEDURE IF EXISTS retire_activity_tables;
 DELIMITER $$
 CREATE PROCEDURE retire_activity_tables()

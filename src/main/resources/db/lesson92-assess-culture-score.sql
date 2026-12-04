@@ -1,5 +1,8 @@
 -- B维度最终成绩录入增量脚本，可重复执行；已有库需先执行再启动新版本。
 -- 最终 B 维度成绩：按学生、学年唯一，记录最近编辑人；不新增角色。
+
+USE stuwork_manager;
+
 CREATE TABLE IF NOT EXISTS assess_culture_score (
     student_id BIGINT NOT NULL COMMENT '学生档案ID',
     academic_year VARCHAR(9) NOT NULL COMMENT '学年，如2026-2027',
