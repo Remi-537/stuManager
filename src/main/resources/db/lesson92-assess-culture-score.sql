@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS assess_culture_score (
     PRIMARY KEY (student_id, academic_year),
     KEY idx_culture_year (academic_year),
     CONSTRAINT chk_culture_score_nonnegative CHECK (score >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='最终B维度人工录入成绩';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='最终B维度人工录入成绩';
 
 -- 单独的录入权限，不复用普通学生已有的自评权限，不写死综测组长角色。
 INSERT INTO sys_menu(parent_id, menu_name, menu_type, path, perms, sort, status, create_time)

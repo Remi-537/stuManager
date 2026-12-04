@@ -26,7 +26,7 @@ class AssessCultureScoreSqlTest {
             sql.execute("INSERT INTO stu_student VALUES(1,10,'学生一',7,0,0),(2,20,'学生二',9,0,0)");
             sql.execute("INSERT INTO sys_user VALUES(10,'20260001','u1'),(20,'20260002','u2')");
             sql.execute("INSERT INTO edu_class VALUES(7,'班级一',8,0),(9,'班级二',10,0)");
-            sql.execute("INSERT INTO pu_import VALUES(1,3,'2023-2024')");
+            sql.execute("INSERT INTO pu_import VALUES(1,3,'2023-2024'),(1,3,'2026-2027'),(2,3,'2020-2021')");
             var config = new Configuration(new Environment("test",new JdbcTransactionFactory(),data));
             config.setMapUnderscoreToCamelCase(true);
             for (String name : List.of("AssessCultureScoreMapper","AssessPuQueryMapper")) {
@@ -35,6 +35,13 @@ class AssessCultureScoreSqlTest {
                     new XMLMapperBuilder(xml,config,resource,config.getSqlFragments()).parse();
                 }
             }
+            // H2 不模拟 MySQL 的排序规则冲突，另校验真实查询保留两侧字符转换。
+            var parameters = new HashMap<String,Object>();
+            parameters.put("collegeId",null); parameters.put("classIds",null); parameters.put("userId",null);
+            String yearQuery = config.getMappedStatement(AssessPuQueryMapper.class.getName()+".findAcademicYearsByScope")
+                    .getBoundSql(parameters).getSql();
+            assertThat(yearQuery).contains("TRIM(CAST(i.academic_year AS CHAR(20))) AS academic_year",
+                    "TRIM(CAST(b.academic_year AS CHAR(20))) AS academic_year");
             try (var session = new SqlSessionFactoryBuilder().build(config).openSession()) {
                 var culture = session.getMapper(AssessCultureScoreMapper.class);
                 var queries = session.getMapper(AssessPuQueryMapper.class);
@@ -54,7 +61,7 @@ class AssessCultureScoreSqlTest {
                 assertThat(queries.findAcademicYearsByScope(null,List.of(7L),null))
                         .containsExactly("2026-2027","2025-2026","2023-2024");
                 assertThat(queries.findAcademicYearsByScope(8L,null,null)).doesNotContain("2024-2025");
-                assertThat(queries.findAcademicYearsByScope(null,null,20L)).containsExactly("2024-2025");
+                assertThat(queries.findAcademicYearsByScope(null,null,20L)).containsExactly("2024-2025","2020-2021");
                 assertThat(queries.findRosterByScope(null,List.of(7L),null)).extracting(r -> r.getStudentId()).containsExactly(1L);
             }
         }

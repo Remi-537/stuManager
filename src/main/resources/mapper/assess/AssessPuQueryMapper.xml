@@ -61,9 +61,10 @@
         GROUP BY i.student_id, m.dimension_code, ic.pu_category
     </select>
 
+    <!-- 两侧转换到同一连接的字符集和排序规则，兼容历史表与新表的排序规则差异。 -->
     <!-- 数据范围内有已生效截图 PU 或 B 成绩的学年：供“全部学年”与分学年筛选 -->
     <select id="findAcademicYearsByScope" resultType="java.lang.String">
-        SELECT DISTINCT i.academic_year
+        SELECT DISTINCT TRIM(CAST(i.academic_year AS CHAR(20))) AS academic_year
         FROM pu_import i
         JOIN stu_student s ON s.id = i.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
         JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
@@ -81,7 +82,7 @@
             AND s.user_id = #{userId}
         </if>
         UNION
-        SELECT DISTINCT b.academic_year
+        SELECT DISTINCT TRIM(CAST(b.academic_year AS CHAR(20))) AS academic_year
         FROM assess_culture_score b
         JOIN stu_student s ON s.id = b.student_id AND s.deleted = 0 AND s.status = 0 AND s.class_id IS NOT NULL
         JOIN edu_class c ON c.id = s.class_id AND c.deleted = 0
