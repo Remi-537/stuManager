@@ -1,8 +1,10 @@
 <script setup lang="ts">
-/** 聊天图片使用全屏灯箱；文档预览仍由原有弹窗负责。 */
+/** 聊天与审核截图共用全屏灯箱，兼容浏览器本地图片和已授权远程图片。 */
 import { nextTick, onBeforeUnmount, ref } from 'vue'
 
 const source = ref('')
+const portalTarget = ref<HTMLElement | string>('body')
+let localUrl: string | null = null
 const name = ref('')
 const zoom = ref(1)
 const failed = ref(false)
@@ -30,29 +32,38 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
-async function openLocal(file: File): Promise<void> {
+async function openImage(url: string, fileName: string, local = false): Promise<void> {
   close()
+  portalTarget.value = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1) ?? 'body'
+  if (local) localUrl = url
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   previousOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
-  source.value = URL.createObjectURL(file)
+  source.value = url
   const current = source.value
-  name.value = file.name
+  name.value = fileName
   zoom.value = 1
   failed.value = false
   document.addEventListener('keydown', onKeydown, true)
   await nextTick()
   if (source.value !== current) return
-  background = Array.from(document.body.children)
-    .filter((element): element is HTMLElement => element instanceof HTMLElement && element !== root.value)
-    .map(element => ({ element, inert: element.inert }))
+  // 灯箱挂在当前原生审核弹窗内部，避免被浏览器顶层弹窗遮挡。
+  let branch: HTMLElement | null = root.value
+  while (branch?.parentElement) {
+    for (const element of Array.from(branch.parentElement.children)) {
+      if (element instanceof HTMLElement && element !== branch) background.push({ element, inert: element.inert })
+    }
+    if (branch.parentElement === document.body) break
+    branch = branch.parentElement
+  }
   background.forEach(({ element }) => { element.inert = true })
   closeButton.value?.focus()
 }
 
 function close(): void {
   if (!source.value) return
-  URL.revokeObjectURL(source.value)
+  if (localUrl) URL.revokeObjectURL(localUrl)
+  localUrl = null
   source.value = ''
   document.removeEventListener('keydown', onKeydown, true)
   document.body.style.overflow = previousOverflow
@@ -62,12 +73,20 @@ function close(): void {
   previousFocus = null
 }
 
+function openLocal(file: File): Promise<void> {
+  return openImage(URL.createObjectURL(file), file.name, true)
+}
+
+function openUrl(url: string, fileName: string): Promise<void> {
+  return openImage(url, fileName)
+}
+
 onBeforeUnmount(close)
-defineExpose({ openLocal, close })
+defineExpose({ openLocal, openUrl, close })
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="portalTarget">
     <section v-if="source" ref="root" class="image-lightbox" role="dialog" aria-modal="true" :aria-label="`图片预览 ${name}`">
       <header class="image-lightbox__head">
         <span class="image-lightbox__name">{{ name }}</span>

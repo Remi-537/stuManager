@@ -29,8 +29,10 @@
         LEFT JOIN edu_college co ON co.id = c.college_id
     </sql>
 
+    <!-- 识别失败只保留在学生本人记录中，不进入教师审核列表。 -->
     <sql id="pageWhere">
         <where>
+            i.status != 5
             <if test="status != null"> AND i.status = #{status}</if>
             <if test="academicYear != null and academicYear != ''"> AND i.academic_year = #{academicYear}</if>
             <if test="keyword != null and keyword != ''">

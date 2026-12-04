@@ -8,6 +8,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
+import AiImageLightbox from '@/components/ai/AiImageLightbox.vue'
 import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
@@ -203,7 +204,6 @@ const PU_STATUS_OPTIONS: Array<{ value: number | ''; label: string }> = [
   { value: 2, label: '待审核' },
   { value: 1, label: '识别中' },
   { value: 0, label: '待识别' },
-  { value: 5, label: '识别失败' },
   { value: 4, label: '已驳回' },
   { value: 3, label: '已生效' },
   { value: 6, label: '已被替换' },
@@ -221,6 +221,7 @@ const puError = ref<Error | null>(null)
 
 const puDetailDialog = ref<HTMLDialogElement | null>(null)
 const puDetail = ref<PuImportVO | null>(null)
+const puImageLightbox = ref<InstanceType<typeof AiImageLightbox> | null>(null)
 const puDetailLoading = ref(false)
 const puRemark = ref('')
 const puReviewing = ref(false)
@@ -303,7 +304,13 @@ async function openPuDetail(row: PuImportVO): Promise<void> {
   }
 }
 
+function previewPuScreenshot(): void {
+  if (!puDetail.value) return
+  void puImageLightbox.value?.openUrl(puDetail.value.fileUrl, puDetail.value.fileName || 'PU 截图')
+}
+
 function closePuDetail(): void {
+  puImageLightbox.value?.close()
   puDetailDialog.value?.close()
 }
 
@@ -734,13 +741,13 @@ onMounted(() => {
         <div class="dialog-body">
           <div class="pu-detail-grid">
             <figure class="pu-preview">
-              <a :href="puDetail.fileUrl" target="_blank" rel="noopener">
+              <button type="button" aria-label="放大查看 PU 截图" @click="previewPuScreenshot">
                 <img
                   :src="puDetail.fileUrl"
                   :alt="`${puDetail.studentName ?? ''} 的 PU 截图`"
                   loading="lazy"
                 />
-              </a>
+              </button>
               <figcaption>
                 {{ puDetail.fileName ?? 'PU 截图' }} · {{ formatFileSize(puDetail.fileSize) }}
               </figcaption>
@@ -813,6 +820,7 @@ onMounted(() => {
         </footer>
       </div>
     </dialog>
+    <AiImageLightbox ref="puImageLightbox" />
   </div>
 </template>
 
@@ -1180,7 +1188,10 @@ td small {
   margin: 0;
 }
 
-.pu-preview a {
+.pu-preview button {
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
   display: block;
   overflow: hidden;
   background: var(--color-bg-sunken);

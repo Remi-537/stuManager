@@ -69,7 +69,7 @@ export function fetchPuImportDetail(id: number): Promise<PuImportVO> {
   return http.get<PuImportVO>(`/pu/import/${id}`)
 }
 
-/** 教师审核列表（待审核优先，其余按上传时间倒序）。 */
+/** 教师审核列表（不含识别失败，待审核优先，其余按上传时间倒序）。 */
 export function fetchPuImportPage(query: PuImportQuery): Promise<PageResult<PuImportVO>> {
   return http.get<PageResult<PuImportVO>>('/pu/import/page', {
     params: {
