@@ -58,7 +58,7 @@ function rankText(value: number | null | undefined): string {
 }
 
 function dimensionPuText(dimension: AssessScoreDimension): string {
-  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '未录入最终 B 成绩' : '人工录入最终 B 成绩'
+  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '学业成绩未录入' : '人工录入学业成绩'
   if (!dimension.puDetails?.length) return '暂无计入的 PU'
   return dimension.puDetails
     .map((item) => `${item.categoryName} ${scoreText(item.puScore)}`)
@@ -410,7 +410,7 @@ onBeforeUnmount(stopPolling)
                 <th>维度</th>
                 <th>权重</th>
                 <th>基础分</th>
-                <th>原始分 / B 成绩</th>
+                <th>原始分 / 学业成绩</th>
                 <th>维度得分</th>
                 <th>加权得分</th>
                 <th>成绩来源 / PU 构成</th>
@@ -420,8 +420,8 @@ onBeforeUnmount(stopPolling)
               <tr v-for="dimension in dimensions" :key="dimension.dimensionCode">
                 <td>
                   <span class="letter">{{ dimension.letter }}</span>
-                  <strong>{{ dimension.dimensionName }}</strong>
-                  <small v-if="dimension.pending">B 维度成绩未录入，暂按 0 分计入</small>
+                  <strong>{{ dimension.dimensionCode === 'CULTURE' ? '学业成绩' : dimension.dimensionName }}</strong>
+                  <small v-if="dimension.pending">学业成绩未录入，暂按 0 分计入</small>
                 </td>
                 <td>{{ dimension.weight }}%</td>
                 <td>{{ scoreText(dimension.baseScore) }}</td>

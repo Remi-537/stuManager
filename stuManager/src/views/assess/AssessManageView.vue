@@ -62,7 +62,7 @@ const formulaText = computed(
   () => pageData.value?.formulaText ?? '总分 = A×20% + B×40% + C×10% + D×10% + E×20%',
 )
 const cultureNote = computed(
-  () => pageData.value?.cultureNote ?? 'B 维度由授权人员录入最终成绩，未录入暂按 0 分计入',
+  () => pageData.value?.cultureNote ?? '学业成绩由授权人员录入最终成绩，未录入暂按 0 分计入',
 )
 const academicYear = computed(() => pageData.value?.academicYear ?? '—')
 const yearOptions = computed(() => pageData.value?.availableYears ?? academicYearOptions())
@@ -85,7 +85,7 @@ function rankText(value: number | null | undefined): string {
 }
 
 function dimensionPuText(dimension: AssessScoreDimension): string {
-  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '未录入最终 B 成绩' : '人工录入最终 B 成绩'
+  if (dimension.dimensionCode === 'CULTURE') return dimension.pending ? '学业成绩未录入' : '人工录入学业成绩'
   if (!dimension.puDetails?.length) return '—'
   return dimension.puDetails
     .map((item) => `${item.categoryName} ${scoreText(item.puScore)}`)
@@ -231,10 +231,15 @@ async function submitCulture(): Promise<void> {
     await saveCultureScore({ studentId: target.studentId, academicYear: target.academicYear, score: Number(value) })
     cultureDialog.value?.close()
     cultureTarget.value = null
-    toast.success('B 维度成绩已保存，总分与排名已重新计算')
+    toast.success('学业成绩已保存，总分与排名已重新计算')
     await loadScores()
+    if (detail.value?.studentId === target.studentId && detail.value.academicYear === target.academicYear) {
+      const updated = !error.value && rows.value.find(row => row.studentId === target.studentId && row.academicYear === target.academicYear)
+      if (updated) detail.value = updated
+      else closeDetail()
+    }
   } catch (caught) {
-    cultureError.value = caught instanceof Error ? caught.message : 'B 维度成绩保存失败'
+    cultureError.value = caught instanceof Error ? caught.message : '学业成绩保存失败'
   } finally {
     cultureSaving.value = false
   }
@@ -505,7 +510,7 @@ onMounted(() => {
                 <th>学生</th>
                 <th>学院</th>
                 <th>班级</th>
-                <th>B 维度成绩</th>
+                <th>学业成绩</th>
                 <th>综测总分</th>
                 <th>班级排名</th>
                 <th class="col-action">详细</th>
@@ -527,9 +532,6 @@ onMounted(() => {
                   <AppButton size="s" variant="ghost" @click="openDetail(row)">
                     查看明细
                   </AppButton>
-                  <AppButton v-if="canEditCulture" size="s" variant="ghost" @click="openCultureEditor(row)">
-                    {{ cultureDimension(row)?.pending ? '录入 B 成绩' : '修改 B 成绩' }}
-                  </AppButton>
                 </td>
               </tr>
             </tbody>
@@ -550,12 +552,12 @@ onMounted(() => {
     <dialog ref="cultureDialog" class="assess-dialog culture-dialog" @cancel.prevent="closeCultureEditor">
       <form v-if="cultureTarget" class="dialog-shell" @submit.prevent="submitCulture">
         <header class="dialog-header">
-          <div><h2>录入最终 B 维度成绩</h2><p class="dialog-meta">{{ cultureTarget.studentName }} · {{ cultureTarget.studentNo }} · {{ cultureTarget.academicYear }}</p></div>
+          <div><h2>编辑学业成绩</h2><p class="dialog-meta">{{ cultureTarget.studentName }} · {{ cultureTarget.studentNo }} · {{ cultureTarget.academicYear }}</p></div>
           <AppButton variant="ghost" :disabled="cultureSaving" @click="closeCultureEditor">关闭</AppButton>
         </header>
         <div class="dialog-body">
-          <AppInput v-model="cultureValue" label="博学多才文化素质（B）" inputmode="decimal" required
-            :disabled="cultureSaving" :error="cultureError" hint="填写最终 B 成绩，系统按 40% 计入总分；0 分是有效录入。" />
+          <AppInput v-model="cultureValue" label="学业成绩" inputmode="decimal" required
+            :disabled="cultureSaving" :error="cultureError" hint="填写最终学业成绩，系统按 40% 计入总分；0 分是有效录入。" />
         </div>
         <footer class="dialog-footer"><AppButton :disabled="cultureSaving" variant="ghost" @click="closeCultureEditor">取消</AppButton><AppButton type="submit" :loading="cultureSaving">保存成绩</AppButton></footer>
       </form>
@@ -652,7 +654,7 @@ onMounted(() => {
                   <th>维度</th>
                   <th>权重</th>
                   <th>基础分</th>
-                  <th>原始分 / B 成绩</th>
+                  <th>原始分 / 学业成绩</th>
                   <th>维度得分</th>
                   <th>加权得分</th>
                   <th>成绩来源 / PU 构成</th>
@@ -662,15 +664,19 @@ onMounted(() => {
                 <tr v-for="dimension in detailDimensions" :key="dimension.dimensionCode">
                   <td>
                     <span class="letter">{{ dimension.letter }}</span>
-                    <strong>{{ dimension.dimensionName }}</strong>
-                    <small v-if="dimension.pending">B 维度成绩未录入，暂按 0 分计入</small>
+                    <strong>{{ dimension.dimensionCode === 'CULTURE' ? '学业成绩' : dimension.dimensionName }}</strong>
+                    <small v-if="dimension.pending">学业成绩未录入，暂按 0 分计入</small>
                   </td>
                   <td>{{ dimension.weight }}%</td>
                   <td>{{ scoreText(dimension.baseScore) }}</td>
                   <td>{{ scoreText(dimension.rawValue) }}</td>
                   <td><strong>{{ scoreText(dimension.score) }}</strong></td>
                   <td>{{ scoreText(dimension.weightedScore) }}</td>
-                  <td>{{ dimensionPuText(dimension) }}</td>
+                  <td>
+                    {{ dimensionPuText(dimension) }}
+                    <AppButton v-if="dimension.dimensionCode === 'CULTURE' && canEditCulture" size="s" variant="ghost"
+                      aria-label="编辑学业成绩" @click="openCultureEditor(detail)">编辑</AppButton>
+                  </td>
                 </tr>
               </tbody>
             </table>
