@@ -129,7 +129,7 @@ function attachmentFixture() {
     deleteChatAttachment: async id => { if (deleteFails) throw new Error('移除失败'); removed.push(id) },
   }
   const component = readFileSync(new URL('../../src/layouts/AiAssistant.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
-  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, attachmentDialog, openChatAttachment, messages, input, send, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
+  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, attachmentDialog, imageLightbox, openChatAttachment, messages, input, send, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
   const output = ts.transpileModule(component + expose, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
   const requireStub = name => {
@@ -213,7 +213,8 @@ await test('点击发送立即清空附件，不等待后台事件，失败后�
   await sending
   assert.equal(ui.chatAttachments.value.length, 1)
   assert.equal(ui.canSend.value, false)
-  assert.deepEqual(revoked, ['blob:attachment-preview'])
+  assert.deepEqual(revoked, [])
+  assert.equal(ui.messages.value[0].attachments[0].preview, 'blob:attachment-preview')
   assert.deepEqual(removed, [])
   ui.input.value = '继续核对原文件'
   await ui.send()
@@ -233,6 +234,19 @@ await test('草稿和已发送标题预览同一原文件，清空时关闭预�
   assert.deepEqual(opened, [file, file])
   ui.clearAttachments()
   assert.equal(closed, 1)
+})
+
+await test('聊天图片只打开灯箱，文档保持原预览，清空会话同时关闭灯箱', async () => {
+  const { ui } = attachmentFixture()
+  const images = [], documents = []; let closed = 0
+  ui.imageLightbox.value = { openLocal: file => images.push(file), close: () => { closed++ } }
+  ui.attachmentDialog.value = { openLocal: file => documents.push(file), close: () => {} }
+  const picture = new File(['图片'], '照片.png')
+  const document = new File(['文本'], '说明.md')
+  ui.addAttachments([picture, document]); await Promise.resolve()
+  ui.openChatAttachment(ui.chatAttachments.value[0]); ui.openChatAttachment(ui.chatAttachments.value[1])
+  assert.deepEqual(images, [picture]); assert.deepEqual(documents, [document])
+  ui.clearAttachments(); assert.equal(closed, 1)
 })
 
 // 预览直接读取原文件；文本不执行 HTML，关闭后释放临时地址。

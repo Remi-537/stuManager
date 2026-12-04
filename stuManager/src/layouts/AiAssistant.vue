@@ -15,6 +15,7 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import AiMark from '@/components/ai/AiMark.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
+import AiImageLightbox from '@/components/ai/AiImageLightbox.vue'
 import AiBusinessResultCard from '@/components/ai/AiBusinessResultCard.vue'
 import { useUserStore } from '@/stores/user'
 import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
@@ -99,6 +100,7 @@ const chatAttachments = ref<ChatAttachment[]>([])
 const draftAttachments = computed(() => chatAttachments.value.filter((item) => !item.used))
 const fileEl = ref<HTMLInputElement | null>(null)
 const attachmentDialog = ref<InstanceType<typeof FilePreviewDialog> | null>(null)
+const imageLightbox = ref<InstanceType<typeof AiImageLightbox> | null>(null)
 let attachmentSeq = 0
 const attachmentSupported = computed(() => options.value.some((item) => item.id === providerId.value))
 const fileDragActive = ref(false)
@@ -106,7 +108,11 @@ let fileDragDepth = 0
 const ATTACHMENT_EXTENSIONS = new Set(['xlsx', 'xls', 'csv', 'doc', 'docx', 'md', 'markdown', 'txt', 'json', 'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'])
 
 function openChatAttachment(item: ChatAttachment): void {
-  void attachmentDialog.value?.openLocal(item.file)
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'].includes(item.name.split('.').pop()?.toLowerCase() ?? '')) {
+    void imageLightbox.value?.openLocal(item.file)
+  } else {
+    void attachmentDialog.value?.openLocal(item.file)
+  }
 }
 
 function attachmentType(name: string): string {
@@ -207,6 +213,7 @@ function addAttachments(files: File[]): void {
 
 function clearAttachments(): void {
   attachmentDialog.value?.close()
+  imageLightbox.value?.close()
   resetFileDrag()
   const items = chatAttachments.value
   chatAttachments.value = []
@@ -501,7 +508,7 @@ async function send(preset?: string): Promise<void> {
 
   input.value = ''
   messages.value.push({ id: ++seq, role: 'user', content: question, attachments: files.filter((item) => !item.used) })
-  files.forEach((item) => { item.used = true; releasePreview(item) })
+  files.forEach((item) => { item.used = true })
 
   // 【必须 reactive】messages 是 ref 数组，直接 push 普通对象后再用原引用改字段，
   // 修改会绕过 Vue 的响应式代理 → 不触发重渲染，表现为"最后一次性弹出"。
@@ -769,7 +776,10 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         >
           <div class="message__body">
             <div v-if="message.attachments?.length" class="message__attachments" aria-label="本条消息的附件">
-              <button v-for="item in message.attachments" :key="item.key" type="button" class="message__attachment" :aria-label="`预览 ${item.name}`" @click="openChatAttachment(item)">↳ {{ item.name }}</button>
+              <button v-for="item in message.attachments" :key="item.key" type="button" class="message__attachment" :aria-label="`预览 ${item.name}`" @click="openChatAttachment(item)">
+                <img v-if="item.preview" :src="item.preview" alt="" class="message__thumbnail" @error="releasePreview(item)" />
+                <span>↳ {{ item.name }}</span>
+              </button>
             </div>
             <!-- One understated activity line per action. Evidence stays inside that action. -->
             <div v-if="visibleSteps(message).length" class="steps" aria-label="查询过程">
@@ -880,6 +890,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
       </div>
 
       <FilePreviewDialog ref="attachmentDialog" />
+      <AiImageLightbox ref="imageLightbox" />
       <Teleport to="body">
         <div
           v-if="citeTip"
@@ -1648,6 +1659,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   font-size: var(--font-size-s);
 }
 .attachment__open { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.message__thumbnail { display: block; max-width: 12rem; max-height: 10rem; object-fit: contain; border-radius: var(--radius-s); margin-bottom: var(--space-2); }
 .message__attachment { padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
 .message__attachment:hover { text-decoration: underline; }
 .attachment__info { min-width: 0; flex: 1; }
