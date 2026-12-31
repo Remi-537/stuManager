@@ -38,7 +38,13 @@ const viewOptions = computed<{ label: string; value: 'trend' | 'detail' }[]>(() 
   { label: '趋势', value: 'trend' },
   { label: loginOnly.value ? '热力图' : '泳道', value: 'detail' },
 ])
-const stats = shallowRef<Awaited<ReturnType<typeof fetchAuditStats>> | null>(null)
+const statsSnapshot = shallowRef<{
+  data: Awaited<ReturnType<typeof fetchAuditStats>>
+  range: AuditRange
+  loginOnly: boolean
+} | null>(null)
+const stats = computed(() => statsSnapshot.value?.data)
+const statsLoading = ref(false)
 const statsError = shallowRef<unknown>(null)
 const detail = shallowRef<AuditRecord | null>(null)
 const detailOpen = ref(false)
@@ -46,7 +52,7 @@ const table = ref<HTMLTableSectionElement | null>(null)
 const listAnchor = ref<HTMLElement | null>(null)
 let statsRequest = 0
 
-const { rows, total, pageNum, pageSize, loading, error, load, search, go, resize } = usePagedList(
+const { rows, total, pageNum, pageSize, loading, settled, error, load, search, go, resize } = usePagedList(
   (pageNum, pageSize) => fetchAuditPage({
     keyword: keyword.value.trim(),
     result: resultFilter.value === '' ? undefined : Number(resultFilter.value),
@@ -76,19 +82,23 @@ const lanes = computed(() => {
 
 async function loadStats(): Promise<void> {
   const request = ++statsRequest
+  const requestedRange = range.value
+  const requestedLoginOnly = loginOnly.value
   statsError.value = null
+  statsLoading.value = true
   try {
-    const response = await fetchAuditStats(range.value, loginOnly.value)
-    if (request === statsRequest) stats.value = response
+    const data = await fetchAuditStats(requestedRange, requestedLoginOnly)
+    if (request === statsRequest) statsSnapshot.value = { data, range: requestedRange, loginOnly: requestedLoginOnly }
   } catch (cause) {
     if (request === statsRequest) statsError.value = cause
+  } finally {
+    if (request === statsRequest) statsLoading.value = false
   }
 }
 
 function syncRoute(): void {
   keyword.value = typeof route.query.keyword === 'string' ? route.query.keyword : ''
   resultFilter.value = ''
-  stats.value = null
   view.value = 'trend'
   detailOpen.value = false
   search()
@@ -101,6 +111,7 @@ function selectCategory(value: 'operation' | 'login'): void {
 }
 
 function focusModule(module: string): void {
+  if (statsLoading.value || statsSnapshot.value?.loginOnly !== loginOnly.value) return
   keyword.value = module
   search()
   listAnchor.value?.scrollIntoView({ block: 'start' })
@@ -129,15 +140,15 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
       <h1>日志中心</h1>
       <AppSegmented :model-value="category" label="日志分类" :options="categories" @update:model-value="selectCategory" />
     </header>
-    <section class="advanced-panel m-surface reveal" aria-label="日志概览">
+    <section class="advanced-panel m-surface reveal" aria-label="日志概览" :aria-busy="statsLoading">
       <div class="advanced-toolbar audit-controls">
         <h2>概览</h2>
         <div class="advanced-toolbar__spacer" />
         <AppSegmented v-model="range" label="时间范围" :options="ranges" />
       </div>
       <AppErrorState v-if="statsError" compact :error="statsError" @retry="loadStats" />
-      <AppSkeleton v-else-if="!stats" />
-      <template v-else>
+      <AppSkeleton v-if="statsLoading && !stats" />
+      <template v-else-if="stats">
         <dl class="audit-metrics">
           <div><dt>总次数</dt><dd>{{ summary.total.toLocaleString('zh-CN') }}</dd></div>
           <div><dt>成功</dt><dd>{{ (summary.total - summary.failed).toLocaleString('zh-CN') }}</dd></div>
@@ -156,12 +167,12 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
           v-if="view === 'trend'"
           :values="trend.map(item => item.total)"
           :secondary="trend.map(item => item.failed)"
-          :labels="trend.map(item => range === '24h' ? item.bucket.slice(11) : item.bucket.slice(5))"
-          :primary-label="loginOnly ? '登录' : '操作'"
+          :labels="trend.map(item => statsSnapshot?.range === '24h' ? item.bucket.slice(11) : item.bucket.slice(5))"
+          :primary-label="statsSnapshot?.loginOnly ? '登录' : '操作'"
           unit=" 次"
           :dots="false"
         />
-        <div v-else-if="loginOnly" class="advanced-scroll">
+        <div v-else-if="statsSnapshot?.loginOnly" class="advanced-scroll">
           <HeatGrid :cells="stats.heat" />
         </div>
         <Swimlane
@@ -174,7 +185,7 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
       </template>
     </section>
 
-    <section ref="listAnchor" class="advanced-panel m-surface reveal" aria-label="日志明细">
+    <section ref="listAnchor" class="advanced-panel m-surface reveal" aria-label="日志明细" :aria-busy="loading">
       <h2 class="audit-record-title">日志明细</h2>
       <form class="advanced-toolbar audit-controls" @submit.prevent="search">
         <label class="advanced-filter"><span class="visually-hidden">关键词</span><input v-model="keyword" type="search" placeholder="模块、操作或账号" /></label>
@@ -182,7 +193,7 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
         <AppButton type="submit" variant="primary">查询</AppButton>
       </form>
       <AppErrorState v-if="error" compact :error="error" @retry="load" />
-      <AppSkeleton v-else-if="loading" />
+      <AppSkeleton v-else-if="loading && !settled" />
       <AppEmptyState v-else-if="!rows.length" compact title="暂无记录" />
       <div v-else class="advanced-scroll">
         <table class="advanced-table">
@@ -195,7 +206,7 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
               <td :class="row.result === 1 ? 'audit-ok' : 'audit-failed'">{{ row.result === 1 ? '成功' : '失败' }}</td>
               <td>{{ row.costTime == null ? '—' : row.costTime + ' ms' }}</td>
               <td>{{ row.createTime.replace('T', ' ') }}</td>
-              <td><AppButton size="s" variant="ghost" @click="showDetail(row)">查看</AppButton></td>
+              <td><AppButton size="s" variant="ghost" :disabled="loading" @click="showDetail(row)">查看</AppButton></td>
             </tr>
           </tbody>
         </table>

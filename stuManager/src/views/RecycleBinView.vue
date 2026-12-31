@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 管理员回收站：按业务切换逻辑删除记录并执行恢复。 */
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
@@ -26,11 +26,14 @@ const tabs = RECYCLE_TABS.map(({ key, label }) => ({ value: key, label }))
 const appliedKeyword = computed(() => tab.value.key === 'user' && typeof route.query.keyword === 'string'
   ? route.query.keyword : '')
 const keyword = ref(appliedKeyword.value)
-const { rows, total, loading, error, load, search, pageNum, pageSize, go, resize } = usePagedList(
+const displayedTab = shallowRef(tab.value)
+const displayedKeyword = ref(appliedKeyword.value)
+const { rows, total, loading, settled, error, load, search, pageNum, pageSize, go, resize } = usePagedList(
   (page, size) => fetchRecycle(tab.value, page, size, appliedKeyword.value || undefined),
 )
 const selectedIds = ref<number[]>([])
 const busy = ref(false)
+const recordsLocked = computed(() => busy.value || loading.value || Boolean(error.value) || displayedTab.value !== tab.value)
 const allVisibleSelected = computed(() => rows.value.length > 0 && rows.value.every((row) => selectedIds.value.includes(row.id)))
 
 const titleFields: Record<string, string[]> = {
@@ -58,7 +61,7 @@ function displayValue(row: RecycleRow, key: string): string {
 }
 
 function recordTitle(row: RecycleRow): string {
-  for (const field of titleFields[tab.value.key] ?? []) {
+  for (const field of titleFields[displayedTab.value.key] ?? []) {
     const value = displayValue(row, field)
     if (value) return value
   }
@@ -76,7 +79,7 @@ function recordDetails(row: RecycleRow): string[] {
 }
 
 async function restore(row: RecycleRow): Promise<void> {
-  if (busy.value) return
+  if (recordsLocked.value) return
   const category = tab.value
   const title = recordTitle(row)
   busy.value = true
@@ -102,7 +105,7 @@ function toggleVisible(checked: boolean): void {
 
 async function hardDelete(row?: RecycleRow): Promise<void> {
   const ids = row ? [row.id] : [...selectedIds.value]
-  if (busy.value || !ids.length) return
+  if (recordsLocked.value || !ids.length) return
   const category = tab.value
   const label = row ? `「${recordTitle(row)}」` : `选中的 ${ids.length} 条${category.label}记录`
   const failed: Array<{ id: number; reason: string }> = []
@@ -141,6 +144,8 @@ watch([tab, appliedKeyword], () => {
 }, { immediate: true })
 watch([pageNum, pageSize], () => { selectedIds.value = [] })
 watch(rows, visible => {
+  displayedTab.value = tab.value
+  displayedKeyword.value = appliedKeyword.value
   selectedIds.value = selectedIds.value.filter(id => visible.some(row => row.id === id))
 })
 
@@ -165,9 +170,9 @@ function searchAccounts(value = keyword.value): void {
       <AppRefreshButton label="刷新回收站" :loading="loading" :disabled="busy" @click="load" />
     </header>
 
-    <AppCard divided>
-      <template #title>{{ tab.label }}</template>
-      <template #description><span v-if="!loading && !error" aria-live="polite">{{ total }} 条记录</span></template>
+    <AppCard divided :aria-busy="loading">
+      <template #title>{{ settled ? displayedTab.label : tab.label }}</template>
+      <template #description><span v-if="settled" aria-live="polite">{{ total }} 条记录</span></template>
       <div class="recycle-toolbar">
         <fieldset class="recycle-tabs" :disabled="busy" aria-label="业务分类">
           <AppSegmented :model-value="tab.key" :options="tabs" label="回收站业务" @update:model-value="selectTab" />
@@ -182,22 +187,22 @@ function searchAccounts(value = keyword.value): void {
         </form>
       </div>
 
-      <AppSkeleton v-if="loading" :lines="5" height="2.5rem" />
-      <AppErrorState v-else-if="error" :error="error" title="回收站加载失败" @retry="load" />
+      <AppErrorState v-if="error" :error="error" title="回收站加载失败" :compact="settled" @retry="load" />
+      <AppSkeleton v-if="loading && !settled" :lines="5" height="2.5rem" />
       <AppEmptyState
-        v-else-if="!rows.length"
+        v-else-if="settled && !rows.length"
         compact
         icon="inbox"
-        :title="appliedKeyword ? '没有匹配的记录' : '暂无可恢复记录'"
+        :title="displayedKeyword ? '没有匹配的记录' : '暂无可恢复记录'"
       />
-      <template v-else>
+      <template v-else-if="settled">
         <div class="recycle-list-head">
           <label class="recycle-select-all">
             <input
               type="checkbox"
               :checked="allVisibleSelected"
               :indeterminate="selectedIds.length > 0 && !allVisibleSelected"
-              :disabled="busy"
+              :disabled="recordsLocked"
               @change="toggleVisible(($event.target as HTMLInputElement).checked)"
             >
             选择当前页
@@ -208,7 +213,7 @@ function searchAccounts(value = keyword.value): void {
             <input
               type="checkbox"
               :checked="selectedIds.includes(row.id)"
-              :disabled="busy"
+              :disabled="recordsLocked"
               :aria-label="'选择' + recordTitle(row)"
               @change="toggleRow(row.id, ($event.target as HTMLInputElement).checked)"
             >
@@ -217,8 +222,8 @@ function searchAccounts(value = keyword.value): void {
               <small v-if="recordDetails(row).length">{{ recordDetails(row).join(' · ') }}</small>
             </div>
             <div class="recycle-actions">
-              <AppButton size="s" variant="secondary" :disabled="busy" @click="restore(row)">恢复</AppButton>
-              <AppButton size="s" variant="ghost" :disabled="busy" @click="hardDelete(row)">彻底删除</AppButton>
+              <AppButton size="s" variant="secondary" :disabled="recordsLocked" @click="restore(row)">恢复</AppButton>
+              <AppButton size="s" variant="ghost" :disabled="recordsLocked" @click="hardDelete(row)">彻底删除</AppButton>
             </div>
           </li>
         </ul>
@@ -226,17 +231,17 @@ function searchAccounts(value = keyword.value): void {
           :page-num="pageNum"
           :page-size="pageSize"
           :total="total"
-          :disabled="busy"
+          :disabled="recordsLocked"
           @update:page-num="go"
           @update:page-size="resize"
         />
       </template>
     </AppCard>
     <Transition :css="false" @enter="floatBarEnter" @leave="floatBarLeave">
-      <div v-if="selectedIds.length && !loading" class="advanced-commit recycle-selection">
+      <div v-if="selectedIds.length" class="advanced-commit recycle-selection">
         <strong aria-live="polite">已选 {{ selectedIds.length }} 项</strong>
-        <AppButton size="s" :disabled="busy" @click="toggleVisible(false)">取消选择</AppButton>
-        <AppButton size="s" variant="danger" :loading="busy" @click="hardDelete()">彻底删除所选</AppButton>
+        <AppButton size="s" :disabled="recordsLocked" @click="toggleVisible(false)">取消选择</AppButton>
+        <AppButton size="s" variant="danger" :loading="busy" :disabled="recordsLocked" @click="hardDelete()">彻底删除所选</AppButton>
       </div>
     </Transition>
   </div>

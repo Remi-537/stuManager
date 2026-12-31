@@ -12,6 +12,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
+import AppSkeleton from '@/components/AppSkeleton.vue'
 import { AbortError } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
@@ -34,6 +35,7 @@ const confirm = useConfirm()
 const rows = ref<AiKnowledgeDoc[]>([])
 const total = ref(0)
 const loading = ref(false)
+const settled = ref(false)
 const keyword = ref('')
 const status = ref<number | null>(null)
 const pageNum = ref(1)
@@ -53,6 +55,7 @@ const searching = ref(false)
 const searchDialogRef = ref<HTMLDialogElement | null>(null)
 
 let pollTimer: number | null = null
+let listRequest = 0
 
 const hasPending = computed(() => rows.value.some((row) => row.status === 0 || row.status === 1))
 
@@ -67,6 +70,8 @@ const stageIndex = computed(() => {
 })
 
 async function reload(silent = false): Promise<void> {
+  if (silent && loading.value) return
+  const request = ++listRequest
   if (!silent) loading.value = true
   try {
     const page = await listKnowledge({
@@ -75,8 +80,10 @@ async function reload(silent = false): Promise<void> {
       pageNum: pageNum.value,
       pageSize: pageSize.value,
     })
+    if (request !== listRequest) return
     rows.value = page?.records ?? []
     total.value = page?.total ?? 0
+    settled.value = true
     if (activeDoc.value) {
       const fresh = rows.value.find((row) => row.id === activeDoc.value?.id)
       if (fresh) activeDoc.value = fresh
@@ -89,7 +96,7 @@ async function reload(silent = false): Promise<void> {
   } catch {
     // 全局 http 层已提示
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
 
@@ -264,7 +271,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="crud-page">
     <!-- 主体：文档列表 + 上传按钮 -->
-    <AppCard :divided="true">
+    <AppCard :divided="true" :aria-busy="loading">
       <template #title>文档列表</template>
       <template #actions>
         <input v-model="keyword" class="field-input" placeholder="按名称搜索" @keydown.enter="applyFilter" />
@@ -316,7 +323,7 @@ onBeforeUnmount(() => {
         <button type="button" class="link-btn" @click="activeDoc = null">知道了</button>
       </div>
 
-      <div v-if="loading" class="state-line">正在加载…</div>
+      <AppSkeleton v-if="loading && !settled" :lines="5" height="2.5rem" />
       <div v-else-if="!rows.length" class="state-line">还没有文档，点右上角「上传文档」添加。</div>
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
@@ -349,8 +356,8 @@ onBeforeUnmount(() => {
               <td>{{ row.createTime?.replace('T', ' ').slice(0, 16) ?? '-' }}</td>
               <td>
                 <div class="crud-row-actions">
-                  <AppButton v-if="row.status === 2" size="s" :disabled="publicationBusy !== null" :loading="publicationBusy === row.id" @click="setPublication(row)">{{ row.chatPublished === 1 ? '撤回发布' : '审核发布' }}</AppButton>
-                  <AppButton size="s" variant="danger" @click="remove(row)">删除</AppButton>
+                  <AppButton v-if="row.status === 2" size="s" :disabled="loading || publicationBusy !== null" :loading="publicationBusy === row.id" @click="setPublication(row)">{{ row.chatPublished === 1 ? '撤回发布' : '审核发布' }}</AppButton>
+                  <AppButton size="s" variant="danger" :disabled="loading" @click="remove(row)">删除</AppButton>
                 </div>
               </td>
             </tr>
@@ -359,9 +366,9 @@ onBeforeUnmount(() => {
       </div>
 
       <footer v-if="total > pageSize" class="pager">
-        <AppButton size="s" :disabled="pageNum <= 1" @click="prevPage">上一页</AppButton>
+        <AppButton size="s" :disabled="loading || pageNum <= 1" @click="prevPage">上一页</AppButton>
         <span>第 {{ pageNum }} 页 / 共 {{ Math.ceil(total / pageSize) }} 页</span>
-        <AppButton size="s" :disabled="pageNum >= Math.ceil(total / pageSize)" @click="nextPage">下一页</AppButton>
+        <AppButton size="s" :disabled="loading || pageNum >= Math.ceil(total / pageSize)" @click="nextPage">下一页</AppButton>
       </footer>
     </AppCard>
 

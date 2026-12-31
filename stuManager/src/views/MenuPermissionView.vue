@@ -37,6 +37,7 @@ const activeRoleId = ref<number | null>(null)
 const tree = ref<MenuNode[]>([])
 const selected = ref<number[]>([])
 const loading = ref(false)
+const pendingRoleId = ref<number | null>(null)
 const error = ref<Error | null>(null)
 const view = ref<'tree' | 'matrix' | 'star' | 'trace'>(route.query.view === 'matrix' ? 'matrix' : 'tree')
 const grants = ref<Record<number, number[]>>({})
@@ -171,20 +172,18 @@ async function loadTree(): Promise<void> {
 async function loadChecked(roleId: number): Promise<void> {
   const ids = grants.value[roleId] ?? (await fetchRoleMenuIds(roleId)) ?? []
   grants.value[roleId] = ids
-  if (activeRoleId.value === roleId) selected.value = draft.value[roleId] ?? ids
+  activeRoleId.value = roleId
+  selected.value = draft.value[roleId] ?? ids
 }
 
 async function selectRole(roleId: number): Promise<void> {
   if (activeRoleId.value === roleId || saving.value || loading.value) return
-  activeRoleId.value = roleId
   error.value = null
-  if (grants.value[roleId]) {
-    selected.value = draft.value[roleId] ?? grants.value[roleId]
-    return
-  }
+  pendingRoleId.value = roleId
   loading.value = true
   try {
     await loadChecked(roleId)
+    pendingRoleId.value = null
   } catch (caught) {
     error.value = caught instanceof Error ? caught : new Error('角色菜单加载失败')
   } finally {
@@ -195,9 +194,10 @@ async function selectRole(roleId: number): Promise<void> {
 async function loadGraph(): Promise<void> {
   if (graphLoading.value || !roles.value.length) return
   graphError.value = null
+  const missing = roles.value.filter(role => !grants.value[role.id])
+  if (!missing.length) return
   graphLoading.value = true
   try {
-    const missing = roles.value.filter(role => !grants.value[role.id])
     const data = await Promise.all(missing.map(async role => [role.id, await fetchRoleMenuIds(role.id)] as const))
     Object.assign(grants.value, Object.fromEntries(data))
   } catch (cause) {
@@ -234,8 +234,9 @@ async function load(): Promise<void> {
     const queryRoleId = Number(route.query.roleId)
     const preferred = roles.value.find((role) => role.id === queryRoleId)?.id ?? roles.value[0]?.id ?? null
     if (preferred !== null) {
-      activeRoleId.value = preferred
+      pendingRoleId.value = preferred
       await loadChecked(preferred)
+      pendingRoleId.value = null
     }
     if (view.value !== 'tree') await loadGraph()
   } catch (caught) {
@@ -245,7 +246,13 @@ async function load(): Promise<void> {
   }
 }
 
+function retry(): void {
+  if (pendingRoleId.value === null) void load()
+  else void selectRole(pendingRoleId.value)
+}
+
 async function save(): Promise<void> {
+  if (loading.value || graphLoading.value || error.value) return
   await guard(async () => {
     if (activeRoleId.value === null) {
       toast.warning('请先选择角色')
@@ -299,7 +306,7 @@ watch(() => route.query.roleId, value => {
         <AppButton
           v-if="view === 'tree' || view === 'matrix'"
           :loading="saving"
-          :disabled="activeRoleId === null || loading || Boolean(error)"
+          :disabled="activeRoleId === null || loading || graphLoading || Boolean(error)"
           variant="primary"
           @click="save"
         >
@@ -308,10 +315,11 @@ watch(() => route.query.roleId, value => {
       </template>
     </AdminWorkspaceHeader>
 
-    <AppSkeleton v-if="loading" :lines="6" height="3rem" />
-    <AppErrorState v-else-if="error" :error="error" title="菜单权限加载失败" @retry="load" />
-    <AppEmptyState v-else-if="!roles.length" icon="role" title="暂无可分配的角色" />
-    <div v-else-if="view === 'tree'" class="menu-layout">
+    <AppErrorState v-if="error" :error="error" title="菜单权限加载失败" :compact="roles.length > 0" @retry="retry" />
+    <AppErrorState v-if="view !== 'tree' && graphError" :error="graphError" compact @retry="loadGraph" />
+    <AppSkeleton v-if="loading && !roles.length" :lines="6" height="3rem" />
+    <AppEmptyState v-else-if="!roles.length && !error" icon="role" title="暂无可分配的角色" />
+    <div v-else-if="roles.length && view === 'tree'" class="menu-layout" :aria-busy="loading">
       <AppCard divided class="menu-roles">
         <template #title>角色</template>
         <ul class="menu-roles__list">
@@ -319,6 +327,8 @@ watch(() => route.query.roleId, value => {
             <button type="button" class="menu-roles__item"
               :class="{ 'is-active': role.id === activeRoleId }"
               :aria-current="role.id === activeRoleId ? 'true' : undefined"
+              :aria-busy="loading && role.id === pendingRoleId"
+              :disabled="loading || saving"
               @click="selectRole(role.id)">
               <span>{{ role.roleName }}</span>
               <small>{{ role.roleCode }}</small>
@@ -329,11 +339,11 @@ watch(() => route.query.roleId, value => {
 
       <AppCard divided class="menu-trees">
         <template #title>菜单树 · {{ activeRoleName }}</template>
-        <template #description>已选 {{ selected.length }} 项</template>
+        <template v-if="activeRoleId !== null" #description>已选 {{ selected.length }} 项</template>
 
         <div class="menu-trees__tools">
-          <AppButton size="s" @click="checkAll">全选</AppButton>
-          <AppButton size="s" variant="ghost" @click="clearAll">清空</AppButton>
+          <AppButton size="s" :disabled="loading || saving || activeRoleId === null" @click="checkAll">全选</AppButton>
+          <AppButton size="s" variant="ghost" :disabled="loading || saving || activeRoleId === null" @click="clearAll">清空</AppButton>
         </div>
 
         <ul class="menu-tree">
@@ -341,6 +351,7 @@ watch(() => route.query.roleId, value => {
             :style="{ paddingLeft: levelPad(row.level) }">
             <label class="crud-check">
               <input type="checkbox" :checked="isChecked(row.id)"
+                :disabled="loading || saving || activeRoleId === null"
                 @change="toggle(row, ($event.target as HTMLInputElement).checked)" />
               <span class="menu-tree__name">{{ row.name }}</span>
               <small class="menu-tree__type">{{ typeText(row.type) }}</small>
@@ -353,20 +364,18 @@ watch(() => route.query.roleId, value => {
         </ul>
       </AppCard>
     </div>
-    <AppErrorState v-else-if="graphError" :error="graphError" @retry="loadGraph" />
-    <AppSkeleton v-else-if="graphLoading" />
-    <section v-else-if="view === 'matrix'" class="advanced-panel m-surface" aria-label="权限矩阵">
+    <section v-else-if="roles.length && view === 'matrix'" class="advanced-panel m-surface" aria-label="权限矩阵" :aria-busy="loading || graphLoading">
       <div class="advanced-toolbar">
         <strong>{{ activeRoleName }}</strong>
         <span>已选 {{ selected.length }} 项</span>
         <div class="advanced-toolbar__spacer" />
-        <AppButton size="s" :disabled="saving" @click="checkAll">全选</AppButton>
-        <AppButton size="s" :disabled="saving" variant="ghost" @click="clearAll">清空</AppButton>
+        <AppButton size="s" :disabled="loading || saving || activeRoleId === null" @click="checkAll">全选</AppButton>
+        <AppButton size="s" :disabled="loading || saving || activeRoleId === null" variant="ghost" @click="clearAll">清空</AppButton>
       </div>
       <div class="advanced-scroll">
         <table class="advanced-table permission-matrix">
           <thead><tr><th scope="col">菜单与权限</th><th v-for="role in roles" :key="role.id" scope="col">
-            <AppButton size="s" :variant="role.id === activeRoleId ? 'primary' : 'ghost'" :disabled="saving" @click="selectRole(role.id)">
+            <AppButton size="s" :variant="role.id === activeRoleId ? 'primary' : 'ghost'" :disabled="loading || saving || graphLoading" @click="selectRole(role.id)">
               {{ role.roleName }}{{ draft[role.id] ? ' *' : '' }}
             </AppButton>
           </th></tr></thead>
@@ -375,10 +384,11 @@ watch(() => route.query.roleId, value => {
               <th scope="row"><span :style="{ paddingLeft: levelPad(row.level) }">{{ row.name }}</span></th>
               <td v-for="role in roles" :key="role.id" :class="{ 'matrix-active': role.id === activeRoleId }">
                 <input
+                  v-if="grants[role.id]"
                   type="checkbox"
                   :aria-label="`${role.roleName} · ${row.name}`"
                   :checked="matrixChecked(role.id, row.id)"
-                  :disabled="saving"
+                  :disabled="loading || saving || graphLoading"
                   @change="matrixToggle(role.id, row, $event)"
                 />
               </td>
@@ -387,7 +397,7 @@ watch(() => route.query.roleId, value => {
         </table>
       </div>
     </section>
-    <div v-else class="advanced-page">
+    <div v-else-if="roles.length" class="advanced-page" :aria-busy="loading || graphLoading">
       <form v-if="view === 'trace'" class="advanced-toolbar" @submit.prevent="searchAccounts">
         <label class="advanced-filter"><span class="visually-hidden">账号关键词</span><input v-model="accountQuery" required type="search" placeholder="账号、姓名或学工号" /></label>
         <AppButton type="submit" variant="primary" :loading="accountLoading">查询账号</AppButton>

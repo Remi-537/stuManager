@@ -268,6 +268,7 @@ const puPage = reactive({ pageNum: 1, pageSize: 10 })
 const puRows = ref<PuImportVO[]>([])
 const puTotal = ref(0)
 const puLoading = ref(false)
+const puSettled = ref(false)
 const puError = ref<Error | null>(null)
 
 const puDetailDialog = ref<HTMLDialogElement | null>(null)
@@ -308,6 +309,7 @@ async function loadPuPage(): Promise<void> {
       pageSize: puPage.pageSize,
     })
     puRows.value = data.records ?? []
+    puSettled.value = true
     puTotal.value = data.total ?? 0
   } catch (caught) {
     puError.value = caught instanceof Error ? caught : new Error('PU 识别记录加载失败')
@@ -470,14 +472,14 @@ onMounted(() => {
       <p class="formula">{{ formulaText }}</p>
     </div>
 
-    <AppCard class="section" divided>
+    <AppCard class="section" divided :aria-busy="loading">
       <template #title>学生成绩</template>
       <template #description>排名按班级与学院全量参评学生计算，不受当前筛选影响。</template>
       <template #actions>
         <AppButton size="s" variant="ghost" @click="openYearSummary">学年汇总</AppButton>
       </template>
 
-      <div v-if="loading" class="skeleton-list" aria-busy="true" aria-label="正在加载成绩">
+      <div v-if="loading && !pageData" class="skeleton-list" aria-label="正在加载成绩">
         <AppSkeleton v-for="index in 6" :key="index" height="2.25rem" />
       </div>
       <AppErrorState
@@ -524,7 +526,7 @@ onMounted(() => {
                 <td><strong class="score">{{ scoreText(row.totalScore) }}</strong></td>
                 <td>{{ rankText(row.classRank) }}</td>
                 <td class="col-action">
-                  <AppButton size="s" variant="ghost" @click="openDetail(row)">
+                  <AppButton size="s" variant="ghost" :disabled="loading" @click="openDetail(row)">
                     查看明细
                   </AppButton>
                 </td>
@@ -721,7 +723,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-if="puLoading" class="skeleton-list">
+          <div v-if="puLoading && !puSettled" class="skeleton-list" aria-busy="true">
             <AppSkeleton v-for="index in 5" :key="index" height="2.25rem" />
           </div>
           <AppErrorState
@@ -769,7 +771,7 @@ onMounted(() => {
                     <td><strong class="score">{{ scoreText(row.totalPu) }}</strong></td>
                     <td>{{ formatDateTime(row.createTime) }}</td>
                     <td class="col-action">
-                      <AppButton size="s" variant="ghost" @click="openPuDetail(row)">查看</AppButton>
+                      <AppButton size="s" variant="ghost" :disabled="puLoading" @click="openPuDetail(row)">查看</AppButton>
                     </td>
                   </tr>
                 </tbody>

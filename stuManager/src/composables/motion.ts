@@ -101,8 +101,8 @@ export const DUR = Object.freeze({
   hoverIn: 0.34,
   hoverOut: 0.42,
   slide: 0.52,
-  pageOut: 0.18,
-  pageIn: 0.62,
+  pageOut: 0.10,
+  pageIn: 0.28,
   overlayIn: 0.42,
   overlayOut: 0.2,
 })
@@ -142,7 +142,10 @@ export function floatBarLeave(el: Element, done: () => void) {
 export function revealRows(rows: ArrayLike<Element>) {
   if (motionSkipped() || !rows.length) return
   const list = Array.from(rows).slice(0, 14)
-  gsap.fromTo(list, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.5, ease: EASE.reveal, stagger: { each: 0.025, from: 'start' }, clearProps: 'opacity,transform' })
+  gsap.fromTo(list, { opacity: 0.86, y: 2 }, {
+    opacity: 1, y: 0, duration: 0.2, ease: EASE.reveal, stagger: { amount: 0.08, from: 'start' },
+    overwrite: true, clearProps: 'opacity,transform',
+  })
 }
 
 export function revealCascade(container: Element | null, selector = ':scope > *', gap = 0.075) {
@@ -175,17 +178,17 @@ export function pageEnter(element: Element, done: () => void): void {
     done()
   } })
   pageTimelines.set(element, timeline)
-  timeline.fromTo(element, { scale: 0.994 }, {
+  timeline.fromTo(element, { scale: 0.998 }, {
     scale: 1, duration: DUR.pageIn, ease: EASE.glide, clearProps: 'transform',
   }, 0)
-  if (items.length) timeline.fromTo(items, { opacity: 0, y: 12 }, {
+  if (items.length) timeline.fromTo(items, { opacity: 0.88, y: 4 }, {
     opacity: 1, y: 0, duration: DUR.pageIn, ease: EASE.reveal,
-    stagger: 0.05, clearProps: 'opacity,transform',
-  }, 0.04)
-  if (cards.length) timeline.fromTo(cards, { opacity: 0, y: 18 }, {
-    opacity: 1, y: 0, duration: 0.72, ease: EASE.reveal,
-    stagger: { each: 0.045, from: 'center' }, clearProps: 'opacity,transform',
-  }, 0.1)
+    stagger: { amount: 0.08 }, clearProps: 'opacity,transform',
+  }, 0)
+  if (cards.length) timeline.fromTo(cards, { opacity: 0.88, y: 4 }, {
+    opacity: 1, y: 0, duration: DUR.pageIn, ease: EASE.reveal,
+    stagger: { amount: 0.1, from: 'center' }, clearProps: 'opacity,transform',
+  }, 0)
 }
 
 export function pageLeave(element: Element, done: () => void): void {
@@ -199,7 +202,7 @@ export function pageLeave(element: Element, done: () => void): void {
     done()
   } })
   pageTimelines.set(element, timeline)
-  timeline.to(element, { opacity: 0, scale: 0.988, duration: DUR.pageOut, ease: EASE.exit })
+  timeline.to(element, { opacity: 0.88, duration: DUR.pageOut, ease: EASE.exit })
 }
 
 export function playShellEntrance(element: HTMLElement): gsap.core.Timeline | undefined {

@@ -5,7 +5,7 @@
  * 可访问性：骨架本身对读屏隐藏（aria-hidden），"正在加载"由外层容器用
  * 状态文本/aria-busy 播报，否则读屏用户只会听到一串无意义的空块。
  *
- * 低运动替代：不做位移；允许时用不透明度脉动表达"正在取数"。
+ * 短请求只预留空间；低运动模式保留静态占位形状。
  */
 withDefaults(
   defineProps<{
@@ -50,6 +50,7 @@ withDefaults(
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
+  animation: skeleton-appear 140ms ease-out 160ms both;
 }
 
 .skeleton__bar {
@@ -68,8 +69,19 @@ withDefaults(
 
 @media (prefers-reduced-motion: no-preference) {
   .skeleton__bar {
-    animation: skeleton-pulse var(--duration-complex) var(--curve-standard) infinite alternate;
+    animation: skeleton-pulse 1.1s ease-in-out 300ms infinite alternate;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-duration: 0s;
+  }
+}
+
+@keyframes skeleton-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes skeleton-pulse {
@@ -77,7 +89,7 @@ withDefaults(
     opacity: 1;
   }
   to {
-    opacity: 0.55;
+    opacity: 0.76;
   }
 }
 </style>

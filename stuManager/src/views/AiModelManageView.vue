@@ -58,7 +58,8 @@ const user = useUserStore()
 
 const activeKind = ref<AiProviderKind>('CHAT')
 const filter = ref('')
-const { data, error, loading, run: reload } = useAsync(signal => listProviders(activeKind.value, signal))
+const { data, error, loading, settled, run: reload } = useAsync(signal => listProviders(activeKind.value, signal))
+const recordsLocked = computed(() => loading.value || Boolean(error.value))
 const rows = computed(() => data.value ?? [])
 const visibleRows = computed(() => {
   const term = filter.value.trim().toLowerCase()
@@ -241,7 +242,7 @@ onMounted(reload)
       </div>
     </header>
 
-    <section class="advanced-panel m-surface" aria-label="模型列表">
+    <section class="advanced-panel m-surface" aria-label="模型列表" :aria-busy="loading">
       <div class="advanced-toolbar model-toolbar">
         <AppSegmented :model-value="activeKind" :options="KINDS" label="模型类型" @update:model-value="switchKind" />
         <div class="advanced-toolbar__spacer" />
@@ -251,8 +252,8 @@ onMounted(reload)
         </label>
       </div>
       <AppErrorState v-if="error" :error="error" compact @retry="reload" />
-      <AppSkeleton v-else-if="loading" :lines="3" height="5rem" />
-      <template v-else>
+      <AppSkeleton v-if="loading && !settled" :lines="3" height="5rem" />
+      <template v-else-if="settled">
         <p class="model-counts" aria-live="polite">{{ rows.length }} 个模型 · {{ enabledCount }} 个已启用</p>
         <AppEmptyState v-if="!visibleRows.length" compact icon="aiModel" :title="filter.trim() ? '没有匹配的模型' : '暂无模型'" />
         <div v-else class="model-grid">
@@ -280,8 +281,8 @@ onMounted(reload)
               </template>
             </dl>
             <footer class="model-card__actions" v-if="user.hasPerm('ai:model:update') || user.hasPerm('ai:model:delete')">
-              <AppButton v-if="user.hasPerm('ai:model:delete')" size="s" variant="ghost" :disabled="deleting !== null" @click="remove(row)">删除</AppButton>
-              <AppButton v-if="user.hasPerm('ai:model:update')" size="s" :disabled="deleting === row.id" @click="openEdit(row)">编辑</AppButton>
+              <AppButton v-if="user.hasPerm('ai:model:delete')" size="s" variant="ghost" :disabled="recordsLocked || deleting !== null" @click="remove(row)">删除</AppButton>
+              <AppButton v-if="user.hasPerm('ai:model:update')" size="s" :disabled="recordsLocked || deleting === row.id" @click="openEdit(row)">编辑</AppButton>
             </footer>
           </article>
         </div>

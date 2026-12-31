@@ -8,6 +8,7 @@ export function usePagedList<T>(fetchPage: (pageNum: number, pageSize: number) =
   const pageNum = ref(1)
   const pageSize = ref(10)
   const loading = ref(false)
+  const settled = ref(false)
   const error = shallowRef<unknown>(null)
   let sequence = 0
 
@@ -28,6 +29,7 @@ export function usePagedList<T>(fetchPage: (pageNum: number, pageSize: number) =
       }
       rows.value = page.records
       total.value = page.total
+      settled.value = true
     } catch (cause) {
       if (request === sequence) error.value = cause
     } finally {
@@ -51,5 +53,5 @@ export function usePagedList<T>(fetchPage: (pageNum: number, pageSize: number) =
     search()
   }
 
-  return { rows, total, pageNum, pageSize, loading, error, load, search, go, resize }
+  return { rows, total, pageNum, pageSize, loading, settled, error, load, search, go, resize }
 }

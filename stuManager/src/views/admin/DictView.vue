@@ -24,6 +24,7 @@ const toast = useToast()
 const keyword = ref('')
 const view = ref<'book' | 'table'>('book')
 const selected = shallowRef<DictType | null>(null)
+const displayedTypeId = ref<number | null>(null)
 const sheetOpen = ref(false)
 const editor = ref<'type' | 'item' | null>(null)
 const saving = ref(false)
@@ -107,12 +108,13 @@ function resetSelection(): void {
 
 onMounted(types.load)
 watch([view, types.pageNum], resetSelection)
+watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
 </script>
 
 <template>
   <div class="advanced-page">
     <h1 class="reveal">字典管理</h1>
-    <section class="advanced-panel m-surface reveal" aria-label="数据字典">
+    <section class="advanced-panel m-surface reveal" aria-label="数据字典" :aria-busy="types.loading.value">
       <form class="advanced-toolbar dict-toolbar" @submit.prevent="resetSelection(); types.search()">
         <AppSegmented
           v-model="view"
@@ -125,7 +127,7 @@ watch([view, types.pageNum], resetSelection)
         <AppButton v-if="user.hasPerm('system:dict:add')" icon="plus" @click="editType()">新增字典</AppButton>
       </form>
       <AppErrorState v-if="types.error.value" :error="types.error.value" compact @retry="types.load" />
-      <AppSkeleton v-else-if="types.loading.value" />
+      <AppSkeleton v-else-if="types.loading.value && !types.settled.value" />
       <AppEmptyState v-else-if="!types.rows.value.length" compact title="暂无字典" />
       <div v-else-if="view === 'book'" class="swatchbook">
         <article
@@ -169,7 +171,7 @@ watch([view, types.pageNum], resetSelection)
     <AppSheet :open="sheetOpen" :title="selected?.dictName ?? '字典项'" drawer @close="sheetOpen = false">
       <p v-if="selected" class="dict-sheet-code"><code>{{ selected.dictCode }}</code></p>
       <AppErrorState v-if="items.error.value" compact :error="items.error.value" @retry="items.load" />
-      <AppSkeleton v-else-if="items.loading.value" />
+      <AppSkeleton v-else-if="items.loading.value && (!items.settled.value || displayedTypeId !== selected?.id)" />
       <AppEmptyState v-else-if="!items.rows.value.length" compact title="暂无字典项" />
       <div v-else class="advanced-scroll">
         <table class="advanced-table">

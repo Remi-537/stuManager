@@ -17,6 +17,7 @@ const emit = defineEmits<{ members: [role: RoleVO]; assign: [role: RoleVO] }>()
 const user = useUserStore()
 const size = ref({ w: 0, h: 0 })
 const selection = ref<number | null>(null)
+const displayedRole = ref<number | null>(null)
 const ordered = computed(() => [...props.roles].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.id - b.id))
 const selected = computed(() => ordered.value.find(role => role.id === selection.value) ?? ordered.value[0])
 const canViewMembers = computed(() => user.hasPerm('system:user:list'))
@@ -37,6 +38,7 @@ const { rows, total, pageNum, pageSize, loading, error, load, search, go, resize
     : Promise.resolve({ total: 0, records: [] as SysUserVO[] }),
 )
 watch(() => selected.value?.id, search, { immediate: true })
+watch(rows, () => { displayedRole.value = selected.value?.id ?? null })
 </script>
 
 <template>
@@ -52,7 +54,7 @@ watch(() => selected.value?.id, search, { immediate: true })
       :active-id="String(selected.id)"
       @select="selection = Number($event.id)"
     />
-    <section class="advanced-panel m-surface">
+    <section class="advanced-panel m-surface" :aria-busy="loading">
       <div class="advanced-toolbar">
         <h3>{{ selected.roleName }}</h3>
         <code>{{ selected.roleCode }}</code>
@@ -61,7 +63,7 @@ watch(() => selected.value?.id, search, { immediate: true })
         <AppButton v-if="canViewMembers" size="s" @click="emit('members', selected)">用户列表</AppButton>
       </div>
       <AppErrorState v-if="error" compact :error="error" @retry="load" />
-      <AppSkeleton v-else-if="loading" />
+      <AppSkeleton v-else-if="loading && selected.id !== displayedRole" />
       <AppEmptyState v-else-if="canViewMembers && !rows.length" title="暂无成员" compact />
       <ul v-else-if="canViewMembers" class="role-ladder__people">
         <li v-for="member in rows" :key="member.id"><strong>{{ member.realName || member.username }}</strong><small>{{ member.username }}</small></li>

@@ -211,7 +211,7 @@ if (import.meta.env.DEV) {
   border: 2px solid currentColor;
   border-top-color: transparent;
   border-radius: var(--radius-pill);
-  animation: btn-spin var(--duration-complex) linear infinite;
+  animation: btn-spin 760ms linear infinite;
 }
 
 @keyframes btn-spin {

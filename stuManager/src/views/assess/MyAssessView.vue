@@ -38,6 +38,8 @@ const score = ref<AssessScore | null>(null)
 const history = ref<AssessScore[]>([])
 const selectedYear = ref(currentAcademicYear())
 const isAll = computed(() => selectedYear.value === 'all')
+const displayedYear = ref<string | null>(null)
+let scoreRequest = 0
 const yearOptions = computed(() => {
   const years = new Set(history.value.map((item) => item.academicYear))
   years.add(currentAcademicYear())
@@ -74,19 +76,23 @@ async function loadHistory(): Promise<void> {
 }
 
 async function load(): Promise<void> {
+  const request = ++scoreRequest
+  const year = selectedYear.value
   loading.value = true
   error.value = null
   try {
-    if (isAll.value) {
+    if (year === 'all') {
       await loadHistory()
-      score.value = null
+      if (request === scoreRequest) score.value = null
     } else {
-      score.value = await fetchMyScore(selectedYear.value)
+      const result = await fetchMyScore(year)
+      if (request === scoreRequest) score.value = result
     }
+    if (request === scoreRequest) displayedYear.value = year
   } catch (caught) {
-    error.value = caught instanceof Error ? caught : new Error('综测成绩加载失败')
+    if (request === scoreRequest) error.value = caught instanceof Error ? caught : new Error('综测成绩加载失败')
   } finally {
-    loading.value = false
+    if (request === scoreRequest) loading.value = false
   }
 }
 
@@ -307,7 +313,7 @@ onBeforeUnmount(stopPolling)
       </template>
     </AchievementHeader>
 
-    <AppCard v-if="loading" class="section" compact>
+    <AppCard v-if="loading && displayedYear === null" class="section" compact>
       <div class="skeleton-list" aria-busy="true" aria-label="正在加载综测成绩">
         <AppSkeleton :lines="3" height="1.25rem" />
         <AppSkeleton height="7rem" variant="block" />
@@ -323,13 +329,13 @@ onBeforeUnmount(stopPolling)
     />
 
     <AppEmptyState
-      v-else-if="!score && !isAll"
+      v-else-if="!score && displayedYear !== 'all'"
       icon="assess"
       title="暂无综测成绩"
       description="未找到你的学生档案或该学年暂无可计分数据，请联系辅导员核对。"
     />
 
-    <template v-else-if="isAll">
+    <template v-else-if="displayedYear === 'all'">
       <AppEmptyState
         v-if="!history.length"
         icon="assess"

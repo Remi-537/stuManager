@@ -72,10 +72,10 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="advanced-page">
+  <div class="advanced-page" :aria-busy="loading">
     <EducationHeader current="map" title="教学组织" description="" />
     <AppErrorState v-if="error" :error="error" @retry="load" />
-    <AppSkeleton v-else-if="loading" />
+    <AppSkeleton v-else-if="loading && !tree.length" />
     <AppEmptyState v-else-if="!tree.length" title="暂无教学组织" icon="college" />
     <section v-else class="org-workspace m-surface" aria-label="教学组织">
       <header class="org-workspace__bar">

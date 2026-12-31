@@ -556,8 +556,9 @@ onMounted(load)
         <AppEmptyState v-if="!loading && !overview?.buildings.length" compact icon="apartment" title="暂无楼栋" description="新增楼栋后即可创建房间和床位。" />
       </AppCard>
 
-      <main class="apartment-content">
+      <main class="apartment-content" :aria-busy="loading">
         <AppErrorState v-if="error" :error="error" title="公寓数据加载失败" @retry="load" />
+        <AppSkeleton v-else-if="loading && !overview" :lines="6" height="5rem" />
         <template v-else-if="selectedBuilding">
           <AppCard class="building-summary" compact>
             <div class="building-summary__main">
@@ -569,11 +570,11 @@ onMounted(load)
               <div><dt>床位</dt><dd>{{ selectedBuilding.occupiedCount }}/{{ selectedBuilding.bedCount }}</dd></div>
               <div><dt>楼管</dt><dd>{{ selectedBuilding.managerName || '未设置' }}</dd></div>
             </dl>
-            <div v-if="canManage" class="building-summary__actions"><AppButton size="s" @click="openBuildingDialog(selectedBuilding)">编辑楼栋</AppButton><AppButton size="s" variant="danger" @click="removeBuilding">删除</AppButton></div>
+            <div v-if="canManage" class="building-summary__actions"><AppButton size="s" :disabled="loading" @click="openBuildingDialog(selectedBuilding)">编辑楼栋</AppButton><AppButton size="s" variant="danger" :disabled="loading" @click="removeBuilding">删除</AppButton></div>
           </AppCard>
 
           <AppCard class="room-toolbar" compact>
-            <form class="room-toolbar__form" @submit.prevent="applyFilter">
+            <form class="room-toolbar__form" :inert="loading" @submit.prevent="applyFilter">
               <AppInput v-model="keyword" label="搜索房间" label-hidden type="search" icon="search" placeholder="房间号或房型" />
               <label class="select-field"><span>楼层</span><select v-model="floorNo"><option value="">全部楼层</option><option v-for="floor in selectedBuilding.floorCount" :key="floor" :value="String(floor)">{{ floor }} 层</option></select></label>
               <label class="select-field"><span>入住状态</span><select v-model="occupancy"><option value="all">全部状态</option><option value="vacant">空房</option><option value="partial">有空床</option><option value="full">已住满</option></select></label>
@@ -581,9 +582,8 @@ onMounted(load)
             </form>
           </AppCard>
 
-          <AppSkeleton v-if="loading" :lines="6" height="5rem" />
-          <AppEmptyState v-else-if="!overview?.floors.length" icon="inbox" title="没有匹配的房间" description="可以调整筛选条件，或在当前楼栋新增房间。" />
-          <section v-for="floor in overview?.floors ?? []" v-else :key="floor.floorNo" class="floor-section">
+          <AppEmptyState v-if="!overview?.floors.length" icon="inbox" title="没有匹配的房间" description="可以调整筛选条件，或在当前楼栋新增房间。" />
+          <section v-for="floor in overview?.floors ?? []" v-else :key="floor.floorNo" class="floor-section" :inert="loading">
             <header class="floor-section__head">
               <div class="floor-section__number"><span>{{ floor.floorNo }}</span><small>F</small></div>
               <div><h2>{{ floor.floorNo }} 层</h2><p>{{ floor.roomCount }} 间房 · {{ floor.occupiedCount }}/{{ floor.bedCount }} 个床位已入住</p></div>

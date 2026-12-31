@@ -28,13 +28,13 @@ const emit = defineEmits<{ retry: []; open: [id: number] }>()
 </script>
 
 <template>
-  <div class="notices">
+  <div class="notices" :aria-busy="loading">
     <p v-if="degraded && !error" class="notices__degraded">
       <AppIcon name="info" :size="16" />
       <span>首页汇总接口暂不可用，公告已改为单独读取（其余区块可能不完整）。</span>
     </p>
 
-    <AppSkeleton v-if="loading" :lines="4" height="1.125rem" />
+    <AppSkeleton v-if="loading && !notices.length" :lines="4" height="1.125rem" />
 
     <AppErrorState v-else-if="error" :error="error" compact @retry="emit('retry')" />
 

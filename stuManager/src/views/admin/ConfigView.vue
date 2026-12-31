@@ -30,7 +30,7 @@ const drafts = reactive(new Map<number, { row: SystemConfigVO; value: string }>(
 const failed = reactive(new Set<number>())
 const form = reactive({ id: undefined as number | undefined, configKey: '', configValue: '', remark: '' })
 const canEdit = computed(() => user.hasPerm('system:config:update'))
-const { rows, total, pageNum, pageSize, loading, error, load, search, go, resize } = usePagedList(
+const { rows, total, pageNum, pageSize, loading, settled, error, load, search, go, resize } = usePagedList(
   (pageNum, pageSize) => fetchConfigPage({ pageNum, pageSize, keyword: keyword.value.trim() || undefined }),
 )
 const groups = computed(() => {
@@ -126,7 +126,7 @@ watch([view, rows], async () => {
 <template>
   <div class="advanced-page">
     <h1 class="reveal">参数管理</h1>
-    <section class="advanced-panel m-surface reveal" aria-label="系统参数">
+    <section class="advanced-panel m-surface reveal" aria-label="系统参数" :aria-busy="loading">
       <form class="advanced-toolbar config-toolbar" @submit.prevent="search">
         <AppSegmented v-model="view" label="参数视图" :options="[...views]" />
         <label class="advanced-filter"><span class="visually-hidden">参数关键词</span><input v-model="keyword" type="search" placeholder="参数键或备注" /></label>
@@ -135,7 +135,7 @@ watch([view, rows], async () => {
         <AppButton v-if="user.hasPerm('system:config:add')" icon="plus" @click="openEditor()">新增参数</AppButton>
       </form>
       <AppErrorState v-if="error" compact :error="error" @retry="load" />
-      <AppSkeleton v-else-if="loading" />
+      <AppSkeleton v-else-if="loading && !settled" />
       <AppEmptyState v-else-if="!rows.length" compact title="暂无参数" />
       <div v-else-if="view === 'panel'" ref="body" class="settings-main">
         <section v-for="[name, parameters] in groups" :key="name" class="settings-group m-surface">
