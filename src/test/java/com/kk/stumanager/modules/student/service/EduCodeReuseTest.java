@@ -7,6 +7,10 @@ import com.kk.stumanager.modules.student.dto.EduClassCreate;
 import com.kk.stumanager.modules.student.dto.EduClassImport;
 import com.kk.stumanager.modules.student.dto.EduCollegeCreate;
 import com.kk.stumanager.modules.student.dto.EduMajorCreate;
+import com.kk.stumanager.modules.student.dto.OrgImportClassRow;
+import com.kk.stumanager.modules.student.dto.OrgImportCollegeRow;
+import com.kk.stumanager.modules.student.dto.OrgImportMajorRow;
+import com.kk.stumanager.modules.student.dto.OrgImportMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +40,7 @@ class EduCodeReuseTest {
     @Autowired private EduCollegeService colleges;
     @Autowired private EduMajorService majors;
     @Autowired private EduClassService classes;
+    @Autowired private OrgImportService organizations;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
 
@@ -224,6 +229,64 @@ class EduCodeReuseTest {
         assertThat(classes.findById(activeClassId).getCollegeId()).isEqualTo(collegeId);
         assertThat(classes.findById(activeClassId).getMajorId()).isEqualTo(majorId);
         assertThat(activeClassId).isNotEqualTo(oldClass);
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("组织导入可复用回收站编码，未删除记录忽略大小写占用编码")
+    void organizationImportReusesDeletedCodes() {
+        String collegeCode = code();
+        String majorCode = code();
+        String classCode = code();
+        delete(Kind.COLLEGE, create(Kind.COLLEGE, collegeCode, "历史学院"));
+        delete(Kind.MAJOR, create(Kind.MAJOR, majorCode, "历史专业"));
+        delete(Kind.CLASS, create(Kind.CLASS, classCode, "历史班级"));
+
+        byte[] workbook = organizationWorkbook(collegeCode, majorCode, classCode);
+        var preview = organizations.preview(new ByteArrayInputStream(workbook), OrgImportMode.CREATE_ONLY);
+        assertThat(preview.getIssues()).isEmpty();
+        assertThat(preview.isCanCommit()).isTrue();
+
+        var result = organizations.commit(new ByteArrayInputStream(workbook), OrgImportMode.CREATE_ONLY);
+        assertThat(result.isCommitted()).isTrue();
+        assertThat(result.getCollegeCreated()).isEqualTo(1);
+        assertThat(result.getMajorCreated()).isEqualTo(1);
+        assertThat(result.getClassCreated()).isEqualTo(1);
+
+        byte[] lowercaseWorkbook = organizationWorkbook(
+                collegeCode.toLowerCase(Locale.ROOT),
+                majorCode.toLowerCase(Locale.ROOT),
+                classCode.toLowerCase(Locale.ROOT));
+        var duplicate = organizations.preview(new ByteArrayInputStream(lowercaseWorkbook), OrgImportMode.UPSERT);
+        assertThat(duplicate.isCanCommit()).isTrue();
+        var skipped = organizations.commit(
+                new ByteArrayInputStream(lowercaseWorkbook), OrgImportMode.SKIP_EXISTING);
+        assertThat(skipped.isCommitted()).isTrue();
+        assertThat(skipped.getSkipped()).isEqualTo(3);
+    }
+
+    private byte[] organizationWorkbook(String collegeCode, String majorCode, String classCode) {
+        OrgImportCollegeRow college = new OrgImportCollegeRow();
+        college.setCollegeCode(collegeCode);
+        college.setCollegeName("当前学院");
+        OrgImportMajorRow major = new OrgImportMajorRow();
+        major.setMajorCode(majorCode);
+        major.setMajorName("当前专业");
+        major.setCollegeCode(collegeCode);
+        OrgImportClassRow clazz = new OrgImportClassRow();
+        clazz.setClassCode(classCode);
+        clazz.setClassName("当前班级");
+        clazz.setGrade("2026");
+        clazz.setCollegeCode(collegeCode);
+        clazz.setMajorCode(majorCode);
+
+        var output = new ByteArrayOutputStream();
+        try (var writer = EasyExcel.write(output).build()) {
+            writer.write(List.of(college), EasyExcel.writerSheet(0, "学院").head(OrgImportCollegeRow.class).build());
+            writer.write(List.of(major), EasyExcel.writerSheet(1, "专业").head(OrgImportMajorRow.class).build());
+            writer.write(List.of(clazz), EasyExcel.writerSheet(2, "班级").head(OrgImportClassRow.class).build());
+        }
+        return output.toByteArray();
     }
 
     private byte[] excel(String classCode, String collegeCode, String majorCode) {

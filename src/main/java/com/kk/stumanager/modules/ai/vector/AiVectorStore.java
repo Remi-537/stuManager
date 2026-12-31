@@ -6,11 +6,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import redis.clients.jedis.CommandArguments;
+import redis.clients.jedis.Connection;
+import redis.clients.jedis.ConnectionPoolConfig;
 import redis.clients.jedis.DefaultJedisClientConfig;
-import redis.clients.jedis.HostAndPort;
-import redis.clients.jedis.Jedis;
-import redis.clients.jedis.JedisPool;
-import redis.clients.jedis.JedisPoolConfig;
+import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.commands.ProtocolCommand;
 import redis.clients.jedis.exceptions.JedisDataException;
 
@@ -24,7 +24,7 @@ import java.util.List;
  * 【为什么用 Jedis 而不是现有 StringRedisTemplate】
  * 实测 Spring Data Redis 的通用派发（RedisConnection.execute）对整数回复不支持：
  * `VADD` 返回 1 时抛 “ByteArrayOutput does not support set(boolean)”。
- * Jedis 的 `sendCommand(ProtocolCommand, String...)` 对数组/整数回复都能正确解析，
+ * Jedis 的 `executeCommand(CommandArguments)` 对数组/整数回复都能正确解析，
  * 且参数顺序与 redis-cli 完全一致。业务缓存仍走 Lettuce，互不影响。
  *
  * 【参数顺序已在真实 Redis 8.4 实测确认】
@@ -49,7 +49,7 @@ public class AiVectorStore {
     public record Hit(String element, double score) {
     }
 
-    /** 自定义命令：VADD / VSIM / VREM 都是 Redis 8 模块命令，Jedis 没有内置常量 */
+    /** 保留向量命令的原始参数和返回值。 */
     private static final ProtocolCommand VADD = () -> "VADD".getBytes(StandardCharsets.US_ASCII);
     private static final ProtocolCommand VSIM = () -> "VSIM".getBytes(StandardCharsets.US_ASCII);
     private static final ProtocolCommand VREM = () -> "VREM".getBytes(StandardCharsets.US_ASCII);
@@ -60,7 +60,7 @@ public class AiVectorStore {
     private final String key;
 
     /** 连接池：构造时不建立连接，首次使用才连；Redis 没起不会拖垮应用启动 */
-    private final JedisPool pool;
+    private final RedisClient client;
 
     /**
      * 能力状态：Redis 6.2 及以下没有 VADD/VSIM/VREM，逐次尝试只会刷错误日志、拖慢删除接口。
@@ -90,10 +90,10 @@ public class AiVectorStore {
                          @Value("${app.ai.vector.key:ai:kb:vectors}") String key) {
         this.enabled = enabled;
         this.key = key;
-        this.pool = buildPool(host, port, password, database, timeoutMs);
+        this.client = buildClient(host, port, password, database, timeoutMs);
     }
 
-    private static JedisPool buildPool(String host, int port, String password, int database, int timeoutMs) {
+    private static RedisClient buildClient(String host, int port, String password, int database, int timeoutMs) {
         DefaultJedisClientConfig.Builder builder = DefaultJedisClientConfig.builder()
                 .database(database)
                 .connectionTimeoutMillis(timeoutMs)
@@ -101,7 +101,11 @@ public class AiVectorStore {
         if (password != null && !password.isBlank()) {
             builder.password(password);
         }
-        return new JedisPool(new JedisPoolConfig(), new HostAndPort(host, port), builder.build());
+        return RedisClient.builder()
+                .hostAndPort(host, port)
+                .clientConfig(builder.build())
+                .poolConfig(new ConnectionPoolConfig())
+                .build();
     }
 
     /** 写入/覆盖一个向量；失败返回 false（调用方降级，不阻断上传） */
@@ -111,8 +115,8 @@ public class AiVectorStore {
         }
         List<String> args = vectorArgs(vector);
         args.add(element);
-        try (Jedis jedis = pool.getResource()) {
-            Object result = jedis.sendCommand(VADD, args.toArray(new String[0]));
+        try {
+            Object result = client.executeCommand(new CommandArguments(VADD).addObjects(args));
             markReady();
             return result != null;
         } catch (Exception e) {
@@ -133,10 +137,10 @@ public class AiVectorStore {
         }
         int removed = 0;
         Exception firstError = null;
-        try (Jedis jedis = pool.getResource()) {
+        try (Connection connection = client.getPool().getResource()) {
             for (String element : elements) {
                 try {
-                    jedis.sendCommand(VREM, key, element);
+                    connection.executeCommand(new CommandArguments(VREM).add(key).add(element));
                     removed++;
                 } catch (Exception e) {
                     // 单个元素失败不能中断整批：剩余块若漏删会长期占用检索候选位
@@ -175,8 +179,8 @@ public class AiVectorStore {
         args.add("WITHSCORES");
         args.add("COUNT");
         args.add(Integer.toString(Math.max(1, topK)));
-        try (Jedis jedis = pool.getResource()) {
-            Object raw = jedis.sendCommand(VSIM, args.toArray(new String[0]));
+        try {
+            Object raw = client.executeCommand(new CommandArguments(VSIM).addObjects(args));
             markReady();
             return parseHits(raw);
         } catch (Exception e) {
@@ -273,10 +277,10 @@ public class AiVectorStore {
     private boolean refreshCapability() {
         Capability previous = capability;
         boolean supported;
-        try (Jedis jedis = pool.getResource()) {
+        try {
             // 用 COMMAND INFO 判断命令是否注册：不依赖具体 Key、向量维度或已有数据，
             // 避免用 2 维探针去查 1024 维集合时报 "Vector dimension mismatch" 误判为不可用。
-            supported = commandExists(jedis.sendCommand(COMMAND, "INFO", "VSIM"));
+            supported = commandExists(client.executeCommand(new CommandArguments(COMMAND).add("INFO").add("VSIM")));
         } catch (Exception e) {
             capability = Capability.UNAVAILABLE;
             nextCheckAt = System.currentTimeMillis() + UNAVAILABLE_COOLDOWN_MS;
@@ -345,7 +349,7 @@ public class AiVectorStore {
     @PreDestroy
     public void close() {
         try {
-            pool.close();
+            client.close();
         } catch (Exception ignored) {
             // 关闭失败不影响进程退出
         }

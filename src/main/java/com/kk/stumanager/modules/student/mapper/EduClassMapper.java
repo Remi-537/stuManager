@@ -38,10 +38,6 @@ public interface EduClassMapper {
     /** 不限删除状态查询（编辑/删除前校验用） */
     EduClass findByIdAny(Long id);
 
-    /** 按编码查最近一条记录，包含已删除；业务解析与查重应使用 findActiveByCode。 */
-    @Deprecated
-    EduClass findByCode(String classCode);
-
     /** 按编码查未删除记录，停用记录仍然占用编码。 */
     EduClass findActiveByCode(String classCode);
 

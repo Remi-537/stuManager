@@ -40,6 +40,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * 学院 / 专业 / 班级 三合一导入。
@@ -276,7 +277,11 @@ public class OrgImportServiceImpl implements OrgImportService {
             plan.action = Action.CREATE;
 
             EduCollege active = v.activeCollegeByCode.get(code);
+            if (active == null) {
+                active = eduCollegeMapper.findActiveByCode(code);
+            }
             if (active != null) {
+                plan.code = active.getCollegeCode();
                 plan.existing = active;
                 plan.id = active.getId();
                 if (mode == OrgImportMode.CREATE_ONLY) {
@@ -286,13 +291,6 @@ public class OrgImportServiceImpl implements OrgImportService {
                     plan.action = Action.SKIP;
                 } else {
                     plan.action = Action.UPDATE;
-                }
-            } else {
-                EduCollege deleted = eduCollegeMapper.findByCode(code);
-                if (deleted != null) {
-                    v.error(SHEET_COLLEGE, record.rowNum, code, name,
-                            "学院编码被回收站中的记录占用，请先恢复或更换编码: " + code);
-                    plan.action = Action.ERROR;
                 }
             }
             if (plan.action != Action.ERROR) {
@@ -341,6 +339,9 @@ public class OrgImportServiceImpl implements OrgImportService {
 
             // 专业匹配：编码优先；编码为空或查不到时按名称兜底（仅在同一学院内匹配）
             EduMajor active = fileCode == null ? null : v.activeMajorByCode.get(fileCode);
+            if (active == null && fileCode != null) {
+                active = eduMajorMapper.findActiveByCode(fileCode);
+            }
             boolean matchedByName = false;
             if (active == null) {
                 List<EduMajor> candidates = v.activeMajorByName.getOrDefault(
@@ -411,13 +412,6 @@ public class OrgImportServiceImpl implements OrgImportService {
                     plan.action = Action.SKIP;
                 } else {
                     plan.action = Action.UPDATE;
-                }
-            } else {
-                EduMajor deleted = eduMajorMapper.findByCode(code);
-                if (deleted != null) {
-                    v.error(SHEET_MAJOR, record.rowNum, code, name,
-                            "专业编码被回收站中的记录占用，请先恢复或更换编码: " + code);
-                    plan.action = Action.ERROR;
                 }
             }
             if (plan.action != Action.ERROR) {
@@ -494,7 +488,7 @@ public class OrgImportServiceImpl implements OrgImportService {
                 v.error(SHEET_CLASS, record.rowNum, code, name, "专业 " + majorCode + " 不属于学院 " + collegeCode);
                 continue;
             }
-            if (major.college.id == null && !major.collegeCode.equals(collegeCode)) {
+            if (major.college.id == null && !major.collegeCode.equalsIgnoreCase(collegeCode)) {
                 v.error(SHEET_CLASS, record.rowNum, code, name, "专业 " + majorCode + " 不属于学院 " + collegeCode);
                 continue;
             }
@@ -529,7 +523,11 @@ public class OrgImportServiceImpl implements OrgImportService {
             plan.action = Action.CREATE;
 
             EduClass active = v.activeClassByCode.get(code);
+            if (active == null) {
+                active = eduClassMapper.findActiveByCode(code);
+            }
             if (active != null) {
+                plan.code = active.getClassCode();
                 plan.existing = active;
                 plan.id = active.getId();
                 if (mode == OrgImportMode.CREATE_ONLY) {
@@ -539,13 +537,6 @@ public class OrgImportServiceImpl implements OrgImportService {
                     plan.action = Action.SKIP;
                 } else {
                     plan.action = Action.UPDATE;
-                }
-            } else {
-                EduClass deleted = eduClassMapper.findByCode(code);
-                if (deleted != null) {
-                    v.error(SHEET_CLASS, record.rowNum, code, name,
-                            "班级编码被回收站中的记录占用，请先恢复或更换编码: " + code);
-                    plan.action = Action.ERROR;
                 }
             }
             if (plan.action != Action.ERROR) {
@@ -597,6 +588,9 @@ public class OrgImportServiceImpl implements OrgImportService {
         }
 
         EduCollege active = v.activeCollegeByCode.get(code);
+        if (active == null) {
+            active = eduCollegeMapper.findActiveByCode(code);
+        }
         if (active == null) return null;
         plan = CollegePlan.synthetic(active);
         v.colleges.add(plan);
@@ -608,6 +602,9 @@ public class OrgImportServiceImpl implements OrgImportService {
         MajorPlan plan = v.majorByCode.get(code);
         if (plan != null) return plan;
         EduMajor active = v.activeMajorByCode.get(code);
+        if (active == null) {
+            active = eduMajorMapper.findActiveByCode(code);
+        }
         if (active == null) return null;
         // 班级引用的是“库里已有、但本次 Sheet 没写”的专业时，必须按专业真实所属学院建父级，
         // 不能用班级行里的学院编码，否则会把“专业属于别院”的错误放过去。
@@ -782,9 +779,9 @@ public class OrgImportServiceImpl implements OrgImportService {
         final List<CollegePlan> colleges = new ArrayList<>();
         final List<MajorPlan> majors = new ArrayList<>();
         final List<ClassPlan> classes = new ArrayList<>();
-        final Map<String, CollegePlan> collegeByCode = new LinkedHashMap<>();
-        final Map<String, MajorPlan> majorByCode = new LinkedHashMap<>();
-        final Map<String, ClassPlan> classByCode = new LinkedHashMap<>();
+        final Map<String, CollegePlan> collegeByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        final Map<String, MajorPlan> majorByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        final Map<String, ClassPlan> classByCode = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         final Map<String, OrgImportSheetSummary> summaries = new LinkedHashMap<>();
 
         // 预加载缓存：库里所有未删除数据，按编码/名称索引

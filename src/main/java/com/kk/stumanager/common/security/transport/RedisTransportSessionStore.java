@@ -8,8 +8,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Base64;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Redis 版加密会话存储：多实例共享，客户端握手与后续请求可落到不同节点。
@@ -35,7 +35,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
     public void save(String sessionId, byte[] key, int ttlSeconds) {
         try {
             redis.opsForValue().set(SESSION_PREFIX + sessionId,
-                    Base64.getEncoder().encodeToString(key), ttlSeconds, TimeUnit.SECONDS);
+                    Base64.getEncoder().encodeToString(key), Duration.ofSeconds(ttlSeconds));
         } catch (DataAccessException e) {
             log.error("Redis 写入加密会话失败", e);
             throw new BusinessException(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
@@ -50,7 +50,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
             if (stored == null) {
                 return null;
             }
-            redis.expire(SESSION_PREFIX + sessionId, ttlSeconds, TimeUnit.SECONDS);
+            redis.expire(SESSION_PREFIX + sessionId, Duration.ofSeconds(ttlSeconds));
         } catch (DataAccessException e) {
             log.error("Redis 读取加密会话失败", e);
             throw new BusinessException(ErrorCode.ERROR, ErrorCode.TRANSPORT_CRYPTO_INVALID.getMsg());
@@ -62,7 +62,7 @@ public class RedisTransportSessionStore implements TransportSessionStore {
     public boolean registerNonce(String sessionId, String nonce, int ttlSeconds) {
         try {
             Boolean fresh = redis.opsForValue().setIfAbsent(
-                    NONCE_PREFIX + sessionId + ":" + nonce, "1", ttlSeconds, TimeUnit.SECONDS);
+                    NONCE_PREFIX + sessionId + ":" + nonce, "1", Duration.ofSeconds(ttlSeconds));
             return Boolean.TRUE.equals(fresh);
         } catch (DataAccessException e) {
             log.error("Redis 登记加密 nonce 失败", e);

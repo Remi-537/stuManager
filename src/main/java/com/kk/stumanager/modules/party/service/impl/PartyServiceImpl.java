@@ -918,7 +918,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
         for (PartyProfileVO vo : records) {
             PartyDerivedIdentity identity;
-            if (Integer.valueOf(PartyProfileType.PROBATIONARY.getCode()).equals(vo.getProfileType())) {
+            if (PartyProfileType.isLegacyProbationary(vo.getProfileType())) {
                 identity = PartyDerivedIdentity.PROBATIONARY;   // 存量废止类型：兼容翻译，不再产生新数据
             } else {
                 List<PartyProcess> rows = vo.getStudentId() == null ? List.of()
@@ -1005,7 +1005,7 @@ public class PartyServiceImpl implements PartyService, InitializingBean {
 
     /** 档案类型闸：起只许 1入党流程（团员与"2预备党员"均已下线） */
     private void requireSelectableProfileType(int profileType) {
-        if (profileType == PartyProfileType.PROBATIONARY.getCode()) {
+        if (PartyProfileType.isLegacyProbationary(profileType)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "预备党员身份由流程推导，请选择入党流程档案");
         }
         if (profileType != PartyProfileType.MEMBER.getCode()) {

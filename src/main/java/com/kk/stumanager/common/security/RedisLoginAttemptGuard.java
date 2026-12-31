@@ -11,6 +11,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -96,7 +97,7 @@ public class RedisLoginAttemptGuard implements LoginAttemptGuard {
         Long count = redis.execute(INCR_WITH_TTL, List.of(failKey),
                 String.valueOf(properties.getFailureWindowSeconds()));
         if (count != null && count >= threshold) {
-            redis.opsForValue().set(lockKey, "1", properties.getLockSeconds(), TimeUnit.SECONDS);
+            redis.opsForValue().set(lockKey, "1", Duration.ofSeconds(properties.getLockSeconds()));
             redis.delete(failKey);
         }
     }

@@ -38,6 +38,11 @@ public enum PartyProfileType {
         return text;
     }
 
+    /** 判断类型编码是否为历史预备党员档案。 */
+    public static boolean isLegacyProbationary(Integer code) {
+        return code != null && code == PROBATIONARY.code;
+    }
+
     /** 静态工厂：类型码 → 枚举（未知码抛异常，防御式编程） */
     public static PartyProfileType of(int code) {
         for (PartyProfileType t : values()) {

@@ -10,8 +10,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Redis 版 nonce 存储：多实例共享，取公钥与登录可以落到不同节点。
@@ -43,7 +43,7 @@ public class RedisLoginChallengeStore implements LoginChallengeStore {
                 random.nextBytes(buffer);
                 String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(buffer);
                 Boolean stored = redis.opsForValue().setIfAbsent(
-                        KEY_PREFIX + nonce, "1", properties.getChallengeTtlSeconds(), TimeUnit.SECONDS);
+                        KEY_PREFIX + nonce, "1", Duration.ofSeconds(properties.getChallengeTtlSeconds()));
                 if (Boolean.TRUE.equals(stored)) {
                     return nonce;
                 }

@@ -43,15 +43,16 @@ public final class AiToolCallParser {
         if (payload.isEmpty() || "[DONE]".equals(payload)) return List.of();
         if (payload.length() > 131072) throw new IllegalArgumentException("模型分片过大");
         try {
-            Map<String, Object> root = MAPPER.readValue(payload, Map.class);
+            Map<?, ?> root = MAPPER.readValue(payload, Map.class);
             if (!(root.get("choices") instanceof List<?> choices) || choices.isEmpty())
                 return List.of();
-            Map<String, Object> delta = asMap(asMap(choices.get(0)).get("delta"));
+            Map<?, ?> delta = asMap(asMap(choices.get(0)).get("delta"));
             if (!(delta.get("tool_calls") instanceof List<?> calls)) return List.of();
             List<Delta> result = new ArrayList<>();
             if (calls.size() > 8) throw new IllegalArgumentException("工具调用过多");
             for (Object item : calls) {
-                Map<String, Object> call = asMap(item), function = asMap(call.get("function"));
+                Map<?, ?> call = asMap(item);
+                Map<?, ?> function = asMap(call.get("function"));
                 int index =
                         call.get("index") == null
                                 ? 0
@@ -117,9 +118,8 @@ public final class AiToolCallParser {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> asMap(Object value) {
-        return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
+    private static Map<?, ?> asMap(Object value) {
+        return value instanceof Map<?, ?> map ? map : Map.of();
     }
 
     private static String asText(Object value) {

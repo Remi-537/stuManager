@@ -52,12 +52,6 @@
         FROM edu_major WHERE id = #{id}
     </select>
 
-    <!-- 历史兼容查询：含已删，复用编码后以最新 ID 确定单条结果，避免 selectOne 多行异常。 -->
-    <select id="findByCode" resultType="EduMajor">
-        SELECT id, major_code, major_name, college_id, sort, status, deleted, create_time
-        FROM edu_major WHERE major_code = #{majorCode} ORDER BY id DESC LIMIT 1
-    </select>
-
     <sql id="activeByCodeSql">
         SELECT id, major_code, major_name, college_id, sort, status, deleted, create_time
         FROM edu_major WHERE major_code = #{majorCode} AND deleted = 0
