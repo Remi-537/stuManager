@@ -574,7 +574,7 @@ onMounted(load)
           </AppCard>
 
           <AppCard class="room-toolbar" compact>
-            <form class="room-toolbar__form" :inert="loading" @submit.prevent="applyFilter">
+            <form class="room-toolbar__form filter-bar" role="search" :inert="loading" @submit.prevent="applyFilter">
               <AppInput v-model="keyword" label="搜索房间" label-hidden type="search" icon="search" placeholder="房间号或房型" />
               <label class="select-field"><span>楼层</span><select v-model="floorNo"><option value="">全部楼层</option><option v-for="floor in selectedBuilding.floorCount" :key="floor" :value="String(floor)">{{ floor }} 层</option></select></label>
               <label class="select-field"><span>入住状态</span><select v-model="occupancy"><option value="all">全部状态</option><option value="vacant">空房</option><option value="partial">有空床</option><option value="full">已住满</option></select></label>

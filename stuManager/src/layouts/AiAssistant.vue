@@ -48,7 +48,6 @@ interface ChatStep {
   name?: string
   startedAt?: number
   durationMs?: number
-  args?: unknown
   result?: unknown
 }
 
@@ -558,14 +557,10 @@ function sourcesOf(message: ChatMessage): AiChatSource[] {
   return message.steps?.find((step) => step.key === 'retrieve')?.sources ?? []
 }
 
-function reasoningSummary(message: ChatMessage): string {
-  if (message.reasoning?.trim()) return message.reasoning
-  const sources = sourcesOf(message)
-  const tools = message.steps?.filter((step) => step.name && step.status === 'done') ?? []
-  return [
-    sources.length ? `检索到 ${sources.length} 份知识库资料。` : '',
-    tools.length ? `本轮已调用：${tools.map((step) => step.label).join('、')}。` : '',
-  ].filter(Boolean).join('\n')
+function reasoningStatusOf(message: ChatMessage): ChatMessage['reasoningStatus'] | 'waiting' {
+  if (message.reasoningStatus) return message.reasoningStatus
+  const level = message.request?.thinkingLevel
+  if (level && level !== 'none' && message.status === 'streaming' && !message.content) return 'waiting'
 }
 
 const previewSource = ref<AiChatSource | null>(null)
@@ -732,7 +727,6 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage, editedQu
           }
           step.status = info.status
           step.detail = info.summary
-          step.args = info.arguments ?? step.args
           step.result = info.result ?? step.result
           if (info.status !== 'running') {
             step.durationMs = info.durationMs ?? Math.round(performance.now() - (step.startedAt ?? performance.now()))
@@ -945,45 +939,46 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
               <span v-for="file in message.archivedFiles" :key="file">{{ file }}</span>
             </div>
             <AiReasoningPanel
-              v-if="message.reasoningStatus"
-              :text="reasoningSummary(message)"
-              :status="message.reasoningStatus"
+              v-if="reasoningStatusOf(message) || retrievalOf(message) || message.steps?.some(step => step.name)"
+              :text="message.reasoning ?? ''"
+              :status="reasoningStatusOf(message)"
               :duration-ms="message.reasoningDurationMs ?? 0"
-            />
-            <div v-if="retrievalOf(message) || message.steps?.some(step => step.name)" class="steps" aria-label="查询过程">
-              <details v-if="retrievalOf(message)" class="step">
-                <summary class="step__summary">
-                  <svg class="step__icon" :class="{ 'step__icon--running': retrievalOf(message)?.status === 'running' }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                    <circle cx="8.5" cy="8.5" r="5" stroke="currentColor" stroke-width="1.3" />
-                    <path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-                  </svg>
-                  <span class="step__label">{{ sourcesOf(message).length ? '已检索知识库' : '正在检索知识库' }}</span>
-                  <span v-if="sourcesOf(message).length" class="step__detail">{{ sourcesOf(message).length }} 份资料</span>
-                  <span class="step__chevron" aria-hidden="true">⌄</span>
-                </summary>
-                <div class="step__body">
-                  <ul v-if="sourcesOf(message).length" class="step__list">
-                    <li v-for="(source, index) in sourcesOf(message)" :key="source.docName + index">
-                      <button type="button" class="step__source" @click="openSource(message, index)">{{ source.docName }}</button>
-                      <p class="step__snippet">{{ source.snippet }}</p>
-                    </li>
-                  </ul>
-                </div>
-              </details>
-              <AiToolCallCard
-                v-for="step in message.steps?.filter(item => item.name) ?? []"
-                :key="step.key"
-                :name="step.name!"
-                :label="step.label"
-                :status="step.status"
-                :summary="step.detail"
-                :duration-ms="step.durationMs"
-                :args="step.args"
-                :result="step.result"
-                :business="resultForStep(message, step)"
-                @sources="previewSource = null; searchSources = $event"
-              />
-            </div>
+              :has-steps="Boolean(retrievalOf(message) || message.steps?.some(step => step.name))"
+            >
+              <div v-if="retrievalOf(message) || message.steps?.some(step => step.name)" class="steps" aria-label="查询过程">
+                <details v-if="retrievalOf(message)" class="step">
+                  <summary class="step__summary">
+                    <svg class="step__icon" :class="{ 'step__icon--running': retrievalOf(message)?.status === 'running' }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                      <circle cx="8.5" cy="8.5" r="5" stroke="currentColor" stroke-width="1.3" />
+                      <path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    </svg>
+                    <span class="step__label">{{ sourcesOf(message).length ? '已检索知识库' : '正在检索知识库' }}</span>
+                    <span v-if="sourcesOf(message).length" class="step__detail">{{ sourcesOf(message).length }} 份资料</span>
+                    <AiChatIcon name="chevron" class="step__chevron" />
+                  </summary>
+                  <div class="step__body">
+                    <ul v-if="sourcesOf(message).length" class="step__list">
+                      <li v-for="(source, index) in sourcesOf(message)" :key="source.docName + index">
+                        <button type="button" class="step__source" @click="openSource(message, index)">{{ source.docName }}</button>
+                        <p class="step__snippet">{{ source.snippet }}</p>
+                      </li>
+                    </ul>
+                  </div>
+                </details>
+                <AiToolCallCard
+                  v-for="step in message.steps?.filter(item => item.name) ?? []"
+                  :key="step.key"
+                  :name="step.name!"
+                  :label="step.label"
+                  :status="step.status"
+                  :summary="step.detail"
+                  :duration-ms="step.durationMs"
+                  :result="step.result"
+                  :business="resultForStep(message, step)"
+                  @sources="previewSource = null; searchSources = $event"
+                />
+              </div>
+            </AiReasoningPanel>
 
             <p v-for="notice in message.notices" :key="notice" class="message__notice" role="status">{{ notice }}</p>
 
@@ -1403,9 +1398,9 @@ a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-ho
 @keyframes activity-pulse { 50% { opacity: .4; } }
 .step__label { min-width: 0; }
 .step__detail { margin-left: auto; white-space: nowrap; }
-.step__chevron { margin-left: auto; transition: transform var(--duration-instant) var(--curve-standard); }
+.step__chevron { flex: none; margin-left: auto; transform: rotate(-90deg); transition: transform var(--duration-instant) var(--curve-standard); }
 .step__detail + .step__chevron { margin-left: 0; }
-.step[open] > .step__summary .step__chevron { transform: rotate(180deg); }
+.step[open] > .step__summary .step__chevron { transform: rotate(0); }
 .step__body { padding: var(--space-1) 0 var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-s); }
 .step__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .step__source { padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; text-align: left; }

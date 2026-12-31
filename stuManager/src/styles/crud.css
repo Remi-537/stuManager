@@ -10,24 +10,80 @@
   min-width: 0;
 }
 
-/* 筛选区：可换行，操作按钮靠右 */
-.crud-toolbar {
+/* 筛选区保留原生输入行为，统一控件高度、搜索焦点和窄屏换行。 */
+:is(.crud-toolbar, .filter-bar) {
+  --filter-height: 2.625rem;
+  min-inline-size: 0;
+}
+
+.crud-toolbar,
+.filter-bar--wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--space-3);
 }
 
-.crud-toolbar__field {
-  flex: 1 1 14rem;
-  min-width: 12rem;
-  max-width: 22rem;
+.crud-toolbar[role='search'],
+.filter-bar--surface {
+  padding: var(--space-3);
+  background: color-mix(in srgb, var(--color-bg-sunken) 60%, var(--surface-solid));
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--r-md);
 }
 
-.crud-toolbar__actions {
+.crud-toolbar__field {
+  flex: 1 1 12rem;
+  min-inline-size: min(10rem, 100%);
+}
+
+.crud-toolbar__field:has(input[type='search']),
+.filter-bar__search {
+  flex: 2 1 16rem;
+  min-inline-size: min(13rem, 100%);
+}
+
+.filter-bar--wrap > :is(.advanced-filter, .select-field, .crud-field):not(.filter-bar__search) {
+  flex: 1 1 9rem;
+  min-inline-size: min(9rem, 100%);
+}
+
+:is(.crud-toolbar__actions, .filter-bar__actions) {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
-  margin-left: auto;
+  margin-inline-start: auto;
+}
+
+:is(.crud-toolbar, .filter-bar) :is(input.field__input, input.field-input, .advanced-filter input, .btn--m) {
+  min-block-size: var(--filter-height);
+}
+
+:is(.crud-toolbar, .filter-bar) select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select) {
+  min-height: var(--filter-height);
+}
+
+:is(.crud-toolbar, .filter-bar) :is(input.field__input, input.field-input, .advanced-filter input, select):not(:disabled, :focus-visible, [aria-invalid='true']) {
+  border-color: var(--color-border-subtle);
+  background-color: var(--surface-solid);
+}
+
+:is(.crud-toolbar, .filter-bar) :is(input.field__input, input.field-input, .advanced-filter input, select):focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 600px) {
+  .crud-toolbar__field:has(input[type='search']),
+  .filter-bar--wrap > .filter-bar__search {
+    flex-basis: 100%;
+  }
+
+  :is(.crud-toolbar__actions, .filter-bar__actions) {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
 }
 
 /* 表格：窄屏横向滚动，不挤成竖排 */

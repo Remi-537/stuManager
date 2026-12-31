@@ -187,8 +187,8 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
 
     <section ref="listAnchor" class="advanced-panel m-surface reveal" aria-label="日志明细" :aria-busy="loading">
       <h2 class="audit-record-title">日志明细</h2>
-      <form class="advanced-toolbar audit-controls" @submit.prevent="search">
-        <label class="advanced-filter"><span class="visually-hidden">关键词</span><input v-model="keyword" type="search" placeholder="模块、操作或账号" /></label>
+      <form class="advanced-toolbar audit-controls filter-bar filter-bar--wrap filter-bar--surface" role="search" @submit.prevent="search">
+        <label class="advanced-filter filter-bar__search"><span class="visually-hidden">关键词</span><input v-model="keyword" type="search" placeholder="模块、操作或账号" /></label>
         <label class="advanced-filter"><span class="visually-hidden">结果</span><select v-model="resultFilter"><option value="">全部结果</option><option value="1">成功</option><option value="0">失败</option></select></label>
         <AppButton type="submit" variant="primary">查询</AppButton>
       </form>

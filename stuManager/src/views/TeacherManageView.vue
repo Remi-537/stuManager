@@ -369,7 +369,7 @@ onMounted(async () => {
     <aside v-else class="people-guidance"><strong>本人档案</strong><span>可查看个人与任教信息；联系方式以实际授权可修改字段为准。</span></aside>
 
     <AppCard v-if="isManager" class="filters" compact>
-      <form class="filters__grid" @submit.prevent="search">
+      <form class="filters__grid filter-bar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" label="关键词" label-hidden type="search" placeholder="姓名 / 工号 / 账号" icon="search" />
         <label class="select-field"><span>角色</span><select v-model="roleCode"><option value="">全部角色</option><option value="dean">院长</option><option value="secretary">学工书记</option><option value="counselor">辅导员</option></select></label>
         <label class="select-field"><span>学院</span><select v-model="collegeId"><option value="">全部学院</option><option v-for="item in colleges" :key="item.id" :value="String(item.id)">{{ item.collegeName }}</option></select></label>

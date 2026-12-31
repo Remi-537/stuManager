@@ -428,7 +428,7 @@ onMounted(() => {
     </AchievementHeader>
 
     <AppCard class="section" compact>
-      <div class="filters">
+      <div class="filters filter-bar">
         <AppInput
           v-model="keyword"
           label="学生"
@@ -694,7 +694,7 @@ onMounted(() => {
         </header>
 
         <div class="dialog-body">
-          <div class="filters">
+          <div class="filters filter-bar">
             <AppInput
               v-model="puKeyword"
               label="学生"

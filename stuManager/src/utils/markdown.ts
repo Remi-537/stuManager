@@ -19,15 +19,19 @@ for (const [name, language] of Object.entries({ bash, css, java, javascript, jso
 
 markdown.validateLink = (url) => /^https?:\/\//i.test(url)
 markdown.renderer.rules.link_open = (tokens, index, options, _env, renderer) => {
+  if (_env?.summary) return ''
   tokens[index].attrSet('target', '_blank')
   tokens[index].attrSet('rel', 'noopener noreferrer')
   return renderer.renderToken(tokens, index, options)
 }
+markdown.renderer.rules.link_close = (tokens, index, options, env, renderer) =>
+  env?.summary ? '' : renderer.renderToken(tokens, index, options)
 
 // 外部图片保留为可打开的链接，避免消息渲染时自动访问模型提供的地址。
 markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
   const token = tokens[index]
   const label = String(renderer.renderInlineAsText(token.children ?? [], options, env))
+  if (env?.summary) return escape(label)
   return `<a href="${escape(String(token.attrGet('src') ?? ''))}" target="_blank" rel="noopener noreferrer">${escape(label || '打开图片')}</a>`
 }
 
@@ -56,14 +60,21 @@ function codeBlock(code: string, language = ''): string {
   return `<div class="md-code"><div class="md-code__header"><span>${escape(safeLanguage || '纯文本')}</span><button type="button" data-copy-code><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" stroke="currentColor"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1" stroke="currentColor"/></svg>复制</button></div><pre class="md-pre"><code>${highlighted}</code></pre></div>`
 }
 
-markdown.renderer.rules.fence = (tokens, index) => {
+markdown.renderer.rules.fence = (tokens, index, _options, env) => {
   const token = tokens[index]
+  if (env?.summary) return `<pre class="md-pre"><code>${escape(token.content)}</code></pre>`
   return codeBlock(token.content, token.info.trim().split(/\s+/)[0])
 }
-markdown.renderer.rules.code_block = (tokens, index) => codeBlock(tokens[index].content)
+markdown.renderer.rules.code_block = (tokens, index, _options, env) => env?.summary
+  ? `<pre class="md-pre"><code>${escape(tokens[index].content)}</code></pre>`
+  : codeBlock(tokens[index].content)
 markdown.renderer.rules.table_open = () => '<div class="md-table-wrap"><table class="md-table">'
 markdown.renderer.rules.table_close = () => '</table></div>'
 
 export function renderMarkdown(source: string, citationCount = 0): string {
   return markdown.render(source, { citationCount })
+}
+
+export function renderReasoningMarkdown(source: string): string {
+  return markdown.render(source, { summary: true })
 }

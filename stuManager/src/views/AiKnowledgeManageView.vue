@@ -274,18 +274,27 @@ onBeforeUnmount(() => {
     <AppCard :divided="true" :aria-busy="loading">
       <template #title>文档列表</template>
       <template #actions>
-        <input v-model="keyword" class="field-input" placeholder="按名称搜索" @keydown.enter="applyFilter" />
-        <select v-model="status" class="field-select" @change="applyFilter">
-          <option :value="null">全部状态</option>
-          <option :value="0">排队中</option>
-          <option :value="1">解析中</option>
-          <option :value="2">已入库</option>
-          <option :value="3">失败</option>
-        </select>
-        <AppButton size="s" icon="search" @click="applyFilter">查询</AppButton>
         <AppButton size="s" variant="primary" icon="plus" @click="pickFile">上传文档</AppButton>
         <AppButton size="s" icon="compass" @click="openSearchDialog">检索测试</AppButton>
       </template>
+
+      <form class="filter-bar filter-bar--wrap filter-bar--surface knowledge-filter" role="search" @submit.prevent="applyFilter">
+        <label class="advanced-filter filter-bar__search">
+          <span class="visually-hidden">文档名称</span>
+          <input v-model="keyword" type="search" placeholder="按名称搜索" />
+        </label>
+        <label class="advanced-filter">
+          <span class="visually-hidden">入库状态</span>
+          <select v-model="status" class="field-select" @change="applyFilter">
+            <option :value="null">全部状态</option>
+            <option :value="0">排队中</option>
+            <option :value="1">解析中</option>
+            <option :value="2">已入库</option>
+            <option :value="3">失败</option>
+          </select>
+        </label>
+        <AppButton type="submit" variant="primary" icon="search">查询</AppButton>
+      </form>
 
       <input
         ref="fileInput"
@@ -411,6 +420,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.knowledge-filter { margin-block-end: var(--space-4); }
 .crud-page {
   display: flex;
   flex-direction: column;

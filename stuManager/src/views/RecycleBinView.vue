@@ -177,7 +177,7 @@ function searchAccounts(value = keyword.value): void {
         <fieldset class="recycle-tabs" :disabled="busy" aria-label="业务分类">
           <AppSegmented :model-value="tab.key" :options="tabs" label="回收站业务" @update:model-value="selectTab" />
         </fieldset>
-        <form v-if="tab.key === 'user'" class="advanced-toolbar recycle-search" @submit.prevent="searchAccounts()">
+        <form v-if="tab.key === 'user'" class="advanced-toolbar recycle-search filter-bar filter-bar--wrap" role="search" @submit.prevent="searchAccounts()">
           <label class="advanced-filter">
             <span class="visually-hidden">搜索已删除账号</span>
             <input v-model="keyword" type="search" placeholder="账号、姓名或学号/工号" :disabled="busy" />

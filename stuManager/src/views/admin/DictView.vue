@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
@@ -9,10 +9,12 @@ import AppPagination from '@/components/AppPagination.vue'
 import AppSegmented from '@/components/AppSegmented.vue'
 import AppSheet from '@/components/AppSheet.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import DictItems from '@/components/admin/DictItems.vue'
 import {
   fetchDictDataPage, fetchDictTypePage, removeDictItem, removeDictType,
   saveDictItem, saveDictType, type DictOption, type DictType,
 } from '@/api/endpoints/dict'
+import { motionSkipped } from '@/composables/motion'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePagedList } from '@/composables/usePagedList'
 import { useToast } from '@/composables/useToast'
@@ -23,6 +25,7 @@ const confirm = useConfirm()
 const toast = useToast()
 const keyword = ref('')
 const view = ref<'book' | 'table'>('book')
+const book = ref<HTMLElement | null>(null)
 const selected = shallowRef<DictType | null>(null)
 const displayedTypeId = ref<number | null>(null)
 const sheetOpen = ref(false)
@@ -35,10 +38,41 @@ const items = usePagedList((pageNum, pageSize) => selected.value
   ? fetchDictDataPage({ pageNum, pageSize, dictCode: selected.value.dictCode })
   : Promise.resolve({ total: 0, records: [] as DictOption[] }))
 
-function selectType(row: DictType): void {
-  selected.value = row
-  sheetOpen.value = true
-  items.search()
+async function selectType(row: DictType): Promise<void> {
+  if (view.value === 'table') {
+    selected.value = row
+    sheetOpen.value = true
+    items.search()
+    return
+  }
+
+  const previous = selected.value?.id
+  const next = previous === row.id ? null : row
+  const cards = motionSkipped() ? [] : Array.from(book.value?.querySelectorAll<HTMLElement>('.swatch') ?? [])
+  // 先读取当前屏幕位置。快速切换时从上次动画实际停留的位置接续。
+  const neighbors = cards.filter(card => card.dataset.dictId !== String(previous) && card.dataset.dictId !== String(row.id))
+  const first = neighbors.map(card => card.getBoundingClientRect())
+  for (const card of cards) {
+    for (const animation of card.getAnimations()) {
+      if (animation.id === 'dict-flip') animation.cancel()
+    }
+  }
+  selected.value = next
+  if (next) items.search()
+  await nextTick()
+  if (selected.value !== next || !book.value) return
+
+  // 展开区预留尺寸，只给相邻卡片做位移，异步回包不会再次触发网格重排。
+  const last = neighbors.map(card => card.getBoundingClientRect())
+  neighbors.forEach((card, index) => {
+    const x = first[index].left - last[index].left
+    const y = first[index].top - last[index].top
+    if (Math.abs(x) < 1 && Math.abs(y) < 1) return
+    card.animate(
+      [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
+      { id: 'dict-flip', duration: 220, easing: 'cubic-bezier(.2,.75,.25,1)' },
+    )
+  })
 }
 
 function editType(row?: DictType): void {
@@ -115,13 +149,13 @@ watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
   <div class="advanced-page">
     <h1 class="reveal">字典管理</h1>
     <section class="advanced-panel m-surface reveal" aria-label="数据字典" :aria-busy="types.loading.value">
-      <form class="advanced-toolbar dict-toolbar" @submit.prevent="resetSelection(); types.search()">
+      <form class="advanced-toolbar dict-toolbar filter-bar filter-bar--wrap filter-bar--surface" role="search" @submit.prevent="resetSelection(); types.search()">
         <AppSegmented
           v-model="view"
           label="字典视图"
           :options="[{ value: 'book', label: '样本册' }, { value: 'table', label: '表格' }]"
         />
-        <label class="advanced-filter"><span class="visually-hidden">字典关键词</span><input v-model="keyword" type="search" placeholder="字典名称或编码" /></label>
+        <label class="advanced-filter filter-bar__search"><span class="visually-hidden">字典关键词</span><input v-model="keyword" type="search" placeholder="字典名称或编码" /></label>
         <AppButton type="submit" variant="primary">查询</AppButton>
         <div class="advanced-toolbar__spacer" />
         <AppButton v-if="user.hasPerm('system:dict:add')" icon="plus" @click="editType()">新增字典</AppButton>
@@ -129,16 +163,17 @@ watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
       <AppErrorState v-if="types.error.value" :error="types.error.value" compact @retry="types.load" />
       <AppSkeleton v-else-if="types.loading.value && !types.settled.value" />
       <AppEmptyState v-else-if="!types.rows.value.length" compact title="暂无字典" />
-      <div v-else-if="view === 'book'" class="swatchbook">
+      <div v-else-if="view === 'book'" ref="book" class="swatchbook">
         <article
           v-for="row in types.rows.value"
           :key="row.id"
           class="swatch m-surface"
-          :class="{ 'is-off': row.status === 1 }"
+          :class="{ 'is-open': selected?.id === row.id, 'is-off': row.status === 1 }"
+          :data-dict-id="row.id"
         >
-          <button type="button" class="swatch-head" aria-haspopup="dialog" @click="selectType(row)">
+          <button type="button" class="swatch-head" :aria-expanded="selected?.id === row.id" :aria-controls="selected?.id === row.id ? 'dict-items-' + row.id : undefined" @click="selectType(row)">
             <span class="swatch-title"><b>{{ row.dictName }}</b><code>{{ row.dictCode }}</code></span>
-            <AppIcon name="chevronRight" :size="16" />
+            <AppIcon :name="selected?.id === row.id ? 'chevronDown' : 'chevronRight'" :size="16" />
           </button>
           <div class="swatch-bar"><i :class="row.status === 1 ? 'tone-neutral' : 'tone-ok'" /></div>
           <div class="swatch-foot">
@@ -148,6 +183,13 @@ watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
             <AppButton v-if="user.hasPerm('system:dict:update')" variant="ghost" size="s" @click="editType(row)">编辑</AppButton>
             <AppButton v-if="user.hasPerm('system:dict:delete')" variant="ghost" size="s" @click="remove(row)">删除</AppButton>
           </div>
+          <section v-if="selected?.id === row.id" :id="'dict-items-' + row.id" class="swatch-items" :aria-label="row.dictName + '字典项'">
+            <header class="swatch-items__head">
+              <h2>字典项</h2>
+              <AppButton v-if="user.hasPerm('system:dict:add')" icon="plus" size="s" @click="editItem()">新增字典项</AppButton>
+            </header>
+            <DictItems :items="items" :ready="displayedTypeId === row.id" @edit="editItem" @remove="remove" />
+          </section>
         </article>
       </div>
       <div v-else class="advanced-scroll">
@@ -170,24 +212,7 @@ watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
 
     <AppSheet :open="sheetOpen" :title="selected?.dictName ?? '字典项'" drawer @close="sheetOpen = false">
       <p v-if="selected" class="dict-sheet-code"><code>{{ selected.dictCode }}</code></p>
-      <AppErrorState v-if="items.error.value" compact :error="items.error.value" @retry="items.load" />
-      <AppSkeleton v-else-if="items.loading.value && (!items.settled.value || displayedTypeId !== selected?.id)" />
-      <AppEmptyState v-else-if="!items.rows.value.length" compact title="暂无字典项" />
-      <div v-else class="advanced-scroll">
-        <table class="advanced-table">
-          <thead><tr><th scope="col">标签</th><th scope="col">值</th><th scope="col">排序</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
-          <tbody>
-            <tr v-for="item in items.rows.value" :key="item.id">
-              <td>{{ item.dictLabel }}</td><td>{{ item.dictValue }}</td><td>{{ item.sort ?? '—' }}</td><td>{{ item.status === 1 ? '停用' : '正常' }}</td>
-              <td>
-                <AppButton v-if="user.hasPerm('system:dict:update')" variant="ghost" size="s" @click="editItem(item)">编辑</AppButton>
-                <AppButton v-if="user.hasPerm('system:dict:delete')" variant="ghost" size="s" @click="remove(item)">删除</AppButton>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <AppPagination v-if="!items.loading.value && !items.error.value && items.total.value" :page-num="items.pageNum.value" :page-size="items.pageSize.value" :total="items.total.value" @update:page-num="items.go" @update:page-size="items.resize" />
+      <DictItems v-if="view === 'table' && selected" :items="items" :ready="displayedTypeId === selected.id" @edit="editItem" @remove="remove" />
       <template #footer><AppButton v-if="user.hasPerm('system:dict:add')" icon="plus" @click="editItem()">新增字典项</AppButton></template>
     </AppSheet>
 
@@ -215,5 +240,20 @@ watch(items.rows, () => { displayedTypeId.value = selected.value?.id ?? null })
 <style scoped>
 .dict-toolbar { margin-bottom: 14px; }
 .swatch-bar i { flex: 1; }
+.swatch.is-open {
+  grid-column: 1 / -1;
+  border-color: color-mix(in srgb, var(--blue) 28%, var(--line));
+}
+.swatch-items {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+  block-size: clamp(12rem, 38dvh, 20rem);
+  padding-block-start: 12px;
+  border-top: 1px solid var(--line);
+}
+.swatch-items__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.swatch-items__head h2 { margin: 0; font-size: 14px; }
 .dict-sheet-code { margin: 0 0 12px; color: var(--ink-muted); }
 </style>

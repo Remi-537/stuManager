@@ -243,7 +243,7 @@ onMounted(reload)
     </header>
 
     <section class="advanced-panel m-surface" aria-label="模型列表" :aria-busy="loading">
-      <div class="advanced-toolbar model-toolbar">
+      <div class="advanced-toolbar model-toolbar filter-bar" role="search">
         <AppSegmented :model-value="activeKind" :options="KINDS" label="模型类型" @update:model-value="switchKind" />
         <div class="advanced-toolbar__spacer" />
         <label class="advanced-filter">

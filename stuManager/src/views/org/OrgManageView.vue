@@ -1195,7 +1195,7 @@ onMounted(async () => {
                 <AppButton v-if="canManageMembers && canSearchStudents" size="s" @click="openAddMember">添加成员</AppButton>
               </div>
 
-              <form class="org-members__tools" role="search" @submit.prevent="searchMembers">
+              <form class="org-members__tools filter-bar" role="search" @submit.prevent="searchMembers">
                 <AppInput v-model="memberKeyword" label="搜索成员" type="search" placeholder="姓名或学号" />
                 <label class="crud-field">
                   <span>状态</span>

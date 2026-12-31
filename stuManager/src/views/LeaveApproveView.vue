@@ -314,7 +314,7 @@ onMounted(async () => {
     </LeaveHeader>
 
     <AppCard class="filters" compact>
-      <form class="filters__grid" @submit.prevent="search">
+      <form class="filters__grid filter-bar" role="search" @submit.prevent="search">
         <AppInput
           v-model="keyword"
           label="学生姓名"
@@ -322,7 +322,7 @@ onMounted(async () => {
           name="keyword"
           type="search"
           icon="search"
-          placeholder="按学生姓名模糊查询"
+          placeholder="输入学生姓名"
         />
         <div class="select-field">
           <label for="filter-college">学院</label>
@@ -342,7 +342,7 @@ onMounted(async () => {
             </option>
           </select>
         </div>
-        <div class="filters__actions">
+        <div class="filters__actions filter-bar__actions">
           <AppButton type="submit" variant="primary">查询</AppButton>
           <AppButton @click="resetFilters">重置</AppButton>
         </div>

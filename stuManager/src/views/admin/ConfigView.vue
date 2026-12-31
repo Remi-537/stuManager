@@ -127,9 +127,9 @@ watch([view, rows], async () => {
   <div class="advanced-page">
     <h1 class="reveal">参数管理</h1>
     <section class="advanced-panel m-surface reveal" aria-label="系统参数" :aria-busy="loading">
-      <form class="advanced-toolbar config-toolbar" @submit.prevent="search">
+      <form class="advanced-toolbar config-toolbar filter-bar filter-bar--wrap filter-bar--surface" role="search" @submit.prevent="search">
         <AppSegmented v-model="view" label="参数视图" :options="[...views]" />
-        <label class="advanced-filter"><span class="visually-hidden">参数关键词</span><input v-model="keyword" type="search" placeholder="参数键或备注" /></label>
+        <label class="advanced-filter filter-bar__search"><span class="visually-hidden">参数关键词</span><input v-model="keyword" type="search" placeholder="参数键或备注" /></label>
         <AppButton type="submit" variant="primary">查询</AppButton>
         <div class="advanced-toolbar__spacer" />
         <AppButton v-if="user.hasPerm('system:config:add')" icon="plus" @click="openEditor()">新增参数</AppButton>

@@ -15,6 +15,8 @@ import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
+import AppIcon from '@/components/AppIcon.vue'
+import AppInput from '@/components/AppInput.vue'
 import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import AppSegmented from '@/components/AppSegmented.vue'
@@ -49,11 +51,14 @@ const accountQuery = ref('')
 const accounts = ref<SysUserVO[]>([])
 const account = ref<SysUserVO | null>(null)
 const accountLoading = ref(false)
+const menuQuery = ref('')
+const collapsed = ref(new Set<number>())
+const showCodes = ref(false)
 const views = computed<{ value: typeof view.value; label: string }[]>(() => [
-  { value: 'tree', label: '菜单树' },
-  { value: 'matrix', label: '权限矩阵' },
-  { value: 'star', label: '菜单星图' },
-  ...(user.hasPerm('system:user:list') ? [{ value: 'trace' as const, label: '权限溯源' }] : []),
+  { value: 'tree', label: '按角色授权' },
+  { value: 'matrix', label: '角色权限对照' },
+  { value: 'star', label: '菜单关系图' },
+  ...(user.hasPerm('system:user:list') ? [{ value: 'trace' as const, label: '按账号查权限' }] : []),
 ])
 
 /** 扁平行：便于用一层 v-for 渲染缩进树，同时记录层级与是否有子节点。 */
@@ -64,26 +69,45 @@ interface FlatRow {
   type: string
   perms: string | null
   hasChildren: boolean
+  ancestors: number[]
 }
 
 const flatRows = computed<FlatRow[]>(() => {
   const rows: FlatRow[] = []
-  const walk = (nodes: MenuNode[], level: number): void => {
+  const walk = (nodes: MenuNode[], ancestors: number[]): void => {
     for (const node of nodes) {
       rows.push({
         id: node.id,
         name: node.menuName,
-        level,
+        level: ancestors.length,
         type: node.menuType,
         perms: node.perms,
         hasChildren: (node.children?.length ?? 0) > 0,
+        ancestors,
       })
-      if (node.children?.length) walk(node.children, level + 1)
+      if (node.children?.length) walk(node.children, [...ancestors, node.id])
     }
   }
-  walk(tree.value, 0)
+  walk(tree.value, [])
   return rows
 })
+
+const searchTerm = computed(() => menuQuery.value.trim().toLowerCase())
+const visibleRows = computed(() => {
+  if (!searchTerm.value) return flatRows.value.filter(row => !row.ancestors.some(id => collapsed.value.has(id)))
+  const matching = new Set<number>()
+  for (const row of flatRows.value) {
+    if (row.name.toLowerCase().includes(searchTerm.value) || row.perms?.toLowerCase().includes(searchTerm.value)) {
+      for (const id of [...row.ancestors, row.id, ...collectDescendants(row.id)]) matching.add(id)
+    }
+  }
+  return flatRows.value.filter(row => matching.has(row.id))
+})
+
+function toggleBranch(row: FlatRow): void {
+  if (collapsed.value.has(row.id)) collapsed.value.delete(row.id)
+  else collapsed.value.add(row.id)
+}
 
 /** id → 直接子节点 id 列表（由整棵树推导，避免每次 toggle 重新遍历原树）。 */
 const childMap = computed(() => {
@@ -110,13 +134,10 @@ function collectDescendants(id: number): number[] {
   return result
 }
 
-/** 父节点若没有任何已选后代则自动取消，保证提交的集合在树上是连通的。 */
-function normalize(set: Set<number>): void {
-  const rows = [...flatRows.value].reverse()
-  for (const row of rows) {
-    if (!row.hasChildren) continue
-    const descendants = collectDescendants(row.id)
-    if (descendants.every((id) => !set.has(id))) set.delete(row.id)
+/** 只检查本次取消影响的上级菜单，保留其他分组中已授权的页面。 */
+function normalize(set: Set<number>, ancestors: number[]): void {
+  for (const id of [...ancestors].reverse()) {
+    if (collectDescendants(id).every(child => !set.has(child))) set.delete(id)
   }
 }
 
@@ -127,13 +148,20 @@ function toggle(row: FlatRow, checked: boolean): void {
     if (checked) set.add(id)
     else set.delete(id)
   }
-  normalize(set)
+  if (checked) {
+    for (const id of row.ancestors) set.add(id)
+  } else normalize(set, row.ancestors)
   selected.value = [...set]
   storeDraft()
 }
 
 function storeDraft(): void {
-  if (activeRoleId.value !== null) draft.value[activeRoleId.value] = selected.value
+  const roleId = activeRoleId.value
+  if (roleId === null) return
+  const saved = grants.value[roleId] ?? []
+  const current = new Set(selected.value)
+  if (saved.length === current.size && saved.every(id => current.has(id))) delete draft.value[roleId]
+  else draft.value[roleId] = selected.value
 }
 
 function matrixChecked(roleId: number, menuId: number): boolean {
@@ -146,27 +174,31 @@ async function matrixToggle(roleId: number, row: FlatRow, event: Event): Promise
   if (activeRoleId.value === roleId && !error.value) toggle(row, checked)
 }
 
-function isChecked(id: number): boolean {
-  return selected.value.includes(id)
-}
+const checkedIds = computed(() => new Set(selected.value))
 
-function checkedDescCount(row: FlatRow): number {
-  return collectDescendants(row.id).filter((id) => selected.value.includes(id)).length
-}
-
-function descTotal(row: FlatRow): number {
-  return collectDescendants(row.id).length
-}
+const treeSelection = computed(() => new Map(flatRows.value.map(row => {
+  const descendants = collectDescendants(row.id)
+  const count = descendants.filter(id => checkedIds.value.has(id)).length
+  const checked = checkedIds.value.has(row.id)
+  return [row.id, {
+    count,
+    total: descendants.length,
+    checked: checked && count === descendants.length,
+    partial: (checked || count > 0) && (!checked || count < descendants.length),
+  }] as const
+})))
 
 function typeText(type: string): string {
-  if (type === 'D') return '目录'
-  if (type === 'C') return '菜单'
-  if (type === 'F') return '按钮'
+  if (type === 'D') return '分组'
+  if (type === 'C') return '页面'
+  if (type === 'F') return '操作'
   return type
 }
 
 async function loadTree(): Promise<void> {
+  const firstLoad = !tree.value.length
   tree.value = (await fetchMenuTree()) ?? []
+  if (firstLoad) collapsed.value = new Set(flatRows.value.filter(row => row.level > 0 && row.hasChildren).map(row => row.id))
 }
 
 async function loadChecked(roleId: number): Promise<void> {
@@ -321,7 +353,7 @@ watch(() => route.query.roleId, value => {
     <AppEmptyState v-else-if="!roles.length && !error" icon="role" title="暂无可分配的角色" />
     <div v-else-if="roles.length && view === 'tree'" class="menu-layout" :aria-busy="loading">
       <AppCard divided class="menu-roles">
-        <template #title>角色</template>
+        <template #title>选择角色</template>
         <ul class="menu-roles__list">
           <li v-for="role in roles" :key="role.id">
             <button type="button" class="menu-roles__item"
@@ -330,34 +362,69 @@ watch(() => route.query.roleId, value => {
               :aria-busy="loading && role.id === pendingRoleId"
               :disabled="loading || saving"
               @click="selectRole(role.id)">
-              <span>{{ role.roleName }}</span>
-              <small>{{ role.roleCode }}</small>
+              <AppIcon name="role" :size="17" />
+              <span class="menu-roles__label">
+                <strong>{{ role.roleName }}</strong>
+                <small v-if="showCodes">{{ role.roleCode }}</small>
+              </span>
+              <small v-if="draft[role.id]" class="menu-roles__draft">未保存</small>
             </button>
           </li>
         </ul>
       </AppCard>
 
       <AppCard divided class="menu-trees">
-        <template #title>菜单树 · {{ activeRoleName }}</template>
-        <template v-if="activeRoleId !== null" #description>已选 {{ selected.length }} 项</template>
+        <template #title>{{ activeRoleName }}的权限</template>
+        <template v-if="activeRoleId !== null" #description>
+          <span aria-live="polite">已选 {{ selected.length }} 项<span v-if="draft[activeRoleId]"> · 未保存</span></span>
+        </template>
 
-        <div class="menu-trees__tools">
-          <AppButton size="s" :disabled="loading || saving || activeRoleId === null" @click="checkAll">全选</AppButton>
-          <AppButton size="s" variant="ghost" :disabled="loading || saving || activeRoleId === null" @click="clearAll">清空</AppButton>
+        <div class="menu-trees__tools filter-bar filter-bar--wrap" role="search">
+          <AppInput v-model="menuQuery" class="filter-bar__search" label="搜索菜单或操作" label-hidden type="search" icon="search" placeholder="搜索菜单或操作" />
+          <label class="crud-check menu-trees__codes">
+            <input v-model="showCodes" type="checkbox" />
+            <span>显示权限编码</span>
+          </label>
+          <div class="filter-bar__actions">
+            <AppButton size="s" :disabled="loading || saving || activeRoleId === null" @click="checkAll">全选权限</AppButton>
+            <AppButton size="s" variant="ghost" :disabled="loading || saving || activeRoleId === null" @click="clearAll">清空选择</AppButton>
+          </div>
         </div>
 
-        <ul class="menu-tree">
-          <li v-for="row in flatRows" :key="row.id" class="menu-tree__row"
-            :style="{ paddingLeft: levelPad(row.level) }">
+        <AppEmptyState v-if="!visibleRows.length" compact icon="menu" :title="searchTerm ? '没有匹配的菜单或操作' : '暂无菜单'" />
+        <ul v-else class="menu-tree" aria-label="可授权的菜单和操作">
+          <li
+            v-for="row in visibleRows"
+            :key="row.id"
+            class="menu-tree__row"
+            :class="{ 'menu-tree__row--group': row.type === 'D' }"
+            :style="{ '--menu-indent': levelPad(row.level) }"
+          >
+            <button
+              v-if="row.hasChildren && !searchTerm"
+              type="button"
+              class="menu-tree__toggle"
+              :aria-expanded="!collapsed.has(row.id)"
+              :aria-label="`${collapsed.has(row.id) ? '展开' : '收起'}${row.name}`"
+              @click="toggleBranch(row)"
+            >
+              <AppIcon :name="collapsed.has(row.id) ? 'chevronRight' : 'chevronDown'" :size="16" />
+            </button>
+            <span v-else class="menu-tree__toggle" aria-hidden="true" />
             <label class="crud-check">
-              <input type="checkbox" :checked="isChecked(row.id)"
+              <input type="checkbox"
+                :checked="treeSelection.get(row.id)?.checked"
+                :indeterminate="treeSelection.get(row.id)?.partial"
+                :aria-label="row.name"
                 :disabled="loading || saving || activeRoleId === null"
                 @change="toggle(row, ($event.target as HTMLInputElement).checked)" />
-              <span class="menu-tree__name">{{ row.name }}</span>
+              <span class="menu-tree__caption">
+                <strong class="menu-tree__name">{{ row.name }}</strong>
+                <code v-if="showCodes && row.perms" class="menu-tree__perms">{{ row.perms }}</code>
+              </span>
               <small class="menu-tree__type">{{ typeText(row.type) }}</small>
-              <code v-if="row.perms" class="menu-tree__perms">{{ row.perms }}</code>
               <small v-if="row.hasChildren" class="menu-tree__count">
-                已选 {{ checkedDescCount(row) }}/{{ descTotal(row) }}
+                已选 {{ treeSelection.get(row.id)?.count }}/{{ treeSelection.get(row.id)?.total }}
               </small>
             </label>
           </li>
@@ -398,8 +465,8 @@ watch(() => route.query.roleId, value => {
       </div>
     </section>
     <div v-else-if="roles.length" class="advanced-page" :aria-busy="loading || graphLoading">
-      <form v-if="view === 'trace'" class="advanced-toolbar" @submit.prevent="searchAccounts">
-        <label class="advanced-filter"><span class="visually-hidden">账号关键词</span><input v-model="accountQuery" required type="search" placeholder="账号、姓名或学工号" /></label>
+      <form v-if="view === 'trace'" class="advanced-toolbar filter-bar filter-bar--wrap filter-bar--surface" role="search" @submit.prevent="searchAccounts">
+        <label class="advanced-filter filter-bar__search"><span class="visually-hidden">账号关键词</span><input v-model="accountQuery" required type="search" placeholder="账号、姓名或学工号" /></label>
         <AppButton type="submit" variant="primary" :loading="accountLoading">查询账号</AppButton>
         <div class="advanced-toolbar">
           <AppButton
@@ -433,6 +500,10 @@ watch(() => route.query.roleId, value => {
   .menu-layout {
     grid-template-columns: 1fr;
   }
+  .menu-layout .menu-roles__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
 }
 
 .menu-roles__list {
@@ -446,8 +517,8 @@ watch(() => route.query.roleId, value => {
 
 .menu-roles__item {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   min-height: 2.75rem;
   padding: var(--space-2) var(--space-3);
@@ -467,11 +538,16 @@ watch(() => route.query.roleId, value => {
   font-weight: var(--font-weight-regular);
 }
 
+.menu-roles__item:not(:disabled):hover { background: var(--color-bg-hover); }
+.menu-roles__item.is-active:hover { background: var(--color-bg-selected); }
+.menu-roles__label { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.menu-roles__draft { flex: none; margin-inline-start: auto; }
+
 .menu-trees__tools {
-  display: flex;
-  gap: var(--space-2);
+  align-items: center;
   margin-bottom: var(--space-3);
 }
+.menu-trees__codes { flex: none; font-size: var(--font-size-s); }
 
 .menu-tree {
   padding: 0;
@@ -482,7 +558,33 @@ watch(() => route.query.roleId, value => {
 }
 
 .menu-tree__row {
-  padding-block: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px min(var(--menu-indent), 13%);
+  border-bottom: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+}
+
+.menu-tree__row--group { background: var(--color-bg-sunken); }
+.menu-tree__row:focus-within, .menu-tree__row:hover { background: var(--color-bg-hover); }
+.menu-tree__toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 28px;
+  border-radius: var(--radius-xs);
+  color: var(--color-text-secondary);
+}
+.menu-tree__toggle:is(button):hover { background: var(--color-bg-pressed); }
+.menu-tree__row > .crud-check { min-width: 0; flex: 1; min-height: 2.5rem; }
+.menu-tree__row input { flex: none; accent-color: var(--color-brand); }
+.menu-tree__caption {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .menu-tree__name {
@@ -497,13 +599,13 @@ watch(() => route.query.roleId, value => {
 .menu-tree__perms {
   font-size: var(--font-size-xs);
   color: var(--color-text-secondary);
-  background: var(--color-bg-sunken);
-  padding: 1px var(--space-1);
-  border-radius: var(--radius-xs);
 }
 
 .menu-tree__count {
+  flex: none;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 </style>

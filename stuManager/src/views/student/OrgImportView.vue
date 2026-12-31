@@ -830,6 +830,11 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
   font-size: var(--font-size-s);
   overflow-wrap: anywhere;
+  transition: background-color var(--duration-short) var(--curve-standard);
+}
+
+.org-import__table-wrap tbody tr:is(:hover, :has(:focus-visible)) td {
+  background: var(--color-bg-hover);
 }
 
 .org-import__level {

@@ -442,7 +442,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
 
     <template v-else>
       <AppCard v-if="!isStudent" class="filters" compact>
-        <form @submit.prevent="search">
+        <form class="filter-bar" role="search" @submit.prevent="search">
           <AppInput v-model="keyword" label="关键词" label-hidden type="search" icon="search" placeholder="姓名 / 学号 / 账号" />
           <label class="select-field"><span>班级</span><select v-model="classId">
               <option value="">全部班级</option>

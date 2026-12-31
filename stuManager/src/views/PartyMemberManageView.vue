@@ -755,7 +755,7 @@ onMounted(async () => {
     </AppCard>
 
     <AppCard class="filters" compact>
-      <form class="filters__grid" @submit.prevent="search">
+      <form class="filters__grid filter-bar" role="search" @submit.prevent="search">
         <AppInput
           v-model="keyword"
           label="姓名/学号"
