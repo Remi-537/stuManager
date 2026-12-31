@@ -259,24 +259,8 @@ onMounted(async () => {
         <AppButton variant="primary" icon="plus" @click="openForm">新建请假申请</AppButton>
       </template>
     </LeaveHeader>
-    <aside class="leave-workflow__note"><strong>申请与撤回</strong><span>申请提交后以列表中服务端状态为准；只有审批中的申请可以撤回，已完成记录仍保留供查阅。</span></aside>
-
+    <!-- 我的请假包含全部历史申请，只有审批中的申请可以撤回。顶栏待办另行统计进行中的审批。 -->
     <AppCard class="leave-list" divided>
-      <template #title>我的请假记录</template>
-      <template #description>
-        <span v-if="list.loading.value && !list.settled.value">正在加载…</span>
-        <span v-else-if="refreshing">正在更新数据…</span>
-        <span v-else>共 {{ total }} 条记录</span>
-      </template>
-
-      <p class="scope-note">
-        <AppIcon name="info" :size="16" />
-        <span>
-          本列表显示全部历史申请；顶栏「请假待办」只统计进行中（待辅导员 / 待书记）的记录，
-          因此两者条数可能不一致。
-        </span>
-      </p>
-
       <AppSkeleton v-if="list.loading.value && !list.settled.value" :lines="5" height="3rem" />
       <AppErrorState
         v-else-if="list.error.value"
@@ -289,7 +273,6 @@ onMounted(async () => {
         compact
         icon="leave"
         title="暂无请假记录"
-        description="需要请假时点击右上角「新建请假申请」提交，提交后由辅导员审批。"
       />
       <div v-else class="table-wrap">
         <table>
@@ -548,19 +531,6 @@ onMounted(async () => {
 <style scoped>
 .leave-page {
   max-width: 1400px;
-}
-
-.scope-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
-  line-height: var(--line-height-normal);
-  background: var(--color-info-weak);
-  border-radius: var(--radius-s);
 }
 
 .table-wrap {

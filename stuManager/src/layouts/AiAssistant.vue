@@ -747,7 +747,6 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage, editedQu
           reply.error = message
           settleSteps(reply, 'error')
           bump()
-          toast.error(message)
         },
       },
       requestController.signal,
@@ -759,10 +758,8 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage, editedQu
     } else if (error instanceof BizError) {
       if (error.message.includes('会话已过期')) conversationId.value = null
       reply.error = error.message
-      toast.error(error.message)
     } else {
       reply.error = error instanceof Error ? error.message : '对话失败，请稍后重试'
-      toast.error(reply.error)
     }
   } finally {
     if (currentGeneration !== generation) return
@@ -770,6 +767,7 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage, editedQu
     else if (reply.status === 'streaming') reply.status = 'done'
     settleSteps(reply, reply.status)
     reply.durationMs = Math.round(performance.now() - startedAt)
+    if (reply.error && (previous?.replyId || !open.value)) toast.error(reply.error)
     if (previous?.replyId && reply.status !== 'done') messages.value.splice(-1, 1, previous)
     if (editedQuestion && reply.status === 'done') editedQuestion.content = request.question
     streaming.value = false
@@ -987,7 +985,13 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
               <i /><i /><i />
             </p>
 
-            <p v-if="message.error" class="message__error">{{ message.error }}</p>
+            <div v-if="message.error" class="message__error" role="status">
+              <AiChatIcon name="failure" />
+              <div>
+                <strong>回答未完成</strong>
+                <p>{{ message.error }}</p>
+              </div>
+            </div>
 
             <!-- 引用文档：底部编号列表，点击预览（正文里的圈数字也指向这里） -->
             <div v-if="message.role === 'assistant' && sourcesOf(message).length" class="cites">
@@ -1338,10 +1342,17 @@ a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-ho
 }
 
 .message__error {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-danger-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block-start: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+  color: var(--dsw-alias-state-error-primary);
+  font: var(--dsw-font-markdown-small);
 }
+.message__error p { margin: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 
 .message__typing {
   display: inline-flex;
@@ -1378,7 +1389,7 @@ a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-ho
 }
 
 /* 工具区和正文之间的分隔线。 */
-.steps { margin: 0 0 var(--space-4); padding-bottom: 0; }
+.steps { display: grid; gap: 4px; padding-bottom: 6px; }
 .step + .step { border-top: 1px solid var(--color-border-subtle); }
 .step__summary {
   display: flex;

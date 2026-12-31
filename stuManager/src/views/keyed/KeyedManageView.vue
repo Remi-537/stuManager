@@ -594,9 +594,6 @@ onMounted(() => {
     </StudentAffairsHeader>
 
     <AppCard divided>
-      <template #title>重点档案</template>
-      <template #description>{{ loading ? '正在加载…' : `共 ${total} 份档案` }}</template>
-
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="filters.keyword" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="学生姓名 / 学号 / 建档原因" />
@@ -658,7 +655,6 @@ onMounted(() => {
         compact
         icon="keyed"
         title="暂无重点档案"
-        :description="canAdd ? '点击右上角「新建档案」为学生建档。' : '当前筛选下没有数据。'"
       />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">

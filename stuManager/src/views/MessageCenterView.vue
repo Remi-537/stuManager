@@ -135,7 +135,7 @@ onMounted(load)
         <AppButton :loading="markingAll" :disabled="unreadCount === 0" @click="markAll">全部已读</AppButton>
       </template>
     </InformationHeader>
-    <aside class="information-note"><strong>站内消息</strong><span>审批结果与业务提醒只对本人可见；标记已读后，列表和顶栏未读角标同步刷新。</span></aside>
+    <!-- 站内通知只对本人可见；标记已读后同时刷新列表与顶栏未读数。 -->
 
     <AppCard divided>
       <template #title>

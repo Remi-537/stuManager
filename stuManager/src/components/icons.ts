@@ -99,6 +99,7 @@ export const icons = {
   chevronDown: { d: ['M7 10l5 5 5-5'] },
   chevronLeft: { d: ['M14.5 6.5 9 12l5.5 5.5'] },
   chevronRight: { d: ['M9.5 6.5 15 12l-5.5 5.5'] },
+  calendar: { d: ['M6 5.5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z', 'M8 3.5v4m8-4v4M4 10h16'] },
   hamburger: { d: ['M4 7h16', 'M4 12h16', 'M4 17h16'] },
   sidebarToggle: { d: ['M4 5.5h16v13H4z', 'M9.5 5.5v13'] },
   logout: { d: ['M14 4.5h3.5A1.5 1.5 0 0 1 19 6v12a1.5 1.5 0 0 1-1.5 1.5H14', 'M10 8.5 6.5 12 10 15.5', 'M6.5 12H15'] },

@@ -13,6 +13,7 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import AppButton from '@/components/AppButton.vue'
 import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
+import AppFilterDate from '@/components/AppFilterDate.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
@@ -512,9 +513,6 @@ onMounted(() => {
 
     <!-- ================= 作品台账 ================= -->
     <AppCard v-show="tab === 'article'" divided>
-      <template #title>作品台账</template>
-      <template #description>{{ articleLoading ? '正在加载…' : `共 ${articleTotal} 条作品` }}</template>
-
       <form class="crud-toolbar" role="search" @submit.prevent="searchArticles">
         <label class="crud-field media-toolbar-select">
           <span>平台</span>
@@ -527,14 +525,10 @@ onMounted(() => {
           placeholder="如 国家级 / 校级" />
         <AppInput v-model="articleFilter.keyword" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="标题或作者" />
-        <label class="crud-field media-toolbar-select">
-          <span>发布自</span>
-          <input v-model="articleFilter.startDate" type="date">
-        </label>
-        <label class="crud-field media-toolbar-select">
-          <span>发布至</span>
-          <input v-model="articleFilter.endDate" type="date">
-        </label>
+        <div class="filter-bar__dates">
+          <AppFilterDate v-model="articleFilter.startDate" label="发布自" />
+          <AppFilterDate v-model="articleFilter.endDate" label="发布至" />
+        </div>
         <div class="crud-toolbar__actions">
           <AppButton type="submit">查询</AppButton>
           <AppButton variant="ghost" @click="resetArticleFilter">重置</AppButton>
@@ -544,7 +538,7 @@ onMounted(() => {
       <AppSkeleton v-if="articleLoading && !articleRows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="articleError" :error="articleError" title="作品列表加载失败" @retry="loadArticles" />
       <AppEmptyState v-else-if="!articleRows.length" compact icon="media" title="暂无作品"
-        description="点击「登记作品」录入学院对外发布的第一篇文章或视频。" />
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>
@@ -593,13 +587,8 @@ onMounted(() => {
         @update:page-size="onArticlePageSize" />
     </AppCard>
 
-    <!-- ================= 平台字典 ================= -->
+    <!-- 作品引用的平台可停用；删除时由服务端检查引用关系。作品登记仅列出启用平台。 -->
     <AppCard v-show="tab === 'platform'" divided>
-      <template #title>平台字典</template>
-      <template #description>
-        {{ platformLoading ? '正在加载…' : `共 ${platformTotal} 个平台` }}；被作品引用的平台不可删除，可停用。
-      </template>
-
       <form v-if="canPlatformList" class="crud-toolbar" role="search" @submit.prevent="searchPlatforms">
         <AppInput v-model="platformNameFilter" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="平台名称" />
@@ -619,10 +608,8 @@ onMounted(() => {
 
       <AppSkeleton v-if="platformLoading && !platformRows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="platformError" :error="platformError" title="平台列表加载失败" @retry="loadPlatformPage" />
-      <AppEmptyState v-else-if="!canPlatformList" icon="forbidden" title="无平台查看权限"
-        description="平台字典查看需要 media:platform:list 权限；登记作品时仍可从下拉中选择启用平台。" />
-      <AppEmptyState v-else-if="!platformRows.length" compact icon="media" title="暂无平台"
-        description="点击「新增平台」添加发布渠道（如 外媒、学校网站、微信原创）。" />
+      <AppEmptyState v-else-if="!canPlatformList" icon="forbidden" title="无平台查看权限" />
+      <AppEmptyState v-else-if="!platformRows.length" compact icon="media" title="暂无平台" />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

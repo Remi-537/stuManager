@@ -169,9 +169,12 @@ public class AiCommonToolService {
 
             if (response.statusCode() != 200) {
                 log.warn("联网搜索失败: status={}", response.statusCode());
-                String hint = response.statusCode() == 402
-                        ? "搜索服务账户余额不足"
-                        : "搜索服务返回 HTTP " + response.statusCode();
+                String hint = switch (response.statusCode()) {
+                    case 401, 403 -> "联网搜索服务未授权，请联系管理员检查配置";
+                    case 402 -> "联网搜索服务余额不足，请联系管理员";
+                    case 429 -> "联网搜索请求过多，请稍后再试";
+                    default -> "联网搜索服务暂时不可用，请稍后再试";
+                };
                 return new AiToolResult("联网搜索", "搜索失败", writeJson(Map.of("error", hint)));
             }
 

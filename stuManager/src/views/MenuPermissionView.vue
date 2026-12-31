@@ -52,7 +52,7 @@ const accounts = ref<SysUserVO[]>([])
 const account = ref<SysUserVO | null>(null)
 const accountLoading = ref(false)
 const menuQuery = ref('')
-const collapsed = ref(new Set<number>())
+const expanded = ref(new Set<number>())
 const showCodes = ref(false)
 const views = computed<{ value: typeof view.value; label: string }[]>(() => [
   { value: 'tree', label: '按角色授权' },
@@ -94,7 +94,7 @@ const flatRows = computed<FlatRow[]>(() => {
 
 const searchTerm = computed(() => menuQuery.value.trim().toLowerCase())
 const visibleRows = computed(() => {
-  if (!searchTerm.value) return flatRows.value.filter(row => !row.ancestors.some(id => collapsed.value.has(id)))
+  if (!searchTerm.value) return flatRows.value.filter(row => row.ancestors.every(id => expanded.value.has(id)))
   const matching = new Set<number>()
   for (const row of flatRows.value) {
     if (row.name.toLowerCase().includes(searchTerm.value) || row.perms?.toLowerCase().includes(searchTerm.value)) {
@@ -105,8 +105,8 @@ const visibleRows = computed(() => {
 })
 
 function toggleBranch(row: FlatRow): void {
-  if (collapsed.value.has(row.id)) collapsed.value.delete(row.id)
-  else collapsed.value.add(row.id)
+  if (expanded.value.has(row.id)) expanded.value.delete(row.id)
+  else expanded.value.add(row.id)
 }
 
 /** id → 直接子节点 id 列表（由整棵树推导，避免每次 toggle 重新遍历原树）。 */
@@ -196,9 +196,7 @@ function typeText(type: string): string {
 }
 
 async function loadTree(): Promise<void> {
-  const firstLoad = !tree.value.length
   tree.value = (await fetchMenuTree()) ?? []
-  if (firstLoad) collapsed.value = new Set(flatRows.value.filter(row => row.level > 0 && row.hasChildren).map(row => row.id))
 }
 
 async function loadChecked(roleId: number): Promise<void> {
@@ -392,7 +390,7 @@ watch(() => route.query.roleId, value => {
         </div>
 
         <AppEmptyState v-if="!visibleRows.length" compact icon="menu" :title="searchTerm ? '没有匹配的菜单或操作' : '暂无菜单'" />
-        <ul v-else class="menu-tree" aria-label="可授权的菜单和操作">
+        <TransitionGroup v-else tag="ul" :name="searchTerm ? 'menu-filter' : 'menu-branch'" class="menu-tree" aria-label="可授权的菜单和操作">
           <li
             v-for="row in visibleRows"
             :key="row.id"
@@ -404,11 +402,11 @@ watch(() => route.query.roleId, value => {
               v-if="row.hasChildren && !searchTerm"
               type="button"
               class="menu-tree__toggle"
-              :aria-expanded="!collapsed.has(row.id)"
-              :aria-label="`${collapsed.has(row.id) ? '展开' : '收起'}${row.name}`"
+              :aria-expanded="expanded.has(row.id)"
+              :aria-label="`${expanded.has(row.id) ? '收起' : '展开'}${row.name}`"
               @click="toggleBranch(row)"
             >
-              <AppIcon :name="collapsed.has(row.id) ? 'chevronRight' : 'chevronDown'" :size="16" />
+              <AppIcon name="chevronRight" :size="16" />
             </button>
             <span v-else class="menu-tree__toggle" aria-hidden="true" />
             <label class="crud-check">
@@ -428,7 +426,7 @@ watch(() => route.query.roleId, value => {
               </small>
             </label>
           </li>
-        </ul>
+        </TransitionGroup>
       </AppCard>
     </div>
     <section v-else-if="roles.length && view === 'matrix'" class="advanced-panel m-surface" aria-label="权限矩阵" :aria-busy="loading || graphLoading">
@@ -550,6 +548,7 @@ watch(() => route.query.roleId, value => {
 .menu-trees__codes { flex: none; font-size: var(--font-size-s); }
 
 .menu-tree {
+  position: relative;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -578,6 +577,17 @@ watch(() => route.query.roleId, value => {
   color: var(--color-text-secondary);
 }
 .menu-tree__toggle:is(button):hover { background: var(--color-bg-pressed); }
+.menu-tree__toggle[aria-expanded='true'] > svg { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-tree__toggle > svg { transition: transform 170ms var(--curve-standard); }
+  .menu-branch-move,
+  .menu-branch-enter-active,
+  .menu-branch-leave-active { transition: opacity 160ms ease, transform 200ms var(--curve-decelerate); }
+  .menu-branch-enter-from,
+  .menu-branch-leave-to { opacity: 0; transform: translateY(-5px); }
+  .menu-branch-leave-active { position: absolute; inset-inline: 0; pointer-events: none; }
+}
 .menu-tree__row > .crud-check { min-width: 0; flex: 1; min-height: 2.5rem; }
 .menu-tree__row input { flex: none; accent-color: var(--color-brand); }
 .menu-tree__caption {

@@ -222,11 +222,9 @@ onMounted(() => {
       </template>
     </EducationHeader>
 
-    <aside class="edu-guidance"><strong>归属关系</strong><span>专业必须归属一个学院。调整专业所属学院前，请核对其下班级及业务影响。</span></aside>
+    <!-- 专业必须归属一个学院；变更归属时由服务端校验下属班级。 -->
 
     <AppCard divided>
-      <template #title>专业列表</template>
-      <template #description>{{ loading ? '正在加载…' : `共 ${total} 个专业` }}</template>
 
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
@@ -249,7 +247,7 @@ onMounted(() => {
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="专业列表加载失败" @retry="load" />
       <AppEmptyState v-else-if="!rows.length" compact icon="major" :title="appliedKeyword || collegeFilter !== null ? '未找到匹配专业' : '暂无专业'"
-        :description="appliedKeyword || collegeFilter !== null ? '请调整筛选条件，或重置后查看。' : canAdd ? '点击右上角新增专业开始维护。' : '当前没有可显示的数据，请联系管理员。'" />
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

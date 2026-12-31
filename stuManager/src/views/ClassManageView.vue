@@ -360,7 +360,7 @@ onMounted(() => {
       </template>
     </EducationHeader>
 
-    <aside class="edu-guidance"><strong>班级与辅导员</strong><span>先选择学院再选择专业；辅导员可暂不绑定。班级存在学生时不能直接删除。</span></aside>
+    <!-- 班级按学院和专业定位，辅导员可暂不绑定；删除班级前由服务端检查在册学生。 -->
 
     <section v-if="importReport" class="import-report" aria-live="polite">
       <div><strong>最近一次导入</strong><span>共 {{ importReport.total }} 条，成功 {{ importReport.success }} 条，失败
@@ -373,8 +373,6 @@ onMounted(() => {
     </section>
 
     <AppCard divided>
-      <template #title>班级列表</template>
-      <template #description>{{ loading ? '正在加载…' : `共 ${total} 个班级` }}</template>
 
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
@@ -399,7 +397,7 @@ onMounted(() => {
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="班级列表加载失败" @retry="load" />
       <AppEmptyState v-else-if="!rows.length" compact icon="class" :title="appliedKeyword || collegeFilter !== null || gradeFilter ? '未找到匹配班级' : '暂无班级'"
-        :description="appliedKeyword || collegeFilter !== null || gradeFilter ? '请调整筛选条件，或重置后查看。' : canAdd ? '点击右上角新增班级开始维护。' : '当前没有可显示的数据，请联系管理员。'" />
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

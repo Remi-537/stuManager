@@ -194,11 +194,9 @@ onMounted(load)
       </template>
     </EducationHeader>
 
-    <aside class="edu-guidance"><strong>维护顺序</strong><span>先建立学院，再维护专业与班级。删除学院前，需要先处理所属专业。</span></aside>
+    <!-- 教学组织按学院、专业、班级顺序维护；删除学院前由服务端检查所属专业。 -->
 
     <AppCard divided>
-      <template #title>学院列表</template>
-      <template #description>{{ loading ? '正在加载…' : `共 ${total} 个学院` }}</template>
 
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
@@ -212,7 +210,7 @@ onMounted(load)
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="学院列表加载失败" @retry="load" />
       <AppEmptyState v-else-if="!rows.length" compact icon="college" :title="appliedKeyword ? '未找到匹配学院' : '暂无学院'"
-        :description="appliedKeyword ? '请调整筛选条件，或重置后查看。' : canAdd ? '点击右上角新增学院开始维护。' : '当前没有可显示的数据，请联系管理员。'" />
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

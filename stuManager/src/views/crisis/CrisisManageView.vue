@@ -9,6 +9,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
+import AppFilterDate from '@/components/AppFilterDate.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
@@ -705,14 +706,10 @@ onMounted(() => {
             </option>
           </select>
         </label>
-        <label class="crud-field crud-toolbar__field">
-          <span>发生时间起</span>
-          <input v-model="filters.dateFrom" type="date" @change="search">
-        </label>
-        <label class="crud-field crud-toolbar__field">
-          <span>发生时间止</span>
-          <input v-model="filters.dateTo" type="date" @change="search">
-        </label>
+        <div class="filter-bar__dates">
+          <AppFilterDate v-model="filters.dateFrom" label="发生时间起" @change="search" />
+          <AppFilterDate v-model="filters.dateTo" label="发生时间止" @change="search" />
+        </div>
         <div class="crud-toolbar__actions">
           <AppButton type="submit">查询</AppButton>
           <AppButton variant="ghost" @click="resetFilters">重置</AppButton>
@@ -726,7 +723,6 @@ onMounted(() => {
         compact
         icon="crisis"
         title="暂无危机事件"
-        :description="canAdd ? '点击右上角「上报事件」登记突发事件。' : '当前筛选下没有数据。'"
       />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">

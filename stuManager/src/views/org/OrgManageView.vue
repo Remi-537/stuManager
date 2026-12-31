@@ -1069,7 +1069,7 @@ onMounted(async () => {
         <AppButton v-if="canCreateUnit" variant="primary" icon="plus" @click="openUnitDialog(null)">新建组织</AppButton>
       </template>
     </CampusHeader>
-    <aside class="campus-guidance"><strong>组织范围</strong><span>组织成员、负责人及审批操作按当前身份开放；变更后重新读取服务端结果，不在前端绕过组织范围校验。</span></aside>
+    <!-- 成员、负责人和审批范围由服务端授权确定；变更后重新读取最新结果。 -->
 
     <nav class="org-tabs" aria-label="社团与学生会分区">
       <button

@@ -72,8 +72,10 @@ public class AiPayloadPolicy {
         if (query == null || query.isBlank() || query.length() > 180)
             throw new BusinessException("联网搜索关键词无效");
         String normalized = query.replaceAll("\\s+", " ").trim();
-        if (PERSONAL_SEARCH.matcher(normalized).matches() || !PUBLIC_CONTEXT.matcher(normalized).matches())
-            throw new BusinessException("联网搜索只支持公开主题，不支持查询学生个人信息");
+        if (PERSONAL_SEARCH.matcher(normalized).matches())
+            throw new BusinessException("联网搜索只支持公开主题，请勿包含个人身份或联系方式");
+        if (!PUBLIC_CONTEXT.matcher(normalized).matches())
+            throw new BusinessException("这次搜索未识别到明确的公开主题，请说明要查找的资讯或资料");
         return normalized;
     }
 }

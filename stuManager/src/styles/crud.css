@@ -48,6 +48,15 @@
   min-inline-size: min(9rem, 100%);
 }
 
+.filter-bar__dates {
+  flex: 1 1 19rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-inline-size: min(16rem, 100%);
+  max-inline-size: 28rem;
+}
+
 :is(.crud-toolbar__actions, .filter-bar__actions) {
   display: flex;
   flex-wrap: wrap;

@@ -19,7 +19,6 @@ import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AppIcon from '@/components/AppIcon.vue'
 import AppInput from '@/components/AppInput.vue'
 import LeaveHeader from '@/components/leave/LeaveHeader.vue'
 import '@/styles/leave-workflow.css'
@@ -365,24 +364,7 @@ onMounted(async () => {
     </nav>
 
     <AppCard class="approve-list" divided>
-      <template #title>{{ tabs.find((tab) => tab.key === activeTab)?.label ?? '请假申请' }}</template>
-      <template #description>
-        <span v-if="list.loading.value && !list.settled.value">正在加载…</span>
-        <span v-else-if="refreshing">正在更新数据…</span>
-        <span v-else-if="activeTab === 'todo'">
-          共 {{ total }} 条待我处理（当前级别由我负责的申请）
-        </span>
-        <span v-else>共 {{ total }} 条</span>
-      </template>
-
-      <p v-if="activeTab === 'todo'" class="scope-note scope-note--inline">
-        <AppIcon name="info" :size="16" />
-        <span>
-          「待办」= 状态为审批中、且**当前级别配置了我的角色**的申请（院长/管理员为兜底，可批任意级别）。
-          其它级别正在处理的单不会出现在这里，可点对应级别页签查看。
-        </span>
-      </p>
-
+      <!-- 待办按当前审批级别和角色筛选；院长和管理员作为兜底角色。 -->
       <AppSkeleton v-if="list.loading.value && !list.settled.value" :lines="5" height="3rem" />
       <AppErrorState
         v-else-if="list.error.value"
@@ -648,20 +630,6 @@ onMounted(async () => {
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-s);
-}
-
-.scope-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: var(--space-3) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-s);
-  line-height: var(--line-height-normal);
-}
-
-.scope-note--inline {
-  margin: 0 0 var(--space-4);
 }
 
 .tabs {

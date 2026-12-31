@@ -303,7 +303,7 @@ onBeforeUnmount(() => {
       </li>
       <li ref="stepThumb" class="org-import__step-thumb m-pill" aria-hidden="true" />
     </ol>
-    <aside class="edu-guidance"><strong>整批导入</strong><span>正式提交时会再次校验，全部通过后按学院 → 专业 → 班级写入。注意：在缺失学院弹窗中选择新建并确认，会提前创建学院，不属于这次整批提交。</span></aside>
+    <!-- 正式导入会重新校验并按学院、专业、班级依次写入。提前创建学院的影响在缺失学院的确认框中展示。 -->
 
     <AppCard class="org-import__card" data-import-stage="1">
       <template #title>1. 选择导入模式</template>

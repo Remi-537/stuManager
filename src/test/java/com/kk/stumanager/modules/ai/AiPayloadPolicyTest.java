@@ -44,6 +44,16 @@ class AiPayloadPolicyTest {
         assertThat(policy.publicSearchQuery("2026奖学金政策")).isEqualTo("2026奖学金政策");
         assertThatThrownBy(() -> policy.publicSearchQuery("张三手机号码")).hasMessageContaining("公开主题");
     }
+
+    @Test
+    void publicSearchDistinguishesUnclearTopicsFromPersonalData() {
+        assertThat(policy.publicSearchQuery("今天黄金的新闻")).isEqualTo("今天黄金的新闻");
+        assertThatThrownBy(() -> policy.publicSearchQuery("黄金现货价格"))
+                .hasMessageContaining("未识别到明确的公开主题")
+                .hasMessageNotContaining("个人");
+        assertThatThrownBy(() -> policy.publicSearchQuery("查找张三的手机号"))
+                .hasMessageContaining("个人身份或联系方式");
+    }
     @Test void publicDisciplineAndLeavePoliciesAreNotIndividualLookups() {
         assertThat(policy.publicSearchQuery("高校学生处分申诉规定")).isEqualTo("高校学生处分申诉规定");
         assertThat(policy.publicSearchQuery("查询学生请假管理制度")).isEqualTo("查询学生请假管理制度");

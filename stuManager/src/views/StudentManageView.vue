@@ -387,9 +387,7 @@ onMounted(async () => { const [, opts] = await Promise.allSettled([load(), fetch
       </template>
     </PeopleHeader>
 
-    <aside v-if="isStudent" class="people-guidance"><strong>个人档案</strong><span>可查看学籍资料；提交个人信息修改后，待辅导员审核通过才会生效。</span></aside>
-    <aside v-else-if="viewMode === 'review'" class="people-guidance"><strong>信息审核</strong><span>核对原始档案与变更申请后，再决定通过或驳回；当前待处理 {{ pendingChanges.length }} 项。</span></aside>
-    <aside v-else class="people-guidance"><strong>档案管理</strong><span>{{ dataMode === 'archived' ? '当前为归档数据，恢复与查看操作按权限开放。' : '支持学生处28列学籍表；请先下载模板，导入前预检班级映射，部分成功会单独提示。' }}</span></aside>
+    <!-- 学生提交的信息修改由辅导员审核。归档权限、导入预检与结果由对应操作区域反馈。 -->
 
     <section v-if="createdCredential" class="import-report" aria-live="polite">
       <div><strong>新建学生成功</strong><span>{{ createdCredential.realName }} · 登录账号

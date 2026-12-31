@@ -1,9 +1,9 @@
 /**
- * 全站原生选择控件统一视觉：不接管浏览器的弹层/键盘行为，
- * 业务 v-model、选项和值转换保持原样。多选与显式 size 列表单独保留原生列表外观。
+ * 保留原生选择和键盘行为。支持可定制选择器的浏览器同时使用主题弹层。
+ * 多选与显式 size 列表沿用原生列表外观。
  */
 
-/* Field labels become consistent even on pages that do not define local select styles. */
+/* 没有局部布局的选择控件使用相同的标签样式。 */
 .select-field {
   display: flex;
   flex-direction: column;
@@ -132,6 +132,80 @@ select.pager__select {
   background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
   background-repeat: no-repeat;
   cursor: pointer;
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select:not([multiple]):not([size]):not(.assistant__select):not(.pager__select),
+  select.assistant__select,
+  select.pager__select {
+    appearance: base-select;
+    padding-inline-end: .85rem;
+    background-image: none;
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+    min-inline-size: anchor-size(width);
+    max-inline-size: min(34rem, calc(100vw - 2rem));
+    max-block-size: min(22rem, 60dvh);
+    margin-block: 5px;
+    padding: 4px;
+    overflow: auto;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-m);
+    box-shadow: var(--e3);
+    color: var(--dsw-alias-label-primary, var(--color-text-primary));
+    background: var(--dsw-alias-bg-base, var(--surface-solid));
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    content: '';
+    align-self: center;
+    inline-size: .45rem;
+    block-size: .45rem;
+    margin-inline-start: auto;
+    color: var(--dsw-alias-label-secondary, var(--color-text-secondary));
+    border-inline-end: 1.5px solid currentColor;
+    border-block-end: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  select:not([multiple]):not([size]):open::picker-icon {
+    transform: translateY(2px) rotate(225deg);
+  }
+
+  select:not([multiple]):not([size]) option {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.25rem;
+    padding: 5px 9px;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: inherit;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  select:not([multiple]):not([size]) option:is(:hover, :focus-visible) {
+    background: var(--dsw-alias-interactive-bg-hover, var(--color-bg-hover));
+  }
+
+  select:not([multiple]):not([size]) option:checked {
+    color: var(--dsw-alias-brand-primary, var(--color-brand));
+    background: var(--dsw-alias-interactive-bg-hover, var(--color-bg-selected));
+  }
+
+  select:not([multiple]):not([size]) option::checkmark { order: 1; margin-inline-start: auto; }
+  select:not([multiple]):not([size]) option:disabled { opacity: .56; cursor: not-allowed; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    select:not([multiple]):not([size])::picker-icon { transition: transform 160ms var(--curve-standard); }
+    select:not([multiple]):not([size]):open::picker(select) { animation: select-picker-in 140ms ease-out; }
+  }
+}
+
+@keyframes select-picker-in {
+  from { opacity: 0; transform: translateY(-3px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

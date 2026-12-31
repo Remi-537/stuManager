@@ -52,7 +52,9 @@ function updateOpen(event: Event): void {
       <div class="md" v-html="html" />
       <span v-if="status === 'running'" class="reasoning__cursor" aria-hidden="true" />
     </div>
-    <slot />
+    <div v-if="hasSteps" class="reasoning__steps" :class="{ 'reasoning__steps--nested': status }">
+      <slot />
+    </div>
   </component>
 </template>
 
@@ -63,7 +65,8 @@ summary.reasoning__title { list-style: none; cursor: pointer; transition: color 
 summary:hover { color: var(--dsw-alias-label-primary); }
 summary::-webkit-details-marker { display: none; }
 .reasoning__icon { flex: none; color: var(--dsw-alias-brand-primary); }
-.reasoning__duration { font-size: .75rem; }
+.reasoning__duration { padding-inline-start: 3px; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.reasoning__steps--nested { margin-block-start: 8px; margin-inline-start: 16px; }
 .reasoning__chevron { flex: none; transform: rotate(-90deg); transition: transform .18s ease; }
 [open] > .reasoning__title .reasoning__chevron { transform: rotate(0); }
 .reasoning__body {

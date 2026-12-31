@@ -495,7 +495,7 @@ onMounted(load)
       </template>
     </PeopleHeader>
 
-    <aside class="people-guidance"><strong>入住与调宿</strong><span>按楼栋定位房间与床位；空床可安排入住，换宿前请核对是否需要与原住学生互换。导入逐行处理，失败行不影响已成功的行。</span></aside>
+    <!-- 空床可安排入住；互换风险在调宿确认中展示，导入结果按行汇总。 -->
     <div v-if="viewMode === 'rooms' && overview" class="people-metrics" aria-label="公寓实时数据概览">
       <article><small>楼栋总数</small><strong>{{ overview.totalBuildingCount }} 栋</strong></article>
       <article><small>房间总数</small><strong>{{ overview.totalRoomCount }} 间</strong></article>

@@ -384,12 +384,9 @@ onMounted(() => {
         <AppButton v-if="canManage" variant="primary" icon="plus" @click="openCreate">新建公告</AppButton>
       </template>
     </InformationHeader>
-    <aside class="information-note"><strong>发布范围</strong><span>{{ canManage ? '你可按权限发布和管理全校或本院公告；学生只能查看已发布内容。' : '当前仅展示你有权查看的已发布公告。' }}公告正文和附件以详情页为准。</span></aside>
+    <!-- 发布与管理范围由权限和所属学院决定。学生只可查看可见的已发布公告，正文和附件从详情接口读取。 -->
 
     <AppCard divided>
-      <template #title>公告列表</template>
-      <template #description>{{ loading ? '正在加载…' : `共 ${total} 条` }}</template>
-
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
           placeholder="标题关键字" />
@@ -416,7 +413,7 @@ onMounted(() => {
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="公告列表加载失败" @retry="load" />
       <AppEmptyState v-else-if="!rows.length" compact icon="notice" title="暂无公告"
-        :description="canManage ? '点击右上角「新建公告」发布第一条公告。' : '当前没有已发布的公告。'" />
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

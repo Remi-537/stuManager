@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
+import AppFilterDate from '@/components/AppFilterDate.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
@@ -101,14 +102,10 @@ onBeforeUnmount(() => controller?.abort())
           type="search"
           placeholder="学号 / 姓名 / 班级 / 宿舍"
         />
-        <label class="crud-field crud-toolbar__field">
-          <span>晚归日期起</span>
-          <input v-model="dateFrom" type="date">
-        </label>
-        <label class="crud-field crud-toolbar__field">
-          <span>晚归日期止</span>
-          <input v-model="dateTo" type="date">
-        </label>
+        <div class="filter-bar__dates">
+          <AppFilterDate v-model="dateFrom" label="晚归日期起" />
+          <AppFilterDate v-model="dateTo" label="晚归日期止" />
+        </div>
         <div class="crud-toolbar__actions">
           <AppButton type="submit">查询</AppButton>
           <AppButton variant="ghost" @click="resetFilters">重置</AppButton>

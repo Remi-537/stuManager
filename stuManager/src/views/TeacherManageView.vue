@@ -365,8 +365,7 @@ onMounted(async () => {
       </template>
     </PeopleHeader>
 
-    <aside v-if="isManager" class="people-guidance"><strong>教师账号</strong><span>新建与导入后请妥善转交初始凭据；只可管理权限范围内的教师信息。</span></aside>
-    <aside v-else class="people-guidance"><strong>本人档案</strong><span>可查看个人与任教信息；联系方式以实际授权可修改字段为准。</span></aside>
+    <!-- 教师档案及联系方式按权限开放；凭据交接要求随新建或导入结果显示。 -->
 
     <AppCard v-if="isManager" class="filters" compact>
       <form class="filters__grid filter-bar" role="search" @submit.prevent="search">
