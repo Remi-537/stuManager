@@ -8,10 +8,11 @@
  *   同时用高亮条与字重识别位置，颜色不是唯一信号；
  * - 导航区独立滚动（`overflow-y: auto`），不带动内容区滚动。
  */
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import AppIcon from '@/components/AppIcon.vue'
+import { gsap, slideThumb } from '@/composables/motion'
 import { resolveNavSections, type NavContext, type NavItem } from '@/router/nav'
 import { useUiStore } from '@/stores/ui'
 import { useUserStore } from '@/stores/user'
@@ -23,6 +24,9 @@ const emit = defineEmits<{ navigate: [] }>()
 const route = useRoute()
 const userStore = useUserStore()
 const uiStore = useUiStore()
+const nav = ref<HTMLElement | null>(null)
+const thumb = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | undefined
 
 const ctx = computed<NavContext>(() => ({
   isStudent: userStore.isStudent,
@@ -43,11 +47,31 @@ function label(item: NavItem): string {
 /** 当前项判定：完全相等，或处于其子路径下（为后续详情页嵌套预留）。 */
 function isActive(item: NavItem): boolean {
   if (item.key === 'people-hub') return ['/student', '/teacher', '/apartment'].includes(route.path)
-  if (item.key === 'sys-education') return ['/college', '/major', '/class', '/org-import'].includes(route.path)
+  if (item.key === 'sys-education') return ['/college', '/major', '/class', '/org-import', '/education-map'].includes(route.path)
   if (item.key === 'information-hub') return ['/notice', '/message'].includes(route.path)
   const path = target(item)
   return route.path === path || route.path.startsWith(`${path}/`)
 }
+
+function syncThumb(instant = false): void {
+  const active = nav.value?.querySelector<HTMLElement>('a.nav-link--active')
+  const visible = active?.offsetHeight ? active : nav.value?.querySelector<HTMLElement>('.sidebar__group-toggle.nav-link--active')
+  if (thumb.value) thumb.value.hidden = !visible
+  slideThumb(thumb.value, visible ?? null, 'y', instant)
+}
+
+onMounted(() => {
+  if (!nav.value) return
+  observer = new ResizeObserver(() => syncThumb(true))
+  observer.observe(nav.value)
+  syncThumb(true)
+})
+watch(() => route.path, () => nextTick(() => syncThumb()))
+watch(() => [props.collapsed, sections.value, Object.values(uiStore.expandedGroups)], () => nextTick(() => syncThumb(true)))
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  if (thumb.value) gsap.killTweensOf(thumb.value)
+})
 </script>
 
 <template>
@@ -59,7 +83,8 @@ function isActive(item: NavItem): boolean {
       <span v-if="!collapsed" class="sidebar__brand-text">学工管理系统</span>
     </div>
 
-    <nav class="sidebar__nav" aria-label="主导航">
+    <nav ref="nav" class="sidebar__nav" aria-label="主导航">
+      <span ref="thumb" class="sidebar__thumb m-pill" aria-hidden="true" hidden />
       <div v-for="section in sections" :key="section.key" class="sidebar__section">
         <!-- 分组：可折叠。收起态下不渲染分组标题，避免只剩一个无意义的小点 -->
         <template v-if="section.title">
@@ -140,7 +165,7 @@ function isActive(item: NavItem): boolean {
   min-height: 0;
   flex: none;
   overflow: hidden;
-  background: var(--color-bg-surface);
+  background: var(--rail-bg);
   border-right: 1px solid var(--color-border-subtle);
   transition: width var(--duration-move) var(--curve-standard);
 }
@@ -175,6 +200,7 @@ function isActive(item: NavItem): boolean {
 }
 
 .sidebar__nav {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   /* 独立滚动：侧栏滚动不带动内容区 */
@@ -186,6 +212,13 @@ function isActive(item: NavItem): boolean {
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-control) transparent;
   padding: var(--space-3) var(--space-2) var(--space-6);
+}
+
+.sidebar__thumb {
+  position: absolute;
+  inset: 0 var(--space-2) auto;
+  border-radius: var(--r-sm);
+  pointer-events: none;
 }
 
 .sidebar__nav::-webkit-scrollbar {
@@ -246,22 +279,20 @@ function isActive(item: NavItem): boolean {
   align-items: center;
   gap: var(--space-3);
   /* ≥40px 触摸目标 */
-  min-height: 2.5rem;
+  min-height: 2.375rem;
   padding: var(--space-2) var(--space-3);
   font-size: var(--font-size-m);
   color: var(--color-text-secondary);
   border-radius: var(--radius-m);
   transition:
     background-color var(--duration-instant) var(--curve-standard),
-    color var(--duration-instant) var(--curve-standard),
-    transform var(--duration-short) var(--curve-decelerate);
+    color var(--duration-instant) var(--curve-standard);
 }
 
 @media (hover: hover) {
   .nav-link:hover {
     background: var(--color-bg-hover);
     color: var(--color-text-primary);
-    transform: translateX(var(--distance-s));
   }
 }
 
@@ -281,22 +312,10 @@ function isActive(item: NavItem): boolean {
   white-space: nowrap;
 }
 
-/* 当前项：高亮条 + 加粗 + 底色 三重信号（满足"颜色非唯一信号"） */
+/* 选中底块由侧栏滑块统一定位。 */
 .nav-link--active {
   color: var(--color-brand);
   font-weight: var(--font-weight-semibold);
-  background: var(--color-bg-selected);
-}
-
-.nav-link--active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand);
 }
 
 .sidebar--collapsed .nav-link {

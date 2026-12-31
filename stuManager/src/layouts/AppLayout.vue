@@ -8,14 +8,16 @@
  *   <1024px  侧栏变抽屉（原生 dialog：焦点陷阱 + Esc + 遮罩）
  *   <768px   额外显示底部导航
  */
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 
 import AppBottomNav from './AppBottomNav.vue'
+import AppCommandPalette from './AppCommandPalette.vue'
 import AppDrawer from './AppDrawer.vue'
 import AppSidebar from './AppSidebar.vue'
 import AppTopbar from './AppTopbar.vue'
 import AiAssistant from './AiAssistant.vue'
+import { cancelPageMotion, pageEnter, pageLeave, playShellEntrance } from '@/composables/motion'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
@@ -26,6 +28,17 @@ const uiStore = useUiStore()
 const unread = useUnread()
 const todo = useTodoCount()
 const { isDesktop, isTablet, isMobile } = useBreakpoint()
+const frame = ref<HTMLElement | null>(null)
+const content = ref<HTMLElement | null>(null)
+const commandOpen = ref(false)
+let shellEntrance: ReturnType<typeof playShellEntrance>
+
+function onCommandKey(event: KeyboardEvent): void {
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+  if (document.querySelector('dialog[open]') && !commandOpen.value) return
+  event.preventDefault()
+  commandOpen.value = true
+}
 
 /** ≥1024px 用常驻侧栏，否则用抽屉 */
 const useStaticSidebar = isTablet
@@ -56,6 +69,8 @@ watch(
 )
 
 onMounted(() => {
+  if (frame.value) shellEntrance = playShellEntrance(frame.value)
+  window.addEventListener('keydown', onCommandKey)
   void unread.refresh()
   unread.bindVisibilityRefresh()
   void todo.refresh()
@@ -64,14 +79,16 @@ onMounted(() => {
 
 // 外壳卸载（登出）时不留监听器
 onBeforeUnmount(() => {
+  shellEntrance?.kill()
+  window.removeEventListener('keydown', onCommandKey)
   unread.reset()
   todo.reset()
 })
 </script>
 
 <template>
-  <div class="layout" :class="{ 'layout--collapsed': sidebarCollapsed }">
-    <a class="skip-link" href="#main-content">跳到主内容</a>
+  <div ref="frame" class="layout" :class="{ 'layout--collapsed': sidebarCollapsed }">
+    <a class="skip-link" href="#main-content" @click.prevent="content?.focus()">跳到主内容</a>
 
     <AppSidebar
       v-if="useStaticSidebar"
@@ -85,11 +102,20 @@ onBeforeUnmount(() => {
         :drawer-mode="!useStaticSidebar"
         @toggle-sidebar="onToggleSidebar"
         @open-drawer="uiStore.openDrawer()"
+        @open-command="commandOpen = true"
       />
 
-      <main id="main-content" class="layout__content" tabindex="-1">
+      <main id="main-content" ref="content" class="layout__content" tabindex="-1">
         <RouterView v-slot="{ Component }">
-          <Transition name="page" mode="out-in" appear>
+          <Transition
+            mode="out-in"
+            :css="false"
+            appear
+            @enter="pageEnter"
+            @leave="pageLeave"
+            @enter-cancelled="cancelPageMotion"
+            @after-leave="content?.scrollTo({ top: 0 })"
+          >
             <component :is="Component" />
           </Transition>
         </RouterView>
@@ -100,6 +126,7 @@ onBeforeUnmount(() => {
 
     <!-- 右下角智能助手：固定在视口右上角层级，不随内容滚动 -->
     <AiAssistant />
+    <AppCommandPalette :open="commandOpen" @close="commandOpen = false" />
   </div>
 </template>
 
@@ -112,8 +139,9 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden;
   background: var(--color-bg-canvas);
-  background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px);
-  background-size: 1.5rem 1.5rem;
+  background-image:
+    radial-gradient(ellipse at 18% 12%, var(--ambient-a), transparent 48%),
+    radial-gradient(ellipse at 88% 70%, var(--ambient-b), transparent 55%);
 }
 
 .layout__main {
@@ -136,26 +164,6 @@ onBeforeUnmount(() => {
 /* main 获得焦点时（跳转链接）不画焦点环：它是程序化落点，不是可操作控件 */
 .layout__content:focus {
   outline: none;
-}
-
-/* 页面转场：轻微淡入 + 短位移。低运动下位移归零（tokens.css），保留不透明度 */
-.page-enter-active,
-.page-leave-active {
-  transition:
-    opacity var(--duration-local) var(--curve-decelerate),
-    transform var(--duration-local) var(--curve-decelerate);
-}
-
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(var(--distance-s));
-}
-
-.page-leave-to {
-  opacity: 0;
-  transition:
-    opacity var(--duration-short) var(--curve-accelerate),
-    transform var(--duration-short) var(--curve-accelerate);
 }
 
 @media (max-width: 767px) {

@@ -9,6 +9,7 @@ import { RouterLink } from 'vue-router'
 import AppRefreshButton from '@/components/AppRefreshButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import AppOdometer from '@/components/AppOdometer.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
 import { fetchDashboardSummary } from '@/api/endpoints/dashboard'
@@ -67,9 +68,10 @@ const greeting = computed(() => {
   return hour < 6 ? '夜深了' : hour < 12 ? '上午好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
 })
 const shortcuts = computed(() => [
-  { to: '/student', label: '学生档案', note: '查看学生资料与学籍信息', perm: 'system:student:list', icon: 'student' as const },
-  { to: '/apartment', label: '公寓管理', note: '查看楼栋与床位入住情况', perm: 'apartment:list', icon: 'apartment' as const },
-  { to: '/notice', label: '公告通知', note: '查看学校及学院最新公告', perm: 'notice:list', icon: 'bell' as const },
+  { to: '/student', label: '学生档案', perm: 'system:student:list', icon: 'student' as const },
+  { to: '/apartment', label: '公寓管理', perm: 'apartment:list', icon: 'apartment' as const },
+  { to: '/notice', label: '公告通知', perm: 'notice:list', icon: 'bell' as const },
+  { to: '/audit', label: '操作日志', perm: 'system:operlog:list', icon: 'check' as const },
 ].filter((item) => userStore.hasPerm(item.perm)))
 
 onMounted(async () => {
@@ -79,9 +81,8 @@ onMounted(async () => {
 
 <template>
   <div class="dashboard">
-    <header class="dashboard__welcome">
+    <header class="dashboard__welcome reveal">
       <div>
-        <p class="dashboard__eyebrow"><span class="dashboard__signal" aria-hidden="true" /> 学工数据 · 当前概览</p>
         <p class="dashboard__date">{{ currentDate }}</p>
         <h1>{{ greeting }}，{{ userStore.displayName }}</h1>
       </div>
@@ -90,40 +91,39 @@ onMounted(async () => {
 
     <section class="dashboard__section" aria-labelledby="overview-heading">
       <div class="dashboard__section-head">
-        <div><p class="dashboard__section-no">01 / STUDENT AFFAIRS</p><h2 id="overview-heading">人员结构总览</h2></div>
+        <h2 id="overview-heading">人员结构总览</h2>
       </div>
       <AppSkeleton v-if="summary.loading.value && !summary.settled.value" :lines="5" height="5rem" />
       <AppErrorState v-else-if="summary.error.value && !summaryData" :error="summary.error.value" title="统计概览加载失败" @retry="loadSummary" />
       <template v-else>
         <div class="dashboard__grid">
-          <article class="dashboard__hero">
+          <article class="dashboard__hero bento m-surface">
             <div class="dashboard__hero-copy">
-              <p class="dashboard__metric-label">在读学生 · STUDENTS</p>
-              <p class="dashboard__hero-value"><strong>{{ (summaryData?.studentCount ?? 0).toLocaleString('zh-CN') }}</strong><span>人</span></p>
-              <p class="dashboard__hero-detail">当前统计范围内，学籍状态为在读的学生人数。</p>
+              <p class="dashboard__metric-label">在读学生</p>
+              <p class="dashboard__hero-value"><strong><AppOdometer :value="summaryData?.studentCount" /></strong><span>人</span></p>
               <RouterLink v-if="userStore.hasPerm('system:student:list')" class="dashboard__hero-link" to="/student">查看学生档案 <span aria-hidden="true">↗</span></RouterLink>
             </div>
           </article>
           <div class="dashboard__side">
-            <article class="dashboard__metric"><span class="dashboard__metric-symbol" aria-hidden="true">↗</span><p>在职教师</p><strong>{{ (summaryData?.teacherCount ?? 0).toLocaleString('zh-CN') }}<small>人</small></strong><span>当前范围内在职教职人员</span></article>
-            <article class="dashboard__metric"><span class="dashboard__metric-symbol" aria-hidden="true">✦</span><p>党员人数</p><strong>{{ (summaryData?.partyMemberCount ?? 0).toLocaleString('zh-CN') }}<small>人</small></strong><span>含预备党员与正式党员</span></article>
+            <article class="dashboard__metric bento"><span class="dashboard__metric-symbol" aria-hidden="true">↗</span><p>在职教师</p><strong><AppOdometer :value="summaryData?.teacherCount" /><small>人</small></strong></article>
+            <article class="dashboard__metric bento"><span class="dashboard__metric-symbol" aria-hidden="true">✦</span><p>党员人数</p><strong><AppOdometer :value="summaryData?.partyMemberCount" /><small>人</small></strong></article>
           </div>
         </div>
         <DashboardCharts :student-gender="summaryData?.studentGenderStats ?? []" :party-branches="summaryData?.partyBranchStats ?? []" />
       </template>
     </section>
 
-    <section v-if="shortcuts.length" class="dashboard__section" aria-labelledby="quick-heading">
-      <div class="dashboard__section-head"><div><p class="dashboard__section-no">02 / SHORTCUTS</p><h2 id="quick-heading">常用工作入口</h2></div></div>
+    <section v-if="shortcuts.length" class="dashboard__section reveal" aria-labelledby="quick-heading">
+      <div class="dashboard__section-head"><h2 id="quick-heading">常用工作入口</h2></div>
       <nav class="dashboard__shortcuts" aria-label="常用工作入口">
         <RouterLink v-for="item in shortcuts" :key="item.to" :to="item.to" class="dashboard__shortcut">
-          <span class="dashboard__shortcut-icon"><AppIcon :name="item.icon" :size="22" /></span><strong>{{ item.label }}</strong><small>{{ item.note }}</small><span class="dashboard__shortcut-arrow" aria-hidden="true">↗</span>
+          <span class="dashboard__shortcut-icon"><AppIcon :name="item.icon" :size="22" /></span><strong>{{ item.label }}</strong><span class="dashboard__shortcut-arrow" aria-hidden="true">↗</span>
         </RouterLink>
       </nav>
     </section>
 
-    <section class="dashboard__section" aria-labelledby="notices-heading">
-      <div class="dashboard__section-head"><div><p class="dashboard__section-no">03 / INFORMATION</p><h2 id="notices-heading">最新公告</h2></div><RouterLink v-if="userStore.hasPerm('notice:list')" to="/notice" class="dashboard__more">全部公告 ↗</RouterLink></div>
+    <section class="dashboard__section reveal" aria-labelledby="notices-heading">
+      <div class="dashboard__section-head"><h2 id="notices-heading">最新公告</h2><RouterLink v-if="userStore.hasPerm('notice:list')" to="/notice" class="dashboard__more">全部公告 ↗</RouterLink></div>
       <AppCard><LatestNotices :notices="notices" :loading="noticesLoading" :error="noticesError" :degraded="noticesDegraded" @retry="retryNotices" @open="openNotice" /></AppCard>
     </section>
     <NoticeDetailDialog ref="noticeDialog" />
@@ -134,24 +134,19 @@ onMounted(async () => {
 .dashboard { max-width: 94rem; padding-bottom: var(--space-7); }
 .dashboard__welcome { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-7); }
 .dashboard__welcome > :last-child { margin-inline-start:auto; }
-.dashboard__eyebrow, .dashboard__section-no { margin: 0 0 var(--space-2); font-size: var(--font-size-xs); font-family: var(--font-family-mono); font-weight: var(--font-weight-semibold); letter-spacing: .15em; color: var(--color-brand); }
-.dashboard__signal { display: inline-block; width: .5rem; height: .5rem; margin-right: var(--space-2); background: var(--color-brand); border-radius: var(--radius-pill); box-shadow: 0 0 1rem var(--color-brand); }
 .dashboard__date { margin: 0 0 var(--space-2); font-size: var(--font-size-s); color: var(--color-text-tertiary); }
 .dashboard__welcome h1 { margin: 0; font-size: var(--font-size-display); letter-spacing: -.035em; line-height: 1.18; }
-.dashboard__intro { margin: var(--space-3) 0 0; color: var(--color-text-secondary); }
 .dashboard__section { margin-top: var(--space-7); }
 .dashboard__section-head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
 .dashboard__section-head h2 { margin: 0; font-size: var(--font-size-xl); }
-.dashboard__scope { color: var(--color-text-secondary); font-size: var(--font-size-s); }
-.dashboard__grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(16rem, .8fr); gap: var(--space-4); margin-bottom: var(--space-4); }
-.dashboard__hero { position: relative; display: flex; align-items: center; justify-content: space-between; overflow: hidden; min-height: 17rem; gap: var(--space-5); padding: clamp(1.25rem, 3vw, 2.25rem); border: 1px solid var(--color-accent-border); border-radius: var(--radius-xl); background: radial-gradient(circle at 75% 35%, var(--color-accent-weak), transparent 57%), linear-gradient(135deg, var(--color-hero-start), var(--color-hero-end)); color: var(--color-hero-ink); box-shadow: var(--elevation-2); }
+.dashboard__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: var(--space-4); margin-bottom: var(--space-4); }
+.dashboard__hero { position: relative; display: flex; align-items: center; justify-content: space-between; overflow: hidden; min-height: 17rem; gap: var(--space-5); padding: clamp(1.25rem, 3vw, 2.25rem); border-radius: var(--r-xl); background: radial-gradient(circle at 75% 35%, var(--ambient-b), transparent 57%), var(--surface); color: var(--ink); box-shadow: var(--edge), var(--e2); }
 .dashboard__hero::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .55; background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px); background-size: 1.25rem 1.25rem; }
 .dashboard__hero-copy { position: relative; z-index: 1; }
-.dashboard__metric-label { margin: 0; color: var(--color-hero-muted); font-size: var(--font-size-s); letter-spacing: .09em; }
+.dashboard__metric-label { margin: 0; color: var(--ink-muted); font-size: var(--font-size-s); letter-spacing: .09em; }
 .dashboard__hero-value { display: flex; align-items: baseline; gap: var(--space-2); margin: var(--space-3) 0; font-variant-numeric: tabular-nums; }
-.dashboard__hero-value strong { font-size: var(--font-size-stat); line-height: 1; letter-spacing: -.04em; }
-.dashboard__hero-value span { color: var(--color-hero-muted); }
-.dashboard__hero-detail { max-width: 24rem; color: var(--color-hero-muted); font-size: var(--font-size-s); }
+.dashboard__hero-value strong { font-size: var(--fs-display-xl); line-height: 1; letter-spacing: -.04em; }
+.dashboard__hero-value span { color: var(--ink-muted); }
 .dashboard__hero-link { display: inline-flex; gap: var(--space-2); align-items: center; margin-top: var(--space-4); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--color-brand); color: var(--color-text-inverse); text-decoration: none; font-weight: var(--font-weight-semibold); }
 .dashboard__hero-link:hover { background: var(--color-brand-hover); }
 .dashboard__side { display: grid; gap: var(--space-4); }
@@ -160,16 +155,12 @@ onMounted(async () => {
 .dashboard__metric p { margin: 0 0 var(--space-1); color: var(--color-text-secondary); font-size: var(--font-size-s); }
 .dashboard__metric strong { font-size: var(--font-size-3xl); font-variant-numeric: tabular-nums; }
 .dashboard__metric strong small { margin-left: var(--space-2); font-size: var(--font-size-m); color: var(--color-text-tertiary); }
-.dashboard__metric > span:last-child { color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
 .dashboard__shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
-.dashboard__shortcut { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-l); color: var(--color-text-primary); text-decoration: none; transition: transform var(--duration-short) var(--curve-standard), border-color var(--duration-short) var(--curve-standard); }
+.dashboard__shortcut { position: relative; display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4); background: var(--color-bg-surface); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-l); color: var(--color-text-primary); text-decoration: none; transition: border-color var(--duration-short) var(--curve-standard); }
 .dashboard__shortcut-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-m); background: var(--color-brand-weak); color: var(--color-brand); }
-.dashboard__shortcut small { color: var(--color-text-tertiary); }
 .dashboard__shortcut-arrow { position: absolute; top: var(--space-4); right: var(--space-4); color: var(--color-brand); }
-.dashboard__shortcut:hover { border-color: var(--color-accent-border); transform: translateY(calc(-1 * var(--distance-s))); }
+.dashboard__shortcut:hover { border-color: var(--blue); }
 .dashboard__more { color: var(--color-brand); font-size: var(--font-size-s); }
-@media (prefers-reduced-motion: no-preference) { .dashboard__welcome, .dashboard__hero, .dashboard__metric, .dashboard__shortcut, .dashboard__section > .card { animation: dashboard-arrive var(--duration-spring) var(--curve-spring) backwards; } .dashboard__metric:nth-child(2) { animation-delay: var(--stagger-step); } .dashboard__shortcuts .dashboard__shortcut:nth-child(2n) { animation-delay: var(--stagger-step); } }
-@keyframes dashboard-arrive { from { opacity: 0; transform: translateY(var(--distance-l)) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (max-width: 1100px) { .dashboard__grid { grid-template-columns: 1fr; } .dashboard__side { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 760px) { .dashboard__hero { flex-wrap: wrap; } .dashboard__shortcuts { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 @media (max-width: 480px) { .dashboard__side, .dashboard__shortcuts { grid-template-columns: 1fr; } .dashboard__hero { padding: var(--space-4); } }

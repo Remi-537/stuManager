@@ -10,6 +10,7 @@
  *   - 展示文案一律取 dictLabel —— 前端**禁止**自建编码到中文的映射（编码入库、文案出库）。
  */
 import { http } from '../http'
+import type { PageQuery, PageResult } from '../types'
 
 /** 字典数据项（SysDictDataVO）。 */
 export interface DictOption {
@@ -30,4 +31,40 @@ export interface DictOption {
  */
 export function fetchDictOptions(dictCode: string): Promise<DictOption[]> {
   return http.get<DictOption[]>(`/system/dict/data/options/${dictCode}`, { silent: true })
+}
+
+export interface DictType {
+  id: number
+  dictCode: string
+  dictName: string
+  status: number | null
+  remark: string | null
+}
+
+export function fetchDictTypePage(query: PageQuery & { keyword?: string }): Promise<PageResult<DictType>> {
+  return http.get('/system/dict/type/page', { params: { ...query }, silent: true })
+}
+
+export function fetchDictDataPage(query: PageQuery & { dictCode: string }): Promise<PageResult<DictOption>> {
+  return http.get('/system/dict/data/page', { params: { ...query }, silent: true })
+}
+
+export function saveDictType(data: Omit<DictType, 'id'>, id?: number): Promise<unknown> {
+  return id === undefined
+    ? http.post('/system/dict/type', { data })
+    : http.put(`/system/dict/type/${id}`, { data })
+}
+
+export function saveDictItem(data: Omit<DictOption, 'id' | 'createTime'>, id?: number): Promise<unknown> {
+  return id === undefined
+    ? http.post('/system/dict/data', { data })
+    : http.put(`/system/dict/data/${id}`, { data })
+}
+
+export function removeDictType(id: number): Promise<null> {
+  return http.del(`/system/dict/type/${id}`)
+}
+
+export function removeDictItem(id: number): Promise<null> {
+  return http.del(`/system/dict/data/${id}`)
 }

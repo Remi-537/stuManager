@@ -2,13 +2,13 @@
 .campus-page.org-page,.campus-page.crud-page { width:100%; max-width:none; min-width:0; }
 .campus-page .campus-guidance { display:flex; gap:var(--space-3); align-items:flex-start; margin-bottom:var(--space-5); padding:var(--space-4); border:1px solid var(--color-accent-border); border-radius:var(--radius-m); background:var(--color-brand-weak); color:var(--color-text-secondary); font-size:var(--font-size-s); }
 .campus-page .campus-guidance strong { color:var(--color-brand); flex:none; }
-.campus-page .crud-toolbar { padding:var(--space-4); margin-bottom:var(--space-4); background:var(--color-bg-sunken); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); }
+.campus-page .crud-toolbar { padding:var(--space-4); margin-bottom:var(--space-4); background:var(--surface); border:1px solid var(--line-strong); border-radius:var(--r-md); box-shadow:var(--edge),var(--e1); }
 .campus-page .crud-toolbar__field { min-width:min(12rem,100%); max-width:none; flex:1 1 14rem; }
 .campus-page .crud-toolbar__actions { margin-left:0; flex-wrap:wrap; }
 .campus-page .crud-table-wrap { border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); overflow-x:auto; }
 .campus-page .crud-table { min-width:44rem; }
-.campus-page .crud-table th { white-space:nowrap; padding:var(--space-3) var(--space-4); background:var(--color-bg-sunken); }
-.campus-page .crud-table td { padding:var(--space-4); vertical-align:middle; }
+.campus-page .crud-table th { white-space:nowrap; background:var(--hover-bg); }
+.campus-page .crud-table td { vertical-align:middle; }
 .campus-page .crud-table tbody tr { transition:background-color var(--duration-short) var(--curve-standard); }
 .campus-page .crud-table tbody tr:hover { background:var(--color-bg-hover); }
 .campus-page :is(.org-tabs) { flex-wrap:wrap; }

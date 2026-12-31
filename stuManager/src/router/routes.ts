@@ -520,6 +520,36 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'education-map',
+        name: 'education-map',
+        component: () => import('@/views/admin/EducationMapView.vue'),
+        meta: { title: '组织画布', perm: 'system:college:list', navKey: 'sys-education' },
+      },
+      {
+        path: 'dict',
+        name: 'dict',
+        component: () => import('@/views/admin/DictView.vue'),
+        meta: { title: '字典管理', perm: 'system:dict:list', navKey: 'sys-dict' },
+      },
+      {
+        path: 'config',
+        name: 'config',
+        component: () => import('@/views/admin/ConfigView.vue'),
+        meta: { title: '参数管理', perm: 'system:config:list', navKey: 'sys-config' },
+      },
+      {
+        path: 'audit',
+        name: 'audit',
+        component: () => import('@/views/admin/AuditView.vue'),
+        meta: { title: '操作日志', perm: 'system:operlog:list', navKey: 'sys-audit' },
+      },
+      {
+        path: 'login-audit',
+        name: 'login-audit',
+        component: () => import('@/views/admin/AuditView.vue'),
+        meta: { title: '登录日志', perm: 'system:operlog:list', navKey: 'sys-login-audit' },
+      },
+      {
         // 模型管理：三类协议 + 思考等级 + 对话/向量两条链路
         path: 'ai-model',
         name: 'ai-model',

@@ -104,9 +104,10 @@ function playIntro(): void {
   intro.set(units, { opacity: 0, y: 16 })
   intro.set(rows, { opacity: 0, y: 10 })
   intro.add(() => el.classList.add('login--ready'))
-  intro.to(q('.login__brand-inner'), { opacity: 1, y: 0, duration: 0.8, ease: EASE.reveal }, 0)
-  intro.to(q('.login__orbit'), { opacity: 0.34, y: 0, duration: 0.9, ease: EASE.reveal }, 0.12)
-  intro.to(q('.login__form'), { opacity: 1, y: 0, duration: 0.9, ease: EASE.glide }, 0.2)
+  intro.to(q('.login__brand-inner'), { opacity: 1, y: 0, duration: 0.7, ease: EASE.reveal }, 0)
+  intro.to(q('.login__orbit'), { opacity: 1, y: 0, duration: 0.9, ease: EASE.reveal }, 0.2)
+  intro.to(q('.login__form'), { opacity: 1, y: 0, duration: 0.8, ease: EASE.glide }, 0.22)
+  intro.fromTo(q('.login__tick'), { opacity: 0 }, { opacity: 1, duration: 0.3, stagger: 0.008, clearProps: 'opacity' }, 0.3)
   intro.to(rows, { opacity: 1, y: 0, duration: 0.6, ease: EASE.reveal, stagger: 0.05 }, 0.32)
   intro.add(() => gsap.set([...units, ...rows], { clearProps: 'transform,opacity' }))
   if (seen) intro.timeScale(2.4)
@@ -122,6 +123,18 @@ function onVisibility(): void {
 /* ── 登录成功：按钮收拢成圆（放）→ 圆环与对勾描出（结）→ 进入主界面 ── */
 const succeeded = ref(false)
 const netBurst = ref(0)
+const clock = ref(new Date())
+const clockText = computed(() => clock.value.toLocaleTimeString('zh-CN', { hour12: false }))
+const dateText = computed(() => clock.value.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric' }))
+const ticks = Array.from({ length: 60 }, (_, index) => {
+  const angle = index * Math.PI / 30
+  const inner = index % 5 === 0 ? 40 : 43
+  return {
+    x1: 50 + Math.sin(angle) * inner, y1: 50 - Math.cos(angle) * inner,
+    x2: 50 + Math.sin(angle) * 47, y2: 50 - Math.cos(angle) * 47,
+  }
+})
+let clockTimer: number | undefined
 
 function resetSuccess(): void {
   if (!succeeded.value) return
@@ -139,7 +152,7 @@ async function playSuccess(): Promise<void> {
   const check = orb.querySelector<SVGPathElement>('path')
   await new Promise<void>((resolve) => {
     const tl = gsap.timeline({ onComplete: resolve })
-    tl.fromTo(orb, { width: orb.parentElement!.clientWidth }, { width: 44, duration: 0.42, ease: EASE.swap })
+    tl.fromTo(orb, { width: orb.parentElement!.clientWidth }, { width: 46, duration: 0.42, ease: EASE.swap })
     if (ring) tl.fromTo(ring, { strokeDashoffset: 126 }, { strokeDashoffset: 0, duration: 0.5, ease: EASE.reveal }, '-=0.08')
     if (check) tl.fromTo(check, { strokeDashoffset: 24 }, { strokeDashoffset: 0, duration: 0.32, ease: EASE.settle }, '-=0.22')
     tl.to(orb, { scale: 1.06, duration: 0.16, ease: 'power1.out' }).to(orb, { scale: 1, duration: 0.3, ease: EASE.settle })
@@ -175,12 +188,16 @@ onMounted(() => {
     tiltY = gsap.quickTo(formCard.value, 'rotationY', { duration: 0.6, ease: 'power3.out' })
   }
   playIntro()
+  clockTimer = window.setInterval(() => {
+    if (!document.hidden) clock.value = new Date()
+  }, 1000)
   window.addEventListener('pointerdown', fastForward, { once: true })
   window.addEventListener('keydown', fastForward, { once: true })
   document.addEventListener('visibilitychange', onVisibility)
 })
 
 onBeforeUnmount(() => {
+  window.clearInterval(clockTimer)
   window.removeEventListener('pointerdown', fastForward)
   window.removeEventListener('keydown', fastForward)
   document.removeEventListener('visibilitychange', onVisibility)
@@ -243,29 +260,31 @@ async function onSubmit(): Promise<void> {
     <!-- 品牌区：宽屏为左侧面板，窄屏折叠为顶部标题 -->
     <section class="login__brand" aria-labelledby="brand-title">
       <div class="login__net"><NeuralNet :burst-key="netBurst" /></div>
-      <div class="login__orbit" aria-hidden="true"><span class="login__orbit-core" /></div>
       <div class="login__brand-inner">
         <span class="login__logo" aria-hidden="true">
           <AppIcon name="student" :size="28" />
         </span>
         <h1 id="brand-title" class="login__brand-title">学工管理系统</h1>
-        <p class="login__brand-desc">
-          请假、违纪、资助、党团、综测、评奖、组织社团与就业征兵，学生工作一站式办理。
-        </p>
-        <ul class="login__brand-points">
-          <li>统一身份，一次登录</li>
-          <li>按角色呈现待办与数据</li>
-          <li>全程留痕，操作可追溯</li>
-        </ul>
+      </div>
+      <div class="login__orbit" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <line
+            v-for="(tick, index) in ticks"
+            :key="index"
+            class="login__tick"
+            :class="{ 'is-on': index <= clock.getSeconds() }"
+            v-bind="tick"
+          />
+        </svg>
+        <div class="login__orbit-core"><b>{{ clockText }}</b><small>{{ dateText }}</small></div>
       </div>
     </section>
 
     <!-- 表单区 -->
     <section class="login__panel" aria-labelledby="login-title" @pointermove="onTilt" @pointerleave="resetTilt">
-      <form ref="formCard" class="login__form" novalidate @submit.prevent="onSubmit" @pointermove="trackGlow">
+      <form ref="formCard" class="login__form m-float" novalidate @submit.prevent="onSubmit" @pointermove="trackGlow">
         <span class="login__glow" aria-hidden="true" />
         <h2 id="login-title" class="login__title">登录</h2>
-        <p class="login__subtitle">请使用学校统一账号登录</p>
 
         <!-- 服务端 / 网络错误：可聚焦的 alert，便于键盘与读屏用户定位 -->
         <div
@@ -347,7 +366,7 @@ async function onSubmit(): Promise<void> {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  background: var(--color-bg-canvas);
+  background: var(--canvas);
 }
 
 /* JS 接管前先藏住编排目标，避免首帧闪一下完整布局 */
@@ -362,9 +381,9 @@ async function onSubmit(): Promise<void> {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: radial-gradient(circle at 75% 45%, var(--color-accent-weak), transparent 50%), var(--color-bg-canvas);
-  color: var(--color-text-primary);
-  border-bottom: 1px solid var(--color-accent-border);
+  background: radial-gradient(50% 50% at 70% 45%, rgba(130, 221, 45, .17), transparent 70%), #0f1214;
+  color: #f2f5f4;
+  border-bottom: 1px solid var(--line);
   padding: var(--space-5);
 }
 
@@ -389,38 +408,7 @@ async function onSubmit(): Promise<void> {
   margin: 0;
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-.login__brand-desc {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-s);
-  line-height: var(--line-height-normal);
-  color: var(--color-text-secondary);
-}
-
-.login__brand-points {
-  display: none;
-  margin: var(--space-6) 0 0;
-  flex-direction: column;
-  gap: var(--space-3);
-  font-size: var(--font-size-m);
-}
-
-.login__brand-points li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.login__brand-points li::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: var(--radius-pill);
-  background: var(--color-brand);
-  opacity: 0.8;
+  color: #f2f5f4;
 }
 
 /* ---- 表单区 ---- */
@@ -438,16 +426,13 @@ async function onSubmit(): Promise<void> {
 .login__form {
   position: relative;
   width: 100%;
-  max-width: 380px;
+  max-width: 404px;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   margin-block: auto;
   padding: var(--space-6);
-  background: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-l);
-  box-shadow: var(--elevation-1);
+  border-radius: var(--r-xl);
   transform-style: preserve-3d;
 }
 
@@ -471,12 +456,6 @@ async function onSubmit(): Promise<void> {
   margin: 0;
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-semibold);
-}
-
-.login__subtitle {
-  margin: calc(-1 * var(--space-2)) 0 0;
-  font-size: var(--font-size-m);
-  color: var(--color-text-secondary);
 }
 
 .login__form-error {
@@ -531,7 +510,7 @@ async function onSubmit(): Promise<void> {
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 44px;
+  height: 46px;
   border-radius: var(--radius-pill);
   color: var(--color-text-inverse);
   background: var(--color-brand);
@@ -557,30 +536,29 @@ async function onSubmit(): Promise<void> {
 /* ≥1024px：左右分栏，品牌区展开为左面板 */
 @media (min-width: 1024px) {
   .login {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(400px, 1fr);
+    padding: 14px;
+    background: var(--stage);
   }
 
   .login__brand {
-    flex: 1 1 46%;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: calc(100dvh - 28px);
+    border-radius: 30px;
+    box-shadow: 0 24px 70px rgba(17, 23, 27, .28);
     padding: var(--space-8);
     border-right: 1px solid var(--color-accent-border);
     border-bottom: 0;
   }
 
   .login__brand-title {
-    font-size: var(--font-size-3xl);
-  }
-
-  .login__brand-desc {
-    font-size: var(--font-size-l);
-    line-height: var(--line-height-relaxed);
-    margin-top: var(--space-4);
-  }
-
-  .login__brand-points {
-    display: flex;
+    font-size: clamp(2.5rem, 4vw, 4rem);
+    line-height: 1.14;
+    white-space: nowrap;
   }
 
   .login__logo {
@@ -589,8 +567,9 @@ async function onSubmit(): Promise<void> {
   }
 
   .login__panel {
-    flex: 1 1 54%;
     align-items: center;
+    background: radial-gradient(ellipse at 50% 47%, var(--ambient-b), transparent 65%), var(--canvas);
+    border-radius: 0 30px 30px 0;
     padding: var(--space-8);
   }
 }
@@ -601,21 +580,19 @@ async function onSubmit(): Promise<void> {
   .login__brand { border-right: 1px solid var(--color-accent-border); border-bottom: 0; }
   .login__brand::before { content: ''; position: absolute; inset: 0; opacity: .55; background-image: radial-gradient(var(--color-grid-dot) 1px, transparent 1px); background-size: 1.5rem 1.5rem; pointer-events: none; }
   .login__net { position: absolute; inset: 0; display: block; }
-  .login__orbit { position: absolute; right: -9rem; top: 50%; display: grid; place-items: center; width: min(30vw, 24rem); aspect-ratio: 1; translate: 0 -50%; border: 1px solid var(--color-accent-border); border-radius: 50%; background: repeating-conic-gradient(from 0deg, var(--color-accent-border) 0deg 1deg, transparent 1deg 8deg); opacity: .34; -webkit-mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); mask: radial-gradient(transparent 58%, var(--color-hero-ink) 59%); pointer-events: none; }
-  .login__orbit-core { width: 55%; aspect-ratio: 1; border: 1px solid var(--color-brand); border-radius: 50%; }
+  .login__brand-inner { margin: 0; }
+  .login__orbit { position: absolute; inset-inline-end: 5%; top: 50%; display: grid; place-items: center; width: min(22vw, 18rem); aspect-ratio: 1; translate: 0 -50%; pointer-events: none; }
+  .login__orbit svg { width: 100%; }
+  .login__orbit-core { position: absolute; display: grid; justify-items: center; font-family: var(--font-mono); }
+  .login__orbit-core b { font-size: clamp(1rem, 3vw, 2.5rem); }
+  .login__orbit-core small { color: var(--plate-soft); }
+  .login__tick { stroke: rgba(255, 255, 255, .18); stroke-linecap: round; stroke-width: .75; transition: stroke .35s ease; }
+  .login__tick.is-on { stroke: var(--lime); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   /* 低动态不播收拢，直接用终态圆形 */
-  .login__success-orb { width: 44px; }
+  .login__success-orb { width: 46px; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .login__orbit { animation: login-orbit-spin 96s linear infinite; }
-}
-
-@keyframes login-orbit-spin {
-  from { rotate: 0deg; }
-  to { rotate: 360deg; }
-}
 </style>

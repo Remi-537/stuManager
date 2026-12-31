@@ -10,6 +10,7 @@
  * 参数不存在时返回 code=404。
  */
 import { http } from '../http'
+import type { PageQuery, PageResult } from '../types'
 
 /** 系统参数（SysConfigVO 裁剪）。 */
 export interface SystemConfigVO {
@@ -45,4 +46,16 @@ export function updateConfig(
   data: { configKey: string; configValue: string; remark?: string },
 ): Promise<null> {
   return http.put<null>(`/system/config/${id}`, { data })
+}
+
+export function fetchConfigPage(query: PageQuery & { keyword?: string }): Promise<PageResult<SystemConfigVO>> {
+  return http.get('/system/config/page', { params: { ...query }, silent: true })
+}
+
+export function createConfig(data: { configKey: string; configValue: string; remark?: string }): Promise<number> {
+  return http.post('/system/config', { data })
+}
+
+export function removeConfig(id: number): Promise<null> {
+  return http.del(`/system/config/${id}`)
 }

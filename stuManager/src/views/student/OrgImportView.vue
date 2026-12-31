@@ -4,7 +4,7 @@
  *
  * 流程：下载模板 → 上传 → 预览（只校验）→ 确认导入（整批事务）。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
@@ -23,6 +23,7 @@ import {
 } from '@/api/endpoints/orgImport'
 import { createCollege, fetchCollegeOptions, type CollegeOption } from '@/api/endpoints/edu'
 import { BizError } from '@/api/http'
+import { EASE, gsap, motionSkipped, slideThumb } from '@/composables/motion'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 
@@ -250,10 +251,41 @@ function reset(): void {
 const issues = computed(() => result.value?.issues ?? preview.value?.issues ?? [])
 const importStep = computed(() => result.value?.committed ? 4 : preview.value ? 3 : file.value ? 2 : 1)
 const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
+const stepRail = ref<HTMLOListElement | null>(null)
+const stepThumb = ref<HTMLElement | null>(null)
+const stages = ref<HTMLElement | null>(null)
+let stepObserver: ResizeObserver | undefined
+
+function syncStep(instant = false): void {
+  const current = stepRail.value?.querySelector<HTMLElement>('[aria-current="step"]') ?? null
+  slideThumb(stepThumb.value, current, 'x', instant)
+}
+
+watch(importStep, async (step, previous) => {
+  await nextTick()
+  syncStep()
+  const stage = stages.value?.querySelector(`[data-import-stage="${step}"]`)
+  if (stage && !motionSkipped()) {
+    gsap.fromTo(stage, { x: step > previous ? 28 : -28, opacity: 0 }, {
+      x: 0, opacity: 1, duration: 0.5, ease: EASE.glide, clearProps: 'transform,opacity', overwrite: 'auto',
+    })
+  }
+})
+onMounted(() => {
+  if (!stepRail.value) return
+  stepObserver = new ResizeObserver(() => syncStep(true))
+  stepObserver.observe(stepRail.value)
+  syncStep(true)
+})
+onBeforeUnmount(() => {
+  stepObserver?.disconnect()
+  if (stepThumb.value) gsap.killTweensOf(stepThumb.value)
+  if (stages.value) gsap.killTweensOf(stages.value.querySelectorAll('[data-import-stage]'))
+})
 </script>
 
 <template>
-  <div class="org-import education-page">
+  <div ref="stages" class="org-import education-page">
     <EducationHeader current="import"
       title="架构导入"
       description="用一个 Excel 同时导入学院、专业、班级；先预览校验，再整批写入。"
@@ -265,10 +297,15 @@ const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
       </template>
     </EducationHeader>
 
-    <ol class="org-import__steps" aria-label="架构导入进度"><li v-for="(step, index) in steps" :key="step" :class="{ 'is-active': importStep === index + 1, 'is-done': importStep > index + 1 }" :aria-current="importStep === index + 1 ? 'step' : undefined"><span>{{ index + 1 }}</span><strong>{{ step }}</strong></li></ol>
+    <ol ref="stepRail" class="org-import__steps m-groove" aria-label="架构导入进度">
+      <li v-for="(step, index) in steps" :key="step" :class="{ 'is-active': importStep === index + 1, 'is-done': importStep > index + 1 }" :aria-current="importStep === index + 1 ? 'step' : undefined">
+        <span>{{ index + 1 }}</span><strong>{{ step }}</strong>
+      </li>
+      <li ref="stepThumb" class="org-import__step-thumb m-pill" aria-hidden="true" />
+    </ol>
     <aside class="edu-guidance"><strong>整批导入</strong><span>正式提交时会再次校验，全部通过后按学院 → 专业 → 班级写入。注意：在缺失学院弹窗中选择新建并确认，会提前创建学院，不属于这次整批提交。</span></aside>
 
-    <AppCard class="org-import__card">
+    <AppCard class="org-import__card" data-import-stage="1">
       <template #title>1. 选择导入模式</template>
       <template #description>首次初始化建议“仅新增”；重复导入用“跳过已存在”。</template>
       <div class="org-import__modes" role="radiogroup" aria-label="导入模式">
@@ -289,7 +326,7 @@ const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
       </div>
     </AppCard>
 
-    <AppCard class="org-import__card">
+    <AppCard class="org-import__card" data-import-stage="2">
       <template #title>2. 上传并预览</template>
       <template #description>模板包含 学院 / 专业 / 班级 / 填写说明，末尾附当前数据库的编码参照页。</template>
 
@@ -322,7 +359,7 @@ const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
     </AppCard>
 
     <template v-if="preview">
-      <AppCard class="org-import__card">
+      <AppCard class="org-import__card" data-import-stage="3">
         <template #title>3. 预览结果</template>
         <template #description>
           {{ preview.canCommit ? '校验通过，可以导入。' : `发现 ${preview.errorCount} 个错误，请修改文件后重新预览。` }}
@@ -384,7 +421,7 @@ const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
       </AppCard>
     </template>
 
-    <AppCard v-if="result?.committed" class="org-import__card">
+    <AppCard v-if="result?.committed" class="org-import__card" data-import-stage="4">
       <template #title>导入完成</template>
       <template #description>已按 学院 → 专业 → 班级 顺序写入。</template>
       <ul class="org-import__summary">
@@ -476,12 +513,15 @@ const steps = ['选择模式', '上传文件', '校验确认', '导入结果']
 
 <style scoped>
 .org-import { width:100%; min-width:0; }
-.org-import__steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); margin:0 0 var(--space-5); padding:0; list-style:none; }
-.org-import__steps li { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); border:1px solid var(--color-border-subtle); border-radius:var(--radius-m); background:var(--color-bg-surface); color:var(--color-text-tertiary); }
+.org-import__steps { position:relative; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin:0 0 var(--space-5); padding:4px; list-style:none; border-radius:var(--r-sm); }
+.org-import__steps li:not(.org-import__step-thumb) { position:relative; z-index:1; display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2); color:var(--color-text-secondary); }
+.org-import__step-thumb { position:absolute; inset:4px auto 4px 0; border-radius:var(--r-xs); pointer-events:none; }
 .org-import__steps li > span { display:grid; place-items:center; width:2rem; height:2rem; flex:none; border-radius:50%; background:var(--color-bg-sunken); font-variant-numeric:tabular-nums; }
-.org-import__steps .is-active { color:var(--color-brand); border-color:var(--color-accent-border); background:var(--color-brand-weak); }
+.org-import__steps li.is-active { color:var(--color-brand); }
 .org-import__steps .is-done > span { color:var(--color-text-inverse); background:var(--color-brand); }
-@media(max-width:600px) { .org-import__steps { grid-template-columns:repeat(2,minmax(0,1fr)); } .org-import__steps li { gap:var(--space-2); font-size:var(--font-size-s); } }
+@media(max-width:600px) {
+  .org-import__steps li:not(.org-import__step-thumb) { flex-direction:column; gap:4px; text-align:center; font-size:var(--font-size-xs); }
+}
 
 .org-import__card + .org-import__card {
   margin-top: var(--space-4);

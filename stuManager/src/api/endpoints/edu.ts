@@ -10,6 +10,16 @@
 import { downloadFile, http, normalizePageQuery, type RequestOptions } from '../http'
 import type { PageQuery, PageResult } from '../types'
 
+export interface EducationNode {
+  id: number
+  recordId: number
+  name: string
+  code: string
+  kind: '学院' | '专业' | '班级'
+  status: number | null
+  children?: EducationNode[]
+}
+
 // ---------------------------------------------------------------------------
 // 公共下拉
 // ---------------------------------------------------------------------------

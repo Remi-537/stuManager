@@ -87,9 +87,9 @@ export const breakpoint = {
 
 /** 布局结构尺寸（px），与 tokens.css 保持一致。 */
 export const layoutSize = {
-  sidebarExpanded: 240,
+  sidebarExpanded: 232,
   sidebarCollapsed: 64,
-  topbarHeight: 56,
+  topbarHeight: 64,
   bottomNavHeight: 56,
 } as const
 

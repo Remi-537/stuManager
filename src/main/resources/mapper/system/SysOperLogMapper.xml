@@ -11,29 +11,69 @@
              #{result}, #{errorMsg}, #{costTime}, #{createTime})
     </insert>
 
-    <select id="findByQuery" resultType="SysOperLog">
-        SELECT id, user_id, username, module, action, method, params, ip, result, error_msg, cost_time, create_time
-        FROM sys_oper_log
+    <!-- 既有失败记录可能只保留登录名或学工号；按现有账号归属过滤，不重复写入审计。 -->
+    <sql id="loginAccount">
+        log.module = '认证' AND log.action IN ('用户登录', '小程序登录')
+        AND EXISTS (
+            SELECT 1 FROM sys_user account
+            WHERE account.id = log.user_id
+               OR (log.user_id IS NULL AND account.deleted = 0
+                   AND (account.username = log.username OR account.user_no = log.username))
+        )
+    </sql>
+
+    <sql id="queryCondition">
         <where>
             <if test="keyword != null and keyword != ''">
-                AND (module LIKE CONCAT('%', #{keyword}, '%')
-                     OR action LIKE CONCAT('%', #{keyword}, '%')
-                     OR username LIKE CONCAT('%', #{keyword}, '%'))
+                AND (log.module LIKE CONCAT('%', #{keyword}, '%')
+                     OR log.action LIKE CONCAT('%', #{keyword}, '%')
+                     OR log.username LIKE CONCAT('%', #{keyword}, '%'))
             </if>
+            <if test="result != null">AND log.result = #{result}</if>
+            <if test="loginOnly == true">AND <include refid="loginAccount"/></if>
         </where>
+    </sql>
+
+    <select id="findByQuery" resultType="SysOperLog">
+        SELECT id, user_id, username, module, action, method, params, ip, result, error_msg, cost_time, create_time
+        FROM sys_oper_log log
+        <include refid="queryCondition"/>
         ORDER BY id DESC
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
     </select>
 
     <select id="findCountByQuery" resultType="long">
-        SELECT COUNT(*) FROM sys_oper_log
-        <where>
-            <if test="keyword != null and keyword != ''">
-                AND (module LIKE CONCAT('%', #{keyword}, '%')
-                     OR action LIKE CONCAT('%', #{keyword}, '%')
-                     OR username LIKE CONCAT('%', #{keyword}, '%'))
-            </if>
-        </where>
+        SELECT COUNT(*) FROM sys_oper_log log
+        <include refid="queryCondition"/>
+    </select>
+
+    <select id="findTrend" resultType="com.kk.stumanager.modules.system.vo.AuditStatsVO$Bucket">
+        SELECT DATE_FORMAT(log.create_time, <choose>
+            <when test="hourly">'%Y-%m-%d %H:00'</when><otherwise>'%Y-%m-%d'</otherwise>
+        </choose>) AS bucket,
+        COUNT(*) AS total, SUM(CASE WHEN log.result = 0 THEN 1 ELSE 0 END) AS failed
+        FROM sys_oper_log log
+        WHERE log.create_time &gt;= #{start}
+        <if test="loginOnly">AND <include refid="loginAccount"/></if>
+        GROUP BY bucket
+    </select>
+
+    <select id="findLoginHeat" resultType="com.kk.stumanager.modules.system.vo.AuditStatsVO$HeatCell">
+        SELECT WEEKDAY(log.create_time) AS dow, HOUR(log.create_time) AS hour,
+               COUNT(*) AS total, SUM(CASE WHEN log.result = 0 THEN 1 ELSE 0 END) AS failed
+        FROM sys_oper_log log
+        WHERE log.create_time &gt;= #{start} AND <include refid="loginAccount"/>
+        GROUP BY WEEKDAY(log.create_time), HOUR(log.create_time)
+    </select>
+
+    <select id="findTimeline" resultType="com.kk.stumanager.modules.system.vo.AuditStatsVO$TimelineEntry">
+        SELECT module, FLOOR(TIME_TO_SEC(TIME(create_time)) / 300) * 300 AS start_sec,
+               COUNT(*) AS count, SUM(CASE WHEN result = 0 THEN 1 ELSE 0 END) AS failed,
+               MAX(cost_time) AS max_cost
+        FROM sys_oper_log
+        WHERE create_time &gt;= #{start}
+        GROUP BY module, start_sec
+        ORDER BY module, start_sec
     </select>
 
 </mapper>

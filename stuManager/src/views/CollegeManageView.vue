@@ -9,6 +9,7 @@
  *   后端补 statusText 后应改为直接取字段（已在该行标注 TODO）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -45,9 +46,10 @@ const rows = ref<EduCollegeVO[]>([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
-const keyword = ref('')
+const route = useRoute()
+const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
 /** 已生效的搜索词：输入框改动不立刻请求，点"查询"或回车才生效 */
-const appliedKeyword = ref('')
+const appliedKeyword = ref(keyword.value)
 const loading = ref(false)
 const error = ref<Error | null>(null)
 

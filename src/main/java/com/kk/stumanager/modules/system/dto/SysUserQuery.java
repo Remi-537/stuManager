@@ -12,6 +12,9 @@ import lombok.Data;
 @Data
 public class SysUserQuery {
 
+    /** 角色阶梯成员筛选，按已分配的角色编码查询。 */
+    private String roleCode;
+
     /** 关键字（可空=不限制）：登录账号 / 真实姓名 / 业务编号（学号、工号）模糊匹配 */
     /** 业务字段：keyword */
     private String keyword;

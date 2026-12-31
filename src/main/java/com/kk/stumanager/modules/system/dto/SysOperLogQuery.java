@@ -14,6 +14,12 @@ public class SysOperLogQuery {
     /** 业务字段：keyword */
     private String keyword;
 
+    /** 操作结果，1 为成功，0 为失败。 */
+    private Integer result;
+
+    /** 登录视图只查询可归属现有账号的登录记录。 */
+    private Boolean loginOnly;
+
     /** 页码（可空，默认 1，取值 ≥1） */
     /** 业务字段：pageNum */
     private Integer pageNum;

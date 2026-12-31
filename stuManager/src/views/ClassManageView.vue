@@ -8,6 +8,7 @@
  * 【依赖】选专业必须先选学院（学院 → 专业 是父子关系），切换学院会清空已选专业。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppActionMenu from '@/components/AppActionMenu.vue'
@@ -72,8 +73,9 @@ const rows = ref<EduClassVO[]>([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
-const keyword = ref('')
-const appliedKeyword = ref('')
+const route = useRoute()
+const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
+const appliedKeyword = ref(keyword.value)
 const collegeFilter = ref<number | null>(null)
 const gradeFilter = ref('')
 const loading = ref(false)

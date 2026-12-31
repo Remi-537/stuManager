@@ -3,11 +3,14 @@ package com.kk.stumanager.modules.system.service;
 import com.kk.stumanager.common.result.PageResult;
 import com.kk.stumanager.modules.system.dto.SysOperLogQuery;
 import com.kk.stumanager.modules.system.entity.SysOperLog;
+import com.kk.stumanager.modules.system.vo.AuditStatsVO;
 
 /**
  * 操作日志业务接口（日志是"只读数据"，只提供查询；写入侧由 AOP 切面调用）。
  */
 public interface SysOperLogService {
+
+    AuditStatsVO statistics(String range, boolean loginOnly);
 
     PageResult<SysOperLog> page(SysOperLogQuery query);
 

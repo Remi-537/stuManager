@@ -1,15 +1,18 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image" href="/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="light dark" />
     <script>
-      // 在样式绘制前恢复偏好，避免已选择浅色的用户刷新时闪回深色。
+      // 在绘制首帧前恢复外观偏好，避免刷新时先显示其他主题。
       try {
-        document.documentElement.dataset.theme = localStorage.getItem('stu-manager:theme') === 'light' ? 'light' : 'dark'
-      } catch { /* 存储不可用时保持默认深色。 */ }
+        const preference = localStorage.getItem('stu-manager:theme')
+        document.documentElement.dataset.theme = preference === 'dark'
+          || (preference === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+        document.documentElement.dataset.density = localStorage.getItem('stu-manager:density') ?? 'standard'
+      } catch { /* 存储不可用时保持默认浅色。 */ }
     </script>
     <meta
       name="description"

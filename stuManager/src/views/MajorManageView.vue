@@ -7,6 +7,7 @@
  * 【状态文案】EduMajorVO 暂无 statusText，这里本地兜底（后端补齐后替换）。
  */
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -45,8 +46,9 @@ const rows = ref<EduMajorVO[]>([])
 const total = ref(0)
 const pageNum = ref(1)
 const pageSize = ref(10)
-const keyword = ref('')
-const appliedKeyword = ref('')
+const route = useRoute()
+const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
+const appliedKeyword = ref(keyword.value)
 /** 学院筛选（null = 全部） */
 const collegeFilter = ref<number | null>(null)
 const loading = ref(false)

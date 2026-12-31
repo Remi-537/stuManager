@@ -10,8 +10,8 @@ import { enabledStatusText } from '@/utils/format'
  * 【角色文案】SysUserVO.roles 是角色**编码**数组，这里用 /system/role/list 映射成名称；
  *   无 system:role:list 权限时降级为直接显示编码（不隐藏事实）。
  */
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
@@ -20,7 +20,10 @@ import AppErrorState from '@/components/AppErrorState.vue'
 import AppInput from '@/components/AppInput.vue'
 import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppPagination from '@/components/AppPagination.vue'
+import AppSegmented from '@/components/AppSegmented.vue'
+import AppSheet from '@/components/AppSheet.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import UserBoard, { type BoardColumn } from '@/components/admin/UserBoard.vue'
 import { fetchClassOptions, fetchCollegeOptions, type ClassOption, type CollegeOption } from '@/api/endpoints/edu'
 import { fetchRoles, type RoleVO } from '@/api/endpoints/role'
 import {
@@ -33,6 +36,7 @@ import {
   type SysUserVO,
 } from '@/api/endpoints/user'
 import { useConfirm } from '@/composables/useConfirm'
+import { revealRows } from '@/composables/motion'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { useToast } from '@/composables/useToast'
 import { useUserStore } from '@/stores/user'
@@ -41,6 +45,7 @@ const toast = useToast()
 const confirm = useConfirm()
 const userStore = useUserStore()
 const router = useRouter()
+const route = useRoute()
 
 const canAdd = computed(() => userStore.hasPerm('system:user:add'))
 const canUpdate = computed(() => userStore.hasPerm('system:user:update'))
@@ -68,7 +73,7 @@ async function loadOptions(): Promise<void> {
   const [colleges, classes] = await Promise.allSettled([fetchCollegeOptions(), fetchClassOptions()])
   collegeOptions.value = colleges.status === 'fulfilled' ? colleges.value : []
   classOptions.value = classes.status === 'fulfilled' ? classes.value : []
-  if (canAssign.value || canUpdate.value) {
+  if (userStore.hasPerm('system:role:list')) {
     try {
       roles.value = (await fetchRoles()) ?? []
     } catch {
@@ -88,8 +93,34 @@ const userTypeFilter = ref<number | null>(null)
 const statusFilter = ref<number | null>(null)
 const loading = ref(false)
 const error = ref<Error | null>(null)
+const view = ref<'table' | 'board'>('table')
+const group = ref<'status' | 'college' | 'role'>('status')
+const statusMoving = ref(false)
+const tableBody = ref<HTMLTableSectionElement | null>(null)
+const detail = ref<SysUserVO | null>(null)
+const detailOpen = ref(false)
+const roleFilter = computed(() => typeof route.query.roleCode === 'string' ? route.query.roleCode : undefined)
+const columns = computed<BoardColumn<SysUserVO>[]>(() => {
+  if (group.value === 'status') {
+    return [0, 1].map(status => ({ key: status, title: enabledStatusText(status), items: rows.value.filter(row => (row.status ?? 0) === status) }))
+  }
+  const groups = new Map<string, SysUserVO[]>()
+  for (const row of rows.value) {
+    const keys = group.value === 'college'
+      ? [row.collegeId == null ? '未分配学院' : collegeName(row.collegeId)]
+      : row.roles?.length ? row.roles.map(code => roleNameByCode.value.get(code) ?? code) : ['未分配角色']
+    for (const key of new Set(keys)) {
+      const members = groups.get(key) ?? []
+      members.push(row)
+      groups.set(key, members)
+    }
+  }
+  return [...groups].map(([key, items]) => ({ key, title: key, items }))
+})
+let listRequest = 0
 
 async function load(): Promise<void> {
+  const request = ++listRequest
   loading.value = true
   error.value = null
   try {
@@ -99,15 +130,52 @@ async function load(): Promise<void> {
       keyword: appliedKeyword.value,
       userType: userTypeFilter.value ?? undefined,
       status: statusFilter.value ?? undefined,
+      roleCode: roleFilter.value,
     })
+    if (request !== listRequest) return
     rows.value = result.records ?? []
     total.value = result.total ?? 0
+    const last = Math.max(1, Math.ceil(total.value / pageSize.value))
+    if (pageNum.value > last) {
+      pageNum.value = last
+      await load()
+    }
   } catch (caught) {
-    error.value = caught instanceof Error ? caught : new Error('用户列表加载失败')
+    if (request === listRequest) error.value = caught instanceof Error ? caught : new Error('用户列表加载失败')
   } finally {
-    loading.value = false
+    if (request === listRequest) loading.value = false
   }
 }
+
+async function moveUser({ item, to }: { item: SysUserVO; to: BoardColumn<SysUserVO> }): Promise<boolean> {
+  if (statusMoving.value || !canUpdate.value || typeof to.key !== 'number' || item.id === userStore.user?.id) return false
+  statusMoving.value = true
+  try {
+    const ok = await confirm.ask({
+      title: '修改账号状态',
+      message: `将「${item.realName || item.username}」设为${to.title}？`,
+    })
+    if (!ok) return false
+    await updateUser(item.id, { status: to.key })
+    await load()
+    return true
+  } catch {
+    return false
+  } finally {
+    statusMoving.value = false
+  }
+}
+
+function showDetail(row: SysUserVO): void {
+  detail.value = row
+  detailOpen.value = true
+}
+
+watch(roleFilter, () => {
+  pageNum.value = 1
+  void load()
+})
+watch([rows, view], () => nextTick(() => revealRows(tableBody.value?.rows ?? [])))
 
 function search(): void {
   appliedKeyword.value = keyword.value.trim()
@@ -423,6 +491,11 @@ onMounted(() => {
     <AdminWorkspaceHeader title="用户管理"
       description="维护登录账号、身份与归属学院，并为用户分配角色；身份（师生）与角色（权限）是两件事。">
       <template #actions>
+        <AppSegmented
+          v-model="view"
+          label="用户视图"
+          :options="[{ value: 'table', label: '表格' }, { value: 'board', label: '看板' }]"
+        />
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增用户</AppButton>
       </template>
     </AdminWorkspaceHeader>
@@ -430,6 +503,19 @@ onMounted(() => {
     <AppCard divided>
       <template #title>用户列表</template>
       <template #description>{{ loading ? '正在加载…' : `共 ${total} 个用户` }}</template>
+
+      <div v-if="view === 'board' || roleFilter" class="advanced-toolbar">
+        <AppSegmented
+          v-if="view === 'board'"
+          v-model="group"
+          label="看板分组"
+          :options="[{ value: 'status', label: '状态' }, { value: 'college', label: '学院' }, { value: 'role', label: '角色' }]"
+        />
+        <span v-if="view === 'board'">第 {{ pageNum }} 页</span>
+        <AppButton v-if="roleFilter" size="s" variant="ghost" @click="router.replace('/user')">
+          {{ roleNameByCode.get(roleFilter) ?? roleFilter }} ×
+        </AppButton>
+      </div>
 
       <form class="crud-toolbar" role="search" @submit.prevent="search">
         <AppInput v-model="keyword" class="crud-toolbar__field" label="搜索" type="search"
@@ -458,8 +544,21 @@ onMounted(() => {
 
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="用户列表加载失败" @retry="load" />
-      <AppEmptyState v-else-if="!rows.length" compact icon="user" title="暂无用户"
-        description="点击右上角「新增用户」开始维护。" />
+      <AppEmptyState v-else-if="!rows.length" compact icon="user" title="暂无用户" />
+      <UserBoard
+        v-else-if="view === 'board'"
+        :columns="columns"
+        :draggable="group === 'status' && canUpdate && statusFilter === null"
+        :on-move="moveUser"
+      >
+        <template #card="{ item }">
+          <div class="ucard-main">
+            <button type="button" class="ucard-name" @click="showDetail(item)">{{ item.realName || item.username }}</button>
+            <span class="ucard-sub">{{ item.username }} · {{ collegeName(item.collegeId) }}</span>
+            <span class="ucard-sub">{{ roleLabel(item.roles) }}</span>
+          </div>
+        </template>
+      </UserBoard>
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>
@@ -473,10 +572,10 @@ onMounted(() => {
               <th scope="col">操作</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref="tableBody">
             <tr v-for="row in rows" :key="row.id">
               <td>
-                <strong>{{ row.realName ?? '未填写姓名' }}</strong>
+                <AppButton variant="ghost" size="s" @click="showDetail(row)">{{ row.realName ?? '未填写姓名' }}</AppButton>
                 <small>{{ row.username }}</small>
               </td>
               <td>{{ userTypeText(row.userType) }}</td>
@@ -503,6 +602,16 @@ onMounted(() => {
       <AppPagination v-if="total" :page-num="pageNum" :page-size="pageSize" :total="total"
         :disabled="loading" @update:page-num="onPage" @update:page-size="onPageSize" />
     </AppCard>
+
+    <AppSheet :open="detailOpen" :title="detail?.realName || detail?.username || '用户详情'" drawer @close="detailOpen = false">
+      <dl v-if="detail" class="user-sheet">
+        <div><dt>账号</dt><dd>{{ detail.username }}</dd></div>
+        <div><dt>身份</dt><dd>{{ userTypeText(detail.userType) }}</dd></div>
+        <div><dt>状态</dt><dd>{{ enabledStatusText(detail.status) }}</dd></div>
+        <div><dt>归属学院</dt><dd>{{ collegeName(detail.collegeId) }}</dd></div>
+        <div><dt>角色</dt><dd>{{ roleLabel(detail.roles) }}</dd></div>
+      </dl>
+    </AppSheet>
 
     <!-- 新增 / 编辑 -->
     <dialog ref="dialogRef" class="crud-dialog" @close="formOpen = false">
@@ -647,3 +756,13 @@ onMounted(() => {
     </dialog>
   </div>
 </template>
+
+<style scoped>
+.ucard-main { display: grid; justify-items: start; gap: 5px; padding-inline-end: 18px; }
+.ucard-name { color: var(--ink); text-align: start; cursor: pointer; }
+.ucard-name:hover { color: var(--blue); }
+.user-sheet { display: grid; gap: 10px; margin: 0; }
+.user-sheet div { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.user-sheet dt { min-width: 4em; color: var(--ink-muted); }
+.user-sheet dd { margin: 0; }
+</style>

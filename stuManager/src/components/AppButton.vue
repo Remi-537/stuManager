@@ -84,14 +84,16 @@ if (import.meta.env.DEV) {
   gap: var(--space-2);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-tight);
-  border-radius: var(--radius-m);
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--r-xs);
   border: 1px solid transparent;
-  /* 按下反馈必须是瞬时的：background/transform 用最短时长 */
+  /* 颜色由 CSS 渐变，按压位移交给公共动效。 */
   transition:
     background-color var(--duration-instant) var(--curve-standard),
     border-color var(--duration-instant) var(--curve-standard),
     color var(--duration-instant) var(--curve-standard),
-    transform var(--duration-short) var(--curve-standard);
+    box-shadow 0.2s ease;
   /* 触摸设备上避免长按弹出选中/菜单 */
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -99,13 +101,13 @@ if (import.meta.env.DEV) {
 
 /* --- 尺寸 --- */
 .btn--s {
-  min-height: 32px;
+  min-height: var(--control-h-sm);
   padding: var(--space-1) var(--space-3);
   font-size: var(--font-size-s);
 }
 
 .btn--m {
-  min-height: 40px; /* ≥40px 触摸目标（移动端便捷性） */
+  min-height: var(--control-h);
   padding: var(--space-2) var(--space-4);
   font-size: var(--font-size-m);
 }
@@ -135,12 +137,14 @@ if (import.meta.env.DEV) {
   background: var(--color-brand);
   color: var(--color-text-inverse);
   border-color: var(--color-brand);
+  box-shadow: var(--e-accent);
 }
 
 .btn--secondary {
-  background: var(--color-bg-surface);
+  background: var(--pill-bg);
   color: var(--color-text-primary);
-  border-color: var(--color-border-control);
+  border-color: var(--glass-line);
+  box-shadow: var(--edge), var(--e1), var(--pill-inset);
 }
 
 .btn--ghost {
@@ -174,10 +178,6 @@ if (import.meta.env.DEV) {
 }
 
 /* --- 按下：立即反馈，不等抬起 --- */
-.btn:active:not(:disabled) {
-  transform: scale(var(--scale-press));
-}
-
 .btn--primary:active:not(:disabled) {
   background: var(--color-brand-pressed);
   border-color: var(--color-brand-pressed);
@@ -195,6 +195,12 @@ if (import.meta.env.DEV) {
   background: var(--color-bg-sunken);
   color: var(--color-text-disabled);
   border-color: var(--color-border-subtle);
+  box-shadow: none;
+}
+
+@media (pointer: coarse) {
+  .btn--m,
+  .btn--icon-only { min-height: 40px; }
 }
 
 /* --- 加载指示器 --- */

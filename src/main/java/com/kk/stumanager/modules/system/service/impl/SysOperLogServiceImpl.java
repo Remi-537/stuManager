@@ -5,11 +5,19 @@ import com.kk.stumanager.modules.system.dto.SysOperLogQuery;
 import com.kk.stumanager.modules.system.entity.SysOperLog;
 import com.kk.stumanager.modules.system.mapper.SysOperLogMapper;
 import com.kk.stumanager.modules.system.service.SysOperLogService;
+import com.kk.stumanager.modules.system.vo.AuditStatsVO;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 操作日志业务实现：查询侧，套路与其它模块一致。
@@ -21,6 +29,27 @@ public class SysOperLogServiceImpl implements SysOperLogService {
 
     public SysOperLogServiceImpl(SysOperLogMapper sysOperLogMapper) {
         this.sysOperLogMapper = sysOperLogMapper;
+    }
+
+    @Override
+    public AuditStatsVO statistics(String range, boolean loginOnly) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean hourly = "24h".equals(range);
+        int size = hourly ? 24 : "30d".equals(range) ? 30 : 7;
+        LocalDateTime start = hourly ? now.truncatedTo(ChronoUnit.HOURS).minusHours(size - 1L)
+                : now.toLocalDate().minusDays(size - 1L).atStartOfDay();
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(hourly ? "yyyy-MM-dd HH:00" : "yyyy-MM-dd");
+        var byBucket = sysOperLogMapper.findTrend(start, hourly, loginOnly).stream()
+                .collect(Collectors.toMap(AuditStatsVO.Bucket::bucket, Function.identity()));
+        List<AuditStatsVO.Bucket> trend = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            String bucket = (hourly ? start.plusHours(i) : start.plusDays(i)).format(format);
+            trend.add(byBucket.getOrDefault(bucket, new AuditStatsVO.Bucket(bucket, 0, 0)));
+        }
+        return new AuditStatsVO(trend,
+                loginOnly ? sysOperLogMapper.findLoginHeat(start) : List.of(),
+                loginOnly ? List.of() : sysOperLogMapper.findTimeline(now.toLocalDate().atStartOfDay()),
+                now.toLocalTime().toSecondOfDay());
     }
 
     @Override

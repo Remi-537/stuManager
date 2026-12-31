@@ -2,8 +2,12 @@ package com.kk.stumanager.modules.system.mapper;
 
 import com.kk.stumanager.modules.system.dto.SysOperLogQuery;
 import com.kk.stumanager.modules.system.entity.SysOperLog;
-import org.apache.ibatis.annotations.Mapper;
+import com.kk.stumanager.modules.system.vo.AuditStatsVO;
 
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -20,4 +24,11 @@ public interface SysOperLogMapper {
 
     /** 统计总数 */
     long findCountByQuery(SysOperLogQuery query);
+
+    List<AuditStatsVO.Bucket> findTrend(@Param("start") LocalDateTime start,
+                                      @Param("hourly") boolean hourly, @Param("loginOnly") boolean loginOnly);
+
+    List<AuditStatsVO.HeatCell> findLoginHeat(@Param("start") LocalDateTime start);
+
+    List<AuditStatsVO.TimelineEntry> findTimeline(@Param("start") LocalDateTime start);
 }

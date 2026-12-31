@@ -60,6 +60,8 @@ export interface SysUserVO {
 
 /** 用户分页查询条件（全部可空）。 */
 export interface SysUserQuery extends PageQuery {
+  /** 角色阶梯的成员筛选。 */
+  roleCode?: string
   /** 登录账号 / 姓名模糊关键字 */
   keyword?: string
   /** 1 教师/管理岗，2 学生 */
@@ -112,6 +114,7 @@ export function fetchUserPage(
       keyword: query.keyword,
       userType: query.userType,
       status: query.status,
+      roleCode: query.roleCode,
     },
     ...options,
   })

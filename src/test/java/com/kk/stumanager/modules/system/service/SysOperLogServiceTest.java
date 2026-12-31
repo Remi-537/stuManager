@@ -60,4 +60,36 @@ class SysOperLogServiceTest {
         PageResult<SysOperLog> page = sysOperLogService.page(new SysOperLogQuery());
         assertThat(page.getRecords()).isNotNull();   // 不报错即通过（默认 1/10 兜底）
     }
+
+    @Test
+    @DisplayName("登录热力图只统计可归属账号的登录记录")
+    void statistics_shouldCountOnlyAttributableLoginEvents() {
+        var before = sysOperLogService.statistics("7d", true);
+        String username = "审计统计测试账号";
+        for (Long userId : new Long[] {1L, null}) {
+            SysOperLog row = new SysOperLog();
+            row.setUserId(userId);
+            row.setUsername(username);
+            row.setModule("认证");
+            row.setAction("用户登录");
+            row.setResult(0);
+            row.setCostTime(15L);
+            row.setCreateTime(LocalDateTime.now());
+            sysOperLogMapper.insert(row);
+        }
+
+        SysOperLogQuery query = new SysOperLogQuery();
+        query.setKeyword(username);
+        query.setLoginOnly(true);
+        query.setResult(0);
+        assertThat(sysOperLogService.page(query).getTotal()).isEqualTo(1);
+
+        var after = sysOperLogService.statistics("7d", true);
+        assertThat(after.trend()).hasSize(7);
+        long failuresBefore = before.heat().stream().mapToLong(cell -> cell.failed()).sum();
+        long failuresAfter = after.heat().stream().mapToLong(cell -> cell.failed()).sum();
+        assertThat(failuresAfter).isEqualTo(failuresBefore + 1);
+        assertThat(sysOperLogService.statistics("24h", false).timeline())
+                .anyMatch(entry -> entry.module().equals("认证") && entry.failed() >= 2);
+    }
 }

@@ -14,6 +14,16 @@
         SELECT <include refid="userColumns"/> FROM sys_user WHERE deleted = 0
     </select>
 
+    <sql id="roleFilter">
+        <if test="roleCode != null and roleCode != ''">
+            AND EXISTS (
+                SELECT 1 FROM sys_user_role ur
+                JOIN sys_role r ON r.id = ur.role_id
+                WHERE ur.user_id = sys_user.id AND r.role_code = #{roleCode} AND r.deleted = 0
+            )
+        </if>
+    </sql>
+
     <!-- 按条件查询（XML 动态 SQL：不用再跟引号转义搏斗！） -->
     <select id="findByQuery" resultType="SysUser">
         SELECT <include refid="userColumns"/> FROM sys_user
@@ -26,6 +36,7 @@
             <if test="userType != null"> AND user_type = #{userType}</if>
             <if test="status != null"> AND status = #{status}</if>
             <if test="deleted != null"> AND deleted = #{deleted}</if>
+            <include refid="roleFilter"/>
         </where>
         ORDER BY id ASC
         <if test="pageSize != null"> LIMIT #{offset}, #{pageSize}</if>
@@ -42,6 +53,7 @@
             <if test="userType != null"> AND user_type = #{userType}</if>
             <if test="status != null"> AND status = #{status}</if>
             <if test="deleted != null"> AND deleted = #{deleted}</if>
+            <include refid="roleFilter"/>
         </where>
     </select>
 

@@ -12,6 +12,8 @@ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
+import AppSegmented from '@/components/AppSegmented.vue'
+import RoleLadder from '@/components/admin/RoleLadder.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
@@ -165,6 +167,8 @@ function goAssign(row: RoleVO): void {
   void router.push({ path: '/menu', query: { roleId: String(row.id) } })
 }
 
+const view = ref<'table' | 'ladder'>('table')
+
 onMounted(load)
 </script>
 
@@ -172,6 +176,11 @@ onMounted(load)
   <div class="crud-page">
     <AdminWorkspaceHeader title="角色管理" description="维护角色编码、名称与状态；菜单权限在「菜单权限」页按角色勾选。">
       <template #actions>
+        <AppSegmented
+          v-model="view"
+          label="角色视图"
+          :options="[{ value: 'table', label: '表格' }, { value: 'ladder', label: '角色阶梯' }]"
+        />
         <AppButton v-if="canAdd" variant="primary" icon="plus" @click="openCreate">新增角色</AppButton>
       </template>
     </AdminWorkspaceHeader>
@@ -182,8 +191,14 @@ onMounted(load)
 
       <AppSkeleton v-if="loading && !rows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="error" :error="error" title="角色列表加载失败" @retry="load" />
-      <AppEmptyState v-else-if="!rows.length" compact icon="role" title="暂无角色"
-        description="点击右上角「新增角色」开始维护。" />
+      <AppEmptyState v-else-if="!rows.length" compact icon="role" title="暂无角色" />
+      <RoleLadder
+        v-else-if="view === 'ladder'"
+        :roles="rows"
+        :can-assign="canAssign"
+        @assign="goAssign"
+        @members="router.push({ path: '/user', query: { roleCode: $event.roleCode } })"
+      />
       <div v-else class="crud-table-wrap">
         <table class="crud-table">
           <thead>

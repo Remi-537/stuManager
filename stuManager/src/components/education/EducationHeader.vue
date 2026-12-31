@@ -7,7 +7,7 @@ import { useUserStore } from '@/stores/user'
 withDefaults(defineProps<{
   title: string
   description: string
-  current: 'college' | 'major' | 'class' | 'import'
+  current: 'college' | 'major' | 'class' | 'import' | 'map'
   total?: number
   visibleCount?: number
   loading?: boolean
@@ -17,6 +17,7 @@ const tabs = computed(() => [
   { key: 'college', title: '学院', to: '/college', perm: 'system:college:list', icon: 'college' as const },
   { key: 'major', title: '专业', to: '/major', perm: 'system:major:list', icon: 'major' as const },
   { key: 'class', title: '班级', to: '/class', perm: 'system:class:list', icon: 'class' as const },
+  { key: 'map', title: '组织画布', to: '/education-map', perm: 'system:college:list', icon: 'branch' as const },
   { key: 'import', title: '架构导入', to: '/org-import', perm: 'system:college:add', icon: 'inbox' as const },
 ].filter(tab => user.hasPerm(tab.perm)))
 </script>

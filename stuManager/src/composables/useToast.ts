@@ -15,6 +15,7 @@ export interface ToastItem {
   id: number
   kind: ToastKind
   message: string
+  durationMs: number
 }
 
 /**
@@ -45,10 +46,11 @@ function push(kind: ToastKind, message: string): number {
   const text = (message ?? '').trim()
   if (!text) return -1
   const id = ++seed
-  items.value = [...items.value, { id, kind, message: text }]
+  const durationMs = DWELL_MS[kind]
+  items.value = [...items.value, { id, kind, message: text, durationMs }]
   timers.set(
     id,
-    setTimeout(() => dismiss(id), DWELL_MS[kind]),
+    setTimeout(() => dismiss(id), durationMs),
   )
   return id
 }

@@ -38,10 +38,10 @@ withDefaults(
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--color-bg-surface);
+  background: var(--surface);
   border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-l);
-  box-shadow: var(--elevation-1);
+  border-radius: var(--r-lg);
+  box-shadow: var(--edge), var(--e1);
 }
 
 .card--compact .card__body {

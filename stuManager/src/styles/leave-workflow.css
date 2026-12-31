@@ -7,7 +7,7 @@
 .leave-workflow .table-wrap tbody tr { transition:background-color var(--duration-short) var(--curve-standard); }
 .leave-workflow .table-wrap tbody tr:hover { background:var(--color-bg-hover); }
 .leave-workflow .table-wrap th { white-space:nowrap; }
-.leave-workflow .table-wrap td,.leave-workflow .table-wrap th { padding-inline:var(--space-4); }
+.leave-workflow .table-wrap td,.leave-workflow .table-wrap th { height:var(--row-h); padding-inline:var(--cell-px); }
 .leave-workflow .filters { border:1px solid var(--color-border-subtle); border-radius:var(--radius-l); }
 .leave-workflow .tabs__item.is-active { box-shadow:var(--elevation-1); }
 .leave-workflow :is(.leave-dialog,.approve-dialog) { box-shadow:var(--elevation-3); border-radius:var(--radius-xl); }

@@ -31,7 +31,7 @@ defineProps<{
   drawerMode: boolean
 }>()
 
-const emit = defineEmits<{ toggleSidebar: []; openDrawer: [] }>()
+const emit = defineEmits<{ toggleSidebar: []; openDrawer: []; openCommand: [] }>()
 
 const route = useRoute()
 const { isNarrow } = useBreakpoint()
@@ -75,11 +75,12 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
     />
 
     <div class="topbar__titles">
-      <p class="topbar__title">{{ title }}</p>
       <AppBreadcrumb v-if="showBreadcrumb" :items="breadcrumb" />
+      <p v-else class="topbar__title">{{ title }}</p>
     </div>
 
     <div class="topbar__actions">
+      <AppButton variant="ghost" icon-only icon="search" aria-label="快速导航" title="快速导航" @click="emit('openCommand')" />
       <AppThemeToggle />
       <RouterLink class="topbar__bell" to="/message" aria-label="我的消息">
         <AppIcon name="bell" :size="20" />
@@ -132,14 +133,11 @@ const showBreadcrumb = computed(() => isNarrow.value && breadcrumb.value.length 
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  /* min-height 而非固定高度：200% 文本缩放下自动增高而不截断。
-     刻意不加竖向 padding —— 高度由 40px 控件撑起，
-     否则会变成 40+8+8+1=57px，与侧栏品牌区的 56px 差 1px，两条分隔线对不齐。 */
+  /* 与品牌区使用同一最小高度，文字放大时允许控件撑高。 */
   min-height: var(--topbar-height);
   padding: 0 var(--space-4);
-  background: var(--color-bg-surface);
+  background: var(--rail-bg);
   border-bottom: 1px solid var(--color-border-subtle);
-  box-shadow: var(--elevation-1);
   flex: none;
 }
 

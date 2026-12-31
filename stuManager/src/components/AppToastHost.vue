@@ -14,6 +14,7 @@
  */
 import AppButton from './AppButton.vue'
 import AppIcon from './AppIcon.vue'
+import { EASE, gsap, motionSkipped } from '@/composables/motion'
 import { useToast, type ToastKind } from '@/composables/useToast'
 
 const toast = useToast()
@@ -24,11 +25,25 @@ const ICONS: Record<ToastKind, 'check' | 'warning' | 'info' | 'disc'> = {
   warning: 'warning',
   error: 'disc',
 }
+
+function enter(element: Element, done: () => void): void {
+  if (motionSkipped()) { done(); return }
+  gsap.fromTo(element, { opacity: 0, y: 16, scale: 0.9 }, {
+    opacity: 1, y: 0, scale: 1, duration: 0.5, ease: EASE.settle,
+    clearProps: 'opacity,transform', onComplete: done,
+  })
+}
+
+function leave(element: Element, done: () => void): void {
+  gsap.killTweensOf(element)
+  if (motionSkipped()) { done(); return }
+  gsap.to(element, { opacity: 0, y: 8, scale: 0.96, duration: 0.2, ease: EASE.exit, onComplete: done })
+}
 </script>
 
 <template>
   <div class="toast-host" aria-live="polite">
-    <TransitionGroup name="toast" tag="ul" class="toast-host__list">
+    <TransitionGroup :css="false" tag="ul" class="toast-host__list" @enter="enter" @leave="leave">
       <li
         v-for="item in toast.items.value"
         :key="item.id"
@@ -37,6 +52,9 @@ const ICONS: Record<ToastKind, 'check' | 'warning' | 'info' | 'disc'> = {
         :role="item.kind === 'error' ? 'alert' : 'status'"
       >
         <span class="toast__icon" aria-hidden="true">
+          <svg class="toast__countdown" viewBox="0 0 22 22" :style="{ animationDuration: item.durationMs + 'ms' }">
+            <circle cx="11" cy="11" r="9" pathLength="100" />
+          </svg>
           <AppIcon :name="ICONS[item.kind]" :size="18" />
         </span>
         <p class="toast__message">{{ item.message }}</p>
@@ -83,11 +101,12 @@ const ICONS: Record<ToastKind, 'check' | 'warning' | 'info' | 'disc'> = {
   gap: var(--space-2);
   padding: var(--space-3);
   pointer-events: auto;
-  background: var(--color-bg-surface);
+  background: var(--float-bg);
   border: 1px solid var(--color-border-subtle);
   border-left: 3px solid var(--color-info-text);
-  border-radius: var(--radius-s);
-  box-shadow: var(--elevation-3);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e3), var(--float-inset);
+  backdrop-filter: blur(28px);
 }
 
 .toast--success {
@@ -103,10 +122,28 @@ const ICONS: Record<ToastKind, 'check' | 'warning' | 'info' | 'disc'> = {
 }
 
 .toast__icon {
+  position: relative;
   display: flex;
   margin-top: 2px;
   color: var(--color-info-text);
 }
+
+.toast__countdown {
+  position: absolute;
+  inset: -3px;
+  width: 24px;
+  height: 24px;
+  rotate: -90deg;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 100;
+  opacity: .45;
+  animation: toast-countdown linear forwards;
+}
+
+@keyframes toast-countdown { to { stroke-dashoffset: 100; } }
+@media (prefers-reduced-motion: reduce) { .toast__countdown { animation: none; } }
 
 .toast--success .toast__icon {
   color: var(--color-success-text);
@@ -129,30 +166,4 @@ const ICONS: Record<ToastKind, 'check' | 'warning' | 'info' | 'disc'> = {
   overflow-wrap: anywhere;
 }
 
-/* 进出：淡入 + 轻微下移。低运动下位移自动归零（tokens.css），保留不透明度反馈 */
-.toast-enter-active,
-.toast-leave-active {
-  transition:
-    opacity var(--duration-local) var(--curve-decelerate),
-    transform var(--duration-local) var(--curve-decelerate);
-}
-
-.toast-enter-from,
-.toast-leave-to {
-  opacity: 0;
-  transform: translateY(calc(-1 * var(--distance-m)));
-}
-
-.toast-leave-active {
-  transition:
-    opacity var(--duration-short) var(--curve-accelerate),
-    transform var(--duration-short) var(--curve-accelerate);
-  /* 退场时不占位，避免剩余提示跳动 */
-  position: absolute;
-  width: 100%;
-}
-
-.toast-move {
-  transition: transform var(--duration-local) var(--curve-standard);
-}
 </style>

@@ -8,7 +8,7 @@
  *   避免提交出"有菜单无父目录"的半套授权（后端不会替我们补父级）。
  * 【覆盖式】保存即整表替换，空列表会被后端 400 拒绝（防误清空），因此前端也先拦一次。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
@@ -17,13 +17,19 @@ import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
 import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
+import AppSegmented from '@/components/AppSegmented.vue'
+import MenuGraph from '@/components/admin/MenuGraph.vue'
 import { fetchMenuTree, fetchRoleMenuIds, saveRoleMenuIds, type MenuNode } from '@/api/endpoints/menu'
 import { fetchRoles, type RoleVO } from '@/api/endpoints/role'
+import { fetchUserPage, type SysUserVO } from '@/api/endpoints/user'
+import { revealRows } from '@/composables/motion'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import { useToast } from '@/composables/useToast'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const toast = useToast()
+const user = useUserStore()
 const { pending: saving, guard } = useSubmitGuard()
 
 const roles = ref<RoleVO[]>([])
@@ -32,6 +38,22 @@ const tree = ref<MenuNode[]>([])
 const selected = ref<number[]>([])
 const loading = ref(false)
 const error = ref<Error | null>(null)
+const view = ref<'tree' | 'matrix' | 'star' | 'trace'>(route.query.view === 'matrix' ? 'matrix' : 'tree')
+const grants = ref<Record<number, number[]>>({})
+const draft = ref<Record<number, number[]>>({})
+const graphLoading = ref(false)
+const graphError = ref<unknown>(null)
+const matrixBody = ref<HTMLTableSectionElement | null>(null)
+const accountQuery = ref('')
+const accounts = ref<SysUserVO[]>([])
+const account = ref<SysUserVO | null>(null)
+const accountLoading = ref(false)
+const views = computed<{ value: typeof view.value; label: string }[]>(() => [
+  { value: 'tree', label: '菜单树' },
+  { value: 'matrix', label: '权限矩阵' },
+  { value: 'star', label: '菜单星图' },
+  ...(user.hasPerm('system:user:list') ? [{ value: 'trace' as const, label: '权限溯源' }] : []),
+])
 
 /** 扁平行：便于用一层 v-for 渲染缩进树，同时记录层级与是否有子节点。 */
 interface FlatRow {
@@ -106,6 +128,21 @@ function toggle(row: FlatRow, checked: boolean): void {
   }
   normalize(set)
   selected.value = [...set]
+  storeDraft()
+}
+
+function storeDraft(): void {
+  if (activeRoleId.value !== null) draft.value[activeRoleId.value] = selected.value
+}
+
+function matrixChecked(roleId: number, menuId: number): boolean {
+  return (draft.value[roleId] ?? grants.value[roleId] ?? []).includes(menuId)
+}
+
+async function matrixToggle(roleId: number, row: FlatRow, event: Event): Promise<void> {
+  const checked = (event.target as HTMLInputElement).checked
+  if (roleId !== activeRoleId.value) await selectRole(roleId)
+  if (activeRoleId.value === roleId && !error.value) toggle(row, checked)
 }
 
 function isChecked(id: number): boolean {
@@ -132,16 +169,58 @@ async function loadTree(): Promise<void> {
 }
 
 async function loadChecked(roleId: number): Promise<void> {
-  selected.value = (await fetchRoleMenuIds(roleId)) ?? []
+  const ids = grants.value[roleId] ?? (await fetchRoleMenuIds(roleId)) ?? []
+  grants.value[roleId] = ids
+  if (activeRoleId.value === roleId) selected.value = draft.value[roleId] ?? ids
 }
 
 async function selectRole(roleId: number): Promise<void> {
-  if (activeRoleId.value === roleId) return
+  if (activeRoleId.value === roleId || saving.value || loading.value) return
   activeRoleId.value = roleId
+  error.value = null
+  if (grants.value[roleId]) {
+    selected.value = draft.value[roleId] ?? grants.value[roleId]
+    return
+  }
+  loading.value = true
   try {
     await loadChecked(roleId)
   } catch (caught) {
     error.value = caught instanceof Error ? caught : new Error('角色菜单加载失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadGraph(): Promise<void> {
+  if (graphLoading.value || !roles.value.length) return
+  graphError.value = null
+  graphLoading.value = true
+  try {
+    const missing = roles.value.filter(role => !grants.value[role.id])
+    const data = await Promise.all(missing.map(async role => [role.id, await fetchRoleMenuIds(role.id)] as const))
+    Object.assign(grants.value, Object.fromEntries(data))
+  } catch (cause) {
+    graphError.value = cause
+  } finally {
+    graphLoading.value = false
+    await nextTick()
+    revealRows(matrixBody.value?.rows ?? [])
+  }
+}
+
+async function searchAccounts(): Promise<void> {
+  if (!accountQuery.value.trim() || accountLoading.value) return
+  accountLoading.value = true
+  try {
+    const page = await fetchUserPage({ keyword: accountQuery.value.trim(), pageSize: 20, pageNum: 1 })
+    accounts.value = page.records
+    account.value = page.records.length === 1 ? page.records[0] : null
+  } catch {
+    accounts.value = []
+    account.value = null
+  } finally {
+    accountLoading.value = false
   }
 }
 
@@ -158,6 +237,7 @@ async function load(): Promise<void> {
       activeRoleId.value = preferred
       await loadChecked(preferred)
     }
+    if (view.value !== 'tree') await loadGraph()
   } catch (caught) {
     error.value = caught instanceof Error ? caught : new Error('菜单权限加载失败')
   } finally {
@@ -175,7 +255,10 @@ async function save(): Promise<void> {
       toast.warning('至少勾选一个菜单，后端会拒绝空授权')
       return
     }
-    await saveRoleMenuIds(activeRoleId.value, selected.value)
+    const roleId = activeRoleId.value
+    await saveRoleMenuIds(roleId, selected.value)
+    grants.value[roleId] = selected.value
+    delete draft.value[roleId]
     toast.success('菜单权限已保存')
   })
 }
@@ -192,20 +275,34 @@ const allIds = computed(() => flatRows.value.map((row) => row.id))
 
 function checkAll(): void {
   selected.value = [...allIds.value]
+  storeDraft()
 }
 
 function clearAll(): void {
   selected.value = []
+  storeDraft()
 }
 
 onMounted(load)
+watch(view, (value) => { if (value !== 'tree') void loadGraph() })
+watch(() => route.query.roleId, value => {
+  const id = Number(value)
+  if (roles.value.some(role => role.id === id)) void selectRole(id)
+})
 </script>
 
 <template>
   <div class="crud-page">
     <AdminWorkspaceHeader title="菜单权限" description="选择角色后勾选该角色可见的菜单与按钮权限；保存为覆盖式写入。">
       <template #actions>
-        <AppButton :loading="saving" :disabled="activeRoleId === null" variant="primary" @click="save">
+        <AppSegmented v-model="view" label="权限视图" :options="views" />
+        <AppButton
+          v-if="view === 'tree' || view === 'matrix'"
+          :loading="saving"
+          :disabled="activeRoleId === null || loading || Boolean(error)"
+          variant="primary"
+          @click="save"
+        >
           保存授权
         </AppButton>
       </template>
@@ -213,9 +310,8 @@ onMounted(load)
 
     <AppSkeleton v-if="loading" :lines="6" height="3rem" />
     <AppErrorState v-else-if="error" :error="error" title="菜单权限加载失败" @retry="load" />
-    <AppEmptyState v-else-if="!roles.length" icon="role" title="暂无可分配的角色"
-      description="请先在「角色管理」创建角色。" />
-    <div v-else class="menu-layout">
+    <AppEmptyState v-else-if="!roles.length" icon="role" title="暂无可分配的角色" />
+    <div v-else-if="view === 'tree'" class="menu-layout">
       <AppCard divided class="menu-roles">
         <template #title>角色</template>
         <ul class="menu-roles__list">
@@ -233,7 +329,7 @@ onMounted(load)
 
       <AppCard divided class="menu-trees">
         <template #title>菜单树 · {{ activeRoleName }}</template>
-        <template #description>已选 {{ selected.length }} 项。父节点勾选会连带全部后代。</template>
+        <template #description>已选 {{ selected.length }} 项</template>
 
         <div class="menu-trees__tools">
           <AppButton size="s" @click="checkAll">全选</AppButton>
@@ -257,11 +353,65 @@ onMounted(load)
         </ul>
       </AppCard>
     </div>
+    <AppErrorState v-else-if="graphError" :error="graphError" @retry="loadGraph" />
+    <AppSkeleton v-else-if="graphLoading" />
+    <section v-else-if="view === 'matrix'" class="advanced-panel m-surface" aria-label="权限矩阵">
+      <div class="advanced-toolbar">
+        <strong>{{ activeRoleName }}</strong>
+        <span>已选 {{ selected.length }} 项</span>
+        <div class="advanced-toolbar__spacer" />
+        <AppButton size="s" :disabled="saving" @click="checkAll">全选</AppButton>
+        <AppButton size="s" :disabled="saving" variant="ghost" @click="clearAll">清空</AppButton>
+      </div>
+      <div class="advanced-scroll">
+        <table class="advanced-table permission-matrix">
+          <thead><tr><th scope="col">菜单与权限</th><th v-for="role in roles" :key="role.id" scope="col">
+            <AppButton size="s" :variant="role.id === activeRoleId ? 'primary' : 'ghost'" :disabled="saving" @click="selectRole(role.id)">
+              {{ role.roleName }}{{ draft[role.id] ? ' *' : '' }}
+            </AppButton>
+          </th></tr></thead>
+          <tbody ref="matrixBody">
+            <tr v-for="row in flatRows" :key="row.id" class="mx-row">
+              <th scope="row"><span :style="{ paddingLeft: levelPad(row.level) }">{{ row.name }}</span></th>
+              <td v-for="role in roles" :key="role.id" :class="{ 'matrix-active': role.id === activeRoleId }">
+                <input
+                  type="checkbox"
+                  :aria-label="`${role.roleName} · ${row.name}`"
+                  :checked="matrixChecked(role.id, row.id)"
+                  :disabled="saving"
+                  @change="matrixToggle(role.id, row, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <div v-else class="advanced-page">
+      <form v-if="view === 'trace'" class="advanced-toolbar" @submit.prevent="searchAccounts">
+        <label class="advanced-filter"><span class="visually-hidden">账号关键词</span><input v-model="accountQuery" required type="search" placeholder="账号、姓名或学工号" /></label>
+        <AppButton type="submit" variant="primary" :loading="accountLoading">查询账号</AppButton>
+        <div class="advanced-toolbar">
+          <AppButton
+            v-for="candidate in accounts"
+            :key="candidate.id"
+            size="s"
+            :variant="candidate.id === account?.id ? 'primary' : 'secondary'"
+            @click="account = candidate"
+          >{{ candidate.realName || candidate.username }} · {{ candidate.username }}</AppButton>
+        </div>
+      </form>
+      <MenuGraph :tree="tree" :roles="roles" :grants="grants" :account="account" :trace="view === 'trace'" />
+    </div>
   </div>
 </template>
 
 
 <style scoped>
+.permission-matrix :is(th, td):not(:first-child) { text-align: center; }
+.permission-matrix :is(th, td):first-child { position: sticky; inset-inline-start: 0; background: var(--surface-solid); }
+.permission-matrix .matrix-active { background: var(--blue-soft); }
+.permission-matrix input { width: 17px; height: 17px; accent-color: var(--blue); }
 .menu-layout {
   display: grid;
   grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);

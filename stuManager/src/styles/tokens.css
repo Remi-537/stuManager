@@ -175,9 +175,9 @@
   --z-ai: 1150;
   --z-toast: 1200;
 
-  --sidebar-width-expanded: 15rem; /* 240px */
+  --sidebar-width-expanded: 14.5rem; /* 232px */
   --sidebar-width-collapsed: 4rem; /* 64px */
-  --topbar-height: 3.5rem; /* 56px */
+  --topbar-height: 4rem; /* 64px */
   --bottom-nav-height: 3.5rem; /* 56px */
 
   /* 焦点环（描边，不参与缩放） */
@@ -185,10 +185,10 @@
   --focus-ring-offset: 2px;
 }
 
-/* 默认启用近黑画布与荧光绿主题，保留原语义变量供已有业务页面兼容。 */
+/* 深色语义变量供现有业务页面使用。 */
 :root, :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-bg-canvas: #0f1217;
+  --color-bg-canvas: var(--canvas);
   --color-grid-dot: rgba(255, 255, 255, .045);
   --color-danger-inverse: #1c1010;
   --color-hero-start: #253817;
@@ -201,27 +201,27 @@
   --color-accent: #8ce646;
   --color-accent-hover: #9bef65;
   --color-accent-pressed: #76c93a;
-  --color-bg-surface: #1a1e22;
-  --color-bg-sunken: #242a2b;
-  --color-bg-hover: rgba(140, 230, 70, 0.09);
-  --color-bg-pressed: rgba(140, 230, 70, 0.15);
-  --color-bg-selected: #253917;
-  --color-bg-overlay: rgba(0, 0, 0, 0.6);
+  --color-bg-surface: var(--surface-solid);
+  --color-bg-sunken: var(--groove-bg);
+  --color-bg-hover: var(--hover-bg);
+  --color-bg-pressed: var(--press-bg);
+  --color-bg-selected: var(--blue-soft);
+  --color-bg-overlay: var(--overlay);
 
-  --color-border-subtle: #37413b;
+  --color-border-subtle: var(--line-strong);
   --color-border-control: #77867b;
-  --color-border-focus: #8ce646;
+  --color-border-focus: var(--focus);
 
-  --color-text-primary: #e9ece8;
-  --color-text-secondary: #b7c2b3;
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-muted);
   --color-text-tertiary: #a1ada1;
   --color-text-disabled: #889389;
-  --color-text-inverse: #101810;
+  --color-text-inverse: #ffffff;
 
-  --color-brand: #8ce646;
-  --color-brand-hover: #9bef65;
-  --color-brand-pressed: #76c93a;
-  --color-brand-weak: #253917;
+  --color-brand: var(--blue);
+  --color-brand-hover: var(--blue-hover);
+  --color-brand-pressed: var(--blue-hover);
+  --color-brand-weak: var(--blue-soft);
   --color-chart-female: #92b89a;
 
   --color-danger: #f0655a;
@@ -242,33 +242,33 @@
   --color-info-text: #b3b8c0;
   --color-info-weak: #262a31;
 
-  --elevation-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
-  --elevation-2: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-  --elevation-3: 0 12px 24px -6px rgba(0, 0, 0, 0.6), 0 4px 8px -4px rgba(0, 0, 0, 0.5);
+  --elevation-1: var(--e1);
+  --elevation-2: var(--e2);
+  --elevation-3: var(--e3);
 }
 
-/* 浅色阅读模式：保持绿色品牌，使用深绿文字/按钮以保证白底可读性。 */
+/* 浅色阅读面使用珍珠玻璃配色。 */
 :root[data-theme='light'] {
   color-scheme: light;
-  --color-bg-canvas: #f0f3f0;
-  --color-bg-surface: #ffffff;
-  --color-bg-sunken: #e9eeea;
-  --color-bg-hover: rgba(40, 116, 30, .06);
-  --color-bg-pressed: rgba(40, 116, 30, .12);
-  --color-bg-selected: #e4f2db;
-  --color-bg-overlay: rgba(16, 24, 20, .4);
-  --color-border-subtle: #d9e1da;
+  --color-bg-canvas: var(--canvas);
+  --color-bg-surface: var(--surface-solid);
+  --color-bg-sunken: var(--groove-bg);
+  --color-bg-hover: var(--hover-bg);
+  --color-bg-pressed: var(--press-bg);
+  --color-bg-selected: var(--blue-soft);
+  --color-bg-overlay: var(--overlay);
+  --color-border-subtle: var(--line-strong);
   --color-border-control: #77867b;
-  --color-border-focus: #28741e;
-  --color-text-primary: #182119;
-  --color-text-secondary: #455547;
+  --color-border-focus: var(--focus);
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-muted);
   --color-text-tertiary: #536656;
   --color-text-disabled: #7a857b;
   --color-text-inverse: #ffffff;
-  --color-brand: #28741e;
-  --color-brand-hover: #205d19;
-  --color-brand-pressed: #194d16;
-  --color-brand-weak: #e4f2db;
+  --color-brand: var(--blue);
+  --color-brand-hover: var(--blue-hover);
+  --color-brand-pressed: var(--blue-hover);
+  --color-brand-weak: var(--blue-soft);
   --color-accent: #8ce646;
   --color-accent-hover: #9bef65;
   --color-accent-pressed: #76c93a;
@@ -296,9 +296,9 @@
   --color-success-border: #aacb95;
   --color-info-text: #455547;
   --color-info-weak: #e9eeea;
-  --elevation-1: 0 1px 3px rgba(16, 30, 20, .06);
-  --elevation-2: 0 4px 16px rgba(16, 30, 20, .08);
-  --elevation-3: 0 12px 32px rgba(16, 30, 20, .14);
+  --elevation-1: var(--e1);
+  --elevation-2: var(--e2);
+  --elevation-3: var(--e3);
 }
 
 /* =============================================================================

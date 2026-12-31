@@ -8,11 +8,13 @@ import com.kk.stumanager.common.utils.IPUtils;
 import com.kk.stumanager.modules.system.dto.SysOperLogQuery;
 import com.kk.stumanager.modules.system.entity.SysOperLog;
 import com.kk.stumanager.modules.system.service.SysOperLogService;
+import com.kk.stumanager.modules.system.vo.AuditStatsVO;
 import com.kk.stumanager.modules.system.vo.SysOperLogVO;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ModelAttribute;   // GET 查询对象标注：文档工具按字段展开为 query 参数（Boot4 已移除 @ParameterObject）
 
@@ -28,6 +30,13 @@ public class SysOperLogController {
 
     public SysOperLogController(SysOperLogService sysOperLogService) {
         this.sysOperLogService = sysOperLogService;
+    }
+
+    @SaCheckPermission("system:operlog:list")
+    @GetMapping("/statistics")
+    public Result<AuditStatsVO> statistics(@RequestParam(defaultValue = "24h") String range,
+                                          @RequestParam(defaultValue = "false") boolean loginOnly) {
+        return Result.success(sysOperLogService.statistics(range, loginOnly));
     }
 
     // 权限：需登录且拥有 system:operlog:list 权限。

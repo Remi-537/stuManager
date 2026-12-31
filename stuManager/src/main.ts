@@ -15,6 +15,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import { setPasswordChangeHandler, setToastHandler, setUnauthorizedHandler } from '@/api/http'
+import { installHoverLift, installPressFeedback, installRipple } from '@/composables/motion'
 import { useToast } from '@/composables/useToast'
 import { useUnread } from '@/composables/useUnread'
 import { useTodoCount } from '@/composables/useTodoCount'
@@ -25,11 +26,14 @@ import { useUiStore } from '@/stores/ui'
 import { useUserStore } from '@/stores/user'
 // 样式加载顺序不可调换：Token（变量定义）→ reset（浏览器默认归零）→ base（排版与可访问性）
 // 直接用 JS import 而非 CSS @import：由打包器合并，避免运行时多一次 CSS 请求链。
+import '@/styles/pearl-glass.css'
 import '@/styles/tokens.css'
 import '@/styles/reset.css'
 import '@/styles/base.css'
 import '@/styles/crud.css'
 import '@/styles/selects.css'
+import '@/styles/admin-advanced.css'
+import '@/styles/pearl-instruments.css'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -117,3 +121,6 @@ registerGuard(router)
 
 app.use(router)
 app.mount('#app')
+installPressFeedback()
+installHoverLift()
+installRipple()
