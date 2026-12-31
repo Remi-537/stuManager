@@ -259,6 +259,18 @@
 .ai-chat-workspace *::after { box-sizing: border-box; }
 .ai-chat-workspace button { cursor: pointer; }
 .ai-chat-workspace button:disabled { cursor: not-allowed; }
+.ai-chat-workspace .reference-disclosure-chevron {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform .18s ease;
+}
+.ai-chat-workspace :is(details[open] > summary, button[aria-expanded='true']) .reference-disclosure-chevron {
+  transform: rotate(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-chat-workspace .reference-disclosure-chevron { transition: none; }
+}
+
 .ai-chat-workspace .reference-icon-button {
   display: inline-flex;
   align-items: center;

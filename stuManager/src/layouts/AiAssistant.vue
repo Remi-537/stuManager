@@ -378,7 +378,7 @@ function resetConversation(): void {
   title.value = ''
   input.value = ''
   previewSource.value = null
-  searchSources.value = []
+  searchPreview.value = null
   followingOutput.value = true
   if (previous && !saved) void deleteChatConversation(previous).catch(() => { /* 临时会话由服务端清理。 */ })
 }
@@ -499,7 +499,7 @@ function closeAssistant(): void {
   settings.value = false
   historyOpen.value = false
   previewSource.value = null
-  searchSources.value = []
+  searchPreview.value = null
   voice.cancelRecording()
   voice.stopReading()
   endResize()
@@ -564,7 +564,7 @@ function reasoningStatusOf(message: ChatMessage): ChatMessage['reasoningStatus']
 }
 
 const previewSource = ref<AiChatSource | null>(null)
-const searchSources = ref<AiWebSearchSource[]>([])
+const searchPreview = ref<{ messageId: number; stepKey: string; sources: AiWebSearchSource[] } | null>(null)
 const citeTip = ref<{ text: string; left: number; top: number } | null>(null)
 
 /** 从点击/悬浮目标反查：哪条消息、第几个引用 */
@@ -612,8 +612,17 @@ function onMessagesClick(event: MouseEvent): void {
 
 /** 底部"引用文档"列表点击预览 */
 function openSource(message: ChatMessage, index: number): void {
-  searchSources.value = []
+  searchPreview.value = null
   previewSource.value = sourcesOf(message)[index] ?? null
+}
+
+function searchPreviewOpen(messageId: number, stepKey: string): boolean {
+  return searchPreview.value?.messageId === messageId && searchPreview.value.stepKey === stepKey
+}
+
+function toggleSearchPreview(messageId: number, stepKey: string, sources: AiWebSearchSource[]): void {
+  previewSource.value = null
+  searchPreview.value = searchPreviewOpen(messageId, stepKey) ? null : { messageId, stepKey, sources }
 }
 
 function canRegenerate(message: ChatMessage): boolean {
@@ -797,8 +806,8 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     previewSource.value = null
     return
   }
-  if (searchSources.value.length) {
-    searchSources.value = []
+  if (searchPreview.value) {
+    searchPreview.value = null
     return
   }
   if (settings.value || historyOpen.value) {
@@ -952,7 +961,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
                     </svg>
                     <span class="step__label">{{ sourcesOf(message).length ? '已检索知识库' : '正在检索知识库' }}</span>
                     <span v-if="sourcesOf(message).length" class="step__detail">{{ sourcesOf(message).length }} 份资料</span>
-                    <AiChatIcon name="chevron" class="step__chevron" />
+                    <AiChatIcon name="chevron" class="reference-disclosure-chevron step__chevron" />
                   </summary>
                   <div class="step__body">
                     <ul v-if="sourcesOf(message).length" class="step__list">
@@ -973,7 +982,8 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
                   :duration-ms="step.durationMs"
                   :result="step.result"
                   :business="resultForStep(message, step)"
-                  @sources="previewSource = null; searchSources = $event"
+                  :sources-open="searchPreviewOpen(message.id, step.key)"
+                  @sources="toggleSearchPreview(message.id, step.key, $event)"
                 />
               </div>
             </AiReasoningPanel>
@@ -1055,10 +1065,10 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 
         <p class="assistant__caveat" v-if="messages.length">内容由 AI 生成，请仔细甄别</p>
       </main>
-      <aside v-if="searchSources.length || previewSource" class="assistant__source-pane" aria-label="资料详情">
+      <aside v-if="searchPreview || previewSource" class="assistant__source-pane" aria-label="资料详情">
         <header>
           <strong>{{ previewSource?.docName ?? '搜索结果' }}</strong>
-          <button type="button" class="reference-icon-button" aria-label="关闭预览" @click="previewSource = null; searchSources = []">
+          <button type="button" class="reference-icon-button" aria-label="关闭预览" @click="previewSource = null; searchPreview = null">
             <AiChatIcon name="close" />
           </button>
         </header>
@@ -1067,7 +1077,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
             <p>{{ previewSource.content || previewSource.snippet }}</p>
           </article>
           <a
-            v-for="item in searchSources" :key="item.url" class="assistant__source-record"
+            v-for="item in searchPreview?.sources" :key="item.url" class="assistant__source-record"
             :href="item.url" target="_blank" rel="noopener noreferrer"
           >
             <strong>{{ item.title }}</strong>
@@ -1409,9 +1419,8 @@ a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-ho
 @keyframes activity-pulse { 50% { opacity: .4; } }
 .step__label { min-width: 0; }
 .step__detail { margin-left: auto; white-space: nowrap; }
-.step__chevron { flex: none; margin-left: auto; transform: rotate(-90deg); transition: transform var(--duration-instant) var(--curve-standard); }
+.step__chevron { margin-left: auto; }
 .step__detail + .step__chevron { margin-left: 0; }
-.step[open] > .step__summary .step__chevron { transform: rotate(0); }
 .step__body { padding: var(--space-1) 0 var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-s); }
 .step__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .step__source { padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; text-align: left; }
@@ -1606,8 +1615,7 @@ a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-ho
 }
 @media (prefers-reduced-motion: reduce) {
   .fab,
-  .fab__mark,
-  .step__chevron {
+  .fab__mark {
     transition: none;
   }
 

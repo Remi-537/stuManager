@@ -13,6 +13,7 @@ const props = defineProps<{
   durationMs?: number
   result?: unknown
   business?: AiBusinessResult
+  sourcesOpen?: boolean
 }>()
 const emit = defineEmits<{ sources: [items: AiWebSearchSource[]] }>()
 const title = computed(() => ({
@@ -53,15 +54,14 @@ function openSources(): void {
       class="tool__row"
       :class="{ 'tool__row--interactive': expandable || webSources.length }"
       :type="webSources.length ? 'button' : undefined"
+      :aria-expanded="webSources.length ? Boolean(sourcesOpen) : undefined"
       @click="openSources"
     >
       <span v-if="status === 'running'" class="tool__status" aria-hidden="true" />
       <AiChatIcon v-else :name="status === 'error' ? 'failure' : 'tool'" class="tool__marker" />
       <span class="tool__title">{{ webSources.length ? `搜索到 ${webSources.length} 篇网页` : title }}</span>
       <span v-if="durationMs !== undefined" class="tool__duration">{{ durationMs < 1000 ? durationMs + ' ms' : (durationMs / 1000).toFixed(1) + ' 秒' }}</span>
-      <span v-if="expandable || webSources.length" class="tool__arrow" aria-hidden="true">
-        <AiChatIcon name="chevron" class="tool__chevron" />
-      </span>
+      <AiChatIcon v-if="expandable || webSources.length" name="chevron" class="reference-disclosure-chevron" />
     </component>
     <div v-if="expandable" class="tool__body">
       <div v-if="failureReason" class="tool__error">
@@ -99,20 +99,6 @@ summary::-webkit-details-marker { display: none; }
 .tool__title { overflow-wrap: anywhere; color: var(--dsw-alias-label-primary); }
 .tool--error :is(.tool__marker, .tool__title) { color: var(--dsw-alias-state-error-primary); }
 .tool__duration { flex: none; color: var(--dsw-alias-label-secondary); font-size: .75rem; font-variant-numeric: tabular-nums; }
-.tool__arrow {
-  flex: none;
-  display: grid;
-  place-items: center;
-  inline-size: 24px;
-  block-size: 24px;
-  border-radius: 6px;
-  color: var(--dsw-alias-label-secondary);
-}
-.tool__row:is(:hover, :focus-visible) .tool__arrow,
-.tool[open] .tool__arrow { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); }
-.tool__chevron { transition: transform .18s ease; }
-.tool[open] .tool__chevron { transform: rotate(180deg); }
-button.tool__row .tool__chevron { transform: rotate(-90deg); }
 .tool__body { padding: 4px 0 4px 15px; margin: 2px 0 8px 12px; border-inline-start: 1px solid var(--dsw-alias-label-dimmed); }
 [open] .tool__body { animation: reveal .18s ease-out; }
 .tool__body > p { margin: 0; overflow-wrap: anywhere; }
@@ -128,6 +114,5 @@ button.tool__row .tool__chevron { transform: rotate(-90deg); }
 @keyframes reveal { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) {
   .tool--running .tool__status, [open] .tool__body { animation: none; }
-  .tool__chevron { transition: none; }
 }
 </style>

@@ -676,19 +676,13 @@ onMounted(async () => {
       </ul>
     </section>
 
-    <!-- ================= 班级总览 ================= -->
-    <AppCard v-show="tab === 'overview'" divided>
-      <template #title>班级总览</template>
-      <template #description>
-        {{ overviewLoading ? '正在加载…' : `共 ${overviewRows.length} 个班级；网签完成百分比 = 网签完成数 ÷ 班级人数` }}
-      </template>
-
+    <!-- 网签完成率由后端以网签完成数除以班级人数计算，前端只格式化。 -->
+    <AppCard v-show="tab === 'overview'">
       <AppSkeleton v-if="overviewLoading && !overviewRows.length" :lines="6" height="3rem" />
       <AppErrorState v-else-if="overviewError" :error="overviewError" title="班级总览加载失败" @retry="loadOverview" />
-      <AppEmptyState v-else-if="!overviewRows.length" compact icon="employment" title="暂无可统计的班级"
-        description="请先在系统管理中维护班级与学生，再导入或填报就业协议。" />
+      <AppEmptyState v-else-if="!overviewRows.length" compact icon="employment" title="暂无可统计的班级" />
       <div v-else class="crud-table-wrap">
-        <table class="crud-table employment-overview">
+        <table class="crud-table employment-overview" aria-label="班级总览">
           <thead>
             <tr>
               <th scope="col">班级</th>
@@ -737,16 +731,12 @@ onMounted(async () => {
     </AppCard>
 
     <!-- ================= 协议明细 ================= -->
-    <AppCard v-show="tab === 'record'" divided>
-      <template #title>协议明细</template>
-      <template #description>{{ recordLoading ? '正在加载…' : `共 ${recordTotal} 条协议` }}</template>
-
+    <AppCard v-show="tab === 'record'">
       <AppSkeleton v-if="recordLoading && !records.length" :lines="6" height="3rem" />
       <AppErrorState v-else-if="recordError" :error="recordError" title="协议明细加载失败" @retry="loadRecords" />
-      <AppEmptyState v-else-if="!records.length" compact icon="employment" title="暂无协议记录"
-        :description="canImport ? '点击右上角「导入」读取班级明细工作簿。' : '暂无数据。'" />
+      <AppEmptyState v-else-if="!records.length" compact icon="employment" title="暂无协议记录" />
       <div v-else class="crud-table-wrap">
-        <table class="crud-table employment-records">
+        <table class="crud-table employment-records" aria-label="协议明细">
           <thead>
             <tr>
               <th scope="col">学生</th>
@@ -802,16 +792,13 @@ onMounted(async () => {
         :disabled="recordLoading" @update:page-num="onRecordPage" @update:page-size="onRecordPageSize" />
     </AppCard>
 
-    <!-- ================= 去向统计 ================= -->
-    <AppCard v-show="tab === 'stats'" divided>
-      <template #title>去向统计</template>
-      <template #description>每生取最新一条未作废且已确认协议，按 5 类去向汇总占比。</template>
-
+    <!-- 去向统计取每名学生最近一条已确认且未作废的协议，再按五类去向汇总。 -->
+    <AppCard v-show="tab === 'stats'">
       <AppSkeleton v-if="statsLoading && !statsRows.length" :lines="5" height="3rem" />
       <AppErrorState v-else-if="statsError" :error="statsError" title="去向统计加载失败" @retry="loadStats" />
       <AppEmptyState v-else-if="!statsLoaded" compact icon="employment" title="正在准备统计…" />
       <div v-else class="crud-table-wrap">
-        <table class="crud-table employment-stats">
+        <table class="crud-table employment-stats" aria-label="去向统计">
           <thead>
             <tr>
               <th scope="col">去向类型</th>

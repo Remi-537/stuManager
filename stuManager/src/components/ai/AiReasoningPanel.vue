@@ -46,7 +46,7 @@ function updateOpen(event: Event): void {
       <AiChatIcon name="think" class="reasoning__icon" />
       <span :class="{ 'reasoning__active': status === 'waiting' || status === 'running' }">{{ labels[status] }}</span>
       <span v-if="duration > 0" class="reasoning__duration">用时 {{ (duration / 1000).toFixed(1) }} 秒</span>
-      <AiChatIcon v-if="expandable" name="chevron" class="reasoning__chevron" />
+      <AiChatIcon v-if="expandable" name="chevron" class="reference-disclosure-chevron" />
     </component>
     <div v-if="html" class="reasoning__body">
       <div class="md" v-html="html" />
@@ -67,8 +67,6 @@ summary::-webkit-details-marker { display: none; }
 .reasoning__icon { flex: none; color: var(--dsw-alias-brand-primary); }
 .reasoning__duration { padding-inline-start: 3px; font-size: .75rem; font-variant-numeric: tabular-nums; }
 .reasoning__steps--nested { margin-block-start: 8px; margin-inline-start: 16px; }
-.reasoning__chevron { flex: none; transform: rotate(-90deg); transition: transform .18s ease; }
-[open] > .reasoning__title .reasoning__chevron { transform: rotate(0); }
 .reasoning__body {
   position: relative;
   margin: 2px 0 4px 7px;
@@ -99,6 +97,5 @@ summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .reasoning__cursor, .reasoning__active { animation: none; }
   .reasoning__active { color: inherit; background: none; }
-  .reasoning__chevron { transition: none; }
 }
 </style>
