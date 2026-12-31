@@ -16,6 +16,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AiStreamParserTest {
 
     @Test
+    void preservesThinkingSignalWhenTheSameDeltaAlsoContainsVisibleText() {
+        var event = AiStreamParser.parse(AiApiType.CHAT_COMPLETIONS,
+                "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"内部片段\",\"content\":\"正文\"}}]}");
+        assertThat(event).get().satisfies(item -> {
+            assertThat(item.kind()).isEqualTo(AiStreamParser.Kind.CONTENT);
+            assertThat(item.text()).isEqualTo("正文");
+            assertThat(item.reasoningObserved()).isTrue();
+            assertThat(item.publicSummary()).isFalse();
+        });
+    }
+
+    @Test
     @DisplayName("Chat：delta.content 归一为正文，delta.reasoning_content 归一为思考")
     void chatDeltas() {
         Optional<AiStreamParser.Event> content = AiStreamParser.parse(

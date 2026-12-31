@@ -53,7 +53,7 @@ function codeBlock(code: string, language = ''): string {
   const highlighted = safeLanguage && hljs.getLanguage(safeLanguage)
     ? hljs.highlight(code, { language: safeLanguage, ignoreIllegals: true }).value
     : escape(code)
-  return `<div class="md-code"><div class="md-code__header"><span>${escape(safeLanguage || '纯文本')}</span><button type="button" data-copy-code>复制</button></div><pre class="md-pre"><code>${highlighted}</code></pre></div>`
+  return `<div class="md-code"><div class="md-code__header"><span>${escape(safeLanguage || '纯文本')}</span><button type="button" data-copy-code><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2" stroke="currentColor"/><path d="M11 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h1" stroke="currentColor"/></svg>复制</button></div><pre class="md-pre"><code>${highlighted}</code></pre></div>`
 }
 
 markdown.renderer.rules.fence = (tokens, index) => {

@@ -1,115 +1,158 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref } from 'vue'
 
-import type { AiProviderOption, AiThinkingCode } from '@/api/endpoints/ai'
+import AiChatIcon from './AiChatIcon.vue'
 
 const text = defineModel<string>({ required: true })
-const provider = defineModel<number | null>('provider', { required: true })
-const thinking = defineModel<AiThinkingCode>('thinking', { required: true })
+const thinking = defineModel<boolean>('thinking', { required: true })
+const search = defineModel<boolean>('search', { required: true })
 const props = defineProps<{
-  options: AiProviderOption[]
-  optionsLoading: boolean
-  providerLocked: boolean
   canAttach: boolean
   canSend: boolean
   streaming: boolean
+  microphone: 'idle' | 'starting' | 'recording' | 'transcribing'
 }>()
-const emit = defineEmits<{ attach: []; send: []; stop: [] }>()
+const emit = defineEmits<{ attach: []; send: []; stop: []; voice: [] }>()
 const input = ref<HTMLTextAreaElement | null>(null)
-
-const levels: { code: AiThinkingCode; label: string }[] = [
-  { code: 'none', label: '关' },
-  { code: 'low', label: '低' },
-  { code: 'high', label: '高' },
-  { code: 'max', label: '极' },
-]
-
-function resize(): void {
-  if (!input.value) return
-  input.value.style.height = 'auto'
-  input.value.style.height = `${Math.min(input.value.scrollHeight, 160)}px`
-}
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
   event.preventDefault()
-  if (props.canSend && !props.streaming) emit('send')
+  if (props.canSend && !props.streaming && props.microphone === 'idle') emit('send')
 }
 
-watch(text, () => { void nextTick(resize) })
-defineExpose({ focus: () => input.value?.focus() })
+defineExpose({ focus: () => { void nextTick(() => input.value?.focus()) } })
 </script>
 
 <template>
-  <form class="composer" @submit.prevent="canSend && !streaming && emit('send')">
+  <form class="composer" @submit.prevent="canSend && !streaming && microphone === 'idle' && emit('send')">
     <slot />
-    <textarea
-      ref="input" v-model="text" rows="1" class="composer__input"
-      aria-label="输入问题" placeholder="输入问题，或拖入文件和图片…"
-      @keydown="onKeydown"
-    ></textarea>
+    <div class="composer__textarea">
+      <textarea
+        ref="input" v-model="text" rows="2" aria-label="输入消息"
+        placeholder="请输入消息" @keydown="onKeydown"
+      ></textarea>
+      <div class="composer__mirror" aria-hidden="true">{{ text + '\n' }}</div>
+    </div>
     <div class="composer__toolbar">
-      <button
-        type="button" class="composer__attach" aria-label="上传附件" title="上传文件或图片"
-        :disabled="!canAttach" @click="emit('attach')"
-      >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="m8 12 7-7a4 4 0 0 1 5.7 5.7l-10 10a6 6 0 0 1-8.5-8.5l10-10m-7 13 10-10a2 2 0 0 1 2.8 2.8l-10 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-      </button>
-      <label class="composer__select">
-        <select v-model="provider" :disabled="optionsLoading || !options.length || providerLocked" aria-label="选择模型">
-          <option v-if="!options.length" :value="null">{{ optionsLoading ? '加载模型' : '未配置模型' }}</option>
-          <option v-for="option in options" :key="option.id" :value="option.id">{{ option.providerName || option.chatModel }}</option>
-        </select>
-        <span aria-hidden="true">⌄</span>
-      </label>
-      <label class="composer__select" :class="{ 'composer__select--active': thinking !== 'none' }">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M9 18h6m-5 4h4M8.5 15.5l-1-1.5a6.5 6.5 0 1 1 9 0l-1 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        </svg>
-        <select v-model="thinking" aria-label="思考强度" :disabled="streaming">
-          <option v-for="level in levels" :key="level.code" :value="level.code">思考 · {{ level.label }}</option>
-        </select>
-        <span aria-hidden="true">⌄</span>
-      </label>
-      <button v-if="streaming" type="button" class="composer__send" aria-label="停止生成" title="停止生成" @click="emit('stop')">
-        <span class="composer__stop" aria-hidden="true"></span>
-      </button>
-      <button v-else type="submit" class="composer__send" :disabled="!canSend" aria-label="发送" title="发送">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path d="M21 3 10 14m11-11-6 18-5-7-7-5 18-6Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
+      <div class="composer__toggles">
+        <button type="button" :aria-pressed="thinking" aria-label="深度思考" @click="thinking = !thinking">
+          <AiChatIcon name="think" /><span>深度思考</span>
+        </button>
+        <button type="button" :aria-pressed="search" aria-label="智能搜索" @click="search = !search">
+          <AiChatIcon name="search" /><span>智能搜索</span>
+        </button>
+      </div>
+      <div class="composer__right">
+        <button
+          type="button" class="reference-icon-button" :class="{ 'composer__recording': microphone !== 'idle' }"
+          :aria-label="microphone === 'idle' ? '语音输入' : microphone === 'transcribing' ? '取消识别' : '停止录音'"
+          :title="microphone === 'idle' ? '语音输入' : microphone === 'transcribing' ? '取消识别' : '停止录音'"
+          :disabled="streaming" @click="emit('voice')"
+        ><AiChatIcon :name="microphone === 'idle' ? 'mic' : 'record'" /></button>
+        <button
+          type="button" class="reference-icon-button" aria-label="上传附件" title="上传附件"
+          :disabled="!canAttach" @click="emit('attach')"
+        ><AiChatIcon name="attach" /></button>
+        <button v-if="streaming" type="button" class="composer__send" aria-label="停止生成" title="停止生成" @click="emit('stop')">
+          <AiChatIcon name="stop" />
+        </button>
+        <button v-else type="submit" class="composer__send" :disabled="!canSend || microphone !== 'idle'" aria-label="发送" title="发送">
+          <AiChatIcon name="send" />
+        </button>
+      </div>
     </div>
   </form>
 </template>
 
 <style scoped>
-.composer { padding: 12px 14px 10px; background: var(--chat-surface); border: 1px solid var(--chat-line); border-radius: 24px; box-shadow: 0 4px 18px #1823400b; }
-.composer:focus-within { border-color: var(--chat-focus); }
-.composer__input { display: block; width: 100%; min-height: 46px; max-height: 160px; padding: 6px 3px; resize: none; border: 0; outline: 0; color: inherit; background: transparent; font: inherit; line-height: 1.55; }
-.composer__input::placeholder { color: var(--chat-muted); }
-.composer__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.composer__toolbar button, .composer__select { min-height: 34px; background: var(--chat-surface); color: var(--chat-muted); }
-.composer__toolbar button { cursor: pointer; border: 0; display: grid; place-items: center; }
-.composer__toolbar button:disabled { cursor: default; }
-.composer__toolbar svg { width: 17px; height: 17px; flex: none; }
-.composer__attach { width: 34px; border-radius: 50%; }
-.composer__attach:hover:not(:disabled) { background: var(--chat-soft); color: var(--chat-ink); }
-.composer__attach:disabled { opacity: .45; }
-.composer__select { display: inline-flex; align-items: center; min-width: 0; gap: 5px; border: 1px solid var(--chat-line); border-radius: 999px; padding: 0 9px; position: relative; }
-.composer__select span { pointer-events: none; margin-left: -14px; }
-.composer__select select { appearance: none; position: relative; max-width: min(32vw, 190px); height: 32px; background: transparent; border: 0; padding-right: 16px; color: inherit; font: inherit; font-size: .8125rem; text-overflow: ellipsis; cursor: pointer; }
-.composer__select option { background: var(--chat-surface); color: var(--chat-ink); }
-.composer__select--active { background: var(--chat-blue-soft); color: var(--chat-accent-ink); border-color: var(--chat-focus); }
-.composer__send { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; background: var(--chat-accent) !important; color: #fff !important; }
-.composer__send:disabled { background: var(--chat-soft) !important; color: var(--chat-muted) !important; opacity: .72; }
-.composer__stop { width: 10px; height: 10px; background: currentColor; border-radius: 2px; }
-@media (max-width: 480px) {
-  .composer { border-radius: 19px; padding-inline: 9px; }
-  .composer__toolbar { gap: 4px; }
-  .composer__select { padding: 0 6px; }
-  .composer__select select { max-width: 40vw; }
+.composer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--dsw-specific-input-major);
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 24px;
+  box-shadow: 0 4px 10px #00000005, 0 2px 4px #0000000a;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 24px;
+}
+.composer__textarea { position: relative; width: 100%; }
+.composer__textarea textarea, .composer__mirror {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 12px 12px 0 16px;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  line-height: inherit;
+  font-variant-ligatures: no-contextual;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: auto;
+}
+.composer__textarea textarea {
+  position: absolute;
+  height: 100%;
+  outline: 0;
+  box-shadow: none;
+  resize: none;
+  color: var(--dsw-alias-label-primary);
+  caret-color: var(--dsw-alias-brand-text);
+  background: transparent;
+}
+.composer__textarea textarea::placeholder { color: var(--dsw-alias-label-caption); }
+.composer__mirror { visibility: hidden; pointer-events: none; max-height: min(336px, 42dvh); }
+.composer__toolbar { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 12px; }
+.composer__toggles { display: flex; flex: 1; min-width: 0; gap: 10px; }
+.composer__toggles button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.composer__toggles button:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.composer__toggles button[aria-pressed='true'] {
+  color: var(--dsw-alias-brand-text);
+  background: var(--dsw-alias-button-ghost-active-fill);
+  border-color: var(--dsw-alias-button-ghost-active-border);
+}
+.composer__right { display: flex; align-items: center; flex-shrink: 0; gap: 4px; margin-left: auto; }
+.composer__right .reference-icon-button { width: 34px; height: 34px; color: var(--dsw-alias-label-primary); }
+.composer__right .composer__recording { color: var(--dsw-alias-brand-text); }
+.composer__send {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-static-neutral-bluish-00);
+}
+.composer__send:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover); }
+.composer__send:disabled { opacity: .4; }
+@media (max-width: 439px) {
+  .composer__textarea textarea, .composer__mirror { min-height: 42px; }
+}
+@media (max-width: 360px) {
+  .composer__toggles button span:not(.reference-icon) { display: none; }
 }
 </style>

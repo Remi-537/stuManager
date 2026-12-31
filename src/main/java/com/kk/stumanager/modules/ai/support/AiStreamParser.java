@@ -29,9 +29,9 @@ public final class AiStreamParser {
     }
 
     /** 一条归一事件 */
-    public record Event(Kind kind, String text, boolean publicSummary) {
+    public record Event(Kind kind, String text, boolean publicSummary, boolean reasoningObserved) {
         public Event(Kind kind, String text) {
-            this(kind, text, false);
+            this(kind, text, false, kind == Kind.REASONING);
         }
     }
 
@@ -89,7 +89,7 @@ public final class AiStreamParser {
         String reasoning = asText(delta.get("reasoning_content"), "");
         String content = asText(delta.get("content"), "");
         if (!content.isEmpty()) {
-            return Optional.of(new Event(Kind.CONTENT, content));
+            return Optional.of(new Event(Kind.CONTENT, content, false, !reasoning.isEmpty()));
         }
         if (!reasoning.isEmpty()) {
             return Optional.of(new Event(Kind.REASONING, reasoning));
@@ -116,7 +116,8 @@ public final class AiStreamParser {
                 return Optional.empty();
             }
             Kind kind = type.contains("reasoning") ? Kind.REASONING : Kind.CONTENT;
-            return Optional.of(new Event(kind, delta, "response.reasoning_summary_text.delta".equals(type)));
+            return Optional.of(new Event(
+                    kind, delta, "response.reasoning_summary_text.delta".equals(type), kind == Kind.REASONING));
         }
         return Optional.empty();
     }
@@ -139,7 +140,7 @@ public final class AiStreamParser {
         String reasoning = asText(message.get("reasoning_content"), "");
         String content = asText(message.get("content"), "");
         if (!content.isEmpty()) {
-            return Optional.of(new Event(Kind.CONTENT, content));
+            return Optional.of(new Event(Kind.CONTENT, content, false, !reasoning.isEmpty()));
         }
         if (!reasoning.isEmpty()) {
             return Optional.of(new Event(Kind.REASONING, reasoning));

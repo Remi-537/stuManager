@@ -26,7 +26,9 @@ const label = computed(() => ({
       <span class="reasoning__chevron" aria-hidden="true">⌄</span>
     </summary>
     <div class="reasoning__body">
-      <span>{{ text || label }}</span>
+      <span v-if="text">{{ text }}</span>
+      <span v-else-if="status === 'done'">本轮未返回公开思考摘要。</span>
+      <span v-else>{{ label }}</span>
       <span v-if="status === 'running'" class="reasoning__cursor" aria-hidden="true"></span>
     </div>
   </details>

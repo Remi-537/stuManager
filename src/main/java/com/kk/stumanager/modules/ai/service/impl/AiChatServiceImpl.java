@@ -167,8 +167,9 @@ public class AiChatServiceImpl implements AiChatService {
             run.studentNumbers.addAll(lease.state().studentNumbers());
             String question = dto.getQuestion().trim();
             String regenerateReplyId = dto.getRegenerateReplyId();
+            boolean edit = Boolean.TRUE.equals(dto.getReplaceLatestQuestion());
             List<AiConversationStore.Turn> history =
-                    AiConversationStore.historyBeforeReply(lease.state(), question, regenerateReplyId);
+                    AiConversationStore.historyBeforeReply(lease.state(), question, regenerateReplyId, edit);
             AiConversationStore.ReplyRequest previous = regenerateReplyId == null ? null : lease.state().latestReply();
             AiProvider provider = providers.requireUsable(previous == null ? dto.getProviderId() : previous.providerId());
             List<String> attachmentIds = previous == null ? dto.getAttachmentIds() : previous.attachmentIds();
@@ -183,6 +184,7 @@ public class AiChatServiceImpl implements AiChatService {
                             : AiThinkingLevel.of(thinkingCode);
             boolean useKnowledge = previous == null
                     ? !Boolean.FALSE.equals(dto.getUseKnowledge()) : previous.useKnowledge();
+            Boolean webSearch = previous == null ? dto.getWebSearch() : previous.webSearch();
             send(
                     emitter,
                     "session",
@@ -226,6 +228,12 @@ public class AiChatServiceImpl implements AiChatService {
                         type == AiApiType.CHAT_COMPLETIONS
                                 ? tools.definitions(actor, business)
                                 : List.of();
+                if (Boolean.FALSE.equals(webSearch)) {
+                    definitions = definitions.stream()
+                            .filter(definition -> !(definition.get("function") instanceof Map<?, ?> function)
+                                    || !AiCommonToolService.TOOL_WEB_SEARCH.equals(function.get("name")))
+                            .toList();
+                }
                 Round result =
                         call(
                                 provider,
@@ -244,9 +252,18 @@ public class AiChatServiceImpl implements AiChatService {
                     var reply = new AiConversationStore.ReplyRequest(
                             requestId, provider.getId(),
                             files.stream().map(AiChatAttachmentService.Attachment::id).toList(),
-                            thinking.getCode(), useKnowledge);
-                    conversations.completeReply(
-                            lease, question, answer, business, run.studentNumbers, reply, regenerateReplyId);
+                            thinking.getCode(), useKnowledge, webSearch);
+                    if (edit) {
+                        conversations.completeReply(
+                                lease, question, answer, business, run.studentNumbers, reply, regenerateReplyId,
+                                Boolean.TRUE.equals(dto.getSaveHistory()), true);
+                    } else if (Boolean.TRUE.equals(dto.getSaveHistory())) {
+                        conversations.completeReply(
+                                lease, question, answer, business, run.studentNumbers, reply, regenerateReplyId, true);
+                    } else {
+                        conversations.completeReply(
+                                lease, question, answer, business, run.studentNumbers, reply, regenerateReplyId);
+                    }
                     // Content was already forwarded incrementally; never send it twice.
                     send(
                             emitter,
@@ -300,9 +317,10 @@ public class AiChatServiceImpl implements AiChatService {
                     String visibleToolId = round + ":" + call.id();
                     long started = System.nanoTime();
                     sendTool(emitter, visibleToolId, call.name(), "running", "", Map.of());
-                    AiToolResult outcome =
-                            tools.execute(
-                                    call.name(), call.arguments(), actor, business, requestId);
+                    AiToolResult outcome = Boolean.FALSE.equals(webSearch)
+                            && AiCommonToolService.TOOL_WEB_SEARCH.equals(call.name())
+                            ? new AiToolResult("联网搜索", "智能搜索已关闭", "{\"status\":\"DENIED_OR_INVALID\"}")
+                            : tools.execute(call.name(), call.arguments(), actor, business, requestId);
                     check(run);
                     tools.refresh(actor);
                     Map<?, ?> outcomeData = json.readValue(outcome.json(), Map.class);
@@ -420,8 +438,7 @@ public class AiChatServiceImpl implements AiChatService {
                     if (event.isPresent()) {
                         if (event.get().kind() == AiStreamParser.Kind.ERROR)
                             throw new BusinessException("模型服务返回流式错误，请重试");
-                        if (event.get().kind() == AiStreamParser.Kind.REASONING
-                                && thinking != AiThinkingLevel.NONE) {
+                        if (event.get().reasoningObserved() && thinking != AiThinkingLevel.NONE) {
                             if (thinkingStarted == 0) {
                                 check(run);
                                 tools.refresh(actor);

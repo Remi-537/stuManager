@@ -117,6 +117,12 @@ export interface AiToolEvent {
   result?: unknown
 }
 
+export interface AiWebSearchSource {
+  title: string
+  url: string
+  snippet: string
+}
+
 export interface AiKnowledgeHealth {
   embeddingReady: boolean
   embeddingModel: string
@@ -140,10 +146,71 @@ export interface AiChatPayload {
   providerId?: number | null
   question: string
   regenerateReplyId?: string
+  replaceLatestQuestion?: boolean
   attachmentIds?: string[]
   thinkingLevel?: AiThinkingCode
   useKnowledge?: boolean
+  saveHistory?: boolean
+  webSearch?: boolean
   history?: AiChatHistoryItem[]
+}
+
+export interface AiHistorySummary {
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AiHistoryDetail {
+  summary: AiHistorySummary
+  turns: AiChatHistoryItem[]
+  display: unknown
+  latestReply?: { id: string; providerId: number | null; thinking: AiThinkingCode; webSearch?: boolean }
+}
+
+const historyPath = '/ai/chat/history'
+
+export function listAiHistory(): Promise<AiHistorySummary[]> {
+  return http.get<AiHistorySummary[]>(historyPath)
+}
+
+export function getAiHistory(id: string): Promise<AiHistoryDetail> {
+  return http.get<AiHistoryDetail>(`${historyPath}/${encodeURIComponent(id)}`)
+}
+
+export function renameAiHistory(id: string, title: string): Promise<void> {
+  return http.put<void>(`${historyPath}/${encodeURIComponent(id)}/title`, { data: { title } })
+}
+
+export function saveAiHistoryDisplay(id: string, replyId: string, messages: unknown[]): Promise<void> {
+  return http.put<void>(`${historyPath}/${encodeURIComponent(id)}/display`, { data: { replyId, messages } })
+}
+
+export type AiVoice = 'stella' | 'tide'
+
+export async function transcribeAiAudio(
+  recording: Blob, providerId: number | null, signal?: AbortSignal,
+): Promise<string> {
+  const form = new FormData()
+  form.append('file', recording, 'recording.wav')
+  if (providerId != null) form.append('providerId', String(providerId))
+  const response = await fetch(`${API_BASE}/ai/chat/speech/asr`, {
+    method: 'POST', body: form, credentials: 'include', signal,
+  })
+  const result = await response.json() as { code: number; data?: string; msg?: string }
+  if (!response.ok || typeof result.data !== 'string') throw new BizError(result.code, result.msg || '语音识别失败')
+  return result.data
+}
+
+export async function synthesizeAiSpeech(
+  text: string, providerId: number | null, voice: AiVoice, signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const encoded = await http.post<string>('/ai/chat/speech/tts', {
+    data: { text, providerId, voice }, signal, timeoutMs: 70_000,
+  })
+  const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
+  return new Blob([bytes]).stream()
 }
 
 export interface AiBusinessResult {

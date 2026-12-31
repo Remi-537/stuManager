@@ -19,6 +19,9 @@ public class AiChatDTO {
     @jakarta.validation.constraints.Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", message = "回复标识无效")
     private String regenerateReplyId;
 
+    /** 编辑末轮提问时允许用新的问题替换这一轮。 */
+    private Boolean replaceLatestQuestion;
+
     /** 模型配置 id；为空 = 使用默认配置 */
     private Long providerId;
 
@@ -35,6 +38,12 @@ public class AiChatDTO {
 
     /** 是否启用知识库检索（默认 true） */
     private Boolean useKnowledge;
+
+    /** 工作区完成对话后，将可信历史保存到本人归档。 */
+    private Boolean saveHistory;
+
+    /** 未传时兼容旧客户端；显式关闭时本轮不声明公开联网工具。 */
+    private Boolean webSearch;
 
     /** 已废弃，仅兼容旧客户端；服务端忽略，防止伪造或跨账户历史。 */
     @Deprecated

@@ -148,6 +148,8 @@ function attachmentFixture() {
   const uiApi = {
     uploadChatAttachment: async file => { uploaded.push(file.name); return { id: `file-${uploaded.length}`, name: file.name, size: file.size } },
     createChatConversation: async () => 'session-id',
+    listAiHistory: async () => [],
+    saveAiHistoryDisplay: async () => {},
     streamChat: async (payload, handlers) => {
       requests.push(payload)
       handlers.onSession({ conversationId: 'session-id', mode: 'PUBLIC' })
@@ -169,6 +171,9 @@ function attachmentFixture() {
     if (name === '@/stores/user') return { useUserStore: () => ({ user: { id: 1 }, roles: [], perms: [] }) }
     if (name === '@/api/http') return { AbortError, BizError }
     if (name === '@/api/endpoints/ai') return uiApi
+    if (name === '@/composables/useAiVoice') return {
+      useAiVoice: () => ({ microphone: vue.ref('idle'), reading: vue.ref(null), stopReading() {}, cancelRecording() {} }),
+    }
     if (name === '@/composables/useToast') return { useToast: () => ({ info: text => notices.push(text), error: text => notices.push(text) }) }
     return {}
   }

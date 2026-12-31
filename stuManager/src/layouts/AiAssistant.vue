@@ -2,7 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
 import AiChatComposer from '@/components/ai/AiChatComposer.vue'
+import AiChatIcon from '@/components/ai/AiChatIcon.vue'
 import AiChatMessage from '@/components/ai/AiChatMessage.vue'
+import AiChatSidebar from '@/components/ai/AiChatSidebar.vue'
 import AiMark from '@/components/ai/AiMark.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import AiImageLightbox from '@/components/ai/AiImageLightbox.vue'
@@ -12,8 +14,14 @@ import { useUserStore } from '@/stores/user'
 import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
 import { AbortError, BizError } from '@/api/http'
 import { useToast } from '@/composables/useToast'
+import { useAiVoice } from '@/composables/useAiVoice'
 import { isNearChatBottom } from '@/utils/chatScroll'
+import '@/styles/ai-chat-reference.css'
 import {
+  listAiHistory,
+  getAiHistory,
+  renameAiHistory,
+  saveAiHistoryDisplay,
   listProviderOptions,
   streamChat,
   deleteChatConversation,
@@ -25,6 +33,9 @@ import {
   type AiChatSource,
   type AiProviderOption,
   type AiThinkingCode,
+  type AiHistorySummary,
+  type AiVoice,
+  type AiWebSearchSource,
 } from '@/api/endpoints/ai'
 
 interface ChatStep {
@@ -57,19 +68,38 @@ interface ChatMessage {
   notices?: string[]
   results?: AiBusinessResult[]
   attachments?: ChatAttachment[]
+  archivedFiles?: string[]
 }
-
-const PROMPT_CHIPS = ['困难补助怎么申请？', '请假审批要走几级？']
 
 const toast = useToast()
 const userStore = useUserStore()
+const voice = useAiVoice()
+const { microphone, reading } = voice
 const conversationId = ref<string | null>(null)
+const history = ref<AiHistorySummary[]>([])
+const historyWrites = new Map<string, Promise<void>>()
+const title = ref('')
+const historyOpen = ref(false)
+const settings = ref(false)
+const settingsTab = ref<'general' | 'data'>('general')
+const chatTheme = ref<'system' | 'light' | 'dark'>('system')
+const darkPreference = ref(false)
+let themeMedia: MediaQueryList | undefined
+const renderedTheme = computed(() => chatTheme.value === 'system'
+  ? (darkPreference.value ? 'dark' : 'light') : chatTheme.value)
+const selectedVoice = ref<AiVoice>('stella')
+const search = ref(false)
+const preferredThinking = ref<Exclude<AiThinkingCode, 'none'>>('high')
 let generation = 0
 
 const open = ref(false)
 const options = ref<AiProviderOption[]>([])
 const providerId = ref<number | null>(null)
 const thinking = ref<AiThinkingCode>('none')
+const deepThinking = computed({
+  get: () => thinking.value !== 'none',
+  set: (enabled) => { thinking.value = enabled ? preferredThinking.value : 'none' },
+})
 const messages = ref<ChatMessage[]>([])
 const input = ref('')
 const streaming = ref(false)
@@ -202,7 +232,7 @@ function addAttachments(files: File[]): void {
   }
 }
 
-function clearAttachments(): void {
+function clearAttachments(keepBound = false): void {
   attachmentDialog.value?.close()
   imageLightbox.value?.close()
   resetFileDrag()
@@ -211,18 +241,19 @@ function clearAttachments(): void {
   for (const item of items) {
     releasePreview(item)
     item.abort.abort()
-    if (item.id) void deleteChatAttachment(item.id).catch(() => { /* 会话清理和文件有效期兜底。 */ })
+    if (item.id && !(keepBound && item.used)) {
+      void deleteChatAttachment(item.id).catch(() => { /* 会话清理和文件有效期兜底。 */ })
+    }
   }
 }
 
 const composerEl = ref<InstanceType<typeof AiChatComposer> | null>(null)
 const listEl = ref<HTMLElement | null>(null)
-const panelEl = ref<HTMLElement | null>(null)
 
 /** 会话仅在内存显示，不持久化到浏览器；清理旧版本缓存。 */
-// No browser storage: server history has owner checks and a 30-minute TTL.
-try { window.sessionStorage.removeItem('stu-manager:ai-chat') } catch { /* remove legacy cache when available */ }
+try { window.sessionStorage.removeItem('stu-manager:ai-chat') } catch { /* 浏览器拒绝访问时跳过清理。 */ }
 
+const panelEl = ref<HTMLElement | null>(null)
 /** 用户拖拽后的窗口尺寸（px）；null = 使用 CSS 默认尺寸 */
 const size = ref<{ width: number | null; height: number | null }>({ width: null, height: null })
 const resizing = ref(false)
@@ -332,30 +363,131 @@ function bump(): void {
   })
 }
 
-/** A reset invalidates callbacks from an older in-flight generation. */
+/** 切换会话后，旧请求的回调不再写入当前窗口。 */
 function resetConversation(): void {
-  clearAttachments()
+  voice.stopReading()
+  voice.cancelRecording()
+  const previous = conversationId.value
+  const saved = messages.value.some((message) => message.replyId)
+  clearAttachments(saved)
   generation++
   controller?.abort()
   controller = null
   streaming.value = false
-  const previous = conversationId.value
   conversationId.value = null
   messages.value = []
+  title.value = ''
+  input.value = ''
+  previewSource.value = null
+  searchSources.value = []
   followingOutput.value = true
-  if (previous) void deleteChatConversation(previous).catch(() => { /* server TTL remains a fallback */ })
+  if (previous && !saved) void deleteChatConversation(previous).catch(() => { /* 临时会话由服务端清理。 */ })
 }
 function clearChat(): void {
+  if (streaming.value) { toast.info('请先停止或等待当前对话完成'); return }
   resetConversation()
-  toast.info('已新建对话')
+  historyOpen.value = false
+  composerEl.value?.focus()
+}
+
+function onThemePreference(): void {
+  darkPreference.value = themeMedia?.matches ?? false
+}
+
+function loadChatTheme(): void {
+  if (themeMedia) return
+  themeMedia = window.matchMedia('(prefers-color-scheme: dark)')
+  themeMedia.addEventListener('change', onThemePreference)
+  onThemePreference()
+  const saved = window.localStorage.getItem('stu-manager:chat-theme')
+  if (saved === 'light' || saved === 'dark') chatTheme.value = saved
+}
+
+watch(chatTheme, (value) => { window.localStorage.setItem('stu-manager:chat-theme', value) })
+
+async function refreshHistory(): Promise<void> {
+  const userId = userStore.user?.id
+  try {
+    const items = await listAiHistory()
+    if (userStore.user?.id === userId) history.value = items
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '对话历史加载失败')
+  }
+}
+
+async function selectHistory(id: string): Promise<void> {
+  if (streaming.value) { toast.info('请先停止或等待当前对话完成'); return }
+  if (id === conversationId.value) { historyOpen.value = false; return }
+  const transaction = ++generation
+  try {
+    await historyWrites.get(id)
+    const detail = await getAiHistory(id)
+    if (transaction !== generation || streaming.value) return
+    resetConversation()
+    conversationId.value = id
+    title.value = detail.summary.title
+    historyOpen.value = false
+    const display = Array.isArray(detail.display) ? detail.display as ChatMessage[] : []
+    messages.value = display.length ? display.map((message) => ({ ...message, id: ++seq }))
+      : detail.turns.map((turn) => ({ ...turn, id: ++seq, status: 'done' }))
+    const last = messages.value.at(-1)
+    const question = messages.value.at(-2)?.content
+    if (last?.role === 'assistant' && detail.latestReply && question) {
+      last.replyId = detail.latestReply.id
+      last.request = {
+        question, providerId: detail.latestReply.providerId, thinkingLevel: detail.latestReply.thinking,
+        webSearch: detail.latestReply.webSearch, saveHistory: true,
+      }
+    }
+    scrollToLatest()
+  } catch (error) {
+    if (transaction === generation) toast.error(error instanceof Error ? error.message : '会话加载失败')
+  }
+}
+
+async function renameHistory(id: string, name: string): Promise<void> {
+  try {
+    await renameAiHistory(id, name)
+    if (id === conversationId.value) title.value = name
+    await refreshHistory()
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '重命名失败')
+  }
+}
+
+async function removeHistory(id: string): Promise<void> {
+  if (streaming.value || !window.confirm('删除这条对话？')) return
+  try {
+    await deleteChatConversation(id)
+    if (id === conversationId.value) resetConversation()
+    await refreshHistory()
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '删除对话失败')
+  }
+}
+
+async function exportHistory(): Promise<void> {
+  try {
+    const archive = await Promise.all(history.value.map((session) => getAiHistory(session.id)))
+    const url = URL.createObjectURL(new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'chat-history.json'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : '导出历史失败')
+  }
 }
 
 async function toggle(): Promise<void> {
   if (open.value) {
-    open.value = false
+    closeAssistant()
     return
   }
   open.value = true
+  loadChatTheme()
+  void refreshHistory()
   await nextTick()
   composerEl.value?.focus()
   if (!options.value.length) {
@@ -363,6 +495,16 @@ async function toggle(): Promise<void> {
   }
 }
 
+function closeAssistant(): void {
+  open.value = false
+  settings.value = false
+  historyOpen.value = false
+  previewSource.value = null
+  searchSources.value = []
+  voice.cancelRecording()
+  voice.stopReading()
+  endResize()
+}
 async function loadOptions(): Promise<void> {
   if (optionsLoading.value) return
   optionsLoading.value = true
@@ -372,8 +514,6 @@ async function loadOptions(): Promise<void> {
     if (providerId.value == null || !options.value.some((item) => item.id === providerId.value)) {
       const preferred = options.value.find((item) => item.isDefault === 1) ?? options.value[0]
       providerId.value = preferred?.id ?? null
-      // Chat starts in fast mode; deeper reasoning remains an explicit user choice.
-      thinking.value = 'none'
     }
   } catch {
     // 下拉加载失败不打断面板：发送时会给明确业务提示
@@ -418,7 +558,18 @@ function sourcesOf(message: ChatMessage): AiChatSource[] {
   return message.steps?.find((step) => step.key === 'retrieve')?.sources ?? []
 }
 
+function reasoningSummary(message: ChatMessage): string {
+  if (message.reasoning?.trim()) return message.reasoning
+  const sources = sourcesOf(message)
+  const tools = message.steps?.filter((step) => step.name && step.status === 'done') ?? []
+  return [
+    sources.length ? `检索到 ${sources.length} 份知识库资料。` : '',
+    tools.length ? `本轮已调用：${tools.map((step) => step.label).join('、')}。` : '',
+  ].filter(Boolean).join('\n')
+}
+
 const previewSource = ref<AiChatSource | null>(null)
+const searchSources = ref<AiWebSearchSource[]>([])
 const citeTip = ref<{ text: string; left: number; top: number } | null>(null)
 
 /** 从点击/悬浮目标反查：哪条消息、第几个引用 */
@@ -461,12 +612,12 @@ function onCiteOut(event: MouseEvent): void {
 
 function onMessagesClick(event: MouseEvent): void {
   const anchor = citeAnchor(event.target)
-  if (!anchor) return
-  previewSource.value = sourcesOf(anchor.message)[anchor.index - 1] ?? null
+  if (anchor) openSource(anchor.message, anchor.index)
 }
 
 /** 底部"引用文档"列表点击预览 */
 function openSource(message: ChatMessage, index: number): void {
+  searchSources.value = []
   previewSource.value = sourcesOf(message)[index] ?? null
 }
 
@@ -482,6 +633,12 @@ async function regenerate(message: ChatMessage): Promise<void> {
   await runReply(message.request, message)
 }
 
+async function editQuestion(question: ChatMessage, content: string): Promise<void> {
+  const reply = messages.value.at(-1)
+  if (messages.value.at(-2)?.id !== question.id || !reply?.replyId || !reply.request || !canRegenerate(reply)) return
+  await runReply({ ...reply.request, question: content, replaceLatestQuestion: true }, reply, question)
+}
+
 async function send(preset?: string): Promise<void> {
   const files = [...chatAttachments.value]
   const question = (preset ?? input.value).trim() || (draftAttachments.value.length ? '请阅读并分析这些附件。' : '')
@@ -489,16 +646,19 @@ async function send(preset?: string): Promise<void> {
   const attachmentIds = files.map((item) => item.id!)
 
   input.value = ''
+  voice.stopReading()
+  if (!title.value) title.value = Array.from(question).slice(0, 48).join('')
   messages.value.push({
     id: ++seq, role: 'user', content: question, status: 'done', attachments: files.filter((item) => !item.used),
   })
   files.forEach((item) => { item.used = true })
   await runReply({
-    providerId: providerId.value, question, attachmentIds, thinkingLevel: thinking.value, useKnowledge: true,
+    providerId: providerId.value, question, attachmentIds, thinkingLevel: thinking.value,
+    useKnowledge: true, webSearch: search.value, saveHistory: true,
   })
 }
 
-async function runReply(request: AiChatPayload, previous?: ChatMessage): Promise<void> {
+async function runReply(request: AiChatPayload, previous?: ChatMessage, editedQuestion?: ChatMessage): Promise<void> {
   const startedAt = performance.now()
   // 流式回调用同一个响应式对象增量更新。
   const reply = reactive<ChatMessage>({
@@ -507,7 +667,7 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage): Promise
     content: '',
     steps: [{ key: 'retrieve', label: '检索知识库', status: 'running', detail: '检索中' }],
     status: 'streaming',
-    request,
+    request: { ...request, replaceLatestQuestion: undefined },
   })
   if (previous) messages.value.splice(-1, 1, reply)
   else messages.value.push(reply)
@@ -567,7 +727,7 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage): Promise
           const key = `tool:${info.id || info.name}`
           let step = reply.steps.find((item) => item.key === key)
           if (!step) {
-            step = { key, name: info.name, label: info.label, status: 'running', startedAt: performance.now() }
+            step = { key, name: info.name || info.label, label: info.label, status: 'running', startedAt: performance.now() }
             reply.steps.push(step)
           }
           step.status = info.status
@@ -617,9 +777,21 @@ async function runReply(request: AiChatPayload, previous?: ChatMessage): Promise
     settleSteps(reply, reply.status)
     reply.durationMs = Math.round(performance.now() - startedAt)
     if (previous?.replyId && reply.status !== 'done') messages.value.splice(-1, 1, previous)
+    if (editedQuestion && reply.status === 'done') editedQuestion.content = request.question
     streaming.value = false
     controller = null
     bump()
+    if (reply.replyId && conversationId.value && reply.status === 'done') {
+      const id = conversationId.value
+      const display = messages.value.map(({ attachments, request: _request, ...message }) => ({
+        ...message, archivedFiles: attachments?.map((attachment) => attachment.name) ?? message.archivedFiles,
+      }))
+      const write = saveAiHistoryDisplay(id, reply.replyId, display)
+        .then(refreshHistory)
+        .catch((error: unknown) => { toast.error(error instanceof Error ? error.message : '保存会话详情失败') })
+        .finally(() => { if (historyWrites.get(id) === write) historyWrites.delete(id) })
+      historyWrites.set(id, write)
+    }
   }
 }
 
@@ -633,8 +805,17 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     previewSource.value = null
     return
   }
+  if (searchSources.value.length) {
+    searchSources.value = []
+    return
+  }
+  if (settings.value || historyOpen.value) {
+    settings.value = false
+    historyOpen.value = false
+    return
+  }
   if (open.value) {
-    open.value = false
+    closeAssistant()
   }
 }
 
@@ -647,6 +828,10 @@ watch(open, (value) => {
 })
 
 onBeforeUnmount(() => {
+  endResize()
+  themeMedia?.removeEventListener('change', onThemePreference)
+  voice.stopReading()
+  voice.cancelRecording()
   clearAttachments()
   document.removeEventListener('keydown', onDocumentKeydown)
   controller?.abort()
@@ -659,21 +844,28 @@ async function onAssistantRequest(event: Event): Promise<void> {
   if (streaming.value) { toast.info('请先停止或等待当前查询完成'); return }
   resetConversation()
   open.value = true
+  loadChatTheme()
+  void refreshHistory()
   if (!options.value.length) await loadOptions()
   await send(detail.question)
 }
 window.addEventListener(AI_ASSISTANT_EVENT, onAssistantRequest)
-watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms]), () => resetConversation())
+watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms]), () => {
+  resetConversation()
+  history.value = []
+  if (open.value && userStore.user) void refreshHistory()
+})
 </script>
 
 <template>
   <Transition name="ai-panel">
     <section
       v-if="open"
+      class="assistant ai-chat-workspace"
+      :data-chat-theme="renderedTheme"
       ref="panelEl"
-      class="assistant"
-      :class="{ 'assistant--resizing': resizing }"
       :style="panelStyle"
+      :class="{ 'assistant--resizing': resizing }"
       role="complementary"
       aria-label="智能助手对话"
       @dragenter="onFileDragEnter"
@@ -690,33 +882,28 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         <span>最多 5 个，每个 10MB · 会话内可连续追问</span>
       </div>
 
-      <!-- 左上角/左边/上边 拖拽把手：面板贴右下角，所以从左上方向拉大 -->
-      <span class="assistant__grip assistant__grip--corner" aria-hidden="true" @pointerdown="startResize('wh', $event)" />
-      <span class="assistant__grip assistant__grip--w" aria-hidden="true" @pointerdown="startResize('w', $event)" />
-      <span class="assistant__grip assistant__grip--h" aria-hidden="true" @pointerdown="startResize('h', $event)" />
-
-      <header class="assistant__head" title="双击恢复默认窗口大小" @dblclick="resetSize">
-        <span class="assistant__badge">
+      <span class="assistant__grip assistant__grip--corner" aria-hidden="true" @pointerdown="startResize('wh', $event)"></span>
+      <span class="assistant__grip assistant__grip--w" aria-hidden="true" @pointerdown="startResize('w', $event)"></span>
+      <span class="assistant__grip assistant__grip--h" aria-hidden="true" @pointerdown="startResize('h', $event)"></span>
+      <main class="assistant__main" :class="{ 'assistant__main--welcome': !messages.length }">
+        <header class="assistant__head" title="双击恢复窗口大小" @dblclick="resetSize">
           <AiMark :size="18" />
-        </span>
-        <strong class="assistant__title">智枢</strong>
-        <button
-          type="button"
-          class="assistant__clear"
-          aria-label="新对话"
-          @click="clearChat"
-        >
-          新对话
-        </button>
-        <button type="button" class="assistant__close" aria-label="收起助手" title="收起助手" @click="open = false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.6" />
-            <path d="M15 5v14m-6-10 3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-        </button>
-      </header>
-
+          <strong class="assistant__title">智枢</strong>
+          <button type="button" class="reference-icon-button" aria-label="开启新对话" title="开启新对话" @click="clearChat">
+            <AiChatIcon name="newChat" />
+          </button>
+          <button type="button" class="reference-icon-button" aria-label="聊天记录" title="聊天记录" @click="historyOpen = true; refreshHistory()">
+            <AiChatIcon name="panel" />
+          </button>
+          <button type="button" class="reference-icon-button" aria-label="设置" title="设置" @click="settings = true">
+            <AiChatIcon name="settings" />
+          </button>
+          <button type="button" class="reference-icon-button" aria-label="收起助手" title="收起助手" @click="closeAssistant">
+            <AiChatIcon name="close" />
+          </button>
+        </header>
       <div
+        v-if="messages.length"
         ref="listEl"
         class="assistant__messages"
         aria-live="polite"
@@ -726,15 +913,6 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         @mousemove="onCiteMove"
         @mouseout="onCiteOut"
       >
-        <div v-if="!messages.length" class="assistant__empty">
-          <p class="assistant__empty-title">有什么可以帮你？</p>
-          <div class="assistant__chips">
-            <button v-for="chip in PROMPT_CHIPS" :key="chip" type="button" class="assistant__chip" @click="send(chip)">
-              {{ chip }}
-            </button>
-          </div>
-        </div>
-
         <div
           v-for="message in messages"
           :key="message.id"
@@ -749,6 +927,11 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
             :content="message.content"
             :citation-count="sourcesOf(message).length"
             :streaming="message.status === 'streaming'"
+            :latest="messages.at(message.role === 'user' ? -2 : -1)?.id === message.id"
+            :editable="message.role === 'user' && messages.at(-2)?.id === message.id && !!messages.at(-1)?.replyId && !streaming"
+            :reading="reading === message.id"
+            @read="voice.toggleReading(message.id, message.content, providerId, selectedVoice)"
+            @edit="text => editQuestion(message, text)"
             :retry-available="canRegenerate(message)"
             @retry="regenerate(message)"
           >
@@ -758,9 +941,12 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
                 <span>↳ {{ item.name }}</span>
               </button>
             </div>
+            <div v-if="message.archivedFiles?.length" class="message__attachments">
+              <span v-for="file in message.archivedFiles" :key="file">{{ file }}</span>
+            </div>
             <AiReasoningPanel
               v-if="message.reasoningStatus"
-              :text="message.reasoning ?? ''"
+              :text="reasoningSummary(message)"
               :status="message.reasoningStatus"
               :duration-ms="message.reasoningDurationMs ?? 0"
             />
@@ -795,6 +981,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
                 :args="step.args"
                 :result="step.result"
                 :business="resultForStep(message, step)"
+                @sources="previewSource = null; searchSources = $event"
               />
             </div>
 
@@ -832,14 +1019,14 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         ↓ 回到底部
       </button>
       <div class="assistant__composer">
+        <h2 v-if="!messages.length" class="assistant__greeting">今天有什么可以帮到你？</h2>
         <AiChatComposer
           ref="composerEl"
           v-model="input"
-          v-model:provider="providerId"
-          v-model:thinking="thinking"
-          :options="options"
-          :options-loading="optionsLoading"
-          :provider-locked="chatAttachments.length > 0 || streaming"
+          v-model:thinking="deepThinking"
+          v-model:search="search"
+          :microphone="microphone"
+          @voice="voice.toggleMicrophone(providerId, text => input += (input ? ' ' : '') + text)"
           :can-attach="!streaming && attachmentSupported && chatAttachments.length < 5"
           :can-send="canSend"
           :streaming="streaming"
@@ -867,6 +1054,81 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         </AiChatComposer>
       </div>
 
+        <p class="assistant__caveat" v-if="messages.length">内容由 AI 生成，请仔细甄别</p>
+      </main>
+      <aside v-if="searchSources.length || previewSource" class="assistant__source-pane" aria-label="资料详情">
+        <header>
+          <strong>{{ previewSource?.docName ?? '搜索结果' }}</strong>
+          <button type="button" class="reference-icon-button" aria-label="关闭预览" @click="previewSource = null; searchSources = []">
+            <AiChatIcon name="close" />
+          </button>
+        </header>
+        <div class="assistant__source-content">
+          <article v-if="previewSource" class="assistant__source-record">
+            <p>{{ previewSource.content || previewSource.snippet }}</p>
+          </article>
+          <a
+            v-for="item in searchSources" :key="item.url" class="assistant__source-record"
+            :href="item.url" target="_blank" rel="noopener noreferrer"
+          >
+            <strong>{{ item.title }}</strong>
+            <p>{{ item.snippet }}</p>
+          </a>
+        </div>
+      </aside>
+      <div v-if="historyOpen" class="assistant__modal-mask" @click.self="historyOpen = false">
+        <div class="assistant__history" role="dialog" aria-modal="true" aria-label="聊天记录">
+          <AiChatSidebar
+            :sessions="history"
+            :active-id="conversationId"
+            @toggle="historyOpen = false"
+            @new-chat="clearChat"
+            @select="selectHistory"
+            @rename="renameHistory"
+            @remove="removeHistory"
+            @settings="historyOpen = false; settings = true; settingsTab = 'data'"
+          />
+        </div>
+      </div>
+      <div v-if="settings" class="assistant__modal-mask" @click.self="settings = false">
+        <section class="assistant__settings" role="dialog" aria-modal="true" aria-label="设置">
+          <header>
+            <strong>设置</strong>
+            <button type="button" class="reference-icon-button" aria-label="关闭设置" @click="settings = false"><AiChatIcon name="close" /></button>
+          </header>
+          <div class="assistant__settings-body">
+            <nav aria-label="设置分类">
+              <button type="button" :aria-pressed="settingsTab === 'general'" @click="settingsTab = 'general'">通用设置</button>
+              <button type="button" :aria-pressed="settingsTab === 'data'" @click="settingsTab = 'data'">数据管理</button>
+            </nav>
+            <div v-if="settingsTab === 'general'" class="assistant__settings-fields">
+              <label>主题
+                <select v-model="chatTheme">
+                  <option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+                </select>
+              </label>
+              <label>朗读音色
+                <select v-model="selectedVoice"><option value="stella">海星</option><option value="tide">潮汐</option></select>
+              </label>
+              <label>模型
+                <select v-model="providerId" :disabled="optionsLoading || !!chatAttachments.length || streaming">
+                  <option v-if="!options.length" :value="null">未配置模型</option>
+                  <option v-for="option in options" :key="option.id" :value="option.id">{{ option.providerName }}</option>
+                </select>
+              </label>
+              <label>思考强度
+                <select v-model="preferredThinking" @change="thinking = deepThinking ? preferredThinking : 'none'">
+                  <option value="low">低</option><option value="high">高</option><option value="max">极</option>
+                </select>
+              </label>
+            </div>
+            <div v-else class="assistant__settings-fields">
+              <div><span>导出对话</span><button type="button" :disabled="!history.length" @click="exportHistory">导出</button></div>
+              <div><span>学工管理系统</span><button type="button" @click="closeAssistant">返回工作台</button></div>
+            </div>
+          </div>
+        </section>
+      </div>
       <FilePreviewDialog ref="attachmentDialog" />
       <AiImageLightbox ref="imageLightbox" />
       <Teleport to="body">
@@ -878,30 +1140,6 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
           {{ citeTip.text }}
         </div>
 
-        <div
-          v-if="previewSource"
-          class="cite-preview"
-          role="dialog"
-          aria-modal="true"
-          aria-label="引用文档预览"
-          @click.self="previewSource = null"
-        >
-          <article class="cite-preview__panel">
-            <header class="cite-preview__head">
-              <div>
-                <p class="cite-preview__kicker">引用文档</p>
-                <h3 class="cite-preview__title">《{{ previewSource.docName }}》</h3>
-              </div>
-              <button type="button" class="cite-preview__close" aria-label="关闭预览" @click="previewSource = null">
-                ×
-              </button>
-            </header>
-            <p v-if="previewSource.score" class="cite-preview__meta">
-              相关度 {{ Math.round((previewSource.score ?? 0) * 100) }}%
-            </p>
-            <div class="cite-preview__body">{{ previewSource.content || previewSource.snippet }}</div>
-          </article>
-        </div>
       </Teleport>
     </section>
   </Transition>
@@ -996,186 +1234,112 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   transform: scale(0.86);
 }
 
-/* ============================= 对话面板 ============================= */
+/* 聊天内容沿用 chat-demo 的版式，外层为智枢的可拉伸浮窗。 */
 .assistant {
-  --chat-accent: #4d6bfe;
-  --chat-accent-ink: #3555dc;
-  --chat-surface: #ffffff;
-  --chat-soft: #f3f4f6;
-  --chat-page: #f9fafb;
-  --chat-line: #e5e7eb;
-  --chat-ink: #181d29;
-  --chat-muted: #6b7280;
-  --chat-blue-soft: #eff6ff;
-  --chat-focus: #a5b4fc;
-  --chat-code-keyword: #7e22ce;
-  --chat-code-string: #047857;
+  --message-list-max-width: 840px;
+  --message-list-padding-horizontal: 44px;
+  --chat-accent: var(--dsw-alias-brand-primary);
+  --chat-accent-ink: var(--dsw-alias-brand-text);
+  --chat-surface: var(--dsw-alias-bg-base);
+  --chat-soft: var(--dsw-specific-sidebar-fill);
+  --chat-page: var(--dsw-alias-bg-base);
+  --chat-line: var(--dsw-alias-border-l2);
+  --chat-ink: var(--dsw-alias-label-primary);
+  --chat-muted: var(--dsw-alias-label-secondary);
+  --chat-blue-soft: var(--dsw-specific-bubble);
+  --chat-focus: var(--dsw-alias-brand-text);
+  --chat-code-keyword: #cf222e;
+  --chat-code-string: #22863a;
   position: fixed;
   right: var(--space-5);
   bottom: calc(var(--space-5) + 4.2rem);
-  z-index: var(--z-ai);
-  width: min(59rem, calc(100vw - 2rem));
-  height: min(82dvh, 52rem);
+  width: min(32rem, calc(100vw - 2rem));
+  height: min(78dvh, 44rem);
   max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 6rem);
+  z-index: var(--z-ai);
   display: flex;
-  flex-direction: column;
-  font-family: var(--font-family-base);
-  color: var(--chat-ink);
-  background: var(--chat-surface);
-  border: 1px solid var(--chat-line);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 14px/1.5 var(--dsw-font-family);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 20px;
   box-shadow: var(--elevation-3);
   overflow: hidden;
 }
-
-:global(html[data-theme='dark']) .assistant {
-  --chat-accent-ink: #a7b8ff;
-  --chat-surface: #1c1e26;
-  --chat-soft: #292d39;
-  --chat-page: #171921;
-  --chat-line: #343847;
-  --chat-ink: #edf0f8;
-  --chat-muted: #abb1c0;
-  --chat-blue-soft: #263250;
-  --chat-focus: #637ac7;
-  --chat-code-keyword: #d3a5ff;
-  --chat-code-string: #79dcb0;
-}
-/* 拖拽中：禁掉内部文本选中，光标保持拉伸态 */
-.assistant--resizing {
-  user-select: none;
-}
-
-.assistant__grip {
-  position: absolute;
-  z-index: 3;
-  touch-action: none;
-}
-
-.assistant__grip--w {
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 8px;
-  cursor: ew-resize;
-}
-
-.assistant__grip--h {
-  top: 0;
-  left: 14px;
-  right: 14px;
-  height: 8px;
-  cursor: ns-resize;
-}
-
-.assistant__grip--corner {
-  top: 0;
-  left: 0;
-  width: 18px;
-  height: 18px;
-  cursor: nwse-resize;
-}
-
+.assistant--resizing { user-select: none; }
+.assistant__grip { position: absolute; z-index: 15; touch-action: none; }
+.assistant__grip--w { left: 0; top: 16px; bottom: 0; width: 8px; cursor: ew-resize; }
+.assistant__grip--h { top: 0; left: 16px; right: 0; height: 8px; cursor: ns-resize; }
+.assistant__grip--corner { top: 4px; left: 4px; width: 18px; height: 18px; cursor: nwse-resize; }
+.assistant__grip--corner::after { content: ''; position: absolute; top: 6px; left: 6px; width: 8px; height: 8px; border-left: 1px solid var(--chat-muted); border-top: 1px solid var(--chat-muted); border-radius: 4px 0 0; opacity: 0; }
+.assistant__grip--corner:hover::after, .assistant--resizing .assistant__grip--corner::after { opacity: .65; }
+.assistant__main { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.assistant__source-pane { position: absolute; z-index: 11; inset: 49px 0 0 auto; display: flex; flex-direction: column; width: min(100%, 390px); border-left: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); }
+.assistant__source-pane header { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 0 14px 0 20px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+.assistant__source-content { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; }
+.assistant__source-record { display: block; padding: 12px; margin-bottom: 6px; border-radius: 12px; color: var(--dsw-alias-label-primary); white-space: pre-wrap; text-decoration: none; }
+a.assistant__source-record:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.assistant__source-record p { margin: 0; color: var(--dsw-alias-label-secondary); }
 .assistant__head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 12px 20px;
-  flex-shrink: 0; min-height: 56px; border-bottom: 1px solid var(--chat-line);
+  flex-shrink: 0;
+  gap: 6px;
+  height: 49px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
-
-.assistant__badge {
-  display: grid;
-  place-items: center;
-  flex: none;
-  color: var(--chat-accent);
-  background: transparent;
+.assistant__title { flex: 1; min-width: 0; font: var(--dsw-font-s-strong-14); }
+.assistant__greeting { margin: 0 0 21px; text-align: center; font-size: 24px; line-height: 32px; font-weight: 600; }
+.assistant__main--welcome .assistant__composer {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 32px);
+  transform: translate(-50%, -50%);
 }
-
-.assistant__title {
-  font-size: var(--font-size-m);
-  line-height: var(--line-height-tight);
-}
-
-.assistant__close {
-  margin-left: 0;
-  width: 1.75rem;
-  height: 1.75rem;
-  flex: none;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  font-size: var(--font-size-l);
-}
-
-.assistant__close:hover {
-  background: var(--color-bg-hover);
-}
-
-.assistant__clear {
-  margin-left: auto;
-  padding: 2px var(--space-2);
-  font-size: var(--font-size-xs);
-  color: var(--chat-accent-ink); background: var(--chat-blue-soft); border: 1px solid transparent; border-radius: 999px; min-height: 32px; padding-inline: 12px;
-  cursor: pointer;
-  transition:
-    color var(--duration-instant) var(--curve-standard),
-    background-color var(--duration-instant) var(--curve-standard);
-}
-
-.assistant__clear:hover { border-color: var(--chat-focus); }
-
-/* --- 消息区 --- */
+.assistant__caveat { flex-shrink: 0; margin: 0; padding: 6px 0; font-size: 11px; line-height: 16px; text-align: center; color: var(--dsw-alias-label-tertiary); }
+.assistant__modal-mask { position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; background: #0004; }
+.assistant__history { width: min(360px, 100% - 24px); height: min(480px, 100% - 30px); overflow: hidden; border-radius: 16px; box-shadow: 0 12px 40px #0003; }
+.assistant__history :deep(.reference-sider) { width: 100%; max-width: none; border: 0; }
+.assistant__settings { width: min(650px, 100% - 24px); border-radius: 16px; background: var(--dsw-alias-bg-base); box-shadow: 0 12px 54px #0003; }
+.assistant__settings > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; font-size: 16px; }
+.assistant__settings-body { display: flex; gap: 18px; min-height: 240px; padding: 0 18px 18px; }
+.assistant__settings nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 112px; flex-shrink: 0; }
+.assistant__settings nav button { padding: 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.assistant__settings nav button[aria-pressed='true'] { background: var(--dsw-alias-interactive-bg-hover); }
+.assistant__settings-fields { flex: 1; min-width: 0; }
+.assistant__settings-fields > :is(label, div) { display: flex; gap: 8px; justify-content: space-between; align-items: center; min-height: 54px; border-bottom: 1px solid var(--dsw-alias-border-l1); }
+.assistant__settings-fields :is(select, button) { max-width: 200px; min-height: 32px; padding: 4px 9px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-base); color: inherit; }
 .assistant__messages {
-  flex: 1 1 auto;
-  min-height: 0; padding: 24px 20px 20px; scrollbar-gutter: stable both-edges;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: #00000014 transparent;
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  padding-bottom: 24px;
 }
-
-.assistant__empty {
-  margin: auto; text-align: center;
+.message {
+  display: flex;
+  flex-shrink: 0;
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  align-self: center;
 }
-
-.assistant__empty-title {
-  margin: 0 0 var(--space-5);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-relaxed);
-  color: var(--color-text-primary);
-}
-
-.assistant__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.assistant__chip { padding: 7px 12px; font: inherit; font-size: .8125rem; background: var(--chat-page); border: 1px solid var(--chat-line); border-radius: 999px; color: var(--chat-muted); cursor: pointer; }
-.assistant__chip:hover { color: var(--chat-accent-ink); border-color: var(--chat-focus); }
-.message { display: flex; width: min(100%, 800px); align-self: center; }
-.message--user {
-  justify-content: flex-end;
-}
-
-.message__body {
-  min-width: 0;
-  max-width: 88%;
-  font-size: var(--font-size-m);
-  line-height: 1.85;
-  overflow-wrap: anywhere;
-}
-
-.message--user .message__body { padding: 10px 15px; color: var(--chat-ink); background: var(--chat-blue-soft); border-radius: 18px 18px 5px 18px; }
-
-.message--assistant .message__body {
-  width: 100%;
-  max-width: 100%;
-  padding: 0;
-  background: transparent;
-  border: 0;
+.message:first-child { padding-top: 34px; }
+.message--user { justify-content: flex-end; padding-bottom: 16px; }
+.message--assistant { padding: 6px 0 15px; }
+.message__body { min-width: 0; max-width: calc(100% - 88px); font: var(--dsw-font-markdown-base); overflow-wrap: anywhere; }
+.message--user .message__body { font: 16px/24px var(--dsw-font-family); }
+.message--assistant .message__body { width: 100%; max-width: 100%; }
+.assistant__composer {
+  flex-shrink: 0;
+  align-self: center;
+  width: calc(var(--message-list-max-width) - 64px);
+  max-width: calc(100% - 32px);
 }
 
 .message__error {
@@ -1219,7 +1383,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 }
 
 /* 工具区和正文之间的分隔线。 */
-.steps { margin: 0 0 var(--space-4); padding-bottom: 9px; border-bottom: 1px solid var(--chat-line); }
+.steps { margin: 0 0 var(--space-4); padding-bottom: 0; }
 .step + .step { border-top: 1px solid var(--color-border-subtle); }
 .step__summary {
   display: flex;
@@ -1315,70 +1479,6 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   pointer-events: none;
 }
 
-/* 引用预览 */
-.cite-preview {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--z-ai) + 2);
-  display: grid;
-  place-items: center;
-  padding: var(--space-4);
-  background: var(--color-bg-overlay);
-}
-
-.cite-preview__panel {
-  width: min(36rem, 100vw - 2rem);
-  max-height: 74vh;
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-4);
-  border-radius: var(--radius-m);
-  background: var(--color-bg-surface);
-  box-shadow: var(--elevation-3);
-}
-
-.cite-preview__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.cite-preview__kicker {
-  margin: 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-}
-
-.cite-preview__title {
-  margin: 2px 0 0;
-  font-size: var(--font-size-l);
-  color: var(--color-text-primary);
-}
-
-.cite-preview__close {
-  border: 0;
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-l);
-  cursor: pointer;
-}
-
-.cite-preview__meta {
-  margin: var(--space-2) 0 0;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-}
-
-.cite-preview__body {
-  margin-top: var(--space-3);
-  overflow-y: auto;
-  white-space: pre-wrap;
-  font-size: var(--font-size-s);
-  line-height: 1.7;
-  color: var(--color-text-secondary);
-}
-
 /* --- 输入区 --- */
 .assistant__latest {
   flex-shrink: 0;
@@ -1468,63 +1568,39 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 .attachment--error small { color: var(--color-danger-text); }
 .attachment__open:focus-visible, .attachment__remove:focus-visible, .message__attachment:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
 .message__attachments { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); font-size: var(--font-size-s); color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.assistant__composer {
-  width: min(800px, calc(100% - 40px));
-  align-self: center;
-  flex-shrink: 0;
-  margin-bottom: 18px;
-}
 /* --- 面板转场 --- */
 .ai-panel-enter-active,
 .ai-panel-leave-active {
-  transition:
-    opacity var(--duration-local) var(--curve-decelerate),
-    transform var(--duration-move) var(--curve-decelerate);
-  transform-origin: right bottom;
+  transition: opacity .2s ease;
 }
 
 .ai-panel-enter-from,
 .ai-panel-leave-to {
   opacity: 0;
-  transform: translateY(var(--distance-l)) scale(0.97);
 }
 
-/* --- 窄屏 --- */
+.fab--open { visibility: hidden; }
+
+@media (max-width: 1023px) {
+  .assistant { --message-list-max-width: 712px; --message-list-padding-horizontal: 36px; }
+}
 @media (max-width: 767px) {
-  .fab {
-    right: var(--space-4);
-    bottom: calc(var(--bottom-nav-height) + var(--space-4));
-  }
-
-  .fab--open {
-    visibility: hidden;
-  }
-
-  .assistant {
-    inset: 0;
-    width: 100% !important;
-    height: 100dvh !important;
-    max-width: none;
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .assistant__composer {
-    width: calc(100% - 20px);
-    margin-bottom: max(10px, env(safe-area-inset-bottom));
-  }
-
-  /* 窄屏不提供拖拽：由设备宽度决定，避免把手挡住内容 */
-  .assistant__grip {
-    display: none;
-  }
+  .assistant { left: 12px; right: 12px; width: auto; height: min(70dvh, 36rem); bottom: calc(var(--bottom-nav-height) + 4.8rem); }
+  .assistant__grip { display: none; }
+  .fab { right: var(--space-4); bottom: calc(var(--bottom-nav-height) + var(--space-4)); }
+  .assistant__messages { scrollbar-gutter: auto; }
+  .assistant__greeting { font-size: 20px; line-height: 28px; font-weight: 500; }
+  .assistant__caveat { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .assistant__settings { align-self: end; width: 100%; border-radius: 16px 16px 0 0; }
+  .assistant__settings-body { flex-direction: column; }
+  .assistant__settings nav { width: auto; flex-direction: row; }
 }
-
+@media (max-width: 439px) {
+  .message__body { max-width: calc(100% - 68px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .fab,
   .fab__mark,
-  .assistant__chip,
   .step__chevron {
     transition: none;
   }
@@ -1540,10 +1616,6 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
     animation: none;
   }
 
-  .ai-panel-enter-from,
-  .ai-panel-leave-to {
-    transform: none;
-  }
 }
 
 .message__notice { margin: var(--space-2) 0 var(--space-3); padding: 0; color: var(--chat-muted); font-size: var(--font-size-xs); line-height: var(--line-height-relaxed); }
@@ -1551,8 +1623,4 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   outline: var(--focus-ring-width) solid var(--color-border-focus); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-xs);
 }
 @media (hover: hover) { .step__summary:hover, .step__source:hover { color: var(--color-text-primary); } }
-@media (max-width: 767px) {
-  .assistant__head { padding-inline: var(--space-4); }
-  .assistant__messages { padding: var(--space-4); gap: var(--space-5); }
-}
 </style>

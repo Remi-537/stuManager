@@ -13,11 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 
-/**
- * Ephemeral, bounded server-owned conversation context. Nothing is written to Redis or disk. State
- * disappears on restart; multi-instance deployments need sticky routing for ongoing chats.
- * Synchronization covers short in-memory operations only, never model/SQL calls.
- */
+/** 服务端管理临时对话与已归档上下文；生成中的租约仍要求同一会话路由到同一实例。 */
 @Component
 public class AiConversationStore {
     private static final long TTL = Duration.ofMinutes(30).toMillis();
@@ -29,27 +25,42 @@ public class AiConversationStore {
     private static final int MAX_HISTORY_CHARS = 36000;
     private final Clock clock;
     private final AiChatAttachmentService attachments;
+    private final AiChatArchive archive;
     private final Map<String, Entry> conversations = new HashMap<>();
     private final Map<Long, Lock> locks = new HashMap<>();
     private final Map<Long, Rate> rates = new HashMap<>();
 
-    @Autowired
     public AiConversationStore(AiChatAttachmentService attachments) {
-        this(Clock.systemUTC(), attachments);
+        this(Clock.systemUTC(), attachments, null);
+    }
+
+    @Autowired
+    public AiConversationStore(AiChatAttachmentService attachments, AiChatArchive archive) {
+        this(Clock.systemUTC(), attachments, archive);
     }
 
     AiConversationStore(Clock clock, AiChatAttachmentService attachments) {
+        this(clock, attachments, null);
+    }
+
+    private AiConversationStore(Clock clock, AiChatAttachmentService attachments, AiChatArchive archive) {
         this.clock = clock;
         this.attachments = attachments;
+        this.archive = archive;
     }
 
     public record Turn(String role, String content) {}
 
     /** 重生成时复用原轮次的模型和附件选项。 */
     public record ReplyRequest(String id, Long providerId, List<String> attachmentIds,
-                               String thinking, boolean useKnowledge) {
+                               String thinking, boolean useKnowledge, Boolean webSearch) {
         public ReplyRequest {
             attachmentIds = attachmentIds == null ? List.of() : List.copyOf(attachmentIds);
+        }
+
+        public ReplyRequest(String id, Long providerId, List<String> attachmentIds,
+                            String thinking, boolean useKnowledge) {
+            this(id, providerId, attachmentIds, thinking, useKnowledge, null);
         }
     }
 
@@ -60,7 +71,8 @@ public class AiConversationStore {
             List<Turn> history,
             boolean business,
             Set<String> studentNumbers,
-            ReplyRequest latestReply) {
+            ReplyRequest latestReply,
+            boolean persisted) {
         public State {
             history = List.copyOf(history);
             studentNumbers =
@@ -71,7 +83,7 @@ public class AiConversationStore {
 
         public State(
                 String id, Long owner, String authorization, List<Turn> history, boolean business) {
-            this(id, owner, authorization, history, business, Set.of(), null);
+            this(id, owner, authorization, history, business, Set.of(), null, false);
         }
     }
 
@@ -114,8 +126,9 @@ public class AiConversationStore {
                             false);
         } else {
             Entry entry = conversations.get(key(actor.userId(), requested));
-            if (entry == null) throw new BusinessException("会话已过期或服务已重启，请新建对话");
-            state = entry.state();
+            state = entry != null ? entry.state() : null;
+            if (state == null && archive != null) state = archive.load(actor, requested);
+            if (state == null) throw new BusinessException("会话已过期或服务已重启，请新建对话");
             if (!state.authorization().equals(actor.authorizationVersion())) {
                 attachments.releaseConversation(state.owner(), state.id());
                 state =
@@ -149,6 +162,18 @@ public class AiConversationStore {
     public synchronized void completeReply(
             Lease lease, String question, String answer, boolean business, Set<String> studentNumbers,
             ReplyRequest reply, String regenerateReplyId) {
+        completeReply(lease, question, answer, business, studentNumbers, reply, regenerateReplyId, false);
+    }
+
+    public synchronized void completeReply(
+            Lease lease, String question, String answer, boolean business, Set<String> studentNumbers,
+            ReplyRequest reply, String regenerateReplyId, boolean saveHistory) {
+        completeReply(lease, question, answer, business, studentNumbers, reply, regenerateReplyId, saveHistory, false);
+    }
+
+    public synchronized void completeReply(
+            Lease lease, String question, String answer, boolean business, Set<String> studentNumbers,
+            ReplyRequest reply, String regenerateReplyId, boolean saveHistory, boolean edit) {
         long now = clock.millis();
         cleanup(now);
         String key = key(lease.state().owner(), lease.state().id());
@@ -158,7 +183,7 @@ public class AiConversationStore {
                 || answer == null
                 || question.length() + answer.length() > MAX_HISTORY_CHARS)
             throw new BusinessException("本轮对话过长，请缩小查询范围");
-        List<Turn> turns = new ArrayList<>(historyBeforeReply(lease.state(), question, regenerateReplyId));
+        List<Turn> turns = new ArrayList<>(historyBeforeReply(lease.state(), question, regenerateReplyId, edit));
         turns.add(new Turn("user", question));
         turns.add(new Turn("assistant", answer));
         while (turns.size() > 12
@@ -172,16 +197,22 @@ public class AiConversationStore {
                         turns,
                         business,
                         studentNumbers,
-                        reply);
+                        reply,
+                        archive != null && (saveHistory || lease.state().persisted()));
+        if (state.persisted()) archive.save(state, question, now);
         conversations.put(key, new Entry(state, now + TTL));
     }
 
     /** 重生成只读取末轮之前的上下文；旧回答在新回答成功时才被替换。 */
     public static List<Turn> historyBeforeReply(State state, String question, String regenerateReplyId) {
+        return historyBeforeReply(state, question, regenerateReplyId, false);
+    }
+
+    public static List<Turn> historyBeforeReply(State state, String question, String regenerateReplyId, boolean edit) {
         List<Turn> history = state.history();
         if (regenerateReplyId == null) return history;
         if (state.latestReply() == null || !regenerateReplyId.equals(state.latestReply().id())
-                || !history.get(history.size() - 2).content().equals(question)) {
+                || (!edit && !history.get(history.size() - 2).content().equals(question))) {
             throw new BusinessException("只能重新生成当前会话的最新回复");
         }
         return history.subList(0, history.size() - 2);
@@ -212,14 +243,20 @@ public class AiConversationStore {
 
     public synchronized void delete(Long userId, String id) {
         validateId(id);
-        if (conversations.remove(key(userId, id)) != null) attachments.releaseConversation(userId, id);
+        boolean archived = archive != null && archive.delete(userId, id);
+        boolean active = conversations.remove(key(userId, id)) != null;
+        if (archived || active) attachments.releaseConversation(userId, id);
     }
 
     public synchronized void release(Lease lease) {
         if (lease == null) return;
         Lock lock = locks.get(lease.state().owner());
-        if (lock != null && lock.token().equals(lease.lockToken()))
+        if (lock != null && lock.token().equals(lease.lockToken())) {
             locks.remove(lease.state().owner());
+            String id = key(lease.state().owner(), lease.state().id());
+            Entry entry = conversations.get(id);
+            if (entry != null && entry.state().persisted()) conversations.remove(id);
+        }
     }
 
     @Scheduled(fixedDelay = 60000)
