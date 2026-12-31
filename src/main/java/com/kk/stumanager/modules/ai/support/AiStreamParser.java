@@ -29,7 +29,10 @@ public final class AiStreamParser {
     }
 
     /** 一条归一事件 */
-    public record Event(Kind kind, String text) {
+    public record Event(Kind kind, String text, boolean publicSummary) {
+        public Event(Kind kind, String text) {
+            this(kind, text, false);
+        }
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -113,7 +116,7 @@ public final class AiStreamParser {
                 return Optional.empty();
             }
             Kind kind = type.contains("reasoning") ? Kind.REASONING : Kind.CONTENT;
-            return Optional.of(new Event(kind, delta));
+            return Optional.of(new Event(kind, delta, "response.reasoning_summary_text.delta".equals(type)));
         }
         return Optional.empty();
     }

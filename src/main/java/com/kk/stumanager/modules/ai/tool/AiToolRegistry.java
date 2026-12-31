@@ -104,9 +104,18 @@ public class AiToolRegistry {
             if (!(parsed instanceof Map<?, ?> raw)) throw new BusinessException("工具参数必须为对象");
             @SuppressWarnings("unchecked")
             Map<String, Object> args = (Map<String, Object>) raw;
+            Map<String, Object> displayArguments = new LinkedHashMap<>();
             AiToolResult result;
             if (isBusiness(name)) {
                 result = business.execute(name, args, actor);
+                args.forEach((key, value) -> {
+                    if (value != null) {
+                        displayArguments.put(key, switch (key) {
+                            case "from", "to", "status", "page", "academicYear", "type", "kind" -> value;
+                            default -> "已隐藏";
+                        });
+                    }
+                });
             } else if (AiCommonToolService.TOOL_TIME.equals(name)) {
                 if (!args.isEmpty()) throw new BusinessException("时间工具不接受参数");
                 result = common.execute(name, "{}");
@@ -134,6 +143,7 @@ public class AiToolRegistry {
                 }
                 // Public terms are fixed templates, never model-generated personal text.
                 result = common.execute(name, json.writeValueAsString(Map.of("query", query)));
+                displayArguments.put("query", query);
                 result =
                         new AiToolResult(
                                 result.label(),
@@ -156,7 +166,7 @@ public class AiToolRegistry {
                                         String.valueOf(payload.get("error")))));
             }
             outcome = "SUCCESS";
-            return result;
+            return new AiToolResult(result.label(), result.summary(), result.json(), displayArguments);
         } catch (BusinessException e) {
             outcome = "DENIED_OR_INVALID";
             return new AiToolResult(

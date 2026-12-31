@@ -15,6 +15,10 @@ public class AiChatDTO {
     @jakarta.validation.constraints.Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", message = "会话标识无效")
     private String conversationId;
 
+    /** 重新生成时传入该会话最新一次已完成回复的标识。 */
+    @jakarta.validation.constraints.Pattern(regexp = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", message = "回复标识无效")
+    private String regenerateReplyId;
+
     /** 模型配置 id；为空 = 使用默认配置 */
     private Long providerId;
 

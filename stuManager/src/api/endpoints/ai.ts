@@ -112,6 +112,9 @@ export interface AiToolEvent {
   label: string
   status: 'running' | 'done' | 'error'
   summary?: string
+  durationMs?: number
+  arguments?: unknown
+  result?: unknown
 }
 
 export interface AiKnowledgeHealth {
@@ -136,6 +139,7 @@ export interface AiChatPayload {
   conversationId?: string | null
   providerId?: number | null
   question: string
+  regenerateReplyId?: string
   attachmentIds?: string[]
   thinkingLevel?: AiThinkingCode
   useKnowledge?: boolean
@@ -154,9 +158,10 @@ export interface AiStreamHandlers {
   onBusinessResult?: (info: AiBusinessResult) => void
   onSources?: (items: AiChatSource[]) => void
   onReasoning?: (text: string) => void
+  onReasoningStatus?: (info: { status: 'running' | 'done'; durationMs?: number }) => void
   onContent?: (text: string) => void
   onTool?: (info: AiToolEvent) => void
-  onDone?: (info: { providerName: string; chatModel: string; thinking: AiThinkingCode }) => void
+  onDone?: (info: { providerName: string; chatModel: string; thinking: AiThinkingCode; replyId?: string }) => void
   onError?: (message: string) => void
 }
 
@@ -383,6 +388,14 @@ export async function streamChat(
       case 'sources':
         handlers.onSources?.((data.items as AiChatSource[]) ?? [])
         break
+      case 'reasoning_status':
+        if (data.status === 'running' || data.status === 'done') {
+          handlers.onReasoningStatus?.({
+            status: data.status,
+            durationMs: typeof data.durationMs === 'number' ? data.durationMs : undefined,
+          })
+        }
+        break
       case 'tool':
         handlers.onTool?.({
           id: String(data.id ?? data.name ?? ''),
@@ -390,6 +403,9 @@ export async function streamChat(
           label: String(data.label ?? '工具'),
           status: (data.status as 'running' | 'done' | 'error') ?? 'running',
           summary: String(data.summary ?? ''),
+          durationMs: typeof data.durationMs === 'number' ? data.durationMs : undefined,
+          arguments: data.arguments,
+          result: data.result,
         })
         break
       case 'done':
@@ -398,6 +414,7 @@ export async function streamChat(
           providerName: String(data.providerName ?? ''),
           chatModel: String(data.chatModel ?? ''),
           thinking: (data.thinking as AiThinkingCode) ?? 'high',
+          replyId: typeof data.replyId === 'string' ? data.replyId : undefined,
         })
         break
       case 'error':

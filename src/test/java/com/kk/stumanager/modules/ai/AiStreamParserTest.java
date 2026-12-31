@@ -30,6 +30,7 @@ class AiStreamParserTest {
                 "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"先想一下\"}}]}");
         assertThat(reasoning).isPresent();
         assertThat(reasoning.get().kind()).isEqualTo(AiStreamParser.Kind.REASONING);
+        assertThat(reasoning.get().publicSummary()).isFalse();
     }
 
     @Test
@@ -59,6 +60,7 @@ class AiStreamParserTest {
                 AiApiType.RESPONSES,
                 "data: {\"type\":\"response.reasoning_summary_text.delta\",\"delta\":\"想\"}");
         assertThat(reasoning).get().extracting(AiStreamParser.Event::kind).isEqualTo(AiStreamParser.Kind.REASONING);
+        assertThat(reasoning).get().extracting(AiStreamParser.Event::publicSummary).isEqualTo(true);
 
         Optional<AiStreamParser.Event> done = AiStreamParser.parse(
                 AiApiType.RESPONSES, "data: {\"type\":\"response.completed\"}");

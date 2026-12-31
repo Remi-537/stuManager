@@ -91,6 +91,8 @@ public class AiChatServiceImpl implements AiChatService {
 
     @Override
     public SseEmitter stream(AiChatDTO dto, Long userId, String loginToken) {
+        if (dto.getRegenerateReplyId() != null && dto.getConversationId() == null)
+            throw new BusinessException("会话已过期，请新建对话");
         // Identity is resolved while the HTTP request is authenticated, then passed explicitly to
         // workers.
         AiAccessContext actor = access.resolve(userId);
@@ -164,13 +166,23 @@ public class AiChatServiceImpl implements AiChatService {
             tools.refresh(actor);
             run.studentNumbers.addAll(lease.state().studentNumbers());
             String question = dto.getQuestion().trim();
-            AiProvider provider = providers.requireUsable(dto.getProviderId());
-            List<AiChatAttachmentService.Attachment> files = conversations.bindAttachments(lease, provider, dto.getAttachmentIds());
+            String regenerateReplyId = dto.getRegenerateReplyId();
+            List<AiConversationStore.Turn> history =
+                    AiConversationStore.historyBeforeReply(lease.state(), question, regenerateReplyId);
+            AiConversationStore.ReplyRequest previous = regenerateReplyId == null ? null : lease.state().latestReply();
+            AiProvider provider = providers.requireUsable(previous == null ? dto.getProviderId() : previous.providerId());
+            List<String> attachmentIds = previous == null ? dto.getAttachmentIds() : previous.attachmentIds();
+            List<AiChatAttachmentService.Attachment> files = previous == null
+                    ? conversations.bindAttachments(lease, provider, attachmentIds)
+                    : conversations.bindReplyAttachments(lease, provider, attachmentIds);
             AiApiType type = AiApiType.of(provider.getApiType());
+            String thinkingCode = previous == null ? dto.getThinkingLevel() : previous.thinking();
             AiThinkingLevel thinking =
-                    dto.getThinkingLevel() == null || dto.getThinkingLevel().isBlank()
+                    thinkingCode == null || thinkingCode.isBlank()
                             ? AiThinkingLevel.NONE
-                            : AiThinkingLevel.of(dto.getThinkingLevel());
+                            : AiThinkingLevel.of(thinkingCode);
+            boolean useKnowledge = previous == null
+                    ? !Boolean.FALSE.equals(dto.getUseKnowledge()) : previous.useKnowledge();
             send(
                     emitter,
                     "session",
@@ -182,8 +194,7 @@ public class AiChatServiceImpl implements AiChatService {
             boolean business = lease.state().business();
             List<AiChatSourceVO> sources = List.of();
             String knowledgeFailure = "";
-            if ((dto.getUseKnowledge() == null || dto.getUseKnowledge())
-                    && needsKnowledge(question, actor, !files.isEmpty())) {
+            if (useKnowledge && needsKnowledge(question, actor, !files.isEmpty())) {
                 try {
                     sources = publication.publicSources(knowledge.retrievePublished(question, 8)).stream()
                             .map(this::sourceCopy).toList();
@@ -196,7 +207,7 @@ public class AiChatServiceImpl implements AiChatService {
             send(emitter, "sources", Map.of("items", sources));
             List<Map<String, Object>> messages = new ArrayList<>();
             messages.add(message("system", prompts.system(actor, sources) + knowledgeFailure));
-            for (var turn : lease.state().history())
+            for (var turn : history)
                 messages.add(message(turn.role(), turn.content()));
             // Client-supplied history is deliberately ignored: it is forgeable and may belong to
             // another
@@ -230,12 +241,19 @@ public class AiChatServiceImpl implements AiChatService {
                     if (answer.isBlank()) throw new BusinessException("模型未返回有效回答，请重试");
                     tools.refresh(actor);
                     check(run);
-                    conversations.complete(lease, question, answer, business, run.studentNumbers);
+                    var reply = new AiConversationStore.ReplyRequest(
+                            requestId, provider.getId(),
+                            files.stream().map(AiChatAttachmentService.Attachment::id).toList(),
+                            thinking.getCode(), useKnowledge);
+                    conversations.completeReply(
+                            lease, question, answer, business, run.studentNumbers, reply, regenerateReplyId);
                     // Content was already forwarded incrementally; never send it twice.
                     send(
                             emitter,
                             "done",
                             Map.of(
+                                    "replyId",
+                                    reply.id(),
                                     "providerName",
                                     provider.getProviderName(),
                                     "chatModel",
@@ -279,7 +297,9 @@ public class AiChatServiceImpl implements AiChatService {
                 for (var call : result.calls()) {
                     check(run);
                     tools.refresh(actor);
-                    sendTool(emitter, call.id(), call.name(), "running", "");
+                    String visibleToolId = round + ":" + call.id();
+                    long started = System.nanoTime();
+                    sendTool(emitter, visibleToolId, call.name(), "running", "", Map.of());
                     AiToolResult outcome =
                             tools.execute(
                                     call.name(), call.arguments(), actor, business, requestId);
@@ -289,19 +309,27 @@ public class AiChatServiceImpl implements AiChatService {
                     boolean failed =
                             Set.of("DENIED_OR_INVALID", "QUERY_FAILED")
                                     .contains(String.valueOf(outcomeData.get("status")));
+                    Map<String, Object> details = new LinkedHashMap<>();
+                    details.put("durationMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                    if (AiCommonToolService.TOOL_TIME.equals(call.name())
+                            || AiCommonToolService.TOOL_WEB_SEARCH.equals(call.name())) {
+                        details.put("result", outcomeData);
+                    }
+                    if (!failed) details.put("arguments", outcome.displayArguments());
                     sendTool(
                             emitter,
-                            call.id(),
+                            visibleToolId,
                             call.name(),
                             failed ? "error" : "done",
-                            outcome.summary());
+                            outcome.summary(),
+                            details);
                     if (AiToolRegistry.isBusiness(call.name())) {
                         Object data = json.readValue(outcome.json(), Object.class);
                         collectStudentNumbers(data, run.studentNumbers);
                         send(
                                 emitter,
                                 "business_result",
-                                Map.of("id", call.id(), "label", outcome.label(), "result", data));
+                                Map.of("id", visibleToolId, "label", outcome.label(), "result", data));
                     }
                     Map<String, Object> tool = message("tool", outcome.json());
                     tool.put("tool_call_id", call.id());
@@ -372,6 +400,7 @@ public class AiChatServiceImpl implements AiChatService {
             StringBuilder content = new StringBuilder();
             boolean finished = false;
             int received = 0;
+            long thinkingStarted = 0;
             try (BufferedReader reader =
                     new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
                 String line;
@@ -391,15 +420,33 @@ public class AiChatServiceImpl implements AiChatService {
                     if (event.isPresent()) {
                         if (event.get().kind() == AiStreamParser.Kind.ERROR)
                             throw new BusinessException("模型服务返回流式错误，请重试");
+                        if (event.get().kind() == AiStreamParser.Kind.REASONING
+                                && thinking != AiThinkingLevel.NONE) {
+                            if (thinkingStarted == 0) {
+                                check(run);
+                                tools.refresh(actor);
+                                thinkingStarted = System.nanoTime();
+                                send(emitter, "reasoning_status", Map.of("status", "running"));
+                            }
+                            // 只转发协议明确标记为公开摘要的正文。
+                            if (event.get().publicSummary() && run.summaryLength < 4000) {
+                                String text = event.get().text();
+                                text = text.substring(0, Math.min(text.length(), 4000 - run.summaryLength));
+                                run.summaryLength += text.length();
+                                emitDelta("reasoning", text, emitter, actor, run);
+                            }
+                        }
                         if (event.get().kind() == AiStreamParser.Kind.CONTENT) {
+                            if (thinkingStarted != 0) {
+                                finishThinking(emitter, thinkingStarted);
+                                thinkingStarted = 0;
+                            }
                             String delta = event.get().text();
                             content.append(delta);
                             if (content.length() > MAX_TEXT)
                                 throw new BusinessException("模型回答超过长度限制，请缩小问题范围");
-                            emitDelta(delta, emitter, actor, run);
+                            emitDelta("content", delta, emitter, actor, run);
                         }
-                        // Do not expose raw internal reasoning; it is not a trusted business
-                        // explanation.
                     }
                     if (content.length() > MAX_TEXT)
                         throw new BusinessException("模型回答超过长度限制，请缩小问题范围");
@@ -407,14 +454,20 @@ public class AiChatServiceImpl implements AiChatService {
                 }
             }
             if (!finished) throw new BusinessException("模型响应未完整结束，请重试");
+            if (thinkingStarted != 0) finishThinking(emitter, thinkingStarted);
             return new Round(content.toString(), accumulator.calls());
         } finally {
             run.upstream.set(null);
         }
     }
 
-    /** Forward each upstream text delta immediately; never expose raw internal reasoning. */
-    private void emitDelta(String text, SseEmitter emitter, AiAccessContext actor, Run run)
+    private void finishThinking(SseEmitter emitter, long started) throws IOException {
+        send(emitter, "reasoning_status", Map.of(
+                "status", "done", "durationMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)));
+    }
+
+    /** 在会话授权检查后逐段转发用户可见文本。 */
+    private void emitDelta(String event, String text, SseEmitter emitter, AiAccessContext actor, Run run)
             throws IOException, InterruptedException {
         checkCancelled(run);
         long now = System.nanoTime();
@@ -423,7 +476,7 @@ public class AiChatServiceImpl implements AiChatService {
             tools.refresh(actor);
             run.nextOutputAuthorizationCheck = now + TimeUnit.SECONDS.toNanos(1);
         }
-        if (!text.isEmpty()) sendText(emitter, "content", text);
+        if (!text.isEmpty()) sendText(emitter, event, text);
     }
 
     /** 附件理解和实时记录查询不先检索无关制度；明确询问制度时仍查询知识库。 */
@@ -509,22 +562,16 @@ public class AiChatServiceImpl implements AiChatService {
         send(emitter, event, Map.of("text", text));
     }
 
-    private void sendTool(SseEmitter emitter, String id, String name, String status, String summary)
+    private void sendTool(SseEmitter emitter, String id, String name, String status, String summary,
+                          Map<String, Object> details)
             throws IOException {
-        send(
-                emitter,
-                "tool",
-                Map.of(
-                        "id",
-                        id,
-                        "name",
-                        name,
-                        "label",
-                        AiToolRegistry.labelOf(name),
-                        "status",
-                        status,
-                        "summary",
-                        summary));
+        Map<String, Object> event = new LinkedHashMap<>(details);
+        event.put("id", id);
+        event.put("name", name);
+        event.put("label", AiToolRegistry.labelOf(name));
+        event.put("status", status);
+        event.put("summary", summary);
+        send(emitter, "tool", event);
     }
 
     private void error(SseEmitter emitter, String text) {
@@ -567,6 +614,7 @@ public class AiChatServiceImpl implements AiChatService {
         private final AtomicReference<InputStream> upstream = new AtomicReference<>();
         private final Set<String> studentNumbers = new HashSet<>();
         private long nextOutputAuthorizationCheck;
+        private int summaryLength;
         private volatile ScheduledFuture<?> deadline;
         private volatile ScheduledFuture<?> heartbeat;
 

@@ -45,13 +45,22 @@ public class AiConversationStore {
 
     public record Turn(String role, String content) {}
 
+    /** 重生成时复用原轮次的模型和附件选项。 */
+    public record ReplyRequest(String id, Long providerId, List<String> attachmentIds,
+                               String thinking, boolean useKnowledge) {
+        public ReplyRequest {
+            attachmentIds = attachmentIds == null ? List.of() : List.copyOf(attachmentIds);
+        }
+    }
+
     public record State(
             String id,
             Long owner,
             String authorization,
             List<Turn> history,
             boolean business,
-            Set<String> studentNumbers) {
+            Set<String> studentNumbers,
+            ReplyRequest latestReply) {
         public State {
             history = List.copyOf(history);
             studentNumbers =
@@ -62,7 +71,7 @@ public class AiConversationStore {
 
         public State(
                 String id, Long owner, String authorization, List<Turn> history, boolean business) {
-            this(id, owner, authorization, history, business, Set.of());
+            this(id, owner, authorization, history, business, Set.of(), null);
         }
     }
 
@@ -128,12 +137,18 @@ public class AiConversationStore {
         complete(lease, question, answer, business, Set.of());
     }
 
-    public synchronized void complete(
+    public void complete(
             Lease lease,
             String question,
             String answer,
             boolean business,
             Set<String> studentNumbers) {
+        completeReply(lease, question, answer, business, studentNumbers, null, null);
+    }
+
+    public synchronized void completeReply(
+            Lease lease, String question, String answer, boolean business, Set<String> studentNumbers,
+            ReplyRequest reply, String regenerateReplyId) {
         long now = clock.millis();
         cleanup(now);
         String key = key(lease.state().owner(), lease.state().id());
@@ -143,7 +158,7 @@ public class AiConversationStore {
                 || answer == null
                 || question.length() + answer.length() > MAX_HISTORY_CHARS)
             throw new BusinessException("本轮对话过长，请缩小查询范围");
-        List<Turn> turns = new ArrayList<>(lease.state().history());
+        List<Turn> turns = new ArrayList<>(historyBeforeReply(lease.state(), question, regenerateReplyId));
         turns.add(new Turn("user", question));
         turns.add(new Turn("assistant", answer));
         while (turns.size() > 12
@@ -156,8 +171,20 @@ public class AiConversationStore {
                         lease.state().authorization(),
                         turns,
                         business,
-                        studentNumbers);
+                        studentNumbers,
+                        reply);
         conversations.put(key, new Entry(state, now + TTL));
+    }
+
+    /** 重生成只读取末轮之前的上下文；旧回答在新回答成功时才被替换。 */
+    public static List<Turn> historyBeforeReply(State state, String question, String regenerateReplyId) {
+        List<Turn> history = state.history();
+        if (regenerateReplyId == null) return history;
+        if (state.latestReply() == null || !regenerateReplyId.equals(state.latestReply().id())
+                || !history.get(history.size() - 2).content().equals(question)) {
+            throw new BusinessException("只能重新生成当前会话的最新回复");
+        }
+        return history.subList(0, history.size() - 2);
     }
 
     /** 在会话锁内绑定附件，避免清空会话与问答启动并发时重新挂上已取消的附件。 */
@@ -166,6 +193,13 @@ public class AiConversationStore {
         cleanup(clock.millis());
         requireCurrent(lease);
         return attachments.bind(lease.state().owner(), lease.state().id(), provider, ids);
+    }
+
+    public synchronized List<AiChatAttachmentService.Attachment> bindReplyAttachments(
+            Lease lease, AiProvider provider, List<String> ids) {
+        cleanup(clock.millis());
+        requireCurrent(lease);
+        return attachments.bind(lease.state().owner(), lease.state().id(), provider, ids, false);
     }
 
     private void requireCurrent(Lease lease) {

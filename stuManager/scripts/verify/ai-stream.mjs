@@ -36,6 +36,32 @@ await test('UTF-8 split chunks, heartbeat, session, notices, business cards, too
   })
   assert.deepEqual(seen, ['STAFF', '敏感内容已处理', 'error', 'DENIED_OR_INVALID', '中文结果，不应乱码。', 'done'])
 })
+await test('思考状态、公开摘要和工具详情按流顺序交付', async () => {
+  const seen = []
+  const api = adapter(async (_url, options) => {
+    assert.equal(JSON.parse(options.body).regenerateReplyId, 'previous-reply')
+    return response(
+      frame('reasoning_status', { status: 'running' })
+      + frame('reasoning', { text: '公开摘要' })
+      + frame('reasoning_status', { status: 'done', durationMs: 145 })
+      + frame('tool', { id: 'first', name: 'get_current_time', status: 'running' })
+      + frame('tool', { id: 'first', name: 'get_current_time', status: 'done', durationMs: 32, arguments: {}, result: { time: '10:00' } })
+      + frame('tool', { id: 'second', status: 'error' })
+      + frame('done', { replyId: 'new-reply' }),
+    )
+  })
+  await api.streamChat({ question: '几点了', regenerateReplyId: 'previous-reply' }, {
+    onReasoningStatus: (info) => seen.push([`思考-${info.status}`, info.durationMs]),
+    onReasoning: (text) => seen.push(text),
+    onTool: (tool) => seen.push([tool.id, tool.status, tool.arguments, tool.result]),
+    onDone: ({ replyId }) => seen.push(replyId),
+  })
+  assert.deepEqual(seen, [
+    ['思考-running', undefined], '公开摘要', ['思考-done', 145],
+    ['first', 'running', undefined, undefined], ['first', 'done', {}, { time: '10:00' }],
+    ['second', 'error', undefined, undefined], 'new-reply',
+  ])
+})
 await test('premature EOF is not silently accepted as a successful answer', async () => {
   const api = adapter(async () => response(frame('content', { text: '半段结果' })))
   await assert.rejects(api.streamChat({ question: '测试' }, {}), /提前结束/)
@@ -118,18 +144,24 @@ const vue = await import('vue')
 function attachmentFixture() {
   const uploaded = [], removed = [], revoked = [], notices = [], requests = []
   let deleteFails = false
+  let successReplyId = null
   const uiApi = {
     uploadChatAttachment: async file => { uploaded.push(file.name); return { id: `file-${uploaded.length}`, name: file.name, size: file.size } },
     createChatConversation: async () => 'session-id',
     streamChat: async (payload, handlers) => {
       requests.push(payload)
       handlers.onSession({ conversationId: 'session-id', mode: 'PUBLIC' })
-      handlers.onError('测试回答失败')
+      if (successReplyId) {
+        handlers.onContent(`回答 ${successReplyId}`)
+        handlers.onDone({ replyId: successReplyId })
+      } else {
+        handlers.onError('测试回答失败')
+      }
     },
     deleteChatAttachment: async id => { if (deleteFails) throw new Error('移除失败'); removed.push(id) },
   }
   const component = readFileSync(new URL('../../src/layouts/AiAssistant.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
-  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, attachmentDialog, imageLightbox, openChatAttachment, messages, input, send, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
+  const expose = '\nexports.fixture = { options, providerId, attachmentSupported, chatAttachments, draftAttachments, attachmentDialog, imageLightbox, openChatAttachment, messages, input, send, regenerate, fileDragActive, streaming, canSend, addAttachments, onFileDragEnter, onFileDragLeave, onFileDrop, onFileDragOver, discardAttachment, clearAttachments };'
   const output = ts.transpileModule(component + expose, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mod = { exports: {} }
   const requireStub = name => {
@@ -147,8 +179,26 @@ function attachmentFixture() {
   const ui = mod.exports.fixture
   ui.options.value = [{ id: 1, chatModel: 'current-vision-model', apiType: 'CHAT_COMPLETIONS' }]
   ui.providerId.value = 1
-  return { ui, uploaded, removed, revoked, notices, requests, failDelete: value => { deleteFails = value } }
+  return { ui, uploaded, removed, revoked, notices, requests, failDelete: value => { deleteFails = value }, setReply: value => { successReplyId = value } }
 }
+await test('末轮重新生成失败保留旧回答，成功后原位更新', async () => {
+  const { ui, requests, setReply } = attachmentFixture()
+  setReply('first')
+  await ui.send('查询当前时间')
+  const first = ui.messages.value[1]
+  setReply(null)
+  await ui.regenerate(first)
+  assert.equal(ui.messages.value[1].content, '回答 first')
+  assert.equal(requests[1].regenerateReplyId, 'first')
+
+  setReply('second')
+  await ui.regenerate(ui.messages.value[1])
+  assert.equal(requests[2].conversationId, 'session-id')
+  assert.equal(ui.messages.value.length, 2)
+  assert.equal(ui.messages.value[1].id, first.id)
+  assert.equal(ui.messages.value[1].replyId, 'second')
+  assert.equal(ui.messages.value[1].content, '回答 second')
+})
 await test('当前普通聊天模型直接支持附件，不再限制模型名称', async () => {
   const { ui, uploaded } = attachmentFixture()
   assert.equal(ui.attachmentSupported.value, true)

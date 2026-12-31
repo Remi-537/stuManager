@@ -245,9 +245,9 @@ class AiChatFlowTest {
         var dto = question("结合当前时间分析附件");
         dto.setConversationId(session);
         dto.setAttachmentIds(List.of(uploaded.id()));
-        assertThat(run(dto, actor(true))).contains("event:done");
+        assertThat(run(dto, actor(true))).contains("event:done", "\"arguments\":{}", "\"result\":{\"time\"", "\"durationMs\"");
         assertThat(requests).hasSize(2).allSatisfy(body -> assertThat(body).contains("file-api-question"));
-        verify(store).complete(any(), eq("结合当前时间分析附件"), eq("附件分析完成"), eq(false), anySet());
+        verify(store).completeReply(any(), eq("结合当前时间分析附件"), eq("附件分析完成"), eq(false), anySet(), any(), isNull());
         var followUp = question("再核对原文件中的细节");
         followUp.setConversationId(session);
         assertThat(run(followUp, actor(true))).contains("event:done");
@@ -392,7 +392,7 @@ class AiChatFlowTest {
         assertThat(events)
                 .contains("business_result", "因病请假")
                 .contains("13800138000", "13900139000");
-        verify(store).complete(any(), anyString(), contains("已批准请假"), eq(true), anySet());
+        verify(store).completeReply(any(), anyString(), contains("已批准请假"), eq(true), anySet(), any(), isNull());
     }
 
     @Test
@@ -400,7 +400,18 @@ class AiChatFlowTest {
         responses.add("data: {\"choices\":[{\"delta\":{\"content\":\"不完整结果\"}}]}\n\n");
         String events = run(question("查询制度"), actor(true));
         assertThat(events).contains("未完整结束").doesNotContain("event:done");
-        verify(store, never()).complete(any(), anyString(), anyString(), anyBoolean(), anySet());
+        verify(store, never()).completeReply(any(), anyString(), anyString(), anyBoolean(), anySet(), any(), isNull());
+    }
+
+    @Test
+    void publishesThinkingTimingWithoutExposingModelInternalText() {
+        responses.add("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"内部推理正文\"}}]}\n\n"
+                + answer("用户可见回复"));
+        var dto = question("给出简短回复");
+        dto.setThinkingLevel("high");
+        assertThat(run(dto, actor(true)))
+                .contains("event:reasoning_status", "\"durationMs\"", "用户可见回复", "event:done")
+                .doesNotContain("内部推理正文");
     }
 
     @Test
@@ -422,7 +433,7 @@ class AiChatFlowTest {
         String foreign = run(question("查询制度"), actor(true), "other-users-token", 2L);
         assertThat(foreign).contains("登录已失效").doesNotContain("event:done");
         assertThat(requests).isEmpty();
-        verify(store, never()).complete(any(), anyString(), anyString(), anyBoolean(), anySet());
+        verify(store, never()).completeReply(any(), anyString(), anyString(), anyBoolean(), anySet(), any(), isNull());
     }
 
     @Test
@@ -432,7 +443,7 @@ class AiChatFlowTest {
         String events = run(question("查询制度"), actor(true));
         assertThat(requests).hasSize(1);
         assertThat(events).contains("登录已失效").doesNotContain("这段业务结果不得返回", "event:done");
-        verify(store, never()).complete(any(), anyString(), anyString(), anyBoolean(), anySet());
+        verify(store, never()).completeReply(any(), anyString(), anyString(), anyBoolean(), anySet(), any(), isNull());
     }
 
     @Test

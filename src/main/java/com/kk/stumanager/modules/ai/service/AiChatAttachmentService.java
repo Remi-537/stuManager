@@ -124,14 +124,21 @@ public class AiChatAttachmentService {
     }
 
     /** 先验证整组再绑定；旧附件自动复用，不允许跨用户、跨会话或跨模型使用。 */
-    public synchronized List<Attachment> bind(long owner, String conversationId, AiProvider provider, List<String> ids) {
+    public List<Attachment> bind(long owner, String conversationId, AiProvider provider, List<String> ids) {
+        return bind(owner, conversationId, provider, ids, true);
+    }
+
+    public synchronized List<Attachment> bind(
+            long owner, String conversationId, AiProvider provider, List<String> ids, boolean reuseBound) {
         List<String> requested = ids == null ? List.of() : ids;
         if (requested.size() > 5 || new HashSet<>(requested).size() != requested.size())
             throw new BusinessException("附件数量超限或存在重复附件");
         Map<String, Attachment> selected = new LinkedHashMap<>();
-        files.values().stream()
-                .filter(item -> item.owner() == owner && conversationId.equals(item.conversationId()))
-                .forEach(item -> selected.put(item.id(), item));
+        if (reuseBound) {
+            files.values().stream()
+                    .filter(item -> item.owner() == owner && conversationId.equals(item.conversationId()))
+                    .forEach(item -> selected.put(item.id(), item));
+        }
         for (String id : requested) {
             Attachment item = files.get(id);
             if (item == null || item.owner() != owner)

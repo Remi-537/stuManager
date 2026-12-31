@@ -65,6 +65,36 @@ class AiConversationStoreTest {
     }
 
     @Test
+    void replacesOnlyTheLatestReplyAfterSuccessfulRegeneration() {
+        var actor = actor(1);
+        var first = store.open(null, actor);
+        var original = new AiConversationStore.ReplyRequest("old", 7L, List.of("file"), "high", true);
+        store.completeReply(first, "同一个问题", "旧回答", false, Set.of(), original, null);
+        store.release(first);
+
+        var interrupted = store.open(first.state().id(), actor);
+        assertThat(AiConversationStore.historyBeforeReply(interrupted.state(), "同一个问题", "old")).isEmpty();
+        assertThatThrownBy(() -> AiConversationStore.historyBeforeReply(interrupted.state(), "其他问题", "old"))
+                .hasMessageContaining("最新回复");
+        store.release(interrupted);
+
+        var retry = store.open(first.state().id(), actor);
+        assertThat(retry.state().history()).hasSize(2);
+        assertThat(retry.state().latestReply()).isEqualTo(original);
+        var replacement = new AiConversationStore.ReplyRequest("new", 7L, List.of("file"), "high", true);
+        store.completeReply(retry, "同一个问题", "新回答", false, Set.of(), replacement, "old");
+        store.release(retry);
+
+        var next = store.open(first.state().id(), actor);
+        assertThat(next.state().history()).containsExactly(
+                new AiConversationStore.Turn("user", "同一个问题"),
+                new AiConversationStore.Turn("assistant", "新回答"));
+        assertThatThrownBy(() -> AiConversationStore.historyBeforeReply(next.state(), "同一个问题", "old"))
+                .hasMessageContaining("最新回复");
+        store.release(next);
+    }
+
+    @Test
     void authorizationChangeClearsBusinessHistory() {
         var lease = store.open(null, actor(1));
         store.complete(lease, "问题", "处分记录", true, Set.of("20260001"));

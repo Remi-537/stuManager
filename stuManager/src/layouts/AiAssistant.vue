@@ -1,27 +1,17 @@
 <script setup lang="ts">
-/**
- * 右下角悬浮智能助手（精简版）。
- *
- * 【界面取舍】
- *  - 头部只保留标识 + 名称：模型名不再重复展示（切换模型看下拉即可）；
- *  - 消息不再显示"模型 · 版本"脚注，减少视觉噪音；
- *  - 检索知识库 / 思考过程做成**扁平可折叠行**：默认收起，点一下展开细节；
- *  - 正文走轻量 Markdown 渲染（标题/列表/粗体/代码/链接），不再显示 ** 与 1. 原文。
- *
- * 【安全】过程事件实时展示；正文随模型输出增量直接显示，不展示原始推理内容。
- * 历史由服务端管理，浏览器不缓存学生业务记录。
- */
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 
+import AiChatComposer from '@/components/ai/AiChatComposer.vue'
+import AiChatMessage from '@/components/ai/AiChatMessage.vue'
 import AiMark from '@/components/ai/AiMark.vue'
 import FilePreviewDialog from '@/components/FilePreviewDialog.vue'
 import AiImageLightbox from '@/components/ai/AiImageLightbox.vue'
-import AiBusinessResultCard from '@/components/ai/AiBusinessResultCard.vue'
+import AiReasoningPanel from '@/components/ai/AiReasoningPanel.vue'
+import AiToolCallCard from '@/components/ai/AiToolCallCard.vue'
 import { useUserStore } from '@/stores/user'
 import { AI_ASSISTANT_EVENT } from '@/composables/useAiAssistant'
 import { AbortError, BizError } from '@/api/http'
 import { useToast } from '@/composables/useToast'
-import { renderMarkdown } from '@/utils/markdown'
 import { isNearChatBottom } from '@/utils/chatScroll'
 import {
   listProviderOptions,
@@ -31,20 +21,24 @@ import {
   uploadChatAttachment,
   deleteChatAttachment,
   type AiBusinessResult,
+  type AiChatPayload,
   type AiChatSource,
   type AiProviderOption,
   type AiThinkingCode,
 } from '@/api/endpoints/ai'
 
 interface ChatStep {
-  /** retrieve / think / tool:{调用id} */
+  /** retrieve / tool:{调用标识} */
   key: string
   label: string
   status: 'running' | 'done' | 'error' | 'stopped'
   detail?: string
   sources?: AiChatSource[]
-  /** 是否展开：思考过程在生成中展开，结束后自动折叠 */
-  open?: boolean
+  name?: string
+  startedAt?: number
+  durationMs?: number
+  args?: unknown
+  result?: unknown
 }
 
 interface ChatMessage {
@@ -52,21 +46,18 @@ interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   reasoning?: string
+  reasoningStatus?: 'running' | 'done' | 'error' | 'stopped'
+  reasoningDurationMs?: number
   steps?: ChatStep[]
   error?: string
-  stopped?: boolean
-  streaming?: boolean
+  status: 'streaming' | 'done' | 'error' | 'stopped'
+  durationMs?: number
+  replyId?: string
+  request?: AiChatPayload
   notices?: string[]
   results?: AiBusinessResult[]
   attachments?: ChatAttachment[]
 }
-
-const THINKING_OPTIONS: Array<{ code: AiThinkingCode; label: string; hint: string }> = [
-  { code: 'none', label: '关', hint: '不输出思考过程，响应最快' },
-  { code: 'low', label: '低', hint: '浅层推理' },
-  { code: 'high', label: '高', hint: '默认强度' },
-  { code: 'max', label: '极', hint: '最深度推理，耗时与消耗最高' },
-]
 
 const PROMPT_CHIPS = ['困难补助怎么申请？', '请假审批要走几级？']
 
@@ -224,7 +215,7 @@ function clearAttachments(): void {
   }
 }
 
-const inputEl = ref<HTMLTextAreaElement | null>(null)
+const composerEl = ref<InstanceType<typeof AiChatComposer> | null>(null)
 const listEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 
@@ -263,7 +254,7 @@ function clampSize(width: number, height: number): { width: number; height: numb
   const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   const minWidth = 20 * rootFont
   const minHeight = 18 * rootFont
-  const maxWidth = Math.min(52 * rootFont, window.innerWidth - 2 * rootFont)
+  const maxWidth = Math.min(60 * rootFont, window.innerWidth - 2 * rootFont)
   const maxHeight = window.innerHeight - 6 * rootFont
   return {
     width: Math.min(maxWidth, Math.max(minWidth, width)),
@@ -327,7 +318,11 @@ function onMessagesScroll(): void {
 function scrollToLatest(): void {
   followingOutput.value = true
   void nextTick(() => {
-    if (listEl.value) listEl.value.scrollTop = listEl.value.scrollHeight
+    const list = listEl.value
+    if (list) {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      list.scrollTo({ top: list.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' })
+    }
   })
 }
 function bump(): void {
@@ -362,7 +357,7 @@ async function toggle(): Promise<void> {
   }
   open.value = true
   await nextTick()
-  inputEl.value?.focus()
+  composerEl.value?.focus()
   if (!options.value.length) {
     await loadOptions()
   }
@@ -387,12 +382,6 @@ async function loadOptions(): Promise<void> {
   }
 }
 
-function onProviderSelect(event: Event): void {
-  const value = Number((event.target as HTMLSelectElement).value)
-  providerId.value = Number.isFinite(value) && value > 0 ? value : null
-  // Switching providers does not silently enable costly high-depth reasoning.
-}
-
 /** 检索步骤：拿到来源即收尾；命中 0 条时明确告知"未命中" */
 function finishRetrieve(reply: ChatMessage, items: AiChatSource[]): void {
   const step = reply.steps?.find((item) => item.key === 'retrieve')
@@ -412,21 +401,13 @@ function settleSteps(reply: ChatMessage, status: 'done' | 'error' | 'stopped'): 
       step.status = status
       step.detail = status === 'error' ? '已中止' : status === 'stopped' ? '已停止' : '已完成'
     }
-    if (step.key === 'think') step.open = false
   }
+  if (reply.reasoningStatus === 'running') reply.reasoningStatus = status
 }
 
-/** Quiet activity text, not another message/card competing with the answer. */
-function visibleSteps(message: ChatMessage): ChatStep[] {
-  return (message.steps ?? []).filter((step) => step.key !== 'retrieve' || step.status === 'running' || !!step.sources?.length)
-}
-function activityLabel(step: ChatStep): string {
-  const subject = step.label.replace(/^(查询|检索)/, '')
-  if (step.status === 'running') return `${step.key === 'retrieve' ? '正在检索' : '正在查询'}${subject}`
-  if (step.status === 'error') return `${step.label}未完成`
-  if (step.status === 'stopped') return `已停止${step.label}`
-  if (step.key === 'think') return '已完成分析'
-  return `${step.key === 'retrieve' ? '已检索' : '已查询'}${subject}`
+function retrievalOf(message: ChatMessage): ChatStep | undefined {
+  const step = message.steps?.find((item) => item.key === 'retrieve')
+  return step?.status === 'running' || step?.sources?.length ? step : undefined
 }
 function resultForStep(message: ChatMessage, step: ChatStep): AiBusinessResult | undefined {
   return message.results?.find((result) => `tool:${result.id}` === step.key)
@@ -489,15 +470,16 @@ function openSource(message: ChatMessage, index: number): void {
   previewSource.value = sourcesOf(message)[index] ?? null
 }
 
-function ensureThinkStep(reply: ChatMessage): ChatStep {
-  reply.steps = reply.steps ?? []
-  let step = reply.steps.find((item) => item.key === 'think')
-  if (!step) {
-    // 思考过程先展开，让用户看到"正在想什么"；生成结束后再自动折叠
-    step = { key: 'think', label: '思考过程', status: 'running', detail: '推理中', open: true }
-    reply.steps.push(step)
-  }
-  return step
+function canRegenerate(message: ChatMessage): boolean {
+  return !streaming.value && messages.value.at(-1)?.id === message.id
+    && !!message.request && (message.replyId
+      ? !!conversationId.value
+      : message.status === 'error' || message.status === 'stopped')
+}
+
+async function regenerate(message: ChatMessage): Promise<void> {
+  if (!canRegenerate(message) || !message.request) return
+  await runReply(message.request, message)
 }
 
 async function send(preset?: string): Promise<void> {
@@ -507,20 +489,28 @@ async function send(preset?: string): Promise<void> {
   const attachmentIds = files.map((item) => item.id!)
 
   input.value = ''
-  messages.value.push({ id: ++seq, role: 'user', content: question, attachments: files.filter((item) => !item.used) })
+  messages.value.push({
+    id: ++seq, role: 'user', content: question, status: 'done', attachments: files.filter((item) => !item.used),
+  })
   files.forEach((item) => { item.used = true })
+  await runReply({
+    providerId: providerId.value, question, attachmentIds, thinkingLevel: thinking.value, useKnowledge: true,
+  })
+}
 
-  // 【必须 reactive】messages 是 ref 数组，直接 push 普通对象后再用原引用改字段，
-  // 修改会绕过 Vue 的响应式代理 → 不触发重渲染，表现为"最后一次性弹出"。
+async function runReply(request: AiChatPayload, previous?: ChatMessage): Promise<void> {
+  const startedAt = performance.now()
+  // 流式回调用同一个响应式对象增量更新。
   const reply = reactive<ChatMessage>({
-    id: ++seq,
+    id: previous?.id ?? ++seq,
     role: 'assistant',
     content: '',
-    reasoning: '',
     steps: [{ key: 'retrieve', label: '检索知识库', status: 'running', detail: '检索中' }],
-    streaming: true,
+    status: 'streaming',
+    request,
   })
-  messages.value.push(reply)
+  if (previous) messages.value.splice(-1, 1, reply)
+  else messages.value.push(reply)
   followingOutput.value = true
   streaming.value = true
   bump()
@@ -529,7 +519,7 @@ async function send(preset?: string): Promise<void> {
   const requestController = new AbortController()
   controller = requestController
   try {
-    if (files.length && !conversationId.value) {
+    if (request.attachmentIds?.length && !conversationId.value && !previous?.replyId) {
       const id = await createChatConversation(requestController.signal)
       if (currentGeneration !== generation || requestController.signal.aborted) {
         void deleteChatConversation(id).catch(() => { /* 未使用的临时会话由服务端过期清理。 */ })
@@ -539,12 +529,9 @@ async function send(preset?: string): Promise<void> {
     }
     await streamChat(
       {
-        providerId: providerId.value,
-        question,
-        attachmentIds,
-        thinkingLevel: thinking.value,
-        useKnowledge: true,
+        ...request,
         conversationId: conversationId.value,
+        regenerateReplyId: previous?.replyId,
       },
       {
         onSession: (info) => {
@@ -559,17 +546,19 @@ async function send(preset?: string): Promise<void> {
           bump()
         },
         onReasoning: (text) => {
+          if (!request.thinkingLevel || request.thinkingLevel === 'none') return
           reply.reasoning = `${reply.reasoning ?? ''}${text}`
-          const step = ensureThinkStep(reply)
-          step.status = 'running'
+          reply.reasoningStatus = 'running'
+          bump()
+        },
+        onReasoningStatus: ({ status, durationMs }) => {
+          if (!request.thinkingLevel || request.thinkingLevel === 'none') return
+          reply.reasoningStatus = status
+          reply.reasoningDurationMs = (reply.reasoningDurationMs ?? 0) + (durationMs ?? 0)
           bump()
         },
         onContent: (text) => {
-          const think = reply.steps?.find((item) => item.key === 'think')
-          if (think) {
-            think.status = 'done'
-            think.detail = '已完成'
-          }
+          if (reply.reasoningStatus === 'running') reply.reasoningStatus = 'done'
           reply.content += text
           bump()
         },
@@ -578,14 +567,21 @@ async function send(preset?: string): Promise<void> {
           const key = `tool:${info.id || info.name}`
           let step = reply.steps.find((item) => item.key === key)
           if (!step) {
-            step = { key, label: info.label, status: 'running', detail: '查询中' }
+            step = { key, name: info.name, label: info.label, status: 'running', startedAt: performance.now() }
             reply.steps.push(step)
           }
           step.status = info.status
-          step.detail = info.status === 'running' ? '查询中' : info.summary || (info.status === 'error' ? '查询未完成' : '完成')
+          step.detail = info.summary
+          step.args = info.arguments ?? step.args
+          step.result = info.result ?? step.result
+          if (info.status !== 'running') {
+            step.durationMs = info.durationMs ?? Math.round(performance.now() - (step.startedAt ?? performance.now()))
+          }
           bump()
         },
-        onDone: () => {
+        onDone: ({ replyId }) => {
+          reply.replyId = replyId
+          reply.status = 'done'
           settleSteps(reply, 'done')
         },
         onError: (message) => {
@@ -604,7 +600,7 @@ async function send(preset?: string): Promise<void> {
     )
   } catch (error) {
     if (error instanceof AbortError) {
-      reply.stopped = true
+      if (reply.status !== 'done') reply.status = 'stopped'
       if (!reply.content) reply.content = '（已停止生成）'
     } else if (error instanceof BizError) {
       if (error.message.includes('会话已过期')) conversationId.value = null
@@ -616,8 +612,11 @@ async function send(preset?: string): Promise<void> {
     }
   } finally {
     if (currentGeneration !== generation) return
-    settleSteps(reply, reply.error ? 'error' : reply.stopped ? 'stopped' : 'done')
-    reply.streaming = false
+    if (reply.error) reply.status = 'error'
+    else if (reply.status === 'streaming') reply.status = 'done'
+    settleSteps(reply, reply.status)
+    reply.durationMs = Math.round(performance.now() - startedAt)
+    if (previous?.replyId && reply.status !== 'done') messages.value.splice(-1, 1, previous)
     streaming.value = false
     controller = null
     bump()
@@ -626,12 +625,6 @@ async function send(preset?: string): Promise<void> {
 
 function stop(): void {
   controller?.abort()
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
-  event.preventDefault()
-  if (canSend.value) void send()
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -708,45 +701,20 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         </span>
         <strong class="assistant__title">智枢</strong>
         <button
-          v-if="messages.length || chatAttachments.length"
           type="button"
           class="assistant__clear"
-          aria-label="清空当前会话"
-          title="清空当前会话"
+          aria-label="新对话"
           @click="clearChat"
         >
           新对话
         </button>
-        <button type="button" class="assistant__close" aria-label="收起助手" @click="open = false">×</button>
+        <button type="button" class="assistant__close" aria-label="收起助手" title="收起助手" @click="open = false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.6" />
+            <path d="M15 5v14m-6-10 3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
       </header>
-
-      <div class="assistant__controls">
-        <span class="assistant__label">思考</span>
-        <div class="thinking" role="group" aria-label="思考强度">
-          <button
-            v-for="item in THINKING_OPTIONS"
-            :key="item.code"
-            type="button"
-            class="thinking__item"
-            :class="{ 'thinking__item--active': thinking === item.code }"
-            :title="item.hint"
-            :aria-pressed="thinking === item.code"
-            @click="thinking = item.code"
-          >
-            {{ item.label }}
-          </button>
-        </div>
-        <select
-          class="assistant__select"
-          :value="providerId ?? ''"
-          :disabled="optionsLoading || !options.length || chatAttachments.length > 0 || streaming"
-          aria-label="选择模型"
-          @change="onProviderSelect"
-        >
-          <option v-if="!options.length" value="">未配置模型</option>
-          <option v-for="item in options" :key="item.id" :value="item.id">{{ item.providerName }}</option>
-        </select>
-      </div>
 
       <div
         ref="listEl"
@@ -774,48 +742,66 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
           :class="`message--${message.role}`"
           :data-message-id="message.id"
         >
-          <div class="message__body">
+          <AiChatMessage
+            :key="message.status === 'streaming' ? 'streaming' : message.replyId ?? message.status"
+            class="message__body"
+            :role="message.role"
+            :content="message.content"
+            :citation-count="sourcesOf(message).length"
+            :streaming="message.status === 'streaming'"
+            :retry-available="canRegenerate(message)"
+            @retry="regenerate(message)"
+          >
             <div v-if="message.attachments?.length" class="message__attachments" aria-label="本条消息的附件">
               <button v-for="item in message.attachments" :key="item.key" type="button" class="message__attachment" :aria-label="`预览 ${item.name}`" @click="openChatAttachment(item)">
                 <img v-if="item.preview" :src="item.preview" alt="" class="message__thumbnail" @error="releasePreview(item)" />
                 <span>↳ {{ item.name }}</span>
               </button>
             </div>
-            <!-- One understated activity line per action. Evidence stays inside that action. -->
-            <div v-if="visibleSteps(message).length" class="steps" aria-label="查询过程">
-              <details v-for="step in visibleSteps(message)" :key="step.key" class="step" :open="step.open === true">
-                <summary class="step__summary" :class="{ 'step__summary--error': step.status === 'error' }">
-                  <svg class="step__icon" :class="{ 'step__icon--running': step.status === 'running' }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <AiReasoningPanel
+              v-if="message.reasoningStatus"
+              :text="message.reasoning ?? ''"
+              :status="message.reasoningStatus"
+              :duration-ms="message.reasoningDurationMs ?? 0"
+            />
+            <div v-if="retrievalOf(message) || message.steps?.some(step => step.name)" class="steps" aria-label="查询过程">
+              <details v-if="retrievalOf(message)" class="step">
+                <summary class="step__summary">
+                  <svg class="step__icon" :class="{ 'step__icon--running': retrievalOf(message)?.status === 'running' }" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <circle cx="8.5" cy="8.5" r="5" stroke="currentColor" stroke-width="1.3" />
                     <path d="m12.2 12.2 4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
                   </svg>
-                  <span class="step__label">{{ activityLabel(step) }}</span>
-                  <span v-if="step.key === 'retrieve' && step.sources?.length" class="step__detail">{{ step.sources.length }} 份资料</span>
+                  <span class="step__label">{{ sourcesOf(message).length ? '已检索知识库' : '正在检索知识库' }}</span>
+                  <span v-if="sourcesOf(message).length" class="step__detail">{{ sourcesOf(message).length }} 份资料</span>
                   <span class="step__chevron" aria-hidden="true">⌄</span>
                 </summary>
                 <div class="step__body">
-                  <template v-if="step.key === 'retrieve'">
-                    <p v-if="!step.sources?.length" class="step__empty">正在查找相关资料…</p>
-                    <ul v-else class="step__list">
-                      <li v-for="(source, index) in step.sources" :key="source.docName + index">
-                        <button type="button" class="step__source" @click="openSource(message, index)">{{ source.docName }}</button>
-                        <p class="step__snippet">{{ source.snippet }}</p>
-                      </li>
-                    </ul>
-                  </template>
-                  <p v-else-if="step.key === 'think'" class="step__reasoning">{{ message.reasoning || '分析已完成' }}</p>
-                  <AiBusinessResultCard v-else-if="resultForStep(message, step)" :item="resultForStep(message, step)!" />
-                  <p v-else class="step__tool">{{ step.detail || (step.status === 'running' ? '查询中…' : '已完成') }}</p>
+                  <ul v-if="sourcesOf(message).length" class="step__list">
+                    <li v-for="(source, index) in sourcesOf(message)" :key="source.docName + index">
+                      <button type="button" class="step__source" @click="openSource(message, index)">{{ source.docName }}</button>
+                      <p class="step__snippet">{{ source.snippet }}</p>
+                    </li>
+                  </ul>
                 </div>
               </details>
+              <AiToolCallCard
+                v-for="step in message.steps?.filter(item => item.name) ?? []"
+                :key="step.key"
+                :name="step.name!"
+                :label="step.label"
+                :status="step.status"
+                :summary="step.detail"
+                :duration-ms="step.durationMs"
+                :args="step.args"
+                :result="step.result"
+                :business="resultForStep(message, step)"
+              />
             </div>
 
             <p v-for="notice in message.notices" :key="notice" class="message__notice" role="status">{{ notice }}</p>
 
-            <!-- 正文：Markdown -->
-            <div v-if="message.content" class="md" v-html="renderMarkdown(message.content)" />
-
-            <p v-else-if="message.streaming" class="message__typing" aria-label="正在生成">
+            <template #after>
+            <p v-if="!message.content && message.status === 'streaming' && message.reasoningStatus !== 'running'" class="message__typing" aria-label="正在生成">
               <i /><i /><i />
             </p>
 
@@ -836,7 +822,8 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
                 <span class="cites__doc">{{ source.docName }}</span>
               </button>
             </div>
-          </div>
+            </template>
+          </AiChatMessage>
         </div>
       </div>
 
@@ -845,6 +832,21 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
         ↓ 回到底部
       </button>
       <div class="assistant__composer">
+        <AiChatComposer
+          ref="composerEl"
+          v-model="input"
+          v-model:provider="providerId"
+          v-model:thinking="thinking"
+          :options="options"
+          :options-loading="optionsLoading"
+          :provider-locked="chatAttachments.length > 0 || streaming"
+          :can-attach="!streaming && attachmentSupported && chatAttachments.length < 5"
+          :can-send="canSend"
+          :streaming="streaming"
+          @attach="fileEl?.click()"
+          @send="send()"
+          @stop="stop"
+        >
         <input ref="fileEl" type="file" hidden multiple accept=".xlsx,.xls,.csv,.doc,.docx,.md,.markdown,.txt,.json,.pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff" @change="selectAttachments" />
         <div v-if="draftAttachments.length" class="assistant__attachments" aria-live="polite" aria-label="会话附件">
           <div v-for="item in draftAttachments" :key="item.key" class="attachment" :class="{ 'attachment--error': item.status === 'error' }" :title="`${item.name} · 会话内可连续追问`">
@@ -862,31 +864,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
             <button type="button" class="attachment__remove" :aria-label="`移除附件 ${item.name}`" :disabled="streaming || item.status === 'removing'" @click="discardAttachment(item)">×</button>
           </div>
         </div>
-        <textarea
-          ref="inputEl"
-          v-model="input"
-          class="assistant__input"
-          rows="2"
-          placeholder="输入问题，或拖入文件和图片…"
-          aria-label="输入问题"
-          @keydown="onKeydown"
-        />
-        <div class="assistant__actions">
-          <button type="button" class="assistant__attach" aria-label="上传附件"
-            :disabled="streaming || !attachmentSupported || chatAttachments.length >= 5"
-            title="上传文件或图片，会话内可连续追问；最多 5 个，每个 10MB，文件最长有效 1 小时"
-            @click="fileEl?.click()">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
-              <path d="m8 12 7-7a4 4 0 0 1 5.7 5.7l-10 10a6 6 0 0 1-8.5-8.5l10-10m-7 13 10-10a2 2 0 0 1 2.8 2.8l-10 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-            </svg>
-          </button>
-          <button v-if="!streaming" type="button" class="assistant__send" :disabled="!canSend" aria-label="发送" @click="send()">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
-              <path d="M4 12 20 5l-4.6 15-5-6.1z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </button>
-          <button v-else type="button" class="assistant__stop" aria-label="停止生成" @click="stop()"><span aria-hidden="true" /></button>
-        </div>
+        </AiChatComposer>
       </div>
 
       <FilePreviewDialog ref="attachmentDialog" />
@@ -957,7 +935,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   color: var(--color-text-inverse);
-  background: linear-gradient(150deg, var(--color-brand) 0%, var(--color-brand-pressed) 100%);
+  background: #4d6bfe;
   box-shadow: var(--elevation-3);
   cursor: pointer;
   transition:
@@ -1020,25 +998,50 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 
 /* ============================= 对话面板 ============================= */
 .assistant {
+  --chat-accent: #4d6bfe;
+  --chat-accent-ink: #3555dc;
+  --chat-surface: #ffffff;
+  --chat-soft: #f3f4f6;
+  --chat-page: #f9fafb;
+  --chat-line: #e5e7eb;
+  --chat-ink: #181d29;
+  --chat-muted: #6b7280;
+  --chat-blue-soft: #eff6ff;
+  --chat-focus: #a5b4fc;
+  --chat-code-keyword: #7e22ce;
+  --chat-code-string: #047857;
   position: fixed;
   right: var(--space-5);
   bottom: calc(var(--space-5) + 4.2rem);
   z-index: var(--z-ai);
-  width: min(32rem, calc(100vw - 2rem));
-  height: min(78dvh, 44rem);
+  width: min(59rem, calc(100vw - 2rem));
+  height: min(82dvh, 52rem);
   max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 6rem);
   display: flex;
   flex-direction: column;
   font-family: var(--font-family-base);
-  color: var(--color-text-primary);
-  background: var(--color-bg-surface);
-  border: 0;
-  border-radius: var(--radius-l);
+  color: var(--chat-ink);
+  background: var(--chat-surface);
+  border: 1px solid var(--chat-line);
+  border-radius: 20px;
   box-shadow: var(--elevation-3);
   overflow: hidden;
 }
 
+:global(html[data-theme='dark']) .assistant {
+  --chat-accent-ink: #a7b8ff;
+  --chat-surface: #1c1e26;
+  --chat-soft: #292d39;
+  --chat-page: #171921;
+  --chat-line: #343847;
+  --chat-ink: #edf0f8;
+  --chat-muted: #abb1c0;
+  --chat-blue-soft: #263250;
+  --chat-focus: #637ac7;
+  --chat-code-keyword: #d3a5ff;
+  --chat-code-string: #79dcb0;
+}
 /* 拖拽中：禁掉内部文本选中，光标保持拉伸态 */
 .assistant--resizing {
   user-select: none;
@@ -1078,15 +1081,15 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-5) var(--space-2);
-  flex-shrink: 0;
+  padding: 12px 20px;
+  flex-shrink: 0; min-height: 56px; border-bottom: 1px solid var(--chat-line);
 }
 
 .assistant__badge {
   display: grid;
   place-items: center;
   flex: none;
-  color: var(--color-brand);
+  color: var(--chat-accent);
   background: transparent;
 }
 
@@ -1116,90 +1119,29 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   margin-left: auto;
   padding: 2px var(--space-2);
   font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xs);
+  color: var(--chat-accent-ink); background: var(--chat-blue-soft); border: 1px solid transparent; border-radius: 999px; min-height: 32px; padding-inline: 12px;
   cursor: pointer;
   transition:
     color var(--duration-instant) var(--curve-standard),
     background-color var(--duration-instant) var(--curve-standard);
 }
 
-.assistant__clear:hover {
-  color: var(--color-danger-text);
-  background: var(--color-danger-weak);
-}
-
-/* --- 控制条：一行放下，去掉多余标签 --- */
-.assistant__controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-5) var(--space-3);
-  border-bottom: 1px solid var(--color-border-subtle);
-  flex-shrink: 0;
-}
-
-.assistant__label {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-}
-
-.assistant__select {
-  min-width: 0;
-  max-width: 11rem;
-  min-height: 2rem;
-  margin-left: auto;
-  padding: var(--space-1) var(--space-2);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-}
-
-.thinking {
-  display: inline-flex;
-  gap: var(--space-1);
-  padding: 0;
-  background: transparent;
-}
-
-.thinking__item {
-  min-width: 1.75rem;
-  min-height: 2rem;
-  padding: var(--space-1) var(--space-2);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  color: var(--color-text-tertiary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-}
-
-.thinking__item--active {
-  color: var(--color-brand);
-  background: var(--color-bg-hover);
-}
+.assistant__clear:hover { border-color: var(--chat-focus); }
 
 /* --- 消息区 --- */
 .assistant__messages {
   flex: 1 1 auto;
-  min-height: 7rem;
-  padding: var(--space-5);
+  min-height: 0; padding: 24px 20px 20px; scrollbar-gutter: stable both-edges;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
 
 .assistant__empty {
-  margin: auto 0;
+  margin: auto; text-align: center;
 }
 
 .assistant__empty-title {
@@ -1210,36 +1152,10 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   color: var(--color-text-primary);
 }
 
-.assistant__chips {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.assistant__chip {
-  display: block;
-  width: 100%;
-  padding: var(--space-3) 0;
-  font: inherit;
-  font-size: var(--font-size-m);
-  line-height: var(--line-height-normal);
-  color: var(--color-text-secondary);
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  border-radius: 0;
-  cursor: pointer;
-}
-
-.assistant__chip:hover {
-  color: var(--color-brand);
-}
-
-.message {
-  display: flex;
-}
-
+.assistant__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.assistant__chip { padding: 7px 12px; font: inherit; font-size: .8125rem; background: var(--chat-page); border: 1px solid var(--chat-line); border-radius: 999px; color: var(--chat-muted); cursor: pointer; }
+.assistant__chip:hover { color: var(--chat-accent-ink); border-color: var(--chat-focus); }
+.message { display: flex; width: min(100%, 800px); align-self: center; }
 .message--user {
   justify-content: flex-end;
 }
@@ -1252,12 +1168,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   overflow-wrap: anywhere;
 }
 
-.message--user .message__body {
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-text-primary);
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-m);
-}
+.message--user .message__body { padding: 10px 15px; color: var(--chat-ink); background: var(--chat-blue-soft); border-radius: 18px 18px 5px 18px; }
 
 .message--assistant .message__body {
   width: 100%;
@@ -1307,8 +1218,8 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   }
 }
 
-/* Quiet inline activity: no cards, status badges, nested surfaces or success decoration. */
-.steps { margin: 0 0 var(--space-4); padding-bottom: var(--space-1); border-bottom: 1px solid var(--color-border-subtle); }
+/* 工具区和正文之间的分隔线。 */
+.steps { margin: 0 0 var(--space-4); padding-bottom: 9px; border-bottom: 1px solid var(--chat-line); }
 .step + .step { border-top: 1px solid var(--color-border-subtle); }
 .step__summary {
   display: flex;
@@ -1331,110 +1242,11 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 .step__chevron { margin-left: auto; transition: transform var(--duration-instant) var(--curve-standard); }
 .step__detail + .step__chevron { margin-left: 0; }
 .step[open] > .step__summary .step__chevron { transform: rotate(180deg); }
-.step__summary--error { color: var(--color-danger-text); }
 .step__body { padding: var(--space-1) 0 var(--space-3); color: var(--color-text-secondary); font-size: var(--font-size-s); }
-.step__empty, .step__tool, .step__reasoning { margin: 0; line-height: var(--line-height-relaxed); }
-.step__reasoning { white-space: pre-wrap; }
 .step__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .step__source { padding: 0; border: 0; background: transparent; color: var(--color-text-secondary); font: inherit; cursor: pointer; text-align: left; }
 .step__snippet { margin: var(--space-1) 0 0; color: var(--color-text-tertiary); line-height: var(--line-height-relaxed); }
 
-/* --- Markdown 正文 --- */
-.md { line-height: 1.85; }
-.md :deep(> :first-child) { margin-top: 0; }
-
-.md :deep(p) {
-  margin: 0 0 var(--space-4);
-}
-
-.md :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
-.md :deep(h1),
-.md :deep(h2),
-.md :deep(h3),
-.md :deep(h4) {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--font-size-m);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-.md :deep(ul),
-.md :deep(ol) {
-  margin: 0 0 var(--space-4);
-  padding-left: var(--space-5);
-}
-
-.md :deep(li) {
-  margin-bottom: var(--space-2);
-}
-
-.md :deep(strong) {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
-.md :deep(.md-inline) {
-  padding: 0 3px;
-  font-family: var(--font-family-mono);
-  font-size: 0.92em;
-  background: var(--color-bg-sunken);
-  border-radius: 3px;
-}
-
-.md :deep(.md-pre) {
-  margin: 0 0 var(--space-2);
-  padding: var(--space-2);
-  overflow-x: auto;
-  font-family: var(--font-family-mono);
-  font-size: var(--font-size-xs);
-  background: var(--color-bg-sunken);
-  border-radius: var(--radius-xs);
-}
-
-.md :deep(.md-pre code) {
-  font-family: inherit;
-  white-space: pre;
-}
-
-.md :deep(a) {
-  color: var(--color-brand);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* 正文引用编号：圈数字，悬浮高亮；点击由面板事件委托打开预览 */
-.md :deep(.md-cite) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.15em;
-  height: 1.15em;
-  margin: 0 1px;
-  padding: 0 0.18em;
-  border: 0;
-  border-radius: var(--radius-xs);
-  color: var(--color-brand);
-  font-size: 0.72em;
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-  vertical-align: super;
-  cursor: pointer;
-  transition:
-    color var(--duration-instant) var(--curve-standard),
-    background-color var(--duration-instant) var(--curve-standard);
-}
-
-.md :deep(.md-cite:hover),
-.md :deep(.md-cite:focus-visible) {
-  color: var(--color-text-inverse);
-  background: var(--color-brand);
-  outline: none;
-}
-
-/* 回答底部：引用文档清单 */
 .cites {
   display: flex;
   flex-wrap: wrap;
@@ -1567,36 +1379,6 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   color: var(--color-text-secondary);
 }
 
-/* 表格：窄屏横向滚动，表头与正文用 Token 分隔线，不挤成竖排 */
-.md :deep(.md-table-wrap) {
-  margin: 0 0 var(--space-2);
-  overflow-x: auto;
-}
-
-.md :deep(.md-table) {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--font-size-xs);
-}
-
-.md :deep(.md-table th),
-.md :deep(.md-table td) {
-  padding: 4px var(--space-2);
-  text-align: left;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.md :deep(.md-table th) {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-sunken);
-}
-
-.md :deep(.md-table tbody tr:last-child td) {
-  border-bottom: 0;
-}
-
 /* --- 输入区 --- */
 .assistant__latest {
   flex-shrink: 0;
@@ -1667,7 +1449,7 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 .attachment small { display: block; margin-top: var(--space-1); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .attachment__icon { color: var(--color-brand); flex: none; }
 .attachment__preview { width: 2.5rem; height: 2.5rem; object-fit: cover; border-radius: var(--radius-s); flex: none; }
-.attachment__remove, .assistant__attach {
+.attachment__remove {
   flex: none;
   display: grid;
   place-items: center;
@@ -1684,82 +1466,14 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
 .attachment__remove:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
 .attachment--error { border-color: var(--color-danger-border); }
 .attachment--error small { color: var(--color-danger-text); }
-.assistant__attach:disabled { color: var(--color-text-disabled); cursor: not-allowed; }
-.attachment__open:focus-visible, .attachment__remove:focus-visible, .assistant__attach:focus-visible, .message__attachment:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
+.attachment__open:focus-visible, .attachment__remove:focus-visible, .message__attachment:focus-visible { outline: var(--focus-ring-width) solid var(--color-border-focus); }
 .message__attachments { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); font-size: var(--font-size-s); color: var(--color-text-secondary); overflow-wrap: anywhere; }
 .assistant__composer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0 var(--space-4) var(--space-4);
+  width: min(800px, calc(100% - 40px));
+  align-self: center;
   flex-shrink: 0;
-  padding: var(--space-2);
-  background: var(--color-bg-sunken);
-  border: 0;
-  border-radius: var(--radius-m);
+  margin-bottom: 18px;
 }
-.assistant__actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.assistant__input {
-  width: 100%;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 3rem;
-  max-height: 6rem;
-  padding: var(--space-2);
-  font: inherit;
-  font-size: var(--font-size-m);
-  line-height: var(--line-height-normal);
-  color: var(--color-text-primary);
-  resize: none;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-s);
-}
-
-.assistant__input:focus-visible {
-  outline: none;
-}
-
-.assistant__send,
-.assistant__stop {
-  width: 2.25rem;
-  height: 2.25rem;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--color-text-inverse);
-  background: var(--color-brand);
-  border: 0;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-instant) var(--curve-standard),
-    transform var(--duration-short) var(--curve-standard);
-}
-
-.assistant__send:disabled {
-  color: var(--color-text-disabled);
-  background: var(--color-bg-sunken);
-  cursor: not-allowed;
-}
-
-.assistant__send:not(:disabled):hover,
-.assistant__stop:hover {
-  background: var(--color-brand-hover);
-}
-
-.assistant__send:not(:disabled):active,
-.assistant__stop:active {
-  transform: scale(var(--scale-press));
-}
-
-.assistant__stop span {
-  width: 0.6rem;
-  height: 0.6rem;
-  background: currentColor;
-  border-radius: 2px;
-}
-
 /* --- 面板转场 --- */
 .ai-panel-enter-active,
 .ai-panel-leave-active {
@@ -1783,15 +1497,22 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   }
 
   .fab--open {
-    transform: scale(0.82);
+    visibility: hidden;
   }
 
   .assistant {
-    right: var(--space-3);
-    left: var(--space-3);
-    width: auto;
-    height: min(68dvh, 34rem);
-    bottom: calc(var(--bottom-nav-height) + var(--space-4) + 4rem);
+    inset: 0;
+    width: 100% !important;
+    height: 100dvh !important;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .assistant__composer {
+    width: calc(100% - 20px);
+    margin-bottom: max(10px, env(safe-area-inset-bottom));
   }
 
   /* 窄屏不提供拖拽：由设备宽度决定，避免把手挡住内容 */
@@ -1825,15 +1546,13 @@ watch(() => JSON.stringify([userStore.user?.id, userStore.roles, userStore.perms
   }
 }
 
-.message__notice { margin: var(--space-2) 0 var(--space-3); padding: 0; color: var(--color-text-tertiary); font-size: var(--font-size-xs); line-height: var(--line-height-relaxed); }
-.step__summary:focus-visible, .step__source:focus-visible, .thinking__item:focus-visible, .assistant__select:focus-visible {
+.message__notice { margin: var(--space-2) 0 var(--space-3); padding: 0; color: var(--chat-muted); font-size: var(--font-size-xs); line-height: var(--line-height-relaxed); }
+.step__summary:focus-visible, .step__source:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-border-focus); outline-offset: var(--focus-ring-offset); border-radius: var(--radius-xs);
 }
 @media (hover: hover) { .step__summary:hover, .step__source:hover { color: var(--color-text-primary); } }
 @media (max-width: 767px) {
   .assistant__head { padding-inline: var(--space-4); }
-  .assistant__controls { padding-inline: var(--space-4); }
   .assistant__messages { padding: var(--space-4); gap: var(--space-5); }
-  .assistant__select { max-width: 8rem; }
 }
 </style>
