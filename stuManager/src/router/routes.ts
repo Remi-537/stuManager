@@ -295,10 +295,10 @@ export const routes: RouteRecordRaw[] = [
         name: 'party',
         component: () => import('@/views/PartyMemberManageView.vue'),
         meta: {
-          title: '组织管理',
+          title: '支部管理',
           perm: 'party:profile:list',
           navKey: 'party-member',
-          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '组织管理' }],
+          breadcrumb: [{ label: '仪表盘', to: '/dashboard' }, { label: '支部管理' }],
         },
       },
       {

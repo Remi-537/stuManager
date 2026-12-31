@@ -712,7 +712,7 @@ onMounted(async () => {
 <template>
   <div class="party-page">
     <StudentAffairsHeader current="party"
-      title="组织管理"
+      title="支部管理"
       description="先选择党支部，再查看该支部人员档案、审核材料、推进阶段。"
     >
       <template #actions>
