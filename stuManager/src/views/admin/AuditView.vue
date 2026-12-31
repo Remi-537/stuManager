@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
@@ -18,10 +18,15 @@ import { revealRows } from '@/composables/motion'
 import { usePagedList } from '@/composables/usePagedList'
 
 const route = useRoute()
+const router = useRouter()
 const keyword = ref('')
 const resultFilter = ref('')
-const loginOnly = computed(() => route.name === 'login-audit')
-const title = computed(() => loginOnly.value ? '登录日志' : '操作日志')
+const category = computed(() => route.query.category === 'login' ? 'login' : 'operation')
+const loginOnly = computed(() => category.value === 'login')
+const categories = [
+  { label: '操作日志', value: 'operation' as const },
+  { label: '登录日志', value: 'login' as const },
+]
 const range = ref<AuditRange>('24h')
 const view = ref<'trend' | 'detail'>('trend')
 const ranges: { label: string; value: AuditRange }[] = [
@@ -46,6 +51,7 @@ const { rows, total, pageNum, pageSize, loading, error, load, search, go, resize
     keyword: keyword.value.trim(),
     result: resultFilter.value === '' ? undefined : Number(resultFilter.value),
     loginOnly: loginOnly.value,
+    operationOnly: !loginOnly.value,
     pageNum,
     pageSize,
   }),
@@ -89,6 +95,11 @@ function syncRoute(): void {
   void loadStats()
 }
 
+function selectCategory(value: 'operation' | 'login'): void {
+  if (value === category.value) return
+  void router.replace({ query: { ...route.query, category: value === 'login' ? value : undefined, keyword: undefined } })
+}
+
 function focusModule(module: string): void {
   keyword.value = module
   search()
@@ -107,14 +118,17 @@ const prettyParams = computed(() => {
 })
 
 onMounted(syncRoute)
-watch(() => [route.name, route.query.keyword], syncRoute)
+watch([category, () => route.query.keyword], syncRoute)
 watch(range, loadStats)
 watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
 </script>
 
 <template>
   <div class="advanced-page">
-    <h1 class="reveal">{{ title }}</h1>
+    <header class="advanced-toolbar audit-heading reveal">
+      <h1>日志中心</h1>
+      <AppSegmented :model-value="category" label="日志分类" :options="categories" @update:model-value="selectCategory" />
+    </header>
     <section class="advanced-panel m-surface reveal" aria-label="日志概览">
       <div class="advanced-toolbar audit-controls">
         <h2>概览</h2>
@@ -189,7 +203,7 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
       <AppPagination v-if="total" :page-num="pageNum" :page-size="pageSize" :total="total" :disabled="loading" @update:page-num="go" @update:page-size="resize" />
     </section>
 
-    <AppSheet :open="detailOpen" :title="detail?.action ?? title" drawer @close="detailOpen = false">
+    <AppSheet :open="detailOpen" :title="detail?.action ?? '日志详情'" drawer @close="detailOpen = false">
       <template v-if="detail">
         <dl class="audit-detail">
           <div><dt>账号</dt><dd>{{ detail.username || '—' }}</dd></div>
@@ -209,6 +223,8 @@ watch(rows, () => nextTick(() => revealRows(table.value?.rows ?? [])))
 </template>
 
 <style scoped>
+.audit-heading { justify-content: space-between; }
+.audit-heading h1 { margin: 0; font-size: 24px; }
 .audit-controls { margin-bottom: 14px; }
 .audit-controls h2 { margin: 0; font-size: 16px; }
 .audit-record-title { margin: 0 0 12px; font-size: 16px; }

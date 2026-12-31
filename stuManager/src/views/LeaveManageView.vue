@@ -453,11 +453,11 @@ onMounted(async () => {
       </form>
     </dialog>
 
-    <dialog ref="flowDialog" class="leave-dialog leave-dialog--flow" @close="flowRow = null">
+    <dialog ref="flowDialog" class="leave-dialog leave-dialog--flow" aria-label="审批进度" @close="flowRow = null">
       <div v-if="flowRow" class="leave-dialog__shell">
         <header>
           <div>
-            <h2>审批流程图</h2>
+            <h2>请假审批</h2>
             <p>
               {{ flowRow.leaveTypeText ?? '请假' }} · {{ flowRow.days }} 天 ·
               {{ formatDateTime(flowRow.startTime) }} 至 {{ formatDateTime(flowRow.endTime) }}
@@ -677,9 +677,9 @@ td small {
   box-shadow: var(--elevation-3);
 }
 
-/* 流程图比表单宽：单独放宽上限，仍不超过视口 */
+/* 纵向审批进度与申请信息共用弹窗宽度规则。 */
 .leave-dialog--flow {
-  width: min(64rem, calc(100vw - var(--space-6)));
+  width: min(44rem, calc(100vw - var(--space-6)));
 }
 
 .detail-facts {

@@ -10,7 +10,7 @@ import com.kk.stumanager.modules.system.vo.AuditStatsVO;
  */
 public interface SysOperLogService {
 
-    AuditStatsVO statistics(String range, boolean loginOnly);
+    AuditStatsVO statistics(String range, boolean loginOnly, boolean operationOnly);
 
     PageResult<SysOperLog> page(SysOperLogQuery query);
 

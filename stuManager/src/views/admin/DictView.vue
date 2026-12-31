@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { onMounted, reactive, ref, shallowRef, watch } from 'vue'
 
 import AppButton from '@/components/AppButton.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
@@ -13,7 +13,6 @@ import {
   fetchDictDataPage, fetchDictTypePage, removeDictItem, removeDictType,
   saveDictItem, saveDictType, type DictOption, type DictType,
 } from '@/api/endpoints/dict'
-import { flipLayout, revealCascade } from '@/composables/motion'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePagedList } from '@/composables/usePagedList'
 import { useToast } from '@/composables/useToast'
@@ -26,7 +25,6 @@ const keyword = ref('')
 const view = ref<'book' | 'table'>('book')
 const selected = shallowRef<DictType | null>(null)
 const sheetOpen = ref(false)
-const book = ref<HTMLElement | null>(null)
 const editor = ref<'type' | 'item' | null>(null)
 const saving = ref(false)
 const typeForm = reactive({ id: undefined as number | undefined, dictCode: '', dictName: '', status: 0, remark: '' })
@@ -36,19 +34,10 @@ const items = usePagedList((pageNum, pageSize) => selected.value
   ? fetchDictDataPage({ pageNum, pageSize, dictCode: selected.value.dictCode })
   : Promise.resolve({ total: 0, records: [] as DictOption[] }))
 
-async function selectType(row: DictType): Promise<void> {
-  if (view.value === 'table') {
-    selected.value = row
-    sheetOpen.value = true
-    items.search()
-    return
-  }
-  const cards = Array.from(book.value?.querySelectorAll('.swatch') ?? [])
-  await flipLayout(cards, async () => {
-    selected.value = selected.value?.id === row.id ? null : row
-    if (selected.value) items.search()
-    await nextTick()
-  })
+function selectType(row: DictType): void {
+  selected.value = row
+  sheetOpen.value = true
+  items.search()
 }
 
 function editType(row?: DictType): void {
@@ -118,7 +107,6 @@ function resetSelection(): void {
 
 onMounted(types.load)
 watch([view, types.pageNum], resetSelection)
-watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatch', 0.05)))
 </script>
 
 <template>
@@ -139,16 +127,16 @@ watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatc
       <AppErrorState v-if="types.error.value" :error="types.error.value" compact @retry="types.load" />
       <AppSkeleton v-else-if="types.loading.value" />
       <AppEmptyState v-else-if="!types.rows.value.length" compact title="暂无字典" />
-      <div v-else-if="view === 'book'" ref="book" class="swatchbook">
+      <div v-else-if="view === 'book'" class="swatchbook">
         <article
           v-for="row in types.rows.value"
           :key="row.id"
           class="swatch m-surface"
-          :class="{ 'is-open': selected?.id === row.id, 'is-off': row.status === 1 }"
+          :class="{ 'is-off': row.status === 1 }"
         >
-          <button type="button" class="swatch-head" :aria-expanded="selected?.id === row.id" @click="selectType(row)">
+          <button type="button" class="swatch-head" aria-haspopup="dialog" @click="selectType(row)">
             <span class="swatch-title"><b>{{ row.dictName }}</b><code>{{ row.dictCode }}</code></span>
-            <AppIcon :name="selected?.id === row.id ? 'chevronDown' : 'chevronRight'" :size="16" />
+            <AppIcon name="chevronRight" :size="16" />
           </button>
           <div class="swatch-bar"><i :class="row.status === 1 ? 'tone-neutral' : 'tone-ok'" /></div>
           <div class="swatch-foot">
@@ -157,18 +145,6 @@ watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatc
             <div class="advanced-toolbar__spacer" />
             <AppButton v-if="user.hasPerm('system:dict:update')" variant="ghost" size="s" @click="editType(row)">编辑</AppButton>
             <AppButton v-if="user.hasPerm('system:dict:delete')" variant="ghost" size="s" @click="remove(row)">删除</AppButton>
-          </div>
-          <div v-if="selected?.id === row.id" class="swatch-editor">
-            <AppErrorState v-if="items.error.value" :error="items.error.value" compact @retry="items.load" />
-            <AppSkeleton v-else-if="items.loading.value" />
-            <AppEmptyState v-else-if="!items.rows.value.length" compact title="暂无字典项" />
-            <div v-for="item in items.loading.value || items.error.value ? [] : items.rows.value" :key="item.id" class="swatch-row">
-              <strong>{{ item.dictLabel }}</strong><code>{{ item.dictValue }}</code><span>{{ item.status === 1 ? '停用' : '正常' }}</span><span>{{ item.sort }}</span>
-              <AppButton v-if="user.hasPerm('system:dict:update')" variant="ghost" size="s" @click="editItem(item)">编辑</AppButton>
-              <AppButton v-if="user.hasPerm('system:dict:delete')" variant="ghost" size="s" @click="remove(item)">删除</AppButton>
-            </div>
-            <AppPagination v-if="items.total.value" :page-num="items.pageNum.value" :page-size="items.pageSize.value" :total="items.total.value" :disabled="items.loading.value" @update:page-num="items.go" @update:page-size="items.resize" />
-            <div class="swatch-actions"><AppButton v-if="user.hasPerm('system:dict:add')" size="s" icon="plus" @click="editItem()">新增字典项</AppButton></div>
           </div>
         </article>
       </div>
@@ -190,16 +166,17 @@ watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatc
       <AppPagination v-if="types.total.value" :page-num="types.pageNum.value" :page-size="types.pageSize.value" :total="types.total.value" :disabled="types.loading.value" @update:page-num="types.go" @update:page-size="types.resize" />
     </section>
 
-    <AppSheet v-if="view === 'table'" :open="sheetOpen" :title="selected?.dictName ?? '字典项'" drawer @close="sheetOpen = false">
+    <AppSheet :open="sheetOpen" :title="selected?.dictName ?? '字典项'" drawer @close="sheetOpen = false">
+      <p v-if="selected" class="dict-sheet-code"><code>{{ selected.dictCode }}</code></p>
       <AppErrorState v-if="items.error.value" compact :error="items.error.value" @retry="items.load" />
       <AppSkeleton v-else-if="items.loading.value" />
       <AppEmptyState v-else-if="!items.rows.value.length" compact title="暂无字典项" />
       <div v-else class="advanced-scroll">
         <table class="advanced-table">
-          <thead><tr><th scope="col">标签</th><th scope="col">值</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+          <thead><tr><th scope="col">标签</th><th scope="col">值</th><th scope="col">排序</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
           <tbody>
             <tr v-for="item in items.rows.value" :key="item.id">
-              <td>{{ item.dictLabel }}</td><td>{{ item.dictValue }}</td><td>{{ item.status === 1 ? '停用' : '正常' }}</td>
+              <td>{{ item.dictLabel }}</td><td>{{ item.dictValue }}</td><td>{{ item.sort ?? '—' }}</td><td>{{ item.status === 1 ? '停用' : '正常' }}</td>
               <td>
                 <AppButton v-if="user.hasPerm('system:dict:update')" variant="ghost" size="s" @click="editItem(item)">编辑</AppButton>
                 <AppButton v-if="user.hasPerm('system:dict:delete')" variant="ghost" size="s" @click="remove(item)">删除</AppButton>
@@ -208,7 +185,7 @@ watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatc
           </tbody>
         </table>
       </div>
-      <AppPagination v-if="items.total.value" :page-num="items.pageNum.value" :page-size="items.pageSize.value" :total="items.total.value" :disabled="items.loading.value" @update:page-num="items.go" @update:page-size="items.resize" />
+      <AppPagination v-if="!items.loading.value && !items.error.value && items.total.value" :page-num="items.pageNum.value" :page-size="items.pageSize.value" :total="items.total.value" @update:page-num="items.go" @update:page-size="items.resize" />
       <template #footer><AppButton v-if="user.hasPerm('system:dict:add')" icon="plus" @click="editItem()">新增字典项</AppButton></template>
     </AppSheet>
 
@@ -236,4 +213,5 @@ watch([view, types.rows], () => nextTick(() => revealCascade(book.value, '.swatc
 <style scoped>
 .dict-toolbar { margin-bottom: 14px; }
 .swatch-bar i { flex: 1; }
+.dict-sheet-code { margin: 0 0 12px; color: var(--ink-muted); }
 </style>

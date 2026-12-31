@@ -287,16 +287,9 @@ const SYSTEM_ITEMS: NavItem[] = [
   },
   {
     key: 'sys-audit',
-    label: () => '操作日志',
+    label: () => '日志中心',
     to: () => '/audit',
     icon: 'check',
-    perm: 'system:operlog:list',
-  },
-  {
-    key: 'sys-login-audit',
-    label: () => '登录日志',
-    to: () => '/login-audit',
-    icon: 'user',
     perm: 'system:operlog:list',
   },
   {

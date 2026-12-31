@@ -32,14 +32,14 @@ public class SysOperLogServiceImpl implements SysOperLogService {
     }
 
     @Override
-    public AuditStatsVO statistics(String range, boolean loginOnly) {
+    public AuditStatsVO statistics(String range, boolean loginOnly, boolean operationOnly) {
         LocalDateTime now = LocalDateTime.now();
         boolean hourly = "24h".equals(range);
         int size = hourly ? 24 : "30d".equals(range) ? 30 : 7;
         LocalDateTime start = hourly ? now.truncatedTo(ChronoUnit.HOURS).minusHours(size - 1L)
                 : now.toLocalDate().minusDays(size - 1L).atStartOfDay();
         DateTimeFormatter format = DateTimeFormatter.ofPattern(hourly ? "yyyy-MM-dd HH:00" : "yyyy-MM-dd");
-        var byBucket = sysOperLogMapper.findTrend(start, hourly, loginOnly).stream()
+        var byBucket = sysOperLogMapper.findTrend(start, hourly, loginOnly, operationOnly).stream()
                 .collect(Collectors.toMap(AuditStatsVO.Bucket::bucket, Function.identity()));
         List<AuditStatsVO.Bucket> trend = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
@@ -48,7 +48,7 @@ public class SysOperLogServiceImpl implements SysOperLogService {
         }
         return new AuditStatsVO(trend,
                 loginOnly ? sysOperLogMapper.findLoginHeat(start) : List.of(),
-                loginOnly ? List.of() : sysOperLogMapper.findTimeline(now.toLocalDate().atStartOfDay()),
+                loginOnly ? List.of() : sysOperLogMapper.findTimeline(now.toLocalDate().atStartOfDay(), operationOnly),
                 now.toLocalTime().toSecondOfDay());
     }
 

@@ -1,7 +1,4 @@
 import { gsap } from 'gsap'
-import { Flip } from 'gsap/Flip'
-
-gsap.registerPlugin(Flip)
 
 /** 与参考项目一致的减速/落定曲线，避免各页面各写一套。 */
 export const EASE = Object.freeze({
@@ -226,16 +223,6 @@ export function playShellEntrance(element: HTMLElement): gsap.core.Timeline | un
 export function bezierAt(p0: number, p1: number, p2: number, p3: number, u: number) {
   const m = 1 - u
   return m * m * m * p0 + 3 * m * m * u * p1 + 3 * m * u * u * p2 + u * u * u * p3
-}
-
-export async function flipLayout(targets: Element[], change: () => Promise<void>): Promise<void> {
-  if (!targets.length || motionSkipped()) {
-    await change()
-    return
-  }
-  const state = Flip.getState(targets)
-  await change()
-  Flip.from(state, { duration: 0.62, ease: EASE.glide, nested: true, prune: true, simple: true })
 }
 
 const PRESSABLE = '.btn, .nav-link, .segmented button'

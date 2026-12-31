@@ -77,28 +77,53 @@ onMounted(load)
     <AppErrorState v-if="error" :error="error" @retry="load" />
     <AppSkeleton v-else-if="loading" />
     <AppEmptyState v-else-if="!tree.length" title="暂无教学组织" icon="college" />
-    <OrgCanvas v-else :tree="tree" :selected-id="selected?.id ?? null" @select="selected = $event">
-      <template #tl>
-        <div class="org-panel m-float map-count">
-          <strong>{{ tree.length }} 个学院</strong>
-          <span v-if="user.hasPerm('system:major:list')">{{ count.majors }} 个专业</span>
-          <span v-if="user.hasPerm('system:major:list') && user.hasPerm('system:class:list')">{{ count.classes }} 个班级</span>
+    <section v-else class="org-workspace m-surface" aria-label="教学组织">
+      <header class="org-workspace__bar">
+        <dl class="org-workspace__counts">
+          <div><dt>学院</dt><dd>{{ tree.length }}</dd></div>
+          <div v-if="user.hasPerm('system:major:list')"><dt>专业</dt><dd>{{ count.majors }}</dd></div>
+          <div v-if="user.hasPerm('system:major:list') && user.hasPerm('system:class:list')">
+            <dt>班级</dt><dd>{{ count.classes }}</dd>
+          </div>
+        </dl>
+        <div class="org-workspace__selection" aria-live="polite">
+          <template v-if="selected">
+            <div><strong>{{ selected.name }}</strong><small>{{ selected.kind }} · {{ selected.code }}</small></div>
+            <AppButton size="s" @click="openList(selected)">查看列表</AppButton>
+          </template>
         </div>
-      </template>
-      <template #tr>
-        <div v-if="selected" class="org-panel m-float map-count">
-          <strong>{{ selected.name }}</strong>
-          <span>{{ selected.kind }} · {{ selected.code }}</span>
-          <AppButton size="s" @click="openList(selected)">查看列表</AppButton>
-        </div>
-      </template>
-    </OrgCanvas>
+      </header>
+      <OrgCanvas :tree="tree" :selected-id="selected?.id ?? null" @select="selected = $event" />
+    </section>
   </div>
 </template>
 
 <style scoped>
-.map-count { display: grid; gap: 5px; padding: 12px; border-radius: var(--r-md); }
-@media (max-width: 620px) {
-  .map-count { max-width: 140px; }
+.org-workspace { min-width: 0; border-radius: var(--r-xl); }
+
+.org-workspace__bar,
+.org-workspace__counts,
+.org-workspace__counts div,
+.org-workspace__selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
+
+.org-workspace__bar { justify-content: space-between; padding: 12px 16px; }
+.org-workspace__counts { margin: 0; }
+.org-workspace__counts div {
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--groove-bg);
+  white-space: nowrap;
+}
+.org-workspace__counts dt, .org-workspace__selection small { color: var(--ink-muted); }
+.org-workspace__counts dd { margin: 0; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.org-workspace__selection { min-width: 0; min-height: 32px; }
+.org-workspace__selection strong, .org-workspace__selection small { display: block; overflow-wrap: anywhere; }
+.org-workspace__selection:empty { display: none; }
+.org-workspace :deep(.org-canvas) { border-radius: 0 0 var(--r-xl) var(--r-xl); border-width: 1px 0 0; box-shadow: none; }
 </style>

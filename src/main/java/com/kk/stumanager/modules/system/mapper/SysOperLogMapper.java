@@ -26,9 +26,11 @@ public interface SysOperLogMapper {
     long findCountByQuery(SysOperLogQuery query);
 
     List<AuditStatsVO.Bucket> findTrend(@Param("start") LocalDateTime start,
-                                      @Param("hourly") boolean hourly, @Param("loginOnly") boolean loginOnly);
+                                      @Param("hourly") boolean hourly, @Param("loginOnly") boolean loginOnly,
+                                      @Param("operationOnly") boolean operationOnly);
 
     List<AuditStatsVO.HeatCell> findLoginHeat(@Param("start") LocalDateTime start);
 
-    List<AuditStatsVO.TimelineEntry> findTimeline(@Param("start") LocalDateTime start);
+    List<AuditStatsVO.TimelineEntry> findTimeline(@Param("start") LocalDateTime start,
+                                                 @Param("operationOnly") boolean operationOnly);
 }

@@ -1,30 +1,36 @@
 <script setup lang="ts">
 /** 管理员回收站：按业务切换逻辑删除记录并执行恢复。 */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+
 import AppButton from '@/components/AppButton.vue'
 import AppCard from '@/components/AppCard.vue'
 import AppEmptyState from '@/components/AppEmptyState.vue'
 import AppErrorState from '@/components/AppErrorState.vue'
-import AdminWorkspaceHeader from '@/components/admin/AdminWorkspaceHeader.vue'
-import AppInput from '@/components/AppInput.vue'
+import AppPagination from '@/components/AppPagination.vue'
+import AppRefreshButton from '@/components/AppRefreshButton.vue'
+import AppSegmented from '@/components/AppSegmented.vue'
 import AppSkeleton from '@/components/AppSkeleton.vue'
-import { fetchRecycle, hardDeleteRecycle, RECYCLE_TABS, restoreRecycle, type RecycleRow, type RecycleTab } from '@/api/endpoints/recycle'
+import { fetchRecycle, hardDeleteRecycle, RECYCLE_TABS, restoreRecycle, type RecycleRow } from '@/api/endpoints/recycle'
+import { floatBarEnter, floatBarLeave } from '@/composables/motion'
 import { useConfirm } from '@/composables/useConfirm'
+import { usePagedList } from '@/composables/usePagedList'
 import { useToast } from '@/composables/useToast'
 
 const confirm = useConfirm()
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
-const tab = ref<RecycleTab>(RECYCLE_TABS.find((item) => item.key === route.query.tab) ?? RECYCLE_TABS[0])
-const keyword = ref(typeof route.query.keyword === 'string' ? route.query.keyword : '')
-const rows = ref<RecycleRow[]>([])
-const total = ref(0)
-const loading = ref(false)
-const error = ref<Error | null>(null)
+const tab = computed(() => RECYCLE_TABS.find((item) => item.key === route.query.tab) ?? RECYCLE_TABS[0])
+const tabs = RECYCLE_TABS.map(({ key, label }) => ({ value: key, label }))
+const appliedKeyword = computed(() => tab.value.key === 'user' && typeof route.query.keyword === 'string'
+  ? route.query.keyword : '')
+const keyword = ref(appliedKeyword.value)
+const { rows, total, loading, error, load, search, pageNum, pageSize, go, resize } = usePagedList(
+  (page, size) => fetchRecycle(tab.value, page, size, appliedKeyword.value || undefined),
+)
 const selectedIds = ref<number[]>([])
-const deleting = ref(false)
+const busy = ref(false)
 const allVisibleSelected = computed(() => rows.value.length > 0 && rows.value.every((row) => selectedIds.value.includes(row.id)))
 
 const titleFields: Record<string, string[]> = {
@@ -62,33 +68,28 @@ function recordTitle(row: RecycleRow): string {
 }
 
 function recordDetails(row: RecycleRow): string[] {
-  const skipped = new Set(['id', 'password', 'avatarUrl', 'idCard', 'phone', 'emergencyPhone', 'deleted'])
+  const title = recordTitle(row)
   return Object.entries(row)
-    .filter(([key, value]) => !skipped.has(key) && value !== null && value !== undefined && value !== '' && typeof value !== 'object')
-    .filter(([key]) => fieldLabels[key] !== undefined)
+    .filter(([key]) => fieldLabels[key] && displayValue(row, key) && displayValue(row, key) !== title)
     .slice(0, 5)
     .map(([key, value]) => `${fieldLabels[key]}：${String(value)}`)
 }
 
-async function load(): Promise<void> {
-  loading.value = true
-  error.value = null
-  try {
-    const result = await fetchRecycle(tab.value, 1, 100, keyword.value.trim() || undefined)
-    rows.value = result.records ?? []
-    total.value = result.total ?? 0
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught : new Error('回收站加载失败')
-  } finally {
-    loading.value = false
-  }
-}
-
 async function restore(row: RecycleRow): Promise<void> {
-  if (!await confirm.ask({ title: '恢复记录', message: '确定恢复这条逻辑删除记录吗？恢复后将重新出现在原业务列表。', confirmText: '恢复' })) return
-  await restoreRecycle(tab.value, row.id)
-  toast.success('记录已恢复')
-  await load()
+  if (busy.value) return
+  const category = tab.value
+  const title = recordTitle(row)
+  busy.value = true
+  try {
+    if (!await confirm.ask({ title: '恢复记录', message: `确定恢复「${title}」？`, confirmText: '恢复' })) return
+    await restoreRecycle(category, row.id)
+    toast.success('记录已恢复')
+    if (tab.value === category) await load()
+  } catch {
+    // 接口错误由全局提示反馈。
+  } finally {
+    busy.value = false
+  }
 }
 
 function toggleRow(id: number, checked: boolean): void {
@@ -99,94 +100,195 @@ function toggleVisible(checked: boolean): void {
   selectedIds.value = checked ? [...new Set([...selectedIds.value, ...rows.value.map((row) => row.id)])] : []
 }
 
-async function hardDelete(row: RecycleRow): Promise<void> {
-  if (!await confirm.ask({ title: '彻底删除记录', message: `确定永久删除“${recordTitle(row)}”吗？此操作不可恢复。`, confirmText: '彻底删除', tone: 'danger' })) return
-  deleting.value = true
-  try {
-    await hardDeleteRecycle(tab.value, row.id)
-    selectedIds.value = selectedIds.value.filter((id) => id !== row.id)
-    toast.success('记录已彻底删除')
-    await load()
-  } catch (caught) {
-    toast.error(caught instanceof Error ? caught.message : '彻底删除失败')
-  } finally {
-    deleting.value = false
-  }
-}
-
-async function hardDeleteSelected(): Promise<void> {
-  const ids = [...selectedIds.value]
-  if (!ids.length || !await confirm.ask({ title: '批量彻底删除', message: `确定永久删除选中的 ${ids.length} 条记录吗？无法删除的记录将保留。此操作不可恢复。`, confirmText: '彻底删除', tone: 'danger' })) return
-  deleting.value = true
-  let success = 0
+async function hardDelete(row?: RecycleRow): Promise<void> {
+  const ids = row ? [row.id] : [...selectedIds.value]
+  if (busy.value || !ids.length) return
+  const category = tab.value
+  const label = row ? `「${recordTitle(row)}」` : `选中的 ${ids.length} 条${category.label}记录`
   const failed: Array<{ id: number; reason: string }> = []
+  busy.value = true
   try {
+    if (!await confirm.ask({
+      title: '彻底删除',
+      message: `确定永久删除${label}？此操作不可恢复。`,
+      confirmText: '彻底删除',
+      tone: 'danger',
+    })) return
     for (const id of ids) {
       try {
-        await hardDeleteRecycle(tab.value, id)
-        success++
+        await hardDeleteRecycle(category, id)
       } catch (caught) {
         failed.push({ id, reason: caught instanceof Error ? caught.message : '彻底删除失败' })
       }
     }
-    selectedIds.value = failed.map((item) => item.id)
+    const success = ids.length - failed.length
     if (failed.length) toast.warning(`已删除 ${success} 条，${failed.length} 条未删除：${failed[0].reason}`)
     else toast.success(`已彻底删除 ${success} 条记录`)
-    await load()
+    if (tab.value === category) {
+      const removed = new Set(ids.filter(id => !failed.some(item => item.id === id)))
+      selectedIds.value = selectedIds.value.filter(id => !removed.has(id))
+      await load()
+    }
   } finally {
-    deleting.value = false
+    busy.value = false
   }
 }
 
-watch(tab, load)
-watch(tab, () => { selectedIds.value = [] })
-watch(rows, (visible) => { selectedIds.value = selectedIds.value.filter((id) => visible.some((row) => row.id === id)) })
-watch(() => route.query, (query) => {
-  tab.value = RECYCLE_TABS.find((item) => item.key === query.tab) ?? RECYCLE_TABS[0]
-  keyword.value = typeof query.keyword === 'string' ? query.keyword : ''
-  void load()
-}, { deep: true })
-onMounted(load)
-function searchAccounts() { void router.replace({ query: { ...route.query, tab: 'user', keyword: keyword.value.trim() || undefined } }) }
+watch([tab, appliedKeyword], () => {
+  keyword.value = appliedKeyword.value
+  selectedIds.value = []
+  search()
+}, { immediate: true })
+watch([pageNum, pageSize], () => { selectedIds.value = [] })
+watch(rows, visible => {
+  selectedIds.value = selectedIds.value.filter(id => visible.some(row => row.id === id))
+})
+
+function selectTab(key: string): void {
+  if (busy.value || key === tab.value.key) return
+  void router.replace({ query: { ...route.query, tab: key, keyword: undefined } })
+}
+
+function searchAccounts(value = keyword.value): void {
+  if (busy.value) return
+  const term = value.trim()
+  keyword.value = term
+  if (appliedKeyword.value === term) search()
+  else void router.replace({ query: { ...route.query, tab: 'user', keyword: term || undefined } })
+}
 </script>
 
 <template>
-  <div class="recycle-page">
-    <AdminWorkspaceHeader title="回收站" description="管理员可按业务切换查看逻辑删除记录并恢复。" />
-    <AppCard class="recycle-tabs" compact><div role="tablist" aria-label="回收站业务"><button v-for="item in RECYCLE_TABS" :key="item.key" type="button" :class="{ 'is-active': item.key === tab.key }" @click="tab = item">{{ item.label }}</button></div></AppCard>
-    <form v-if="tab.key === 'user'" class="recycle-search" @submit.prevent="searchAccounts"><AppInput v-model="keyword" label="搜索已删除账号" placeholder="账号、姓名或学号/工号" /><AppButton type="submit" variant="secondary">搜索</AppButton></form>
+  <div class="advanced-page recycle-page">
+    <header class="advanced-toolbar recycle-head reveal">
+      <h1>回收站</h1>
+      <AppRefreshButton label="刷新回收站" :loading="loading" :disabled="busy" @click="load" />
+    </header>
+
     <AppCard divided>
       <template #title>{{ tab.label }}</template>
-      <template #description>共 {{ total }} 条逻辑删除记录</template>
-      <template #actions><AppButton v-if="selectedIds.length" size="s" variant="danger" :loading="deleting" @click="hardDeleteSelected">彻底删除所选（{{ selectedIds.length }}）</AppButton></template>
-      <AppSkeleton v-if="loading" :lines="5" height="3rem" />
-      <AppErrorState v-else-if="error" :error="error" title="回收站加载失败" @retry="load" />
-      <AppEmptyState v-else-if="!rows.length" compact icon="inbox" title="暂无逻辑删除记录" description="当前业务没有可恢复的数据。" />
-      <div v-else>
-        <label class="recycle-select-all"><input type="checkbox" :checked="allVisibleSelected" :disabled="deleting" @change="toggleVisible(($event.target as HTMLInputElement).checked)">选择当前页</label>
-        <div class="recycle-list"><div v-for="row in rows" :key="row.id" class="recycle-row">
-          <input type="checkbox" :checked="selectedIds.includes(row.id)" :disabled="deleting" :aria-label="`选择${recordTitle(row)}`" @change="toggleRow(row.id, ($event.target as HTMLInputElement).checked)">
-          <div class="recycle-content"><strong>{{ recordTitle(row) }}</strong><small v-if="recordDetails(row).length">{{ recordDetails(row).join(' · ') }}</small></div>
-          <div class="recycle-actions"><AppButton size="s" variant="primary" :disabled="deleting" @click="restore(row)">恢复</AppButton><AppButton size="s" variant="danger" :disabled="deleting" @click="hardDelete(row)">彻底删除</AppButton></div>
-        </div></div>
+      <template #description><span v-if="!loading && !error" aria-live="polite">{{ total }} 条记录</span></template>
+      <div class="recycle-toolbar">
+        <fieldset class="recycle-tabs" :disabled="busy" aria-label="业务分类">
+          <AppSegmented :model-value="tab.key" :options="tabs" label="回收站业务" @update:model-value="selectTab" />
+        </fieldset>
+        <form v-if="tab.key === 'user'" class="advanced-toolbar recycle-search" @submit.prevent="searchAccounts()">
+          <label class="advanced-filter">
+            <span class="visually-hidden">搜索已删除账号</span>
+            <input v-model="keyword" type="search" placeholder="账号、姓名或学号/工号" :disabled="busy" />
+          </label>
+          <AppButton type="submit" variant="primary" :disabled="busy">查询</AppButton>
+          <AppButton v-if="keyword || appliedKeyword" variant="ghost" :disabled="busy" @click="searchAccounts('')">重置</AppButton>
+        </form>
       </div>
+
+      <AppSkeleton v-if="loading" :lines="5" height="2.5rem" />
+      <AppErrorState v-else-if="error" :error="error" title="回收站加载失败" @retry="load" />
+      <AppEmptyState
+        v-else-if="!rows.length"
+        compact
+        icon="inbox"
+        :title="appliedKeyword ? '没有匹配的记录' : '暂无可恢复记录'"
+      />
+      <template v-else>
+        <div class="recycle-list-head">
+          <label class="recycle-select-all">
+            <input
+              type="checkbox"
+              :checked="allVisibleSelected"
+              :indeterminate="selectedIds.length > 0 && !allVisibleSelected"
+              :disabled="busy"
+              @change="toggleVisible(($event.target as HTMLInputElement).checked)"
+            >
+            选择当前页
+          </label>
+        </div>
+        <ul class="recycle-list">
+          <li v-for="row in rows" :key="row.id" class="recycle-row" :class="{ 'is-selected': selectedIds.includes(row.id) }">
+            <input
+              type="checkbox"
+              :checked="selectedIds.includes(row.id)"
+              :disabled="busy"
+              :aria-label="'选择' + recordTitle(row)"
+              @change="toggleRow(row.id, ($event.target as HTMLInputElement).checked)"
+            >
+            <div class="recycle-content">
+              <strong>{{ recordTitle(row) }}</strong>
+              <small v-if="recordDetails(row).length">{{ recordDetails(row).join(' · ') }}</small>
+            </div>
+            <div class="recycle-actions">
+              <AppButton size="s" variant="secondary" :disabled="busy" @click="restore(row)">恢复</AppButton>
+              <AppButton size="s" variant="ghost" :disabled="busy" @click="hardDelete(row)">彻底删除</AppButton>
+            </div>
+          </li>
+        </ul>
+        <AppPagination
+          :page-num="pageNum"
+          :page-size="pageSize"
+          :total="total"
+          :disabled="busy"
+          @update:page-num="go"
+          @update:page-size="resize"
+        />
+      </template>
     </AppCard>
+    <Transition :css="false" @enter="floatBarEnter" @leave="floatBarLeave">
+      <div v-if="selectedIds.length && !loading" class="advanced-commit recycle-selection">
+        <strong aria-live="polite">已选 {{ selectedIds.length }} 项</strong>
+        <AppButton size="s" :disabled="busy" @click="toggleVisible(false)">取消选择</AppButton>
+        <AppButton size="s" variant="danger" :loading="busy" @click="hardDelete()">彻底删除所选</AppButton>
+      </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
-.recycle-page { max-width: 1200px; }
-.recycle-tabs { margin-bottom: var(--space-5); overflow-x: auto; }
-.recycle-tabs > :deep(.card__body) { padding: var(--space-2); }
-.recycle-tabs div { display: flex; gap: var(--space-1); min-width: max-content; }
-.recycle-tabs button { min-height: 40px; padding: var(--space-2) var(--space-4); color: var(--color-text-secondary); border-radius: var(--radius-s); }
-.recycle-tabs button.is-active { color: var(--color-brand); font-weight: var(--font-weight-semibold); background: var(--color-bg-selected); }
-.recycle-list { display: flex; flex-direction: column; gap: var(--space-2); }
-.recycle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3); background: var(--color-bg-canvas); border-radius: var(--radius-s); }
-.recycle-select-all { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
-.recycle-content { min-width: 0; flex: 1; }
-.recycle-actions { display: flex; gap: var(--space-2); }
-.recycle-row strong, .recycle-row small { display: block; }
-.recycle-row small { margin-top: 2px; color: var(--color-text-tertiary); font-size: var(--font-size-xs); }
-.recycle-row strong { overflow-wrap: anywhere; }
+.recycle-head { justify-content: space-between; }
+.recycle-head h1 { margin: 0; font-size: 24px; }
+
+.recycle-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+}
+
+.recycle-tabs {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px;
+  overflow-x: auto;
+  border: 0;
+}
+.recycle-tabs :deep(.segmented) { min-width: max-content; }
+.recycle-search { flex: 0 1 auto; }
+.recycle-search input { width: min(280px, 56vw); }
+.recycle-list-head { padding: 10px 12px; background: var(--groove-bg); border-radius: var(--r-xs); }
+.recycle-select-all { display: flex; align-items: center; gap: 10px; }
+.recycle-list { margin: 0; padding: 0; list-style: none; }
+
+.recycle-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 14px;
+  min-height: var(--row-h);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.recycle-row:is(:hover, :focus-within) { background: var(--hover-bg); }
+.recycle-row.is-selected { background: var(--blue-soft); }
+.recycle-content strong, .recycle-content small { display: block; overflow-wrap: anywhere; }
+.recycle-content small { margin-top: 3px; color: var(--ink-muted); }
+.recycle-actions { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.recycle-actions :deep(.btn--ghost:not(:disabled)) { color: var(--color-danger-text); }
+.recycle-selection { margin-block-start: -6px; }
+
+@media (max-width: 600px) {
+  .recycle-row { grid-template-columns: auto minmax(0, 1fr); }
+  .recycle-actions { grid-column: 2; justify-content: flex-start; }
+}
 </style>

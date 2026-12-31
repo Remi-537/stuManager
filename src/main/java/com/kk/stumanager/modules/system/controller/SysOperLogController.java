@@ -35,8 +35,9 @@ public class SysOperLogController {
     @SaCheckPermission("system:operlog:list")
     @GetMapping("/statistics")
     public Result<AuditStatsVO> statistics(@RequestParam(defaultValue = "24h") String range,
-                                          @RequestParam(defaultValue = "false") boolean loginOnly) {
-        return Result.success(sysOperLogService.statistics(range, loginOnly));
+                                          @RequestParam(defaultValue = "false") boolean loginOnly,
+                                          @RequestParam(defaultValue = "false") boolean operationOnly) {
+        return Result.success(sysOperLogService.statistics(range, loginOnly, operationOnly));
     }
 
     // 权限：需登录且拥有 system:operlog:list 权限。

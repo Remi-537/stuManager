@@ -27,12 +27,21 @@ const GAP_Y = 64
 const viewport = ref<HTMLElement | null>(null)
 const layer = ref<HTMLElement | null>(null)
 const collapsed = ref<Set<number>>(new Set())
+const fitScale = ref(1)
+const minScale = computed(() => Math.min(0.25, fitScale.value))
+const maxScale = 2
+let fitting = true
 
-/* ── 视口：共享平移缩放，渲染走 quickTo（动画）/ gsap.set（直写） ── */
 const { view, zoomAt, bind: bindViewport, unbind: unbindViewport, onPointerDown, onPointerMove, onPointerUp } = useViewportPan({
   el: () => viewport.value,
-  apply: (_v, animate) => apply(animate),
+  apply: (_v, animate) => {
+    fitting = false
+    apply(animate)
+  },
   exclude: '.org-node, .org-controls, .org-panel',
+  wheelPans: false,
+  minK: () => minScale.value,
+  maxK: maxScale,
 })
 
 interface LaidNode { dept: EducationNode; x: number; y: number; depth: number; branch: number; parentId: number | null; hasChildren: boolean }
@@ -74,30 +83,51 @@ const layout = computed(() => {
   return { nodes, links, width, height }
 })
 
-/* ── 视图变换：只动 layer 的 transform ── */
-let setX: ((v: number) => void) | null = null
-let setY: ((v: number) => void) | null = null
-let setK: ((v: number) => void) | null = null
+/* 平移直接跟随指针，缩放和复位由同一条时间线接续。 */
 function apply(animate = true) {
   if (!layer.value) return
-  if (!animate || motionSkipped() || !setX) {
-    gsap.set(layer.value, { x: view.x, y: view.y, scale: view.k })
-    return
+  gsap.killTweensOf(layer.value)
+  const transform = { x: view.x, y: view.y, scale: view.k }
+  if (animate && !motionSkipped()) {
+    gsap.to(layer.value, { ...transform, duration: 0.32, ease: EASE.glide })
+  } else {
+    gsap.set(layer.value, transform)
   }
-  setX(view.x); setY!(view.y); setK!(view.k)
 }
 
 /* 视口尺寸取布局像素（clientWidth / Height），页面进场缩放期间量到的包围盒会偏小 */
 const viewportBox = () => (viewport.value ? { width: viewport.value.clientWidth, height: viewport.value.clientHeight } : null)
 
-function fit(animate = true) {
+function measureFit() {
   const box = viewportBox()
   const { width, height } = layout.value
-  if (!box || !width) return
-  const pad = 96
-  view.k = Math.min(1.2, Math.max(0.35, Math.min((box.width - pad * 2) / width, (box.height - pad * 2.4) / height)))
-  view.x = (box.width - width * view.k) / 2
-  view.y = Math.max(pad, (box.height - height * view.k) / 2)
+  if (!box || !width || !box.width || !box.height) return null
+  const horizontalPadding = Math.min(48, box.width * 0.06)
+  const verticalSpace = Math.max(1, box.height - 78)
+  fitScale.value = Math.min(1, (box.width - horizontalPadding * 2) / width, verticalSpace / height)
+  return { width: box.width, height: verticalSpace }
+}
+
+function startPan(event: PointerEvent): void {
+  if (event.button !== 0 || (event.target as Element).closest('.org-node, .org-controls, .org-panel')) return
+  const element = layer.value
+  if (element && gsap.isTweening(element)) {
+    fitting = false
+    view.x = Number(gsap.getProperty(element, 'x'))
+    view.y = Number(gsap.getProperty(element, 'y'))
+    view.k = Number(gsap.getProperty(element, 'scaleX'))
+    gsap.killTweensOf(element)
+  }
+  onPointerDown(event)
+}
+
+function fit(animate = true) {
+  const area = measureFit()
+  if (!area) return
+  fitting = true
+  view.k = fitScale.value
+  view.x = (area.width - layout.value.width * view.k) / 2
+  view.y = (area.height - layout.value.height * view.k) / 2 + 16
   apply(animate)
 }
 
@@ -105,10 +135,20 @@ function focusNode(id: number) {
   const node = layout.value.nodes.find(n => n.dept.id === id)
   const box = viewportBox()
   if (!node || !box) return
+  fitting = false
   view.k = Math.max(view.k, 0.9)
   view.x = box.width / 2 - (node.x + NODE_W / 2) * view.k
   view.y = box.height / 2 - (node.y + NODE_H / 2) * view.k
   apply()
+}
+
+function onCanvasKey(event: KeyboardEvent): void {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (event.key === '+' || event.key === '=') zoomAt(1.2)
+  else if (event.key === '-') zoomAt(1 / 1.2)
+  else if (event.key === '0') fit()
+  else return
+  event.preventDefault()
 }
 
 function toggle(id: number) {
@@ -127,7 +167,10 @@ function onKey(event: KeyboardEvent, node: LaidNode) {
   else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     const row = nodes.filter(n => n.depth === node.depth).sort((a, b) => a.x - b.x)
     target = row[row.indexOf(node) + (event.key === 'ArrowRight' ? 1 : -1)]
-  } else if (event.key === 'Enter') {
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    if (event.target !== event.currentTarget) return
+    event.preventDefault()
+    emit('select', node.dept)
     focusNode(node.dept.id)
     return
   } else return
@@ -199,12 +242,10 @@ function playEntrance() {
 let observer: ResizeObserver | null = null
 let played = false
 onMounted(() => {
-  if (layer.value) {
-    setX = gsap.quickTo(layer.value, 'x', { duration: 0.55, ease: 'power3.out' })
-    setY = gsap.quickTo(layer.value, 'y', { duration: 0.55, ease: 'power3.out' })
-    setK = gsap.quickTo(layer.value, 'scale', { duration: 0.55, ease: 'power3.out' })
-  }
-  observer = new ResizeObserver(() => fit(false))
+  observer = new ResizeObserver(() => {
+    if (fitting) fit(false)
+    else measureFit()
+  })
   if (viewport.value) observer.observe(viewport.value)
   bindViewport()
   pulseLoop.start(viewport.value)
@@ -220,7 +261,8 @@ watch(() => layout.value.nodes.length, async (n) => {
   if (!n) return
   pathLens.clear()
   await nextTick()
-  fit(played)
+  if (fitting) fit(played)
+  else measureFit()
   if (!played) {
     played = true
     playEntrance()
@@ -234,10 +276,15 @@ defineExpose({ fit, focusNode })
   <div
     ref="viewport"
     class="org-canvas"
-    @pointerdown="onPointerDown"
+    tabindex="0"
+    role="region"
+    aria-label="教学组织画布"
+    @keydown="onCanvasKey"
+    @pointerdown="startPan"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
+    @lostpointercapture="onPointerUp"
   >
     <div class="org-dots" aria-hidden="true" />
     <div ref="layer" class="org-layer" :style="{ width: `${layout.width}px`, height: `${layout.height}px` }">
@@ -296,9 +343,10 @@ defineExpose({ fit, focusNode })
     <div class="org-panel is-br"><slot name="br" /></div>
 
     <div class="org-controls m-float" role="group" aria-label="画布缩放">
-      <AppButton variant="ghost" size="s" icon-only icon="plus" aria-label="放大" @click="zoomAt(1.2)" />
-      <AppButton variant="ghost" size="s" icon-only icon="minus" aria-label="缩小" @click="zoomAt(1 / 1.2)" />
-      <AppButton variant="ghost" size="s" icon-only icon="refresh" aria-label="适应画布" @click="fit()" />
+      <AppButton variant="ghost" size="s" icon-only icon="minus" aria-label="缩小" :disabled="view.k <= minScale" @click="zoomAt(1 / 1.2)" />
+      <output class="org-zoom-value" aria-label="缩放比例">{{ Math.round(view.k * 100) }}%</output>
+      <AppButton variant="ghost" size="s" icon-only icon="plus" aria-label="放大" :disabled="view.k >= maxScale" @click="zoomAt(1.2)" />
+      <AppButton variant="ghost" size="s" icon="refresh" @click="fit()">还原视图</AppButton>
     </div>
   </div>
 </template>

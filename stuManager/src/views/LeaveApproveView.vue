@@ -464,11 +464,11 @@ onMounted(async () => {
     </AppCard>
 
     <!-- 点整行记录打开：只有流程图（详情与审批在操作列按钮里） -->
-    <dialog ref="flowDialog" class="approve-dialog approve-dialog--flow" @close="flowRow = null">
+    <dialog ref="flowDialog" class="approve-dialog approve-dialog--flow" aria-label="审批进度" @close="flowRow = null">
       <div v-if="flowRow" class="approve-dialog__shell">
         <header>
           <div>
-            <h2>审批流程图</h2>
+            <h2>请假审批</h2>
             <p>
               {{ flowRow.studentName ?? '—' }} · {{ flowRow.className ?? '未分班' }} ·
               {{ flowRow.leaveTypeText ?? '请假' }} {{ flowRow.days }} 天
@@ -816,9 +816,9 @@ td small {
   box-shadow: var(--elevation-3);
 }
 
-/* 流程图弹窗比详情略宽：流程图横向铺开更易读 */
+/* 纵向审批进度留出足够的留痕阅读宽度。 */
 .approve-dialog--flow {
-  width: min(64rem, calc(100vw - var(--space-6)));
+  width: min(44rem, calc(100vw - var(--space-6)));
 }
 
 .approve-dialog::backdrop {

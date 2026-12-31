@@ -27,7 +27,10 @@ export const RECYCLE_TABS: RecycleTab[] = [
 ]
 
 export function fetchRecycle(tab: RecycleTab, pageNum = 1, pageSize = 10, keyword?: string): Promise<PageResult<RecycleRow>> {
-  return http.get<PageResult<RecycleRow>>(tab.pageUrl, { params: { pageNum, pageSize, keyword: tab.key === 'user' ? keyword : undefined } })
+  return http.get<PageResult<RecycleRow>>(tab.pageUrl, {
+    params: { pageNum, pageSize, keyword: tab.key === 'user' ? keyword : undefined },
+    silent: true,
+  })
 }
 
 export function restoreRecycle(tab: RecycleTab, id: number): Promise<null> {
@@ -35,5 +38,5 @@ export function restoreRecycle(tab: RecycleTab, id: number): Promise<null> {
 }
 
 export function hardDeleteRecycle(tab: RecycleTab, id: number): Promise<null> {
-  return http.del<null>(tab.hardDeleteUrl(id))
+  return http.del<null>(tab.hardDeleteUrl(id), { silent: true })
 }

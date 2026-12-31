@@ -23,7 +23,9 @@ for (const file of headerFiles) {
   const actionRule = responsive.slice(responsive.indexOf('.' + actionName + ' {')).split('}')[0]
   assert.match(actionRule, /justify-content:\s*flex-end;/, `${file} 窄屏操作区应靠右`)
 }
-assert.match(source('src/views/AiModelManageView.vue'), /\.page-head \{[^}]*justify-content: flex-end;/)
+const modelView = source('src/views/AiModelManageView.vue')
+assert.match(modelView, /<div class="model-heading__actions">\s*<AppRefreshButton[^>]*>[\s\S]*?<AppButton/)
+assert.match(modelView, /\.model-heading__actions \{[^}]*justify-content: flex-end;[^}]*margin-inline-start: auto;/)
 assert.match(source('src/views/DashboardView.vue'), /\.dashboard__welcome \{[^}]*justify-content: space-between;/)
 assert.match(source('src/views/DashboardView.vue'), /\.dashboard__welcome > :last-child \{ margin-inline-start:auto; \}/)
 const refresh = source('src/components/AppRefreshButton.vue')
@@ -37,6 +39,7 @@ for (const file of [
   'employment/EmploymentAdminView.vue', 'assess/MyAssessView.vue', 'assess/AssessManageView.vue',
   'org/OrgManageView.vue',
   'media/MediaManageView.vue',
+  'AiModelManageView.vue', 'RecycleBinView.vue',
 ]) {
   const view = source('src/views/' + file)
   assert.match(view, /<AppRefreshButton\b[^>]*label="刷新[^>]*@click=/, `${file} 应保留刷新行为与可读名称`)

@@ -19,13 +19,13 @@ export interface ViewportPanOptions {
   wheelPans?: boolean
   /** 是否启用平移缩放（如 RelationGraph 的 pannable），默认启用 */
   enabled?: () => boolean
-  minK?: number
+  minK?: number | (() => number)
   maxK?: number
 }
 
 export function useViewportPan(options: ViewportPanOptions) {
   const view = reactive<ViewState>({ x: 0, y: 0, k: 1 })
-  const minK = options.minK ?? 0.3
+  const minK = () => typeof options.minK === 'function' ? options.minK() : options.minK ?? 0.3
   const maxK = options.maxK ?? 2
   const render = (animate: boolean) => options.apply?.(view, animate)
   const enabled = () => (options.enabled ? options.enabled() : true)
@@ -56,11 +56,11 @@ export function useViewportPan(options: ViewportPanOptions) {
 
   /** cx / cy 为容器内坐标；不传时以容器中心缩放 */
   function zoomAt(factor: number, cx?: number, cy?: number) {
-    const box = options.el()?.getBoundingClientRect()
-    if (!box) return
-    const px = cx ?? box.width / 2
-    const py = cy ?? box.height / 2
-    const k = Math.min(maxK, Math.max(minK, view.k * factor))
+    const el = options.el()
+    if (!el) return
+    const px = cx ?? el.clientWidth / 2
+    const py = cy ?? el.clientHeight / 2
+    const k = Math.min(maxK, Math.max(minK(), view.k * factor))
     view.x = px - ((px - view.x) / view.k) * k
     view.y = py - ((py - view.y) / view.k) * k
     view.k = k
@@ -69,11 +69,17 @@ export function useViewportPan(options: ViewportPanOptions) {
 
   function onWheel(event: WheelEvent) {
     if (!enabled()) return
-    const box = options.el()?.getBoundingClientRect()
-    if (!box) return
+    const el = options.el()
+    if (!el) return
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
-      zoomAt(Math.exp(-event.deltaY * 0.0022), event.clientX - box.left, event.clientY - box.top)
+      const box = el.getBoundingClientRect()
+      if (!box.width || !box.height) return
+      zoomAt(
+        Math.exp(-event.deltaY * 0.0022),
+        (event.clientX - box.left) * el.offsetWidth / box.width - el.clientLeft,
+        (event.clientY - box.top) * el.offsetHeight / box.height - el.clientTop,
+      )
     } else if (options.wheelPans !== false) {
       event.preventDefault()
       view.x -= event.deltaX

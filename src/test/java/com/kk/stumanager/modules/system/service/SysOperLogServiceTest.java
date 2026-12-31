@@ -64,7 +64,8 @@ class SysOperLogServiceTest {
     @Test
     @DisplayName("登录热力图只统计可归属账号的登录记录")
     void statistics_shouldCountOnlyAttributableLoginEvents() {
-        var before = sysOperLogService.statistics("7d", true);
+        var before = sysOperLogService.statistics("7d", true, false);
+        var operationsBefore = sysOperLogService.statistics("7d", false, true);
         String username = "审计统计测试账号";
         for (Long userId : new Long[] {1L, null}) {
             SysOperLog row = new SysOperLog();
@@ -84,12 +85,16 @@ class SysOperLogServiceTest {
         query.setResult(0);
         assertThat(sysOperLogService.page(query).getTotal()).isEqualTo(1);
 
-        var after = sysOperLogService.statistics("7d", true);
+        var after = sysOperLogService.statistics("7d", true, false);
         assertThat(after.trend()).hasSize(7);
         long failuresBefore = before.heat().stream().mapToLong(cell -> cell.failed()).sum();
         long failuresAfter = after.heat().stream().mapToLong(cell -> cell.failed()).sum();
         assertThat(failuresAfter).isEqualTo(failuresBefore + 1);
-        assertThat(sysOperLogService.statistics("24h", false).timeline())
+        assertThat(sysOperLogService.statistics("24h", false, false).timeline())
                 .anyMatch(entry -> entry.module().equals("认证") && entry.failed() >= 2);
+        query.setLoginOnly(false);
+        query.setOperationOnly(true);
+        assertThat(sysOperLogService.page(query).getTotal()).isZero();
+        assertThat(sysOperLogService.statistics("7d", false, true).trend()).isEqualTo(operationsBefore.trend());
     }
 }

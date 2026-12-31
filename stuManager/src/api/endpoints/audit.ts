@@ -39,10 +39,11 @@ export function fetchAuditPage(params: {
   keyword: string
   result: number | undefined
   loginOnly: boolean
+  operationOnly: boolean
 }): Promise<PageResult<AuditRecord>> {
   return http.get('/system/operlog/page', { params, silent: true })
 }
 
 export function fetchAuditStats(range: AuditRange, loginOnly: boolean): Promise<AuditStats> {
-  return http.get('/system/operlog/statistics', { params: { range, loginOnly }, silent: true })
+  return http.get('/system/operlog/statistics', { params: { range, loginOnly, operationOnly: !loginOnly }, silent: true })
 }

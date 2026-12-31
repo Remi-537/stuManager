@@ -20,6 +20,9 @@ public class SysOperLogQuery {
     /** 登录视图只查询可归属现有账号的登录记录。 */
     private Boolean loginOnly;
 
+    /** 操作分类排除登录事件；未指定分类时仍查询完整审计记录。 */
+    private Boolean operationOnly;
+
     /** 页码（可空，默认 1，取值 ≥1） */
     /** 业务字段：pageNum */
     private Integer pageNum;

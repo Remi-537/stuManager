@@ -236,8 +236,8 @@ export interface AiStreamHandlers {
 // 模型配置
 // ---------------------------------------------------------------------------
 
-export function listProviders(kind?: AiProviderKind): Promise<AiProviderVO[]> {
-  return http.get<AiProviderVO[]>('/ai/providers', { params: { kind } })
+export function listProviders(kind?: AiProviderKind, signal?: AbortSignal): Promise<AiProviderVO[]> {
+  return http.get<AiProviderVO[]>('/ai/providers', { params: { kind }, signal, silent: Boolean(signal) })
 }
 
 export function listProviderOptions(): Promise<AiProviderOption[]> {

@@ -36,6 +36,9 @@
 }
 
 .crud-table {
+  --crud-row-fill: var(--surface-solid);
+  --crud-active-fill: color-mix(in srgb, var(--ink) 6%, var(--surface-solid));
+  --crud-heading-fill: color-mix(in srgb, var(--ink) 4%, var(--crud-row-fill));
   width: 100%;
   border-collapse: collapse;
 }
@@ -53,20 +56,22 @@
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--hover-bg);
+  background: var(--crud-heading-fill);
 }
 
 .crud-table td {
   border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--crud-row-fill);
 }
 
-.crud-table tbody tr:hover td { background-color: var(--hover-bg); }
+.crud-table tbody tr:is(:hover, :has(:focus-visible)) {
+  --crud-row-fill: var(--crud-active-fill);
+}
 
 .crud-table:has(.crud-row-actions) thead th:last-child,
 .crud-table td:last-child:has(.crud-row-actions) {
   position: sticky;
   inset-inline-end: 0;
-  background: var(--surface-solid);
 }
 
 .crud-table tbody tr:last-child td {

@@ -11,15 +11,26 @@
              #{result}, #{errorMsg}, #{costTime}, #{createTime})
     </insert>
 
+    <sql id="loginEvent">
+        log.module = '认证' AND log.action IN ('用户登录', '小程序登录')
+    </sql>
+
     <!-- 既有失败记录可能只保留登录名或学工号；按现有账号归属过滤，不重复写入审计。 -->
     <sql id="loginAccount">
-        log.module = '认证' AND log.action IN ('用户登录', '小程序登录')
+        <include refid="loginEvent"/>
         AND EXISTS (
             SELECT 1 FROM sys_user account
             WHERE account.id = log.user_id
                OR (log.user_id IS NULL AND account.deleted = 0
                    AND (account.username = log.username OR account.user_no = log.username))
         )
+    </sql>
+
+    <sql id="categoryCondition">
+        <choose>
+            <when test="loginOnly == true">AND <include refid="loginAccount"/></when>
+            <when test="operationOnly == true">AND NOT (<include refid="loginEvent"/>)</when>
+        </choose>
     </sql>
 
     <sql id="queryCondition">
@@ -30,7 +41,7 @@
                      OR log.username LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="result != null">AND log.result = #{result}</if>
-            <if test="loginOnly == true">AND <include refid="loginAccount"/></if>
+            <include refid="categoryCondition"/>
         </where>
     </sql>
 
@@ -54,7 +65,7 @@
         COUNT(*) AS total, SUM(CASE WHEN log.result = 0 THEN 1 ELSE 0 END) AS failed
         FROM sys_oper_log log
         WHERE log.create_time &gt;= #{start}
-        <if test="loginOnly">AND <include refid="loginAccount"/></if>
+        <include refid="categoryCondition"/>
         GROUP BY bucket
     </select>
 
@@ -70,8 +81,9 @@
         SELECT module, FLOOR(TIME_TO_SEC(TIME(create_time)) / 300) * 300 AS start_sec,
                COUNT(*) AS count, SUM(CASE WHEN result = 0 THEN 1 ELSE 0 END) AS failed,
                MAX(cost_time) AS max_cost
-        FROM sys_oper_log
+        FROM sys_oper_log log
         WHERE create_time &gt;= #{start}
+        <if test="operationOnly">AND NOT (<include refid="loginEvent"/>)</if>
         GROUP BY module, start_sec
         ORDER BY module, start_sec
     </select>

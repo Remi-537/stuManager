@@ -541,13 +541,11 @@ export const routes: RouteRecordRaw[] = [
         path: 'audit',
         name: 'audit',
         component: () => import('@/views/admin/AuditView.vue'),
-        meta: { title: '操作日志', perm: 'system:operlog:list', navKey: 'sys-audit' },
+        meta: { title: '日志中心', perm: 'system:operlog:list', navKey: 'sys-audit' },
       },
       {
         path: 'login-audit',
-        name: 'login-audit',
-        component: () => import('@/views/admin/AuditView.vue'),
-        meta: { title: '登录日志', perm: 'system:operlog:list', navKey: 'sys-login-audit' },
+        redirect: to => ({ name: 'audit', query: { ...to.query, category: 'login' } }),
       },
       {
         // 模型管理：三类协议 + 思考等级 + 对话/向量两条链路

@@ -71,7 +71,7 @@ const shortcuts = computed(() => [
   { to: '/student', label: '学生档案', perm: 'system:student:list', icon: 'student' as const },
   { to: '/apartment', label: '公寓管理', perm: 'apartment:list', icon: 'apartment' as const },
   { to: '/notice', label: '公告通知', perm: 'notice:list', icon: 'bell' as const },
-  { to: '/audit', label: '操作日志', perm: 'system:operlog:list', icon: 'check' as const },
+  { to: '/audit', label: '日志中心', perm: 'system:operlog:list', icon: 'check' as const },
 ].filter((item) => userStore.hasPerm(item.perm)))
 
 onMounted(async () => {
