@@ -24,16 +24,6 @@ USE stuwork_manager;
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-
-
-
-
-
-
-
-
-
-
 CREATE TABLE IF NOT EXISTS `aid_application` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
   `student_id` bigint NOT NULL COMMENT '学生档案ID（→stu_student.id）',
